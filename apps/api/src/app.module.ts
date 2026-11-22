@@ -1,0 +1,53 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { LoggerModule } from 'nestjs-pino';
+import { validateEnv } from './config/env.config';
+import { DatabaseModule } from './database/database.module';
+import { FirebaseModule } from './firebase/firebase.module';
+import { HealthModule } from './health/health.module';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { pinoLoggerOptions } from './common/logger/pino-logger.config';
+
+@Module({
+  imports: [
+    // Zod-validated environment configuration
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      envFilePath: ['.env', '.env.local'],
+    }),
+
+    // Structured JSON logging with Pino
+    LoggerModule.forRoot(pinoLoggerOptions),
+
+    // Rate limiting with Throttler
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: config.get<number>('THROTTLE_TTL') || 60000,
+          limit: config.get<number>('THROTTLE_LIMIT') || 100,
+        },
+      ],
+    }),
+
+    // Core Database & Third-Party modules
+    DatabaseModule,
+    FirebaseModule,
+    HealthModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestIdMiddleware).forRoutes('*');
+  }
+}

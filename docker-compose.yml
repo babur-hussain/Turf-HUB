@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: turfhub-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', 'try { rs.status().ok } catch(e) { 0 }']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - turfhub-network
+
+  mongo-init:
+    image: mongo:7.0
+    container_name: turfhub-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./docker/mongo/init-replica.sh:/init-replica.sh:ro
+    entrypoint: ['bash', '/init-replica.sh']
+    networks:
+      - turfhub-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: turfhub-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - turfhub-network
+
+  mongo-express:
+    image: mongo-express:1.0.2-alpha.4
+    container_name: turfhub-mongo-express
+    restart: unless-stopped
+    ports:
+      - '8081:8081'
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/?replicaSet=rs0
+      ME_CONFIG_BASICAUTH: 'false'
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - turfhub-network
+
+volumes:
+  mongo_data:
+    name: turfhub_mongo_data
+  redis_data:
+    name: turfhub_redis_data
+
+networks:
+  turfhub-network:
+    name: turfhub-network
+    driver: bridge
