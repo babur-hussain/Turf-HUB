@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from './schemas/user.schema';
 import { UserRepository } from './repositories/user.repository';
@@ -16,7 +16,7 @@ import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
       { name: Tenant.name, schema: TenantSchema },
       { name: Booking.name, schema: BookingSchema },
     ]),
-    AdminModule,
+    forwardRef(() => AdminModule),
   ],
   controllers: [UsersController],
   providers: [UserRepository, UserCacheService, UsersService],

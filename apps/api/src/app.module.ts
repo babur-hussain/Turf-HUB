@@ -18,6 +18,7 @@ import { VenuesModule } from './modules/venues/venues.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { pinoLoggerOptions } from './common/logger/pino-logger.config';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
@@ -67,6 +68,7 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
     PricingModule,
     AvailabilityModule,
     BookingsModule,
+    IdempotencyModule,
   ],
   providers: [
     {

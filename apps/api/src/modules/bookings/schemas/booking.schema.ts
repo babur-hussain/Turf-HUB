@@ -63,6 +63,65 @@ export class BookingCancellation {
 
 export const BookingCancellationSchema = SchemaFactory.createForClass(BookingCancellation);
 
+@Schema({ _id: false })
+export class StatusHistoryItem {
+  @Prop({ type: String, enum: BookingStatus, required: true })
+  from!: BookingStatus;
+
+  @Prop({ type: String, enum: BookingStatus, required: true })
+  to!: BookingStatus;
+
+  @Prop({ type: Date, default: () => new Date() })
+  at!: Date;
+
+  @Prop({ type: Object, required: true })
+  actor!: {
+    userId?: Types.ObjectId | string;
+    role: string;
+  };
+
+  @Prop({ type: String })
+  reason?: string;
+}
+
+export const StatusHistoryItemSchema = SchemaFactory.createForClass(StatusHistoryItem);
+
+@Schema({ _id: false })
+export class CheckedInBy {
+  @Prop({ type: Types.ObjectId, required: true })
+  userId!: Types.ObjectId;
+
+  @Prop({ type: String, required: true })
+  name!: string;
+}
+
+export const CheckedInBySchema = SchemaFactory.createForClass(CheckedInBy);
+
+@Schema({ _id: false })
+export class OfflinePayment {
+  @Prop({ type: String, enum: ['CASH', 'UPI', 'CARD', 'OTHER'], required: true })
+  mode!: 'CASH' | 'UPI' | 'CARD' | 'OTHER';
+
+  @Prop({ type: Date, default: () => new Date() })
+  collectedAt!: Date;
+
+  @Prop({ type: Types.ObjectId, required: true })
+  collectedByUserId!: Types.ObjectId;
+}
+
+export const OfflinePaymentSchema = SchemaFactory.createForClass(OfflinePayment);
+
+@Schema({ _id: false })
+export class BookingReminders {
+  @Prop({ type: Boolean, default: false })
+  sent120m!: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  sent30m!: boolean;
+}
+
+export const BookingRemindersSchema = SchemaFactory.createForClass(BookingReminders);
+
 @Schema({ timestamps: true, collection: 'bookings' })
 export class Booking {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Tenant', index: true })
@@ -92,6 +151,9 @@ export class Booking {
   @Prop({ type: String, enum: BookingStatus, default: BookingStatus.PENDING_PAYMENT, index: true })
   status!: BookingStatus;
 
+  @Prop({ type: [StatusHistoryItemSchema], default: [] })
+  statusHistory!: StatusHistoryItem[];
+
   @Prop({ type: String, required: true, unique: true, uppercase: true, trim: true, index: true })
   bookingCode!: string;
 
@@ -104,6 +166,9 @@ export class Booking {
   @Prop({ type: String, required: true, index: true })
   idempotencyKey!: string;
 
+  @Prop({ type: Date, index: true })
+  holdExpiresAt?: Date;
+
   @Prop({ type: BookingCancellationSchema })
   cancellation?: BookingCancellation;
 
@@ -112,6 +177,21 @@ export class Booking {
 
   @Prop({ type: Date })
   checkedInAt?: Date;
+
+  @Prop({ type: CheckedInBySchema })
+  checkedInBy?: CheckedInBy;
+
+  @Prop({ type: OfflinePaymentSchema })
+  offlinePayment?: OfflinePayment;
+
+  @Prop({ type: BookingRemindersSchema, default: () => ({ sent120m: false, sent30m: false }) })
+  reminders!: BookingReminders;
+
+  @Prop({ type: Types.ObjectId, ref: 'Payment' })
+  paymentId?: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, ref: 'Refund' })
+  refundId?: Types.ObjectId;
 
   @Prop({ type: String })
   notes?: string;
@@ -127,7 +207,10 @@ BookingSchema.index({ tenantId: 1, startTime: 1 });
 BookingSchema.index({ userId: 1, createdAt: -1 });
 BookingSchema.index({ groundId: 1, startTime: 1 });
 BookingSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true });
-BookingSchema.index({ tenantId: 1, status: 1 });
+BookingSchema.index({ tenantId: 1, status: 1, startTime: 1 });
+BookingSchema.index({ status: 1, holdExpiresAt: 1 });
+BookingSchema.index({ status: 1, endTime: 1 });
+BookingSchema.index({ status: 1, startTime: 1 });
 
 // Safety guard
 BookingSchema.plugin(tenantGuardPlugin);

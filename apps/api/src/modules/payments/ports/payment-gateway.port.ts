@@ -1,0 +1,72 @@
+export interface CreateOrderParams {
+  amountPaise: number;
+  currency: string;
+  receipt: string;
+  notes?: Record<string, string>;
+}
+
+export interface GatewayOrderResult {
+  orderId: string;
+  amountPaise: number;
+  currency: string;
+  status: string;
+  keyId: string;
+}
+
+export interface GatewayPaymentResult {
+  paymentId: string;
+  orderId: string;
+  amountPaise: number;
+  currency: string;
+  status: 'captured' | 'failed' | 'authorized' | 'refunded';
+  method?: string;
+  email?: string;
+  contact?: string;
+}
+
+export interface CreateRefundParams {
+  paymentId: string;
+  amountPaise: number;
+  notes?: Record<string, string>;
+}
+
+export interface GatewayRefundResult {
+  refundId: string;
+  paymentId: string;
+  amountPaise: number;
+  status: 'processed' | 'pending' | 'failed';
+}
+
+export interface CreateTransferParams {
+  paymentId: string;
+  linkedAccountId: string;
+  amountPaise: number;
+  currency: string;
+  notes?: Record<string, string>;
+}
+
+export interface GatewayTransferResult {
+  transferId: string;
+  paymentId: string;
+  linkedAccountId: string;
+  amountPaise: number;
+  status: 'processed' | 'pending' | 'failed';
+}
+
+export const PAYMENT_GATEWAY_PORT = 'PAYMENT_GATEWAY_PORT';
+export const REFUND_PORT = 'REFUND_PORT';
+export const TRANSFER_PORT = 'TRANSFER_PORT';
+
+export interface PaymentGatewayPort {
+  createOrder(params: CreateOrderParams): Promise<GatewayOrderResult>;
+  fetchPayment(paymentId: string): Promise<GatewayPaymentResult>;
+  verifyWebhookSignature(body: string, signature: string): boolean;
+}
+
+export interface RefundPort {
+  createRefund(params: CreateRefundParams): Promise<GatewayRefundResult>;
+}
+
+export interface TransferPort {
+  createTransfer(params: CreateTransferParams): Promise<GatewayTransferResult>;
+}

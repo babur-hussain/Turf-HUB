@@ -5,6 +5,7 @@ import { Ground, GroundSchema } from '../venues/schemas/ground.schema';
 import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { PricingRule, PricingRuleSchema } from '../pricing/schemas/pricing-rule.schema';
+import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { SlotRepository } from './repositories/slot.repository';
 import { SlotJobsService } from './services/slot-jobs.service';
 import { PublicSlotReader } from './services/public-slot-reader.service';
@@ -27,6 +28,7 @@ import { DatabaseModule } from '../../database/database.module';
       { name: Venue.name, schema: VenueSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: PricingRule.name, schema: PricingRuleSchema },
+      { name: Booking.name, schema: BookingSchema },
     ]),
     forwardRef(() => VenuesModule),
     forwardRef(() => PricingModule),

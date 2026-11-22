@@ -359,14 +359,16 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     slotIds: (string | Types.ObjectId)[],
     userId: string | Types.ObjectId,
     holdSeconds = 600,
+    tenantIdOverride?: string | Types.ObjectId,
+    existingSession?: ClientSession,
   ): Promise<{ success: boolean; heldCount: number; heldUntil: Date }> {
     const oids = slotIds.map(id => new Types.ObjectId(id));
     const userOid = new Types.ObjectId(userId);
     const now = new Date();
     const heldUntil = new Date(now.getTime() + holdSeconds * 1000);
-    const tenantId = this.getTenantId();
+    const tenantId = tenantIdOverride ? new Types.ObjectId(tenantIdOverride) : this.getTenantId();
 
-    const result = await withTransaction(this.model.db, async (session: ClientSession) => {
+    const executeHold = async (session: ClientSession) => {
       const updateResult = await this.model.updateMany(
         {
           _id: { $in: oids },
@@ -397,7 +399,14 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
         heldCount: updateResult.modifiedCount,
         heldUntil,
       };
-    });
+    };
+
+    let result;
+    if (existingSession) {
+      result = await executeHold(existingSession);
+    } else {
+      result = await withTransaction(this.model.db, executeHold);
+    }
 
     await this.notifyStream(oids, 'UNAVAILABLE');
     return result;
@@ -410,10 +419,11 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     slotIds: (string | Types.ObjectId)[],
     bookingId: string | Types.ObjectId,
     session?: ClientSession,
+    tenantIdOverride?: string | Types.ObjectId,
   ): Promise<{ modifiedCount: number }> {
     const oids = slotIds.map(id => new Types.ObjectId(id));
     const bookingOid = new Types.ObjectId(bookingId);
-    const tenantId = this.getTenantId();
+    const tenantId = tenantIdOverride ? new Types.ObjectId(tenantIdOverride) : this.getTenantId();
 
     const res = await this.model.updateMany(
       {
@@ -426,7 +436,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
           bookingId: bookingOid,
         },
       },
-      { session },
+      { session, bypassTenantGuard: true } as any,
     );
 
     return { modifiedCount: res.modifiedCount };
@@ -438,9 +448,10 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
   async releaseSlots(
     slotIds: (string | Types.ObjectId)[],
     session?: ClientSession,
+    tenantIdOverride?: string | Types.ObjectId,
   ): Promise<{ modifiedCount: number }> {
     const oids = slotIds.map(id => new Types.ObjectId(id));
-    const tenantId = this.getTenantId();
+    const tenantId = tenantIdOverride ? new Types.ObjectId(tenantIdOverride) : this.getTenantId();
 
     const res = await this.model.updateMany(
       {
@@ -457,7 +468,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
           blockId: undefined,
         },
       },
-      { session },
+      { session, bypassTenantGuard: true } as any,
     );
 
     await this.notifyStream(oids, 'AVAILABLE');
@@ -510,7 +521,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     if (!this.streamService || slotIds.length === 0) return;
     try {
       const slots = await this.model
-        .find({ _id: { $in: slotIds } })
+        .find({ _id: { $in: slotIds } }, null, { bypassTenantGuard: true } as any)
         .select('_id venueId groundId startTime')
         .lean()
         .exec();

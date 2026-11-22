@@ -1,0 +1,69 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BookingStatus } from '@turfhub/shared';
+import { CancellationPolicy } from '../../venues/schemas/venue.schema';
+
+export class PlayerBookingResponseDto {
+  @ApiProperty({ example: '60d0fe4f5311236168a109ca' })
+  id!: string;
+
+  @ApiProperty({ example: 'TH-92K4MP' })
+  bookingCode!: string;
+
+  @ApiProperty({ enum: BookingStatus, example: BookingStatus.CONFIRMED })
+  status!: BookingStatus;
+
+  @ApiProperty({ example: '60d0fe4f5311236168a109cb' })
+  venueId!: string;
+
+  @ApiProperty({ example: 'Turf Kings Arena' })
+  venueName!: string;
+
+  @ApiProperty({ example: '60d0fe4f5311236168a109cc' })
+  groundId!: string;
+
+  @ApiProperty({ example: 'Pitch A - 5v5' })
+  groundName!: string;
+
+  @ApiProperty({ example: 'FOOTBALL' })
+  sport!: string;
+
+  @ApiProperty({ example: '2026-12-01T12:00:00.000Z' })
+  startTime!: Date;
+
+  @ApiProperty({ example: '2026-12-01T13:00:00.000Z' })
+  endTime!: Date;
+
+  @ApiProperty({ type: [String], example: ['60d0fe4f5311236168a109cd'] })
+  slotIds!: string[];
+
+  @ApiProperty({
+    example: { name: 'Rahul Sharma', phone: '+919876543210' },
+  })
+  customer!: {
+    name: string;
+    phone: string;
+  };
+
+  @ApiProperty({ example: 200000, description: 'Total price in integer paise' })
+  totalPaise!: number;
+
+  @ApiPropertyOptional({ example: '2026-12-01T12:10:00.000Z' })
+  holdExpiresAt?: Date;
+
+  @ApiPropertyOptional()
+  cancellationPolicySnapshot?: CancellationPolicy;
+
+  @ApiPropertyOptional()
+  cancellation?: {
+    by: string;
+    reason?: string;
+    refundPaise: number;
+    at: Date;
+  };
+
+  @ApiPropertyOptional({ example: '2026-12-01T12:05:00.000Z' })
+  checkedInAt?: Date;
+
+  @ApiProperty({ example: '2026-12-01T11:50:00.000Z' })
+  createdAt!: Date;
+}

@@ -1,11 +1,13 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { Types } from 'mongoose';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Types, Model } from 'mongoose';
 import { differenceInCalendarDays, parseISO, addDays } from 'date-fns';
 import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { DEFAULT_TIMEZONE, SlotStatus } from '@turfhub/shared';
 import { VenueRepository } from '../../venues/repositories/venue.repository';
 import { GroundRepository } from '../../venues/repositories/ground.repository';
 import { SlotRepository } from '../repositories/slot.repository';
+import { Booking, BookingDocument } from '../../bookings/schemas/booking.schema';
 import {
   OwnerVenueDayCalendarResponseDto,
   OwnerGroundRangeCalendarResponseDto,
@@ -22,6 +24,9 @@ export class OwnerCalendarService {
     private readonly venueRepo: VenueRepository,
     private readonly groundRepo: GroundRepository,
     private readonly slotRepo: SlotRepository,
+    @Optional()
+    @InjectModel(Booking.name)
+    private readonly bookingModel?: Model<BookingDocument>,
   ) {}
 
   /**
@@ -55,10 +60,12 @@ export class OwnerCalendarService {
       startTime: { $gte: fromUtc, $lt: bufferToUtc },
     } as any);
 
+    const bookingMap = await this.getBookingMap(slots);
+
     const groundsCalendar = grounds.map(ground => {
       const gSlots = slots
         .filter(s => s.groundId.equals(ground._id))
-        .map(s => this.mapToOwnerSlotDetail(s));
+        .map(s => this.mapToOwnerSlotDetail(s, bookingMap));
 
       return {
         groundId: ground.id,
@@ -125,6 +132,8 @@ export class OwnerCalendarService {
       startTime: { $gte: fromUtc, $lt: toUtc },
     } as any);
 
+    const bookingMap = await this.getBookingMap(slots);
+
     // Group by Date in venue's timezone
     const daysMap = new Map<string, OwnerSlotDetailDto[]>();
     let iterDate = new Date(fromDate);
@@ -138,7 +147,7 @@ export class OwnerCalendarService {
       const slotZoned = toZonedTime(slot.startTime, timezone);
       const dStr = format(slotZoned, 'yyyy-MM-dd', { timeZone: timezone });
       if (daysMap.has(dStr)) {
-        daysMap.get(dStr)!.push(this.mapToOwnerSlotDetail(slot));
+        daysMap.get(dStr)!.push(this.mapToOwnerSlotDetail(slot, bookingMap));
       }
     }
 
@@ -276,7 +285,39 @@ export class OwnerCalendarService {
     };
   }
 
-  private mapToOwnerSlotDetail(slot: any): OwnerSlotDetailDto {
+  private async getBookingMap(slots: any[]): Promise<Map<string, any>> {
+    if (!this.bookingModel) return new Map();
+    const bookingIds = slots.filter(s => s.bookingId).map(s => s.bookingId);
+    if (!bookingIds.length) return new Map();
+
+    const bookings = await this.bookingModel
+      .find(
+        { _id: { $in: bookingIds } },
+        { _id: 1, bookingCode: 1, customer: 1, 'pricing.totalPaise': 1, status: 1, source: 1 },
+      )
+      .lean()
+      .exec();
+
+    return new Map(bookings.map(b => [(b as any)._id.toString(), b]));
+  }
+
+  private mapToOwnerSlotDetail(slot: any, bookingMap?: Map<string, any>): OwnerSlotDetailDto {
+    let bookingSummary = null;
+    if (slot.bookingId && bookingMap) {
+      const b = bookingMap.get(slot.bookingId.toString());
+      if (b) {
+        bookingSummary = {
+          bookingId: b._id.toString(),
+          bookingCode: b.bookingCode,
+          customerName: b.customer?.name || '',
+          customerPhone: b.customer?.phone || '',
+          totalPaise: b.pricing?.totalPaise || 0,
+          status: b.status,
+          source: b.source,
+        };
+      }
+    }
+
     return {
       slotId: slot._id.toString(),
       groundId: slot.groundId.toString(),
@@ -287,7 +328,7 @@ export class OwnerCalendarService {
       blockReason: slot.blockReason || null,
       bookingId: slot.bookingId ? slot.bookingId.toString() : null,
       heldUntil: slot.heldUntil || null,
-      bookingSummary: null, // Populates in Prompt 7
+      bookingSummary,
     };
   }
 }

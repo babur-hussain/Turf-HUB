@@ -1,0 +1,1141 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Logger,
+} from '@nestjs/common';
+import { InjectModel, getConnectionToken } from '@nestjs/mongoose';
+import { Model, Types, Connection } from 'mongoose';
+import { BookingStatus, BookingSource, SlotStatus, calcPlatformFee } from '@turfhub/shared';
+import { Booking, BookingDocument } from '../schemas/booking.schema';
+import { BookingRepository } from '../repositories/booking.repository';
+import { Slot, SlotDocument } from '../../availability/schemas/slot.schema';
+import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
+import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import { User, UserDocument } from '../../users/schemas/user.schema';
+import { Payment, PaymentDocument } from '../../payments/schemas/payment.schema';
+import { Refund, RefundDocument } from '../../payments/schemas/refund.schema';
+import { SlotRepository } from '../../availability/repositories/slot.repository';
+import { BookingQuoteService } from '../../availability/services/booking-quote.service';
+import { BookingStateMachine } from './booking-state-machine.service';
+import { BookingCheckinService } from './booking-checkin.service';
+import { generateBookingCode } from '../utils/booking-code.generator';
+import {
+  PAYMENT_GATEWAY_PORT,
+  PaymentGatewayPort,
+  REFUND_PORT,
+  RefundPort,
+} from '../../payments/ports/payment-gateway.port';
+import { CreateBookingDto } from '../dto/create-booking.dto';
+import { CreateWalkInBookingDto } from '../dto/walk-in-booking.dto';
+import { PlayerCancelBookingDto, OwnerCancelBookingDto } from '../dto/cancel-booking.dto';
+import { CheckInDto, NoShowDto } from '../dto/check-in.dto';
+import { PlayerBookingQueryDto, OwnerBookingQueryDto } from '../dto/booking-query.dto';
+import { RefundPreviewResponseDto } from '../dto/refund-preview-response.dto';
+import { CancellationPolicy } from '../../venues/schemas/venue.schema';
+import { withTransaction } from '../../../database/database.module';
+
+@Injectable()
+export class BookingService {
+  private readonly logger = new Logger(BookingService.name);
+  private readonly SLOT_HOLD_SECONDS = 600; // 10 minutes
+  private readonly MAX_CONCURRENT_PENDING = 2;
+  private readonly MAX_BOOKINGS_PER_HOUR = 10;
+  private readonly NO_SHOW_GRACE_MINUTES = 15;
+
+  constructor(
+    @InjectModel(Booking.name) private readonly bookingModel: Model<BookingDocument>,
+    @InjectModel(Slot.name) private readonly slotModel: Model<SlotDocument>,
+    @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
+    @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(Payment.name) private readonly paymentModel: Model<PaymentDocument>,
+    @InjectModel(Refund.name) private readonly refundModel: Model<RefundDocument>,
+    private readonly bookingRepo: BookingRepository,
+    private readonly slotRepo: SlotRepository,
+    private readonly bookingQuoteService: BookingQuoteService,
+    private readonly stateMachine: BookingStateMachine,
+    private readonly checkinService: BookingCheckinService,
+    @Inject(PAYMENT_GATEWAY_PORT) private readonly paymentGateway: PaymentGatewayPort,
+    @Inject(REFUND_PORT) private readonly refundGateway: RefundPort,
+    @Inject(getConnectionToken()) private readonly connection: Connection,
+  ) {}
+
+  /**
+   * 1. PLAYER CHECKOUT FLOW: POST /v1/bookings
+   */
+  async createOnlineBooking(
+    userId: string,
+    dto: CreateBookingDto,
+    idempotencyKey: string,
+  ): Promise<{
+    bookingId: string;
+    bookingCode: string;
+    holdExpiresAt: Date;
+    totalPaise: number;
+    gatewayOrderId: string;
+    razorpayKeyId: string;
+  }> {
+    const userOid = new Types.ObjectId(userId);
+    const user = await this.userModel.findById(userOid);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    // 1. Abuse limits: concurrent pending & attempts/hr
+    const pendingCount = await this.bookingModel.countDocuments(
+      {
+        userId: userOid,
+        status: BookingStatus.PENDING_PAYMENT,
+      },
+      { bypassTenantGuard: true } as any,
+    );
+    if (pendingCount >= this.MAX_CONCURRENT_PENDING) {
+      throw new BadRequestException({
+        code: 'TOO_MANY_PENDING_BOOKINGS',
+        message: `You have reached the maximum allowed concurrent pending bookings (${this.MAX_CONCURRENT_PENDING}). Complete or wait for them to expire.`,
+      });
+    }
+
+    const oneHourAgo = new Date(Date.now() - 3600000);
+    const hourlyAttempts = await this.bookingModel.countDocuments(
+      {
+        userId: userOid,
+        createdAt: { $gte: oneHourAgo },
+      },
+      { bypassTenantGuard: true } as any,
+    );
+    if (hourlyAttempts >= this.MAX_BOOKINGS_PER_HOUR) {
+      throw new BadRequestException({
+        code: 'BOOKING_RATE_LIMIT_EXCEEDED',
+        message: 'Maximum booking attempts exceeded (10 per hour). Please try again later.',
+      });
+    }
+
+    // 2. Fetch and validate ground & venue
+    const groundOid = new Types.ObjectId(dto.groundId);
+    const ground = await this.groundModel.findById(groundOid, null, { bypassTenantGuard: true });
+    if (!ground || ground.deletedAt) {
+      throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
+    }
+
+    const venue = await this.venueModel.findById(ground.venueId, null, { bypassTenantGuard: true });
+    if (!venue || venue.deletedAt) {
+      throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
+    }
+
+    // 3. Resolve requested slot documents
+    let requestedSlots: SlotDocument[] = [];
+    if (dto.slotIds && dto.slotIds.length > 0) {
+      const oids = dto.slotIds.map(id => new Types.ObjectId(id));
+      requestedSlots = await this.slotModel.find(
+        { _id: { $in: oids }, groundId: groundOid },
+        null,
+        { bypassTenantGuard: true },
+      );
+      if (requestedSlots.length !== oids.length) {
+        throw new BadRequestException({
+          code: 'SLOTS_NOT_FOUND',
+          message: 'One or more requested slots do not exist on this ground.',
+        });
+      }
+    } else if (dto.date && dto.startTime && dto.durationMinutes) {
+      // Find discrete slots by time range
+      const quote = await this.bookingQuoteService.quoteForPlayer(
+        ground._id,
+        {
+          date: dto.date,
+          startTime: dto.startTime,
+          durationMinutes: dto.durationMinutes,
+        },
+        userId,
+      );
+      const slotOids = quote.slots.map(s => new Types.ObjectId(s.slotId));
+      requestedSlots = await this.slotModel.find({ _id: { $in: slotOids } }, null, {
+        bypassTenantGuard: true,
+      });
+    } else {
+      throw new BadRequestException({
+        code: 'INVALID_SLOT_SELECTION',
+        message: 'Must provide either slotIds or (date, startTime, durationMinutes).',
+      });
+    }
+
+    // 4. Validate slot count (max 6 or ground override)
+    const maxAllowedSlots = 6;
+    if (requestedSlots.length === 0) {
+      throw new BadRequestException({ code: 'EMPTY_SLOTS', message: 'No slots specified.' });
+    }
+    if (requestedSlots.length > maxAllowedSlots) {
+      throw new BadRequestException({
+        code: 'MAX_SLOTS_EXCEEDED',
+        message: `Cannot book more than ${maxAllowedSlots} slots in a single booking.`,
+      });
+    }
+
+    // 5. Sort slots by startTime and validate contiguity
+    requestedSlots.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+    for (let i = 0; i < requestedSlots.length - 1; i++) {
+      const curr = requestedSlots[i]!;
+      const next = requestedSlots[i + 1]!;
+      if (curr.endTime.getTime() !== next.startTime.getTime()) {
+        throw new BadRequestException({
+          code: 'SLOTS_NOT_CONTIGUOUS',
+          message: 'Requested slots must be contiguous in time without gaps.',
+        });
+      }
+    }
+
+    // 6. Booking cutoff check
+    const now = new Date();
+    const cutoffMinutes = ground.bookingCutoffMinutes ?? 30;
+    const firstSlotStart = requestedSlots[0]!.startTime;
+    if (firstSlotStart.getTime() < now.getTime() + cutoffMinutes * 60000) {
+      throw new BadRequestException({
+        code: 'BOOKING_CUTOFF_PASSED',
+        message: `Booking window has closed (must book at least ${cutoffMinutes} minutes before start).`,
+      });
+    }
+
+    // 7. Calculate Pricing Quote
+    const slotIdStrings = requestedSlots.map(s => s._id.toString());
+    const quote = await this.bookingQuoteService.quoteForOwner(
+      ground._id,
+      { slotIds: slotIdStrings },
+      userId,
+    );
+
+    const bookingStartTime = requestedSlots[0]!.startTime;
+    const bookingEndTime = requestedSlots[requestedSlots.length - 1]!.endTime;
+    const holdExpiresAt = new Date(now.getTime() + this.SLOT_HOLD_SECONDS * 1000);
+
+    // Customer Snapshot
+    const customer = {
+      name: dto.customer?.name || user.name || 'TurfHub Player',
+      phone: dto.customer?.phone || user.phone || '',
+    };
+
+    // 8. Atomic transaction: Hold slots + Create Booking + Create Gateway Order
+    return withTransaction(this.connection, async session => {
+      // Hold slots atomically
+      await this.slotRepo.holdSlots(
+        slotIdStrings,
+        userId,
+        this.SLOT_HOLD_SECONDS,
+        ground.tenantId,
+        session,
+      );
+
+      // Generate unique booking code with retries
+      let bookingCode = generateBookingCode();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const existingCode = await this.bookingModel.findOne({ bookingCode }, null, {
+          session,
+          bypassTenantGuard: true,
+        } as any);
+        if (!existingCode) break;
+        bookingCode = generateBookingCode();
+      }
+
+      // Create booking in PENDING_PAYMENT
+      const bookingDoc = new this.bookingModel({
+        tenantId: ground.tenantId,
+        venueId: ground.venueId,
+        groundId: ground._id,
+        userId: userOid,
+        slotIds: requestedSlots.map(s => s._id),
+        startTime: bookingStartTime,
+        endTime: bookingEndTime,
+        source: BookingSource.ONLINE,
+        status: BookingStatus.PENDING_PAYMENT,
+        statusHistory: [
+          {
+            from: BookingStatus.PENDING_PAYMENT,
+            to: BookingStatus.PENDING_PAYMENT,
+            at: now,
+            actor: { userId: userOid, role: 'PLAYER' },
+            reason: 'Booking initiated at checkout',
+          },
+        ],
+        bookingCode,
+        pricing: {
+          subtotalPaise: quote.subtotalPaise,
+          discountPaise: 0,
+          totalPaise: quote.totalPaise,
+          platformFeePaise: quote.platformFeePaise,
+          gatewayFeePaise: 0,
+          ownerAmountPaise: quote.ownerAmountPaise,
+          commissionBpsApplied: quote.commissionBps,
+        },
+        customer,
+        idempotencyKey,
+        holdExpiresAt,
+        cancellationPolicySnapshot: quote.cancellationPolicy,
+        reminders: { sent120m: false, sent30m: false },
+      });
+
+      await bookingDoc.save({ session });
+
+      // Create payment gateway order
+      let gatewayOrder;
+      try {
+        gatewayOrder = await this.paymentGateway.createOrder({
+          amountPaise: quote.totalPaise,
+          currency: 'INR',
+          receipt: bookingDoc._id.toString(),
+          notes: {
+            bookingId: bookingDoc._id.toString(),
+            bookingCode: bookingDoc.bookingCode,
+          },
+        });
+      } catch (err: any) {
+        this.logger.error(`Failed to create gateway order for booking: ${err.message}`);
+        throw new BadRequestException({
+          code: 'PAYMENT_GATEWAY_ERROR',
+          message: 'Unable to initiate payment with gateway. Please try again.',
+        });
+      }
+
+      // Create Payment document
+      const paymentDoc = new this.paymentModel({
+        tenantId: ground.tenantId,
+        bookingId: bookingDoc._id,
+        userId: userOid,
+        gatewayOrderId: gatewayOrder.orderId,
+        amountPaise: quote.totalPaise,
+        status: 'CREATED',
+      });
+      await paymentDoc.save({ session });
+
+      bookingDoc.paymentId = paymentDoc._id as Types.ObjectId;
+      await bookingDoc.save({ session });
+
+      // Emit booking.created
+      this.stateMachine.emitTransitionEvent(bookingDoc);
+
+      return {
+        bookingId: bookingDoc._id.toString(),
+        bookingCode: bookingDoc.bookingCode,
+        holdExpiresAt,
+        totalPaise: quote.totalPaise,
+        gatewayOrderId: gatewayOrder.orderId,
+        razorpayKeyId: gatewayOrder.keyId,
+      };
+    });
+  }
+
+  /**
+   * 2. CONFIRM BOOKING FROM PAYMENT CAPTURE
+   */
+  async confirmBookingFromPayment(
+    bookingId: string,
+    paymentInfo: { paymentId: string; method?: string },
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status === BookingStatus.CONFIRMED) {
+      return booking; // Idempotent return
+    }
+
+    return withTransaction(this.connection, async session => {
+      // Transition state
+      this.stateMachine.transition(
+        booking,
+        BookingStatus.CONFIRMED,
+        { userId: booking.userId, role: 'SYSTEM' },
+        'Payment captured successfully',
+      );
+
+      // Confirm slots
+      await this.slotRepo.confirmSlots(booking.slotIds, booking._id, session, booking.tenantId);
+
+      // Update payment record
+      if (booking.paymentId) {
+        await this.paymentModel.updateOne(
+          { _id: booking.paymentId, tenantId: booking.tenantId },
+          {
+            $set: {
+              status: 'CAPTURED',
+              gatewayPaymentId: paymentInfo.paymentId,
+              method: paymentInfo.method || 'upi',
+              capturedAt: new Date(),
+            },
+          },
+          { session, bypassTenantGuard: true } as any,
+        );
+      }
+
+      booking.holdExpiresAt = undefined;
+      await booking.save({ session });
+
+      this.stateMachine.emitTransitionEvent(booking);
+      return booking;
+    });
+  }
+
+  /**
+   * 3. PAYMENT FAILED / ABORTED
+   */
+  async failBookingPayment(bookingId: string, reason = 'Payment failed'): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status !== BookingStatus.PENDING_PAYMENT) {
+      return booking;
+    }
+
+    return withTransaction(this.connection, async session => {
+      this.stateMachine.transition(
+        booking,
+        BookingStatus.CANCELLED,
+        { userId: booking.userId, role: 'SYSTEM' },
+        reason,
+      );
+
+      booking.cancellation = {
+        by: 'SYSTEM',
+        reason,
+        refundPaise: 0,
+        at: new Date(),
+      };
+
+      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
+      await booking.save({ session });
+
+      this.stateMachine.emitTransitionEvent(booking);
+      return booking;
+    });
+  }
+
+  /**
+   * 4. EXPIRE BOOKING (hold timeout)
+   */
+  async expireBooking(bookingId: string): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status !== BookingStatus.PENDING_PAYMENT) {
+      return booking;
+    }
+
+    return withTransaction(this.connection, async session => {
+      this.stateMachine.transition(
+        booking,
+        BookingStatus.EXPIRED,
+        { role: 'SYSTEM' },
+        'Payment hold expired',
+      );
+
+      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
+      await booking.save({ session });
+
+      this.stateMachine.emitTransitionEvent(booking);
+      return booking;
+    });
+  }
+
+  /**
+   * 5. PLAYER REFUND PREVIEW: GET /v1/bookings/:id/refund-preview
+   */
+  async previewPlayerRefund(userId: string, bookingId: string): Promise<RefundPreviewResponseDto> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot view refund preview for another user booking',
+      });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'BOOKING_NOT_REFUNDABLE',
+        message: `Booking in status ${booking.status} is not eligible for cancellation or refund.`,
+      });
+    }
+
+    const now = new Date();
+    const calculation = this.calculateRefund(booking, now);
+
+    return {
+      refundable: calculation.refundable,
+      hoursBeforeStart: calculation.hoursBeforeStart,
+      refundPercent: calculation.refundPercent,
+      refundPaise: calculation.refundPaise,
+      retainedPaise: calculation.retainedPaise,
+      originalTotalPaise: booking.pricing.totalPaise,
+      cancellationPolicy: booking.cancellationPolicySnapshot!,
+      cancellationCutoff: calculation.cancellationCutoff,
+    };
+  }
+
+  /**
+   * 6. PLAYER CANCELLATION: POST /v1/bookings/:id/cancel
+   */
+  async cancelPlayerBooking(
+    userId: string,
+    bookingId: string,
+    dto: PlayerCancelBookingDto,
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot cancel another user booking',
+      });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'BOOKING_CANNOT_BE_CANCELLED',
+        message: `Booking in status ${booking.status} cannot be cancelled.`,
+      });
+    }
+
+    const now = new Date();
+    const calculation = this.calculateRefund(booking, now);
+
+    // Guard against time-boundary race condition
+    if (calculation.refundPaise !== dto.expectedRefundPaise) {
+      throw new ConflictException({
+        code: 'REFUND_CHANGED',
+        message: `Refund amount changed from expected ${dto.expectedRefundPaise} paise to ${calculation.refundPaise} paise due to elapsed time. Please preview and confirm again.`,
+        currentRefundPaise: calculation.refundPaise,
+        expectedRefundPaise: dto.expectedRefundPaise,
+      });
+    }
+
+    return withTransaction(this.connection, async session => {
+      // 1. Transition booking state
+      this.stateMachine.transition(
+        booking,
+        BookingStatus.CANCELLED,
+        { userId, role: 'PLAYER' },
+        dto.reason || 'Cancelled by player',
+      );
+
+      // 2. Recalculate platform fee on retained amount only
+      // Refunded amount carries zero platform fee
+      const retainedPaise = calculation.retainedPaise;
+      const commissionBps = booking.pricing.commissionBpsApplied || 250;
+      const newPlatformFeePaise =
+        retainedPaise > 0 ? calcPlatformFee(retainedPaise, commissionBps) : 0;
+      const newOwnerAmountPaise = retainedPaise - newPlatformFeePaise;
+
+      booking.pricing.platformFeePaise = newPlatformFeePaise;
+      booking.pricing.ownerAmountPaise = newOwnerAmountPaise;
+
+      booking.cancellation = {
+        by: 'CUSTOMER',
+        reason: dto.reason || 'Cancelled by player',
+        refundPaise: calculation.refundPaise,
+        at: now,
+      };
+
+      // 3. Process gateway refund if online payment was made & refund > 0
+      if (calculation.refundPaise > 0 && booking.paymentId) {
+        const payment = await this.paymentModel.findById(booking.paymentId, null, {
+          bypassTenantGuard: true,
+        });
+        if (payment && payment.gatewayPaymentId) {
+          const refundRes = await this.refundGateway.createRefund({
+            paymentId: payment.gatewayPaymentId,
+            amountPaise: calculation.refundPaise,
+            notes: { bookingId: booking._id.toString() },
+          });
+
+          const refundDoc = new this.refundModel({
+            tenantId: booking.tenantId,
+            bookingId: booking._id,
+            paymentId: payment._id,
+            gatewayRefundId: refundRes.refundId,
+            amountPaise: calculation.refundPaise,
+            status: 'PROCESSED',
+            reason: dto.reason || 'Player cancellation',
+          });
+          await refundDoc.save({ session });
+          booking.refundId = refundDoc._id as Types.ObjectId;
+        }
+      }
+
+      // 4. Release slots back to AVAILABLE
+      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
+      await booking.save({ session });
+
+      this.stateMachine.emitTransitionEvent(booking);
+      return booking;
+    });
+  }
+
+  /**
+   * 7. OWNER WALK-IN BOOKING: POST /v1/owner/bookings/walk-in
+   */
+  async createWalkInBooking(
+    tenantId: string,
+    actor: { userId: string; role: string; name?: string },
+    dto: CreateWalkInBookingDto,
+    idempotencyKey: string,
+  ): Promise<BookingDocument> {
+    const tenantOid = new Types.ObjectId(tenantId);
+    const groundOid = new Types.ObjectId(dto.groundId);
+
+    const ground = await this.groundModel.findOne({
+      _id: groundOid,
+      tenantId: tenantOid,
+    });
+    if (!ground || ground.deletedAt) {
+      throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
+    }
+
+    if (!dto.slotIds || dto.slotIds.length === 0 || dto.slotIds.length > 6) {
+      throw new BadRequestException({
+        code: 'INVALID_SLOTS_COUNT',
+        message: 'Must select between 1 and 6 slots for walk-in.',
+      });
+    }
+
+    const slotOids = dto.slotIds.map(id => new Types.ObjectId(id));
+    const slots = await this.slotModel.find({
+      _id: { $in: slotOids },
+      groundId: groundOid,
+      tenantId: tenantOid,
+    });
+
+    if (slots.length !== slotOids.length) {
+      throw new BadRequestException({
+        code: 'SLOTS_NOT_FOUND',
+        message: 'One or more slots were not found.',
+      });
+    }
+
+    // Verify slots are AVAILABLE
+    const unavailable = slots.filter(s => s.status !== SlotStatus.AVAILABLE);
+    if (unavailable.length > 0) {
+      throw new ConflictException({
+        code: 'SLOTS_UNAVAILABLE',
+        message: 'One or more slots are already booked or held.',
+      });
+    }
+
+    slots.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+    for (let i = 0; i < slots.length - 1; i++) {
+      if (slots[i]!.endTime.getTime() !== slots[i + 1]!.startTime.getTime()) {
+        throw new BadRequestException({
+          code: 'SLOTS_NOT_CONTIGUOUS',
+          message: 'Slots must be contiguous.',
+        });
+      }
+    }
+
+    const now = new Date();
+    // Quote pricing for owner
+    const quote = await this.bookingQuoteService.quoteForOwner(
+      ground._id,
+      { slotIds: dto.slotIds },
+      actor.userId,
+    );
+
+    return withTransaction(this.connection, async session => {
+      let bookingCode = generateBookingCode();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const existingCode = await this.bookingModel.findOne({ bookingCode }, null, {
+          session,
+          bypassTenantGuard: true,
+        } as any);
+        if (!existingCode) break;
+        bookingCode = generateBookingCode();
+      }
+
+      // Walk-in booking: 0% platform fee, full amount belongs to owner
+      const bookingDoc = new this.bookingModel({
+        tenantId: tenantOid,
+        venueId: ground.venueId,
+        groundId: ground._id,
+        userId: new Types.ObjectId(actor.userId), // Owned by staff/operator
+        slotIds: slotOids,
+        startTime: slots[0]!.startTime,
+        endTime: slots[slots.length - 1]!.endTime,
+        source: BookingSource.WALK_IN,
+        status: BookingStatus.CONFIRMED,
+        statusHistory: [
+          {
+            from: BookingStatus.CONFIRMED,
+            to: BookingStatus.CONFIRMED,
+            at: now,
+            actor: { userId: actor.userId, role: actor.role },
+            reason: `Walk-in booking created by staff (${dto.paymentMode})`,
+          },
+        ],
+        bookingCode,
+        pricing: {
+          subtotalPaise: quote.subtotalPaise,
+          discountPaise: 0,
+          totalPaise: quote.subtotalPaise,
+          platformFeePaise: 0, // No platform fee on walk-ins
+          gatewayFeePaise: 0,
+          ownerAmountPaise: quote.subtotalPaise,
+          commissionBpsApplied: 0,
+        },
+        customer: dto.customer,
+        idempotencyKey,
+        cancellationPolicySnapshot: quote.cancellationPolicy,
+        offlinePayment: {
+          mode: dto.paymentMode,
+          collectedAt: now,
+          collectedByUserId: new Types.ObjectId(actor.userId),
+        },
+        notes: dto.notes,
+        reminders: { sent120m: false, sent30m: false },
+      });
+
+      await bookingDoc.save({ session });
+
+      // Confirm slots immediately
+      await this.slotRepo.confirmSlots(slotOids, bookingDoc._id, session, tenantOid);
+
+      this.stateMachine.emitTransitionEvent(bookingDoc);
+      return bookingDoc;
+    });
+  }
+
+  /**
+   * 8. OWNER-INITIATED CANCELLATION: POST /v1/owner/bookings/:id/cancel
+   * Always 100% refund to customer, 0 platform fee.
+   */
+  async cancelOwnerBooking(
+    _tenantId: string,
+    bookingId: string,
+    actor: { userId: string; role: string },
+    dto: OwnerCancelBookingDto,
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'BOOKING_CANNOT_BE_CANCELLED',
+        message: `Booking in status ${booking.status} cannot be cancelled.`,
+      });
+    }
+
+    return withTransaction(this.connection, async session => {
+      this.stateMachine.transition(booking, BookingStatus.CANCELLED, actor as any, dto.reason);
+
+      const refundPaise = booking.source === BookingSource.ONLINE ? booking.pricing.totalPaise : 0;
+
+      // Platform fee becomes 0 on owner-initiated cancellation
+      booking.pricing.platformFeePaise = 0;
+      booking.pricing.ownerAmountPaise = 0;
+
+      booking.cancellation = {
+        by: 'TURF_OWNER',
+        reason: dto.reason,
+        refundPaise,
+        at: new Date(),
+      };
+
+      // Process refund via port if online
+      if (refundPaise > 0 && booking.paymentId) {
+        const payment = await this.paymentModel.findById(booking.paymentId, null, {
+          bypassTenantGuard: true,
+        });
+        if (payment && payment.gatewayPaymentId) {
+          const refundRes = await this.refundGateway.createRefund({
+            paymentId: payment.gatewayPaymentId,
+            amountPaise: refundPaise,
+            notes: { reason: dto.reason },
+          });
+
+          const refundDoc = new this.refundModel({
+            tenantId: booking.tenantId,
+            bookingId: booking._id,
+            paymentId: payment._id,
+            gatewayRefundId: refundRes.refundId,
+            amountPaise: refundPaise,
+            status: 'PROCESSED',
+            reason: dto.reason,
+          });
+          await refundDoc.save({ session });
+          booking.refundId = refundDoc._id as Types.ObjectId;
+        }
+      }
+
+      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
+      await booking.save({ session });
+
+      this.stateMachine.emitTransitionEvent(booking);
+      return booking;
+    });
+  }
+
+  /**
+   * 9. PLAYER CHECK-IN: POST /v1/owner/bookings/:id/check-in
+   */
+  async checkInBooking(
+    _tenantId: string,
+    bookingId: string,
+    actor: { userId: string; name?: string },
+    dto: CheckInDto,
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'CHECKIN_INVALID_STATUS',
+        message: `Cannot check in booking in status ${booking.status}.`,
+      });
+    }
+
+    if (booking.checkedInAt) {
+      return booking; // Idempotent check-in
+    }
+
+    // Validate check-in time window
+    this.checkinService.validateCheckinWindow(booking);
+
+    // Verify token or booking code
+    if (dto.qrToken) {
+      let payload;
+      try {
+        payload = JSON.parse(dto.qrToken);
+      } catch {
+        throw new BadRequestException({
+          code: 'INVALID_QR_TOKEN',
+          message: 'Invalid QR token JSON',
+        });
+      }
+      if (!this.checkinService.verifySignature(payload)) {
+        throw new BadRequestException({
+          code: 'INVALID_QR_SIGNATURE',
+          message: 'QR check-in token has expired or is invalid.',
+        });
+      }
+      if (payload.bookingId !== booking._id.toString()) {
+        throw new BadRequestException({
+          code: 'BOOKING_MISMATCH',
+          message: 'QR token belongs to a different booking.',
+        });
+      }
+    } else if (dto.bookingCode) {
+      if (booking.bookingCode.toUpperCase() !== dto.bookingCode.toUpperCase().trim()) {
+        throw new BadRequestException({
+          code: 'BOOKING_CODE_MISMATCH',
+          message: 'Provided booking code does not match this booking.',
+        });
+      }
+    }
+
+    booking.checkedInAt = new Date();
+    booking.checkedInBy = {
+      userId: new Types.ObjectId(actor.userId),
+      name: actor.name || 'Staff',
+    };
+
+    await booking.save();
+    return booking;
+  }
+
+  /**
+   * 10. NO SHOW: POST /v1/owner/bookings/:id/no-show
+   */
+  async markNoShow(
+    _tenantId: string,
+    bookingId: string,
+    actor: { userId: string; role: string },
+    dto: NoShowDto,
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'INVALID_STATUS',
+        message: `Cannot mark booking in status ${booking.status} as NO_SHOW.`,
+      });
+    }
+
+    if (booking.checkedInAt) {
+      throw new BadRequestException({
+        code: 'ALREADY_CHECKED_IN',
+        message: 'Cannot mark a checked-in booking as NO_SHOW.',
+      });
+    }
+
+    const now = new Date();
+    const graceCutoff = new Date(booking.startTime.getTime() + this.NO_SHOW_GRACE_MINUTES * 60000);
+    if (now < graceCutoff) {
+      throw new BadRequestException({
+        code: 'NO_SHOW_GRACE_PERIOD_ACTIVE',
+        message: `Cannot mark NO_SHOW until ${this.NO_SHOW_GRACE_MINUTES} minutes after start time.`,
+      });
+    }
+
+    this.stateMachine.transition(
+      booking,
+      BookingStatus.NO_SHOW,
+      actor as any,
+      dto.reason || 'Customer failed to show up',
+    );
+
+    await booking.save();
+    this.stateMachine.emitTransitionEvent(booking);
+    return booking;
+  }
+
+  /**
+   * 11. UPDATE NOTES: PATCH /v1/owner/bookings/:id/notes
+   */
+  async updateNotes(_tenantId: string, bookingId: string, notes: string): Promise<BookingDocument> {
+    const booking = await this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    booking.notes = notes;
+    await booking.save();
+    return booking;
+  }
+
+  /**
+   * 12. SUMMARY STATS: GET /v1/owner/bookings/summary
+   */
+  async getOwnerBookingsSummary(tenantId: string, venueId?: string) {
+    return this.bookingRepo.getSummaryStats(tenantId, venueId);
+  }
+
+  /**
+   * 13. LIST PLAYER BOOKINGS: GET /v1/bookings
+   */
+  async listPlayerBookings(userId: string, query: PlayerBookingQueryDto) {
+    const userOid = new Types.ObjectId(userId);
+    const filter: any = { userId: userOid };
+    const now = new Date();
+
+    if (query.status === 'upcoming') {
+      filter.status = BookingStatus.CONFIRMED;
+      filter.startTime = { $gte: now };
+    } else if (query.status === 'past') {
+      filter.$or = [
+        { status: BookingStatus.COMPLETED },
+        { status: BookingStatus.CONFIRMED, endTime: { $lt: now } },
+      ];
+    } else if (query.status === 'cancelled') {
+      filter.status = {
+        $in: [BookingStatus.CANCELLED, BookingStatus.EXPIRED, BookingStatus.NO_SHOW],
+      };
+    }
+
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const [bookings, total] = await Promise.all([
+      this.bookingModel
+        .find(filter, null, { bypassTenantGuard: true })
+        .sort({ startTime: query.status === 'upcoming' ? 1 : -1 })
+        .skip(skip)
+        .limit(limit)
+        .exec(),
+      this.bookingModel.countDocuments(filter, { bypassTenantGuard: true } as any),
+    ]);
+
+    return {
+      data: bookings,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * 14. GET PLAYER BOOKING: GET /v1/bookings/:id
+   */
+  async getPlayerBooking(userId: string, bookingId: string): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot access another player booking',
+      });
+    }
+
+    return booking;
+  }
+
+  /**
+   * 15. LIST OWNER BOOKINGS: GET /v1/owner/bookings
+   */
+  async listOwnerBookings(tenantId: string, query: OwnerBookingQueryDto) {
+    const filter: any = {};
+    if (query.venueId) filter.venueId = new Types.ObjectId(query.venueId);
+    if (query.groundId) filter.groundId = new Types.ObjectId(query.groundId);
+    if (query.status) filter.status = query.status;
+
+    if (query.from || query.to) {
+      filter.startTime = {};
+      if (query.from) filter.startTime.$gte = new Date(`${query.from}T00:00:00.000Z`);
+      if (query.to) filter.startTime.$lte = new Date(`${query.to}T23:59:59.999Z`);
+    }
+
+    if (query.search) {
+      const searchRegex = new RegExp(query.search.trim(), 'i');
+      filter.$or = [
+        { bookingCode: searchRegex },
+        { 'customer.name': searchRegex },
+        { 'customer.phone': searchRegex },
+      ];
+    }
+
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const [bookings, total] = await Promise.all([
+      this.bookingRepo.find(filter, null, {
+        sort: { startTime: -1 },
+        skip,
+        limit,
+      }),
+      this.bookingModel.countDocuments({
+        ...filter,
+        tenantId: new Types.ObjectId(tenantId),
+      }),
+    ]);
+
+    return {
+      data: bookings,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * 16. GET OWNER BOOKING: GET /v1/owner/bookings/:id
+   */
+  async getOwnerBooking(_tenantId: string, bookingId: string): Promise<BookingDocument> {
+    const booking = await this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+    return booking;
+  }
+
+  /**
+   * 17. GENERATE QR TOKEN: GET /v1/bookings/:id/qr
+   */
+  async generateQrToken(userId: string, bookingId: string) {
+    const booking = await this.getPlayerBooking(userId, bookingId);
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new BadRequestException({
+        code: 'QR_NOT_AVAILABLE',
+        message: 'QR check-in token is only available for CONFIRMED bookings.',
+      });
+    }
+
+    return this.checkinService.generateQrPayload(booking);
+  }
+
+  /**
+   * Pure Helper: Multi-tier cancellation refund calculation
+   */
+  private calculateRefund(
+    booking: BookingDocument,
+    now: Date,
+  ): {
+    refundable: boolean;
+    hoursBeforeStart: number;
+    refundPercent: number;
+    refundPaise: number;
+    retainedPaise: number;
+    cancellationCutoff: Date | null;
+  } {
+    const policy: CancellationPolicy | undefined = booking.cancellationPolicySnapshot;
+    const startTimeMs = booking.startTime.getTime();
+    const nowMs = now.getTime();
+    const diffHours = (startTimeMs - nowMs) / 3600000;
+
+    if (!policy || !policy.tiers || policy.tiers.length === 0 || diffHours <= 0) {
+      return {
+        refundable: false,
+        hoursBeforeStart: Math.max(0, Number(diffHours.toFixed(1))),
+        refundPercent: 0,
+        refundPaise: 0,
+        retainedPaise: booking.pricing.totalPaise,
+        cancellationCutoff: null,
+      };
+    }
+
+    // Applicable tier is the largest tier.hoursBeforeStart <= diffHours
+    const tiers = [...(policy.tiers || [])].sort((a, b) => b.hoursBeforeStart - a.hoursBeforeStart);
+    const matchedTier = tiers.find(t => diffHours >= t.hoursBeforeStart);
+
+    const refundPercent = matchedTier ? matchedTier.refundPercent : 0;
+    const totalPaise = booking.pricing.totalPaise;
+    const refundPaise = Math.floor((totalPaise * refundPercent) / 100);
+    const retainedPaise = totalPaise - refundPaise;
+
+    // Cutoff timestamp where refund is > 0
+    const minTier = tiers.reduce(
+      (min, t) => (t.hoursBeforeStart < min ? t.hoursBeforeStart : min),
+      Infinity,
+    );
+    const cancellationCutoff =
+      minTier !== Infinity ? new Date(startTimeMs - minTier * 3600000) : null;
+
+    return {
+      refundable: refundPercent > 0,
+      hoursBeforeStart: Number(diffHours.toFixed(2)),
+      refundPercent,
+      refundPaise,
+      retainedPaise,
+      cancellationCutoff,
+    };
+  }
+}

@@ -24,6 +24,29 @@ export class OwnerRangeQueryDto {
   to!: string;
 }
 
+export class OwnerSlotBookingSummaryDto {
+  @ApiProperty({ example: '60d0fe4f5311236168a109ca' })
+  bookingId!: string;
+
+  @ApiProperty({ example: 'TH-92K4MP' })
+  bookingCode!: string;
+
+  @ApiProperty({ example: 'Rahul Sharma' })
+  customerName!: string;
+
+  @ApiProperty({ example: '+919876543210' })
+  customerPhone!: string;
+
+  @ApiProperty({ example: 200000 })
+  totalPaise!: number;
+
+  @ApiProperty({ example: 'CONFIRMED' })
+  status!: string;
+
+  @ApiProperty({ example: 'ONLINE' })
+  source!: string;
+}
+
 export class OwnerSlotDetailDto {
   @ApiProperty({ example: 'slot_1' })
   slotId!: string;
@@ -53,10 +76,10 @@ export class OwnerSlotDetailDto {
   heldUntil?: Date | null;
 
   @ApiPropertyOptional({
-    description: 'Booking summary once Prompt 7 booking module is built',
+    type: OwnerSlotBookingSummaryDto,
     nullable: true,
   })
-  bookingSummary!: null;
+  bookingSummary?: OwnerSlotBookingSummaryDto | null;
 }
 
 export class OwnerGroundCalendarDto {
