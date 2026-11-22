@@ -20,6 +20,8 @@ import { IdempotencyInterceptor } from '../../idempotency/interceptors/idempoten
 import { Idempotent } from '../../idempotency/decorators/idempotent.decorator';
 import { IDEMPOTENCY_HEADER } from '@turfhub/shared';
 
+import { SyncPaymentDto } from '../dto/sync-payment.dto';
+
 @ApiTags('Player Bookings')
 @ApiBearerAuth()
 @Controller('v1/bookings')
@@ -87,6 +89,13 @@ export class PlayerBookingController {
   async getQrCheckin(@Req() req: any, @Param('id') id: string) {
     const userId = req.user.userId;
     return this.bookingService.generateQrToken(userId, id);
+  }
+
+  @Post(':id/payment/sync')
+  @ApiOperation({ summary: 'Sync booking payment status with gateway after client checkout' })
+  async syncPayment(@Req() req: any, @Param('id') id: string, @Body() dto: SyncPaymentDto) {
+    const userId = req.user.userId;
+    return this.bookingService.syncBookingPayment(userId, id, dto);
   }
 
   private mapToPlayerResponse(booking: any): PlayerBookingResponseDto {

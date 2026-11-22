@@ -190,8 +190,20 @@ export class Booking {
   @Prop({ type: Types.ObjectId, ref: 'Payment' })
   paymentId?: Types.ObjectId;
 
+  @Prop({ type: Types.ObjectId, ref: 'Transfer' })
+  transferId?: Types.ObjectId;
+
   @Prop({ type: Types.ObjectId, ref: 'Refund' })
   refundId?: Types.ObjectId;
+
+  @Prop({ type: Boolean, default: false })
+  paymentMismatch?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  disputed?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  transferReview?: boolean;
 
   @Prop({ type: String })
   notes?: string;

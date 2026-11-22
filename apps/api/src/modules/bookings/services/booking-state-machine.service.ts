@@ -34,7 +34,7 @@ export class BookingStateMachine {
     ],
     [BookingStatus.COMPLETED]: [],
     [BookingStatus.NO_SHOW]: [],
-    [BookingStatus.EXPIRED]: [],
+    [BookingStatus.EXPIRED]: [BookingStatus.CONFIRMED],
     [BookingStatus.CANCELLED]: [],
   };
 

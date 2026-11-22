@@ -161,3 +161,48 @@ During integration with the current Razorpay Route developer documentation, the 
      ```
 3. **State Transitions**:
    - Razorpay accounts may transition from `under_review` -> `needs_clarification` -> `under_review` -> `activated`. TurfHub stores the timestamp `activatedAt` upon receipt of `account.activated`.
+
+---
+
+## 7. Gateway & Route API Endpoints Used
+
+| API Resource              | Endpoint                       | Method  | Purpose in TurfHub                                                           |
+| :------------------------ | :----------------------------- | :------ | :--------------------------------------------------------------------------- |
+| **Orders**                | `/v1/orders`                   | `POST`  | Create payment order with exact quoted `amount` (paise) and `currency: INR`. |
+| **Payments**              | `/v1/payments/{id}`            | `GET`   | Fetch captured payment metadata, fee, and tax fields.                        |
+| **Route Transfers**       | `/v1/payments/{id}/transfers`  | `POST`  | Create split transfer to linked account with `on_hold` flag.                 |
+| **Transfer Hold Control** | `/v1/transfers/{id}`           | `PATCH` | Release settlement hold (`on_hold: false`) upon slot completion or no-show.  |
+| **Transfer Reversals**    | `/v1/transfers/{id}/reversals` | `POST`  | Reverse transfer (`reverse_all=true` or partial amount) during cancellation. |
+| **Refunds**               | `/v1/payments/{id}/refunds`    | `POST`  | Issue instant or normal gateway refund to original payment source.           |
+| **Settlements**           | `/v1/settlements`              | `GET`   | Audit platform and linked account settlement batches.                        |
+
+---
+
+## 8. Webhook Event Payload Mapping
+
+| Razorpay Webhook Event    | Entity Path               | System Reaction & State Machine Action                                       |
+| :------------------------ | :------------------------ | :--------------------------------------------------------------------------- |
+| `payment.captured`        | `payload.payment.entity`  | Confirms booking, posts double-entry ledger entries, creates Route transfer. |
+| `payment.failed`          | `payload.payment.entity`  | Logs payment failure reason, leaves hold to expire or be retried.            |
+| `transfer.processed`      | `payload.transfer.entity` | Updates transfer status to `PROCESSED`, saves settlement timestamps.         |
+| `transfer.failed`         | `payload.transfer.entity` | Flags transfer as `FAILED`, alerts admin for settlement intervention.        |
+| `refund.processed`        | `payload.refund.entity`   | Advances refund saga step to `COMPLETED`, records bank ARN.                  |
+| `refund.failed`           | `payload.refund.entity`   | Marks refund as `FAILED`, triggers operational investigation.                |
+| `payment.dispute.created` | `payload.dispute.entity`  | Freezes pending owner payout transfer, notifies turf owner.                  |
+| `payment.dispute.won`     | `payload.dispute.entity`  | Unfreezes owner payout transfer, restores normal settlement schedule.        |
+| `payment.dispute.lost`    | `payload.dispute.entity`  | Clawback from owner payable, closes dispute liability.                       |
+
+---
+
+## 9. Closed-Form Circular Route Fee Resolution
+
+Under `OWNER_BEARS`, the owner absorbs Razorpay's Route fee ($F_{\text{route}} + T_{\text{route}}$). To prevent infinite loop iterations or floating-point rounding drifts, TurfHub implements the closed-form algebraic solution:
+
+$$T = \left\lfloor \frac{\text{totalPaise} - \text{platformFee} - \text{gatewayFeeWithTax} - \text{round}(c \cdot (1 + g))}{1 + r \cdot (1 + g)} \right\rfloor$$
+
+Where:
+
+- $r$ is the variable Route fee fraction (default 0.0025 = 0.25%).
+- $c$ is the fixed Route fee in paise (default 0).
+- $g$ is the Goods & Services Tax rate (0.18 = 18%).
+- All intermediate fee calculations are rounded to integer paise using `Math.round`.

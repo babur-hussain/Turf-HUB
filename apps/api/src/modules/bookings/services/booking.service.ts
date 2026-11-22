@@ -6,6 +6,8 @@ import {
   ForbiddenException,
   Inject,
   Logger,
+  Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectModel, getConnectionToken } from '@nestjs/mongoose';
 import { Model, Types, Connection } from 'mongoose';
@@ -29,6 +31,9 @@ import {
   REFUND_PORT,
   RefundPort,
 } from '../../payments/ports/payment-gateway.port';
+import { RefundSagaService } from '../../payments/services/refund-saga.service';
+import { PaymentCaptureService } from '../../payments/services/payment-capture.service';
+import { SyncPaymentDto } from '../dto/sync-payment.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { CreateWalkInBookingDto } from '../dto/walk-in-booking.dto';
 import { PlayerCancelBookingDto, OwnerCancelBookingDto } from '../dto/cancel-booking.dto';
@@ -62,6 +67,12 @@ export class BookingService {
     @Inject(PAYMENT_GATEWAY_PORT) private readonly paymentGateway: PaymentGatewayPort,
     @Inject(REFUND_PORT) private readonly refundGateway: RefundPort,
     @Inject(getConnectionToken()) private readonly connection: Connection,
+    @Optional()
+    @Inject(forwardRef(() => RefundSagaService))
+    private readonly refundSagaService?: RefundSagaService,
+    @Optional()
+    @Inject(forwardRef(() => PaymentCaptureService))
+    private readonly paymentCaptureService?: PaymentCaptureService,
   ) {}
 
   /**
@@ -293,6 +304,10 @@ export class BookingService {
         });
       } catch (err: any) {
         this.logger.error(`Failed to create gateway order for booking: ${err.message}`);
+        const errCode = err.response?.code || err.code;
+        if (errCode === 'PAYMENT_PROVIDER_UNAVAILABLE' || errCode === 'PAYMENTS_DISABLED') {
+          throw err;
+        }
         throw new BadRequestException({
           code: 'PAYMENT_GATEWAY_ERROR',
           message: 'Unable to initiate payment with gateway. Please try again.',
@@ -561,27 +576,38 @@ export class BookingService {
 
       // 3. Process gateway refund if online payment was made & refund > 0
       if (calculation.refundPaise > 0 && booking.paymentId) {
-        const payment = await this.paymentModel.findById(booking.paymentId, null, {
-          bypassTenantGuard: true,
-        });
-        if (payment && payment.gatewayPaymentId) {
-          const refundRes = await this.refundGateway.createRefund({
-            paymentId: payment.gatewayPaymentId,
-            amountPaise: calculation.refundPaise,
-            notes: { bookingId: booking._id.toString() },
-          });
-
-          const refundDoc = new this.refundModel({
-            tenantId: booking.tenantId,
-            bookingId: booking._id,
-            paymentId: payment._id,
-            gatewayRefundId: refundRes.refundId,
-            amountPaise: calculation.refundPaise,
-            status: 'PROCESSED',
+        if (this.refundSagaService) {
+          const sagaResult = await this.refundSagaService.executeRefundSaga({
+            bookingId: booking._id.toString(),
+            refundPaise: calculation.refundPaise,
+            retainedPaise,
             reason: dto.reason || 'Player cancellation',
+            initiatedBy: 'PLAYER',
           });
-          await refundDoc.save({ session });
-          booking.refundId = refundDoc._id as Types.ObjectId;
+          booking.refundId = sagaResult.refund._id as Types.ObjectId;
+        } else {
+          const payment = await this.paymentModel.findById(booking.paymentId, null, {
+            bypassTenantGuard: true,
+          });
+          if (payment && payment.gatewayPaymentId) {
+            const refundRes = await this.refundGateway.createRefund({
+              paymentId: payment.gatewayPaymentId,
+              amountPaise: calculation.refundPaise,
+              notes: { bookingId: booking._id.toString() },
+            });
+
+            const refundDoc = new this.refundModel({
+              tenantId: booking.tenantId,
+              bookingId: booking._id,
+              paymentId: payment._id,
+              gatewayRefundId: refundRes.refundId,
+              amountPaise: calculation.refundPaise,
+              status: 'PROCESSED',
+              reason: dto.reason || 'Player cancellation',
+            });
+            await refundDoc.save({ session });
+            booking.refundId = refundDoc._id as Types.ObjectId;
+          }
         }
       }
 
@@ -765,27 +791,38 @@ export class BookingService {
 
       // Process refund via port if online
       if (refundPaise > 0 && booking.paymentId) {
-        const payment = await this.paymentModel.findById(booking.paymentId, null, {
-          bypassTenantGuard: true,
-        });
-        if (payment && payment.gatewayPaymentId) {
-          const refundRes = await this.refundGateway.createRefund({
-            paymentId: payment.gatewayPaymentId,
-            amountPaise: refundPaise,
-            notes: { reason: dto.reason },
-          });
-
-          const refundDoc = new this.refundModel({
-            tenantId: booking.tenantId,
-            bookingId: booking._id,
-            paymentId: payment._id,
-            gatewayRefundId: refundRes.refundId,
-            amountPaise: refundPaise,
-            status: 'PROCESSED',
+        if (this.refundSagaService) {
+          const sagaResult = await this.refundSagaService.executeRefundSaga({
+            bookingId: booking._id.toString(),
+            refundPaise,
+            retainedPaise: 0,
             reason: dto.reason,
+            initiatedBy: 'OWNER',
           });
-          await refundDoc.save({ session });
-          booking.refundId = refundDoc._id as Types.ObjectId;
+          booking.refundId = sagaResult.refund._id as Types.ObjectId;
+        } else {
+          const payment = await this.paymentModel.findById(booking.paymentId, null, {
+            bypassTenantGuard: true,
+          });
+          if (payment && payment.gatewayPaymentId) {
+            const refundRes = await this.refundGateway.createRefund({
+              paymentId: payment.gatewayPaymentId,
+              amountPaise: refundPaise,
+              notes: { reason: dto.reason },
+            });
+
+            const refundDoc = new this.refundModel({
+              tenantId: booking.tenantId,
+              bookingId: booking._id,
+              paymentId: payment._id,
+              gatewayRefundId: refundRes.refundId,
+              amountPaise: refundPaise,
+              status: 'PROCESSED',
+              reason: dto.reason,
+            });
+            await refundDoc.save({ session });
+            booking.refundId = refundDoc._id as Types.ObjectId;
+          }
         }
       }
 
@@ -1136,6 +1173,70 @@ export class BookingService {
       refundPaise,
       retainedPaise,
       cancellationCutoff,
+    };
+  }
+
+  /**
+   * 11. PLAYER PAYMENT SYNC: POST /v1/bookings/:id/payment/sync
+   */
+  async syncBookingPayment(
+    userId: string,
+    bookingId: string,
+    dto: SyncPaymentDto,
+  ): Promise<{
+    status: BookingStatus;
+    bookingCode: string;
+    isConfirmed: boolean;
+    paymentMismatch?: boolean;
+  }> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot sync another user booking',
+      });
+    }
+
+    if (booking.status === BookingStatus.CONFIRMED) {
+      return {
+        status: booking.status,
+        bookingCode: booking.bookingCode,
+        isConfirmed: true,
+      };
+    }
+
+    const payment = await this.paymentModel.findById(booking.paymentId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!payment) {
+      throw new NotFoundException({
+        code: 'PAYMENT_NOT_FOUND',
+        message: 'Payment record not found',
+      });
+    }
+
+    const paymentId = dto.razorpayPaymentId || payment.gatewayPaymentId;
+    if (paymentId && this.paymentCaptureService) {
+      await this.paymentCaptureService.processPaymentCaptured({
+        paymentId,
+        orderId: payment.gatewayOrderId,
+      });
+    }
+
+    const updated = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+
+    return {
+      status: updated!.status,
+      bookingCode: updated!.bookingCode,
+      isConfirmed: updated!.status === BookingStatus.CONFIRMED,
+      paymentMismatch: updated!.paymentMismatch,
     };
   }
 }

@@ -1,7 +1,24 @@
-import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { BusinessType, RazorpayOnboardingStatus } from '@turfhub/shared';
+import {
+  CreateOrderParams,
+  GatewayOrderResult,
+  GatewayPaymentResult,
+  CreateRefundParams,
+  GatewayRefundResult,
+  CreateTransferParams,
+  GatewayTransferResult,
+  ModifyHoldParams,
+  ReverseTransferParams,
+  GatewayReversalResult,
+} from '../ports/payment-gateway.port';
 
 export interface CreateLinkedAccountParams {
   tenantId: string;
@@ -43,6 +60,7 @@ export class RazorpayService {
   private readonly keyId?: string;
   private readonly keySecret?: string;
   private readonly webhookSecret?: string;
+  private readonly webhookSecretPrevious?: string;
 
   // In-memory fake database for mock mode
   private readonly mockAccounts = new Map<
@@ -58,6 +76,11 @@ export class RazorpayService {
     }
   >();
 
+  private readonly mockOrders = new Map<string, GatewayOrderResult>();
+  private readonly mockPayments = new Map<string, GatewayPaymentResult>();
+  private readonly mockTransfers = new Map<string, GatewayTransferResult>();
+  private readonly mockRefunds = new Map<string, GatewayRefundResult>();
+
   // Circuit breaker state
   private failureCount = 0;
   private lastFailureTime = 0;
@@ -69,6 +92,7 @@ export class RazorpayService {
     this.keyId = this.config.get<string>('RAZORPAY_KEY_ID');
     this.keySecret = this.config.get<string>('RAZORPAY_KEY_SECRET');
     this.webhookSecret = this.config.get<string>('RAZORPAY_WEBHOOK_SECRET');
+    this.webhookSecretPrevious = this.config.get<string>('RAZORPAY_WEBHOOK_SECRET_PREVIOUS');
 
     this.logger.log(`RazorpayService initialized in '${this.mode}' mode`);
   }
@@ -77,10 +101,83 @@ export class RazorpayService {
     return this.mode;
   }
 
-  /**
-   * Creates or updates a Razorpay Route linked account (v2 Composite API).
-   * ZERO-PII: Full PAN and bank account number are never logged or persisted.
-   */
+  getKeyId(): string {
+    return this.keyId || 'rzp_test_placeholder';
+  }
+
+  // --- Circuit Breaker Methods ---
+
+  checkCircuitBreaker(): void {
+    if (this.failureCount >= this.FAILURE_THRESHOLD) {
+      if (Date.now() - this.lastFailureTime < this.RESET_TIMEOUT_MS) {
+        throw new ServiceUnavailableException({
+          code: 'PAYMENT_PROVIDER_UNAVAILABLE',
+          message: 'Payment gateway circuit breaker open. Service temporarily throttled.',
+        });
+      }
+      this.resetCircuitBreaker();
+    }
+  }
+
+  tripCircuitBreaker(): void {
+    this.failureCount = this.FAILURE_THRESHOLD;
+    this.lastFailureTime = Date.now();
+  }
+
+  resetCircuitBreaker(): void {
+    this.failureCount = 0;
+    this.lastFailureTime = 0;
+  }
+
+  recordFailure(): void {
+    this.failureCount++;
+    this.lastFailureTime = Date.now();
+  }
+
+  // --- Signatures ---
+
+  verifyWebhookSignature(rawBody: string | Buffer, signature: string): boolean {
+    if (!signature) {
+      return false;
+    }
+    const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
+
+    // 1. Primary secret
+    const primarySecret = this.webhookSecret || this.config.get<string>('RAZORPAY_WEBHOOK_SECRET');
+    if (primarySecret && this.checkHmac(bodyString, signature, primarySecret)) {
+      return true;
+    }
+
+    // 2. Previous secret (zero-downtime rotation)
+    const prevSecret =
+      this.webhookSecretPrevious || this.config.get<string>('RAZORPAY_WEBHOOK_SECRET_PREVIOUS');
+    if (prevSecret && this.checkHmac(bodyString, signature, prevSecret)) {
+      this.logger.warn('Webhook signature verified using previous secret (rotation in progress)');
+      return true;
+    }
+
+    return false;
+  }
+
+  verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
+    const secret = this.keySecret || this.config.get<string>('RAZORPAY_KEY_SECRET');
+    if (!secret || !signature || !orderId || !paymentId) {
+      return false;
+    }
+    return this.checkHmac(`${orderId}|${paymentId}`, signature, secret);
+  }
+
+  private checkHmac(data: string, signature: string, secret: string): boolean {
+    try {
+      const expected = crypto.createHmac('sha256', secret).update(data).digest('hex');
+      return crypto.timingSafeEqual(Buffer.from(signature, 'utf8'), Buffer.from(expected, 'utf8'));
+    } catch {
+      return false;
+    }
+  }
+
+  // --- Linked Accounts (Route Onboarding) ---
+
   async createOrUpdateLinkedAccount(
     params: CreateLinkedAccountParams,
   ): Promise<LinkedAccountResult> {
@@ -93,35 +190,366 @@ export class RazorpayService {
     return this.liveCreateOrUpdate(params);
   }
 
-  /**
-   * Verifies Razorpay Webhook HMAC-SHA256 signature using timing-safe comparison.
-   */
-  verifyWebhookSignature(rawBody: string | Buffer, signature: string): boolean {
-    const secret = this.webhookSecret || this.config.get<string>('RAZORPAY_WEBHOOK_SECRET');
-    if (!secret || !signature) {
-      return false;
+  // --- Orders API ---
+
+  async createOrder(params: CreateOrderParams): Promise<GatewayOrderResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      const orderId = `order_mock_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const result: GatewayOrderResult = {
+        orderId,
+        amountPaise: params.amountPaise,
+        currency: params.currency || 'INR',
+        status: 'created',
+        keyId: this.getKeyId(),
+      };
+      this.mockOrders.set(orderId, result);
+      return result;
     }
 
-    try {
-      const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
-      const expectedSignature = crypto
-        .createHmac('sha256', secret)
-        .update(bodyString)
-        .digest('hex');
+    const payload = {
+      amount: params.amountPaise,
+      currency: params.currency || 'INR',
+      receipt: params.receipt,
+      notes: params.notes,
+    };
 
-      return crypto.timingSafeEqual(
-        Buffer.from(signature, 'utf8'),
-        Buffer.from(expectedSignature, 'utf8'),
-      );
-    } catch (err) {
-      this.logger.error(`Webhook signature verification error: ${(err as Error).message}`);
-      return false;
+    try {
+      const data = await this.liveApiRequest<any>('/v1/orders', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return {
+        orderId: data.id,
+        amountPaise: data.amount,
+        currency: data.currency,
+        status: data.status,
+        keyId: this.getKeyId(),
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay createOrder failed: ${err.message}`);
+      throw err;
     }
   }
 
-  /**
-   * Simulates an incoming Razorpay webhook event in mock mode.
-   */
+  // --- Payments API ---
+
+  async fetchPayment(paymentId: string): Promise<GatewayPaymentResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      if (this.mockPayments.has(paymentId)) {
+        return this.mockPayments.get(paymentId)!;
+      }
+      return {
+        paymentId,
+        orderId: `order_mock_${paymentId}`,
+        amountPaise: 200000,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+        feePaise: 4000,
+        taxPaise: 720,
+        capturedAt: new Date(),
+      };
+    }
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/payments/${paymentId}`, {
+        method: 'GET',
+      });
+      return {
+        paymentId: data.id,
+        orderId: data.order_id,
+        amountPaise: data.amount,
+        currency: data.currency,
+        status: data.status,
+        method: data.method,
+        feePaise: data.fee,
+        taxPaise: data.tax,
+        capturedAt: data.captured_at
+          ? new Date(data.captured_at * 1000)
+          : data.created_at
+            ? new Date(data.created_at * 1000)
+            : new Date(),
+        email: data.email,
+        contact: data.contact,
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay fetchPayment failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  async fetchOrderPayments(orderId: string): Promise<GatewayPaymentResult[]> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      return Array.from(this.mockPayments.values()).filter(p => p.orderId === orderId);
+    }
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/orders/${orderId}/payments`, {
+        method: 'GET',
+      });
+      const items: any[] = data.items || [];
+      return items.map(item => ({
+        paymentId: item.id,
+        orderId: item.order_id,
+        amountPaise: item.amount,
+        currency: item.currency,
+        status: item.status,
+        method: item.method,
+        feePaise: item.fee,
+        taxPaise: item.tax,
+        capturedAt: item.captured_at ? new Date(item.captured_at * 1000) : new Date(),
+        email: item.email,
+        contact: item.contact,
+      }));
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay fetchOrderPayments failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  // --- Transfers (Route) API ---
+
+  async createTransfer(
+    paymentId: string,
+    params: CreateTransferParams,
+  ): Promise<GatewayTransferResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      const transferId = `trf_mock_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const feesPaise = Math.round(params.amountPaise * 0.0025);
+      const taxPaise = Math.round(feesPaise * 0.18);
+      const result: GatewayTransferResult = {
+        transferId,
+        paymentId,
+        linkedAccountId: params.linkedAccountId,
+        amountPaise: params.amountPaise,
+        status: 'processed',
+        onHold: params.onHold || false,
+        feesPaise,
+        taxPaise,
+      };
+      this.mockTransfers.set(transferId, result);
+      return result;
+    }
+
+    const payload = {
+      transfers: [
+        {
+          account: params.linkedAccountId,
+          amount: params.amountPaise,
+          currency: params.currency || 'INR',
+          on_hold: params.onHold ? 1 : 0,
+          on_hold_until: params.holdUntil
+            ? Math.floor(params.holdUntil.getTime() / 1000)
+            : undefined,
+          notes: params.notes,
+        },
+      ],
+    };
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/payments/${paymentId}/transfers`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      const item = data.items?.[0] || data;
+      return {
+        transferId: item.id,
+        paymentId,
+        linkedAccountId: item.recipient || params.linkedAccountId,
+        amountPaise: item.amount,
+        status: item.status,
+        onHold: !!item.on_hold,
+        feesPaise: item.fees,
+        taxPaise: item.tax,
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay createTransfer failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  async modifyHold(
+    transferId: string,
+    params: ModifyHoldParams,
+  ): Promise<{ success: boolean; onHold: boolean }> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      const existing = this.mockTransfers.get(transferId);
+      if (existing) {
+        existing.onHold = params.onHold;
+      }
+      return { success: true, onHold: params.onHold };
+    }
+
+    const payload = {
+      on_hold: params.onHold ? 1 : 0,
+      on_hold_until: params.holdUntil ? Math.floor(params.holdUntil.getTime() / 1000) : null,
+    };
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/transfers/${transferId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      return { success: true, onHold: !!data.on_hold };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay modifyHold failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  async reverseTransfer(
+    transferId: string,
+    params: ReverseTransferParams,
+  ): Promise<GatewayReversalResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      const reversalId = `rev_mock_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      return {
+        reversalId,
+        transferId,
+        amountPaise: params.amountPaise || 0,
+        currency: 'INR',
+      };
+    }
+
+    const payload = {
+      amount: params.amountPaise,
+      reverse_all: params.reverseAll ? 1 : 0,
+      notes: params.notes,
+    };
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/transfers/${transferId}/reversals`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return {
+        reversalId: data.id,
+        transferId: data.transfer_id,
+        amountPaise: data.amount,
+        currency: data.currency,
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay reverseTransfer failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  // --- Refunds API ---
+
+  async createRefund(params: CreateRefundParams): Promise<GatewayRefundResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      const refundId = `rfnd_mock_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const result: GatewayRefundResult = {
+        refundId,
+        paymentId: params.paymentId,
+        amountPaise: params.amountPaise,
+        status: 'processed',
+        speed: params.speed || 'normal',
+      };
+      this.mockRefunds.set(refundId, result);
+      return result;
+    }
+
+    const payload = {
+      amount: params.amountPaise,
+      reverse_all: params.reverse_all ? 1 : 0,
+      speed: params.speed,
+      receipt: params.receipt,
+      notes: params.notes,
+    };
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/payments/${params.paymentId}/refunds`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return {
+        refundId: data.id,
+        paymentId: data.payment_id,
+        amountPaise: data.amount,
+        status: data.status,
+        speed: data.speed_processed || data.speed_requested,
+        arn: data.acquirer_data?.arn,
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay createRefund failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  // --- Settlements API ---
+
+  async fetchSettlements(params?: { from?: Date; to?: Date; count?: number }): Promise<any[]> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock') {
+      return [];
+    }
+
+    const query = new URLSearchParams();
+    if (params?.from) query.set('from', Math.floor(params.from.getTime() / 1000).toString());
+    if (params?.to) query.set('to', Math.floor(params.to.getTime() / 1000).toString());
+    if (params?.count) query.set('count', params.count.toString());
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/settlements?${query.toString()}`, {
+        method: 'GET',
+      });
+      return data.items || [];
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay fetchSettlements failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  // --- Testing Helpers ---
+
+  setMockPayment(paymentId: string, payment: GatewayPaymentResult) {
+    this.mockPayments.set(paymentId, payment);
+  }
+
+  setMockOrder(orderId: string, order: GatewayOrderResult) {
+    this.mockOrders.set(orderId, order);
+  }
+
+  setMockTransfer(transferId: string, transfer: GatewayTransferResult) {
+    this.mockTransfers.set(transferId, transfer);
+  }
+
+  clearMockData() {
+    this.mockAccounts.clear();
+    this.mockOrders.clear();
+    this.mockPayments.clear();
+    this.mockTransfers.clear();
+    this.mockRefunds.clear();
+    this.resetCircuitBreaker();
+  }
+
+  // --- Webhook Simulation (Mock Mode) ---
+
   async simulateWebhookEvent(accountId: string, eventName: string): Promise<any> {
     if (this.mode !== 'mock') {
       throw new Error('Webhook simulation only available in mock mode');
@@ -169,7 +597,8 @@ export class RazorpayService {
     };
   }
 
-  // --- Mock Mode Implementation ---
+  // --- Internal Helpers ---
+
   private async mockCreateOrUpdate(
     params: CreateLinkedAccountParams,
   ): Promise<LinkedAccountResult> {
@@ -208,13 +637,9 @@ export class RazorpayService {
     };
   }
 
-  // --- Live/Test API Implementation ---
   private async liveCreateOrUpdate(
     params: CreateLinkedAccountParams,
   ): Promise<LinkedAccountResult> {
-    const authHeader = 'Basic ' + Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64');
-    const url = 'https://api.razorpay.com/v2/accounts';
-
     const payload = {
       type: 'route',
       reference_id: params.tenantId,
@@ -252,43 +677,48 @@ export class RazorpayService {
       ],
     };
 
-    try {
-      const response = await this.fetchWithRetry(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: authHeader,
-          'Idempotency-Key': `kyc_${params.tenantId}_${Date.now()}`,
-        },
-        body: JSON.stringify(payload),
-      });
+    const data = await this.liveApiRequest<any>('/v2/accounts', {
+      method: 'POST',
+      headers: {
+        'Idempotency-Key': `kyc_${params.tenantId}_${Date.now()}`,
+      },
+      body: JSON.stringify(payload),
+    });
 
-      if (!response.ok) {
-        const errorData: any = await response.json().catch(() => ({}));
-        // Clean error: never leak sensitive input parameters
-        const sanitizedMsg = errorData?.error?.description || 'Gateway request failed';
-        this.recordFailure();
-        throw new InternalServerErrorException({
-          code: 'RAZORPAY_ACCOUNT_CREATION_FAILED',
-          message: `Razorpay Route error: ${sanitizedMsg}`,
-        });
-      }
+    return {
+      linkedAccountId: data.id,
+      onboardingStatus: RazorpayOnboardingStatus.UNDER_REVIEW,
+    };
+  }
 
-      const data: any = await response.json();
-      this.resetCircuitBreaker();
+  private async liveApiRequest<T>(endpoint: string, options: RequestInit): Promise<T> {
+    const authHeader = 'Basic ' + Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64');
+    const url = `https://api.razorpay.com${endpoint}`;
 
-      return {
-        linkedAccountId: data.id,
-        onboardingStatus: RazorpayOnboardingStatus.UNDER_REVIEW,
-      };
-    } catch (err: any) {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: authHeader,
+      ...((options.headers as Record<string, string>) || {}),
+    };
+
+    const response = await this.fetchWithRetry(url, {
+      ...options,
+      headers,
+    });
+
+    if (!response.ok) {
+      const errorData: any = await response.json().catch(() => ({}));
+      const sanitizedMsg = errorData?.error?.description || 'Gateway request failed';
       this.recordFailure();
-      if (err instanceof InternalServerErrorException) throw err;
       throw new InternalServerErrorException({
-        code: 'RAZORPAY_COMMUNICATION_ERROR',
-        message: 'Could not connect to payment gateway. Please try again later.',
+        code: 'RAZORPAY_API_ERROR',
+        message: `Razorpay error: ${sanitizedMsg}`,
       });
     }
+
+    const data = await response.json();
+    this.resetCircuitBreaker();
+    return data as T;
   }
 
   private async fetchWithRetry(url: string, options: RequestInit, retries = 2): Promise<Response> {
@@ -306,27 +736,5 @@ export class RazorpayService {
       }
     }
     throw new Error('Max retries exceeded');
-  }
-
-  private checkCircuitBreaker() {
-    if (this.failureCount >= this.FAILURE_THRESHOLD) {
-      if (Date.now() - this.lastFailureTime < this.RESET_TIMEOUT_MS) {
-        throw new InternalServerErrorException({
-          code: 'GATEWAY_TEMPORARILY_UNAVAILABLE',
-          message: 'Payment gateway circuit breaker open. Service temporarily throttled.',
-        });
-      }
-      this.resetCircuitBreaker();
-    }
-  }
-
-  private recordFailure() {
-    this.failureCount++;
-    this.lastFailureTime = Date.now();
-  }
-
-  private resetCircuitBreaker() {
-    this.failureCount = 0;
-    this.lastFailureTime = 0;
   }
 }

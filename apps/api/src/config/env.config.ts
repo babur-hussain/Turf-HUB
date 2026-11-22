@@ -54,7 +54,26 @@ export const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional().default('rzp_test_placeholder'),
   RAZORPAY_KEY_SECRET: z.string().optional().default('rzp_secret_placeholder'),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional().default('rzp_webhook_secret_placeholder'),
+  RAZORPAY_WEBHOOK_SECRET_PREVIOUS: z.string().optional(),
   RAZORPAY_MODE: z.enum(['live', 'test', 'mock']).default('mock'),
+  PAYMENTS_MODE: z.enum(['mock', 'razorpay']).default('mock'),
+  PAYMENTS_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(true),
+  ROUTE_FEE_BPS: z.coerce.number().default(25),
+  GST_RATE_BPS: z.coerce.number().default(1800),
+  PLATFORM_FEE_GST_MODE: z.enum(['INCLUSIVE', 'EXCLUSIVE']).default('INCLUSIVE'),
+  PLATFORM_FEE_SAC_CODE: z.string().default('998599'),
+  REFUND_FALLBACK_HOURS: z.coerce.number().default(48),
+  GATEWAY_FEE_POLICY_DEFAULT: z.enum(['OWNER_BEARS', 'PLATFORM_BEARS']).default('OWNER_BEARS'),
 
   // Platform & Policies
   DEFAULT_COMMISSION_BPS: z.coerce.number().default(250),

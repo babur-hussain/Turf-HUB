@@ -22,11 +22,27 @@ export class Refund {
   @Prop({ type: Number, required: true }) // Integer paise
   amountPaise!: number;
 
-  @Prop({ type: String, enum: RefundStatus, default: RefundStatus.PENDING, index: true })
-  status!: RefundStatus;
+  @Prop({ type: String, default: RefundStatus.PENDING, index: true })
+  status!: string;
+
+  @Prop({ type: String })
+  sagaStep?: string;
+
+  @Prop({ type: String })
+  reversalId?: string;
+
+  @Prop({ type: String })
+  arn?: string;
 
   @Prop({ type: String })
   reason?: string;
+
+  @Prop({ type: Object })
+  error?: {
+    code: string;
+    message: string;
+    at: Date;
+  };
 
   createdAt!: Date;
   updatedAt!: Date;
@@ -36,6 +52,7 @@ export const RefundSchema = SchemaFactory.createForClass(Refund);
 
 // Indexes
 RefundSchema.index({ tenantId: 1, bookingId: 1 });
+RefundSchema.index({ tenantId: 1, status: 1 });
 
 // Safety guard
 RefundSchema.plugin(tenantGuardPlugin);

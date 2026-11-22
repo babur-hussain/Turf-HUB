@@ -20,6 +20,9 @@ export interface GatewayPaymentResult {
   currency: string;
   status: 'captured' | 'failed' | 'authorized' | 'refunded';
   method?: string;
+  feePaise?: number;
+  taxPaise?: number;
+  capturedAt?: Date;
   email?: string;
   contact?: string;
 }
@@ -27,6 +30,9 @@ export interface GatewayPaymentResult {
 export interface CreateRefundParams {
   paymentId: string;
   amountPaise: number;
+  reverse_all?: boolean;
+  speed?: 'normal' | 'optimum';
+  receipt?: string;
   notes?: Record<string, string>;
 }
 
@@ -35,6 +41,8 @@ export interface GatewayRefundResult {
   paymentId: string;
   amountPaise: number;
   status: 'processed' | 'pending' | 'failed';
+  speed?: string;
+  arn?: string;
 }
 
 export interface CreateTransferParams {
@@ -42,6 +50,8 @@ export interface CreateTransferParams {
   linkedAccountId: string;
   amountPaise: number;
   currency: string;
+  onHold?: boolean;
+  holdUntil?: Date;
   notes?: Record<string, string>;
 }
 
@@ -51,6 +61,27 @@ export interface GatewayTransferResult {
   linkedAccountId: string;
   amountPaise: number;
   status: 'processed' | 'pending' | 'failed';
+  onHold?: boolean;
+  feesPaise?: number;
+  taxPaise?: number;
+}
+
+export interface ModifyHoldParams {
+  onHold: boolean;
+  holdUntil?: Date;
+}
+
+export interface ReverseTransferParams {
+  amountPaise?: number;
+  reverseAll?: boolean;
+  notes?: Record<string, string>;
+}
+
+export interface GatewayReversalResult {
+  reversalId: string;
+  transferId: string;
+  amountPaise: number;
+  currency: string;
 }
 
 export const PAYMENT_GATEWAY_PORT = 'PAYMENT_GATEWAY_PORT';
@@ -69,4 +100,12 @@ export interface RefundPort {
 
 export interface TransferPort {
   createTransfer(params: CreateTransferParams): Promise<GatewayTransferResult>;
+  modifyHold(
+    transferId: string,
+    params: ModifyHoldParams,
+  ): Promise<{ success: boolean; onHold: boolean }>;
+  reverseTransfer(
+    transferId: string,
+    params: ReverseTransferParams,
+  ): Promise<GatewayReversalResult>;
 }

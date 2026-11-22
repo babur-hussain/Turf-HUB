@@ -1,8 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, Optional, forwardRef } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { TenantRepository } from '../../tenants/repositories/tenant.repository';
 import { TenantRazorpayStatusChangedEvent } from '../../../common/events/tenant.events';
-import { RazorpayOnboardingStatus } from '@turfhub/shared';
+import {
+  RazorpayOnboardingStatus,
+  RefundStatus,
+  TransferStatus,
+  PaymentStatus,
+} from '@turfhub/shared';
+import { Payment, PaymentDocument } from '../schemas/payment.schema';
+import { Transfer, TransferDocument } from '../schemas/transfer.schema';
+import { Refund, RefundDocument } from '../schemas/refund.schema';
+import { PaymentCaptureService } from '../services/payment-capture.service';
+import { BookingService } from '../../bookings/services/booking.service';
+import { LedgerService } from '../services/ledger.service';
 
 export interface WebhookEventPayload {
   entity: string;
@@ -16,6 +29,72 @@ export interface WebhookEventPayload {
         legal_business_name?: string;
         status: string;
         created_at?: number;
+      };
+    };
+    payment?: {
+      entity: {
+        id: string;
+        order_id: string;
+        amount: number;
+        currency: string;
+        status: string;
+        method: string;
+        fee?: number;
+        tax?: number;
+        error_code?: string;
+        error_description?: string;
+      };
+    };
+    order?: {
+      entity: {
+        id: string;
+        amount: number;
+        amount_paid: number;
+        status: string;
+      };
+    };
+    transfer?: {
+      entity: {
+        id: string;
+        payment_id: string;
+        recipient: string;
+        amount: number;
+        currency: string;
+        status: string;
+        fees?: number;
+        tax?: number;
+        on_hold?: number | boolean;
+      };
+    };
+    refund?: {
+      entity: {
+        id: string;
+        payment_id: string;
+        amount: number;
+        status: string;
+        acquirer_data?: {
+          arn?: string;
+        };
+      };
+    };
+    settlement?: {
+      entity: {
+        id: string;
+        amount: number;
+        status: string;
+        fees?: number;
+        tax?: number;
+        utr?: string;
+      };
+    };
+    dispute?: {
+      entity: {
+        id: string;
+        payment_id: string;
+        amount: number;
+        currency: string;
+        reason_code?: string;
+        status: string;
       };
     };
     [key: string]: any;
@@ -33,13 +112,28 @@ export class RazorpayWebhookProcessor {
   constructor(
     private readonly tenantRepo: TenantRepository,
     private readonly eventEmitter: EventEmitter2,
+    @InjectModel(Payment.name)
+    private readonly paymentModel: Model<PaymentDocument>,
+    @InjectModel(Transfer.name)
+    private readonly transferModel: Model<TransferDocument>,
+    @InjectModel(Refund.name)
+    private readonly refundModel: Model<RefundDocument>,
+    @InjectModel('Booking')
+    private readonly bookingModel: Model<any>,
+    private readonly ledgerService: LedgerService,
+    @Optional()
+    @Inject(forwardRef(() => PaymentCaptureService))
+    private readonly paymentCaptureService?: PaymentCaptureService,
+    @Optional()
+    @Inject(forwardRef(() => BookingService))
+    private readonly bookingService?: BookingService,
   ) {
     this.registerAccountLifecycleHandlers();
+    this.registerPaymentLifecycleHandlers();
   }
 
   /**
    * Registers a handler for a specific Razorpay webhook event.
-   * Enables payments, transfers, and refunds modules to hook in cleanly.
    */
   registerHandler(eventName: string, handler: WebhookEventHandler) {
     this.handlers.set(eventName, handler);
@@ -59,6 +153,252 @@ export class RazorpayWebhookProcessor {
       this.registerHandler(evt, async payload => {
         await this.handleAccountLifecycleEvent(payload);
       });
+    }
+  }
+
+  private registerPaymentLifecycleHandlers() {
+    // 1. Payment Captured
+    this.registerHandler('payment.captured', async payload => {
+      const paymentEntity = payload.payload.payment?.entity;
+      if (!paymentEntity || !this.paymentCaptureService) return;
+
+      await this.paymentCaptureService.processPaymentCaptured({
+        paymentId: paymentEntity.id,
+        orderId: paymentEntity.order_id,
+        amountPaise: paymentEntity.amount,
+        currency: paymentEntity.currency,
+        method: paymentEntity.method,
+        feePaise: paymentEntity.fee,
+        taxPaise: paymentEntity.tax,
+        rawEvent: payload,
+      });
+    });
+
+    // 2. Payment Authorized
+    this.registerHandler('payment.authorized', async payload => {
+      const paymentEntity = payload.payload.payment?.entity;
+      this.logger.debug(`Payment ${paymentEntity?.id} authorized on gateway`);
+    });
+
+    // 3. Payment Failed
+    this.registerHandler('payment.failed', async payload => {
+      const paymentEntity = payload.payload.payment?.entity;
+      if (!paymentEntity) return;
+
+      this.logger.warn(
+        `Payment ${paymentEntity.id} failed on gateway: ${paymentEntity.error_description}`,
+      );
+
+      const payment = await this.paymentModel.findOne(
+        { gatewayOrderId: paymentEntity.order_id },
+        null,
+        { bypassTenantGuard: true } as any,
+      );
+
+      if (payment) {
+        payment.status = PaymentStatus.FAILED;
+        payment.gatewayPaymentId = paymentEntity.id;
+        await payment.save();
+
+        if (this.bookingService && payment.bookingId) {
+          await this.bookingService.failBookingPayment(
+            payment.bookingId.toString(),
+            paymentEntity.error_description || 'Payment failed on gateway',
+          );
+        }
+      }
+    });
+
+    // 4. Order Paid
+    this.registerHandler('order.paid', async payload => {
+      const orderEntity = payload.payload.order?.entity;
+      if (!orderEntity) return;
+
+      const payment = await this.paymentModel.findOne({ gatewayOrderId: orderEntity.id }, null, {
+        bypassTenantGuard: true,
+      } as any);
+
+      if (payment && payment.status !== PaymentStatus.CAPTURED && this.paymentCaptureService) {
+        const paymentEntity = payload.payload.payment?.entity;
+        if (paymentEntity?.id) {
+          await this.paymentCaptureService.processPaymentCaptured({
+            paymentId: paymentEntity.id,
+            orderId: orderEntity.id,
+            amountPaise: paymentEntity.amount,
+            currency: paymentEntity.currency,
+            rawEvent: payload,
+          });
+        }
+      }
+    });
+
+    // 5. Refund Created / Processed / Failed
+    this.registerHandler('refund.created', async payload => {
+      await this.handleRefundEvent(payload, RefundStatus.PENDING);
+    });
+
+    this.registerHandler('refund.processed', async payload => {
+      await this.handleRefundEvent(payload, RefundStatus.PROCESSED);
+    });
+
+    this.registerHandler('refund.failed', async payload => {
+      await this.handleRefundEvent(payload, RefundStatus.FAILED);
+    });
+
+    // 6. Transfer Processed / Failed
+    this.registerHandler('transfer.processed', async payload => {
+      const trfEntity = payload.payload.transfer?.entity;
+      if (!trfEntity) return;
+
+      const transfer = await this.transferModel.findOne({ gatewayTransferId: trfEntity.id }, null, {
+        bypassTenantGuard: true,
+      } as any);
+
+      if (transfer) {
+        transfer.status = TransferStatus.PROCESSED;
+        transfer.feesPaise = trfEntity.fees || transfer.feesPaise;
+        transfer.taxPaise = trfEntity.tax || transfer.taxPaise;
+        transfer.processedAt = new Date();
+        await transfer.save();
+      }
+    });
+
+    this.registerHandler('transfer.failed', async payload => {
+      const trfEntity = payload.payload.transfer?.entity;
+      if (!trfEntity) return;
+
+      const transfer = await this.transferModel.findOne({ gatewayTransferId: trfEntity.id }, null, {
+        bypassTenantGuard: true,
+      } as any);
+
+      if (transfer) {
+        transfer.status = TransferStatus.FAILED;
+        await transfer.save();
+
+        await this.bookingModel.updateOne(
+          { _id: transfer.bookingId },
+          { $set: { transferReview: true } },
+          { bypassTenantGuard: true } as any,
+        );
+      }
+    });
+
+    // 7. Settlement Processed
+    this.registerHandler('settlement.processed', async payload => {
+      const stlEntity = payload.payload.settlement?.entity;
+      this.logger.log(
+        `Settlement processed: ${stlEntity?.id} for ${stlEntity?.amount} paise (UTR: ${stlEntity?.utr})`,
+      );
+    });
+
+    // 8. Disputes
+    this.registerHandler('payment.dispute.created', async payload => {
+      await this.handleDisputeEvent(payload, 'CREATED');
+    });
+
+    this.registerHandler('payment.dispute.won', async payload => {
+      await this.handleDisputeEvent(payload, 'WON');
+    });
+
+    this.registerHandler('payment.dispute.lost', async payload => {
+      await this.handleDisputeEvent(payload, 'LOST');
+    });
+
+    this.registerHandler('payment.dispute.closed', async payload => {
+      await this.handleDisputeEvent(payload, 'CLOSED');
+    });
+  }
+
+  private async handleRefundEvent(payload: WebhookEventPayload, status: RefundStatus) {
+    const refundEntity = payload.payload.refund?.entity;
+    if (!refundEntity) return;
+
+    let refund = await this.refundModel.findOne({ gatewayRefundId: refundEntity.id }, null, {
+      bypassTenantGuard: true,
+    } as any);
+
+    if (!refund && refundEntity.payment_id) {
+      const payment = await this.paymentModel.findOne(
+        { gatewayPaymentId: refundEntity.payment_id },
+        null,
+        { bypassTenantGuard: true } as any,
+      );
+      if (payment) {
+        refund = await this.refundModel.findOne({ paymentId: payment._id }, null, {
+          bypassTenantGuard: true,
+        } as any);
+      }
+    }
+
+    if (refund) {
+      refund.status = status;
+      if (refundEntity.acquirer_data?.arn) {
+        refund.arn = refundEntity.acquirer_data.arn;
+      }
+      refund.gatewayRefundId = refundEntity.id;
+      await refund.save();
+      this.logger.log(`Refund ${refund._id} status updated to ${status}`);
+    }
+  }
+
+  private async handleDisputeEvent(
+    payload: WebhookEventPayload,
+    outcome: 'CREATED' | 'WON' | 'LOST' | 'CLOSED',
+  ) {
+    const disputeEntity = payload.payload.dispute?.entity;
+    if (!disputeEntity?.payment_id) return;
+
+    const payment = await this.paymentModel.findOne(
+      { gatewayPaymentId: disputeEntity.payment_id },
+      null,
+      { bypassTenantGuard: true } as any,
+    );
+
+    if (!payment) return;
+
+    const booking: any = await this.bookingModel.findById(payment.bookingId, null, {
+      bypassTenantGuard: true,
+    } as any);
+
+    if (!booking) return;
+
+    if (outcome === 'CREATED') {
+      await this.bookingModel.updateOne(
+        { _id: booking._id },
+        { $set: { disputed: true, transferReview: true } },
+        { bypassTenantGuard: true } as any,
+      );
+      await this.ledgerService.postDisputeCreated({
+        tenantId: booking.tenantId,
+        bookingId: booking._id,
+        paymentId: payment._id,
+        amountPaise: disputeEntity.amount || booking.pricing.totalPaise,
+      });
+      this.logger.warn(`Dispute opened on booking ${booking._id}`);
+    } else if (outcome === 'WON') {
+      await this.bookingModel.updateOne({ _id: booking._id }, { $set: { disputed: false } }, {
+        bypassTenantGuard: true,
+      } as any);
+      await this.ledgerService.postDisputeWon({
+        tenantId: booking.tenantId,
+        bookingId: booking._id,
+        paymentId: payment._id,
+        amountPaise: disputeEntity.amount || booking.pricing.totalPaise,
+      });
+      this.logger.log(`Dispute won on booking ${booking._id}`);
+    } else if (outcome === 'LOST') {
+      await this.bookingModel.updateOne(
+        { _id: booking._id },
+        { $set: { disputed: true, transferReview: true } },
+        { bypassTenantGuard: true } as any,
+      );
+      await this.ledgerService.postDisputeLost({
+        tenantId: booking.tenantId,
+        bookingId: booking._id,
+        paymentId: payment._id,
+        amountPaise: disputeEntity.amount || booking.pricing.totalPaise,
+      });
+      this.logger.warn(`Dispute lost on booking ${booking._id}`);
     }
   }
 
@@ -114,7 +454,6 @@ export class RazorpayWebhookProcessor {
         targetStatus = RazorpayOnboardingStatus.UNDER_REVIEW;
     }
 
-    // Guard against out-of-order updates downgrading an already ACTIVATED account
     if (
       previousStatus === RazorpayOnboardingStatus.ACTIVATED &&
       (targetStatus === RazorpayOnboardingStatus.UNDER_REVIEW ||

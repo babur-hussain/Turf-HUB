@@ -48,6 +48,21 @@ export class Payment {
   @Prop({ type: String })
   method?: string;
 
+  @Prop({ type: Number, default: 0 })
+  feePaise!: number;
+
+  @Prop({ type: Number, default: 0 })
+  taxPaise!: number;
+
+  @Prop({ type: Boolean, default: false })
+  paymentMismatch!: boolean;
+
+  @Prop({ type: String })
+  mismatchDetails?: string;
+
+  @Prop({ type: Boolean, default: false })
+  duplicateRefunded!: boolean;
+
   @Prop({ type: [RawWebhookEventSchema], default: [] })
   rawEvents!: RawWebhookEvent[];
 
