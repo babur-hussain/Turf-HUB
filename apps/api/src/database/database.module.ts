@@ -34,6 +34,7 @@ export const TRANSACTION_HELPER = 'TRANSACTION_HELPER';
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('MONGO_URI'),
+        dbName: config.get<string>('MONGO_DB_NAME') || 'turfhub',
         retryWrites: true,
         w: 'majority',
         serverSelectionTimeoutMS: 5000,

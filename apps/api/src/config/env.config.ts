@@ -9,6 +9,7 @@ export const envSchema = z.object({
     .string()
     .min(1, 'MONGO_URI is required')
     .default('mongodb://localhost:27017/turfhub?replicaSet=rs0'),
+  MONGO_DB_NAME: z.string().default('turfhub'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required').default('redis://localhost:6379'),
 
   FIREBASE_PROJECT_ID: z.string().optional().default('turfhub-dev'),
