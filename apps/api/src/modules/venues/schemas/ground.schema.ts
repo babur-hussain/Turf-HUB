@@ -1,0 +1,80 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document, Types } from 'mongoose';
+import { GroundStatus, SportType } from '@turfhub/shared';
+import { tenantGuardPlugin } from '../../../common/database/plugins/tenant-guard.plugin';
+
+export type GroundDocument = Ground & Document;
+
+@Schema({ _id: false })
+export class OperatingHour {
+  @Prop({ type: Number, required: true, min: 0, max: 6 }) // 0 = Sunday, 6 = Saturday
+  dayOfWeek!: number;
+
+  @Prop({ type: String, required: true, match: /^([01]\d|2[0-3]):([0-5]\d)$/ }) // "HH:mm"
+  open!: string;
+
+  @Prop({ type: String, required: true, match: /^([01]\d|2[0-3]):([0-5]\d)$/ }) // "HH:mm"
+  close!: string;
+}
+
+export const OperatingHourSchema = SchemaFactory.createForClass(OperatingHour);
+
+@Schema({ timestamps: true, collection: 'grounds' })
+export class Ground {
+  @Prop({ type: Types.ObjectId, required: true, ref: 'Tenant', index: true })
+  tenantId!: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'Venue', index: true })
+  venueId!: Types.ObjectId;
+
+  @Prop({ type: String, required: true, trim: true })
+  name!: string;
+
+  @Prop({ type: String, enum: SportType, required: true })
+  sport!: SportType;
+
+  @Prop({ type: String, required: true })
+  sizeLabel!: string; // e.g. "5-a-side", "Pitch A"
+
+  @Prop({ type: String, required: true })
+  surface!: string; // e.g. "Synthetic Turf", "Clay"
+
+  @Prop({ type: Number, default: 10 })
+  capacity!: number;
+
+  @Prop({ type: Number, enum: [30, 60, 90, 120], default: 60 })
+  slotDurationMinutes!: number;
+
+  @Prop({ type: [OperatingHourSchema], default: [] })
+  operatingHours!: OperatingHour[];
+
+  @Prop({ type: Number, default: 1 })
+  minBookingSlots!: number;
+
+  @Prop({ type: Number, default: 4 })
+  maxBookingSlots!: number;
+
+  @Prop({ type: Number, default: 14 })
+  advanceBookingDays!: number;
+
+  @Prop({ type: Number, default: 0 })
+  bufferMinutes!: number;
+
+  @Prop({ type: String, enum: GroundStatus, default: GroundStatus.ACTIVE, index: true })
+  status!: GroundStatus;
+
+  @Prop({ type: Date, default: null })
+  deletedAt?: Date | null;
+
+  createdAt!: Date;
+  updatedAt!: Date;
+}
+
+export const GroundSchema = SchemaFactory.createForClass(Ground);
+
+// Indexes
+GroundSchema.index({ tenantId: 1, venueId: 1 });
+GroundSchema.index({ venueId: 1, sport: 1, status: 1 });
+
+// Safety guard
+GroundSchema.plugin(tenantGuardPlugin);

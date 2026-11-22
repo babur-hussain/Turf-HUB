@@ -1,23 +1,129 @@
 export enum UserRole {
-  SUPER_ADMIN = 'SUPER_ADMIN',
-  TENANT_OWNER = 'TENANT_OWNER',
-  TENANT_STAFF = 'TENANT_STAFF',
   PLAYER = 'PLAYER',
+  OWNER = 'OWNER',
+  STAFF = 'STAFF',
+  ADMIN = 'ADMIN',
+}
+
+export enum UserStatus {
+  ACTIVE = 'ACTIVE',
+  BLOCKED = 'BLOCKED',
+}
+
+export enum TenantRole {
+  OWNER = 'OWNER',
+  MANAGER = 'MANAGER',
+  STAFF = 'STAFF',
+}
+
+export enum TenantStatus {
+  PENDING = 'PENDING',
+  ACTIVE = 'ACTIVE',
+  SUSPENDED = 'SUSPENDED',
+}
+
+export enum KycStatus {
+  NOT_STARTED = 'NOT_STARTED',
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+}
+
+export enum GatewayFeePolicy {
+  OWNER_BEARS = 'OWNER_BEARS',
+  PLATFORM_BEARS = 'PLATFORM_BEARS',
+}
+
+export enum SettlementMode {
+  INSTANT = 'INSTANT',
+  AFTER_SLOT = 'AFTER_SLOT',
+  T_PLUS_N = 'T_PLUS_N',
+}
+
+export enum VenueStatus {
+  DRAFT = 'DRAFT',
+  PENDING_REVIEW = 'PENDING_REVIEW',
+  LIVE = 'LIVE',
+  PAUSED = 'PAUSED',
+  REJECTED = 'REJECTED',
+}
+
+export enum GroundStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+  MAINTENANCE = 'MAINTENANCE',
+}
+
+export enum DayType {
+  WEEKDAY = 'WEEKDAY',
+  WEEKEND = 'WEEKEND',
+  SPECIFIC_DATES = 'SPECIFIC_DATES',
+  ALL = 'ALL',
+}
+
+export enum SlotStatus {
+  AVAILABLE = 'AVAILABLE',
+  HELD = 'HELD',
+  BOOKED = 'BOOKED',
+  BLOCKED = 'BLOCKED',
+}
+
+export enum BookingSource {
+  ONLINE = 'ONLINE',
+  WALK_IN = 'WALK_IN',
 }
 
 export enum BookingStatus {
-  PENDING = 'PENDING',
+  PENDING_PAYMENT = 'PENDING_PAYMENT',
   CONFIRMED = 'CONFIRMED',
   CANCELLED = 'CANCELLED',
   COMPLETED = 'COMPLETED',
+  NO_SHOW = 'NO_SHOW',
   EXPIRED = 'EXPIRED',
 }
 
+export enum PaymentGateway {
+  RAZORPAY = 'RAZORPAY',
+}
+
 export enum PaymentStatus {
-  INITIATED = 'INITIATED',
+  CREATED = 'CREATED',
   AUTHORIZED = 'AUTHORIZED',
   CAPTURED = 'CAPTURED',
+  FAILED = 'FAILED',
   REFUNDED = 'REFUNDED',
+  PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED',
+}
+
+export enum TransferStatus {
+  PENDING = 'PENDING',
+  ON_HOLD = 'ON_HOLD',
+  PROCESSED = 'PROCESSED',
+  REVERSED = 'REVERSED',
+  FAILED = 'FAILED',
+}
+
+export enum RefundStatus {
+  PENDING = 'PENDING',
+  PROCESSED = 'PROCESSED',
+  FAILED = 'FAILED',
+}
+
+export enum CouponDiscountType {
+  FLAT_PAISE = 'FLAT_PAISE',
+  PERCENTAGE = 'PERCENTAGE',
+}
+
+export enum NotificationChannel {
+  PUSH = 'PUSH',
+  SMS = 'SMS',
+  WHATSAPP = 'WHATSAPP',
+  EMAIL = 'EMAIL',
+}
+
+export enum NotificationStatus {
+  QUEUED = 'QUEUED',
+  SENT = 'SENT',
   FAILED = 'FAILED',
 }
 
@@ -31,5 +137,6 @@ export enum SportType {
   VOLLEYBALL = 'VOLLEYBALL',
 }
 
-export const DEFAULT_COMMISSION_BPS = 250; // 2.5%
+export const DEFAULT_COMMISSION_BPS = 250; // 2.50%
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
+export const DEFAULT_TIMEZONE = 'Asia/Kolkata';
