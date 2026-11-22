@@ -63,6 +63,20 @@ services:
     networks:
       - turfhub-network
 
+  firebase-emulator:
+    image: spine3/firebase-emulator:latest
+    container_name: turfhub-firebase-emulator
+    restart: unless-stopped
+    ports:
+      - '9099:9099'
+      - '4001:4001'
+    environment:
+      FIREBASE_PROJECT_ID: turfhub-dev
+    volumes:
+      - ./firebase.json:/firebase.json:ro
+    networks:
+      - turfhub-network
+
 volumes:
   mongo_data:
     name: turfhub_mongo_data

@@ -87,14 +87,59 @@ pnpm dev
 | ------------------- | --------------------------------------------------------------- |
 | `pnpm dev`          | Starts all apps in parallel using Turborepo                     |
 | `pnpm build`        | Compiles all packages and applications                          |
-| `pnpm test`         | Runs unit tests (including Money calculations)                  |
+| `pnpm test`         | Runs unit tests (including Money calculations and auth suites)  |
 | `pnpm lint`         | Runs ESLint across all apps and packages                        |
 | `pnpm typecheck`    | Validates strict TypeScript types across workspaces             |
 | `pnpm format`       | Formats all code with Prettier                                  |
 | `pnpm format:check` | Verifies formatting                                             |
-| `pnpm db:up`        | Boots MongoDB (replica set), Redis, and Mongo Express in Docker |
+| `pnpm db:up`        | Boots MongoDB (replica set), Redis, and Firebase Emulator       |
 | `pnpm db:down`      | Stops and removes container services                            |
 | `pnpm db:logs`      | Streams container logs                                          |
+| `pnpm db:seed`      | Seeds live database with tenants, venues, grounds, and slots    |
+| `pnpm admin:create` | Grants or boots an ADMIN role (`--phone` or `--email`)          |
+| `pnpm dev:token`    | Generates a dev Bearer ID token via the Firebase Auth Emulator  |
+
+---
+
+## Authentication
+
+TurfHub decouples authentication from application state:
+1. **Firebase Authentication** handles Phone OTP, Google, and Apple sign-in on web (`apps/web`) and mobile (`apps/mobile`).
+2. **TurfHub API** (`apps/api`) verifies the Firebase ID token on every request via `FirebaseAuthGuard`.
+3. **MongoDB `users` collection** is the single source of truth for platform roles (`PLAYER`, `OWNER`, `STAFF`, `ADMIN`), tenant memberships, and account statuses. Roles are never settable by clients.
+
+### Client Flow (Web & Mobile)
+1. **Sign In**: User verifies phone OTP or logs in via Google/Apple using the Firebase Client SDK.
+2. **Session Initialization**: Immediately call:
+   ```bash
+   POST /v1/auth/session
+   Authorization: Bearer <firebaseIdToken>
+   ```
+   This idempotently creates the user record if new (defaulting to `PLAYER` role) and returns the user's platform roles and assigned turf memberships.
+3. **Subsequent API Requests**: Include the header:
+   ```
+   Authorization: Bearer <firebaseIdToken>
+   ```
+4. **Tenant Selection (for Turf Owners & Managers)**:
+   - If the user belongs to a single turf, the backend selects it automatically.
+   - If the user manages multiple turfs, include the header `X-Tenant-Id: <tenantId>`. The API validates that the user is an active member of that tenant before granting access.
+
+### Local Development with Firebase Emulator
+Start the local Firebase emulator (included in `docker-compose.yml` on port `9099`):
+```bash
+# 1. Start docker services
+pnpm db:up
+
+# 2. Generate a dev Bearer token for local curl testing
+pnpm dev:token --phone +919999999999
+
+# 3. Create a platform administrator
+pnpm admin:create --phone +919999999999
+```
+
+See [docs/AUTH.md](file:///Users/baburhussain/Documents/Sports%20Management%20Software/docs/AUTH.md) for sequence diagrams and deep architecture details.
+
+---
 
 ---
 

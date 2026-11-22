@@ -1,14 +1,20 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.config';
 import { DatabaseModule } from './database/database.module';
 import { FirebaseModule } from './firebase/firebase.module';
 import { HealthModule } from './health/health.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { pinoLoggerOptions } from './common/logger/pino-logger.config';
+import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { TenantContextInterceptor } from './common/tenant/tenant-context.interceptor';
 
 @Module({
   imports: [
@@ -38,11 +44,28 @@ import { pinoLoggerOptions } from './common/logger/pino-logger.config';
     DatabaseModule,
     FirebaseModule,
     HealthModule,
+
+    // Feature Modules
+    UsersModule,
+    AdminModule,
+    AuthModule,
   ],
   providers: [
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: FirebaseAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TenantContextInterceptor,
     },
   ],
 })

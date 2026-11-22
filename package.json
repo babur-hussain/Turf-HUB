@@ -21,6 +21,8 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f",
     "db:seed": "pnpm --filter @turfhub/api db:seed",
+    "admin:create": "pnpm --filter @turfhub/api admin:create",
+    "dev:token": "pnpm --filter @turfhub/api dev:token",
     "prepare": "husky || true"
   },
   "devDependencies": {

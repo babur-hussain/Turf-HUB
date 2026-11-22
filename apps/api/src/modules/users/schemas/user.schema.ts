@@ -44,6 +44,12 @@ export class User {
   @Prop({ type: [String], default: [] })
   fcmTokens!: string[];
 
+  @Prop({ type: [String], default: [] })
+  preferredSports!: string[];
+
+  @Prop({ type: String, trim: true })
+  preferredCity?: string;
+
   @Prop({ type: Date })
   lastLoginAt?: Date;
 

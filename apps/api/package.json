@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:seed": "tsx src/database/seed.ts",
+    "admin:create": "tsx src/scripts/admin-create.ts",
+    "dev:token": "tsx src/scripts/dev-token.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {

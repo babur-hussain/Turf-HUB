@@ -1,0 +1,89 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Ip,
+  Patch,
+  Post,
+  Headers,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UsersService } from './users.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { FcmTokenDto } from './dto/fcm-token.dto';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+
+@ApiTags('users')
+@ApiBearerAuth('firebase-auth')
+@Controller('me')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiResponse({ status: 200, description: 'User profile retrieved' })
+  async getProfile(@CurrentUser('userId') userId: string) {
+    return this.usersService.getProfile(userId);
+  }
+
+  @Patch()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Update user profile',
+    description: 'Update whitelist profile fields (name, avatar, sports, city)',
+  })
+  @ApiResponse({ status: 200, description: 'Profile updated' })
+  async updateProfile(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.usersService.updateProfile(userId, dto);
+  }
+
+  @Post('fcm-token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Register FCM device push token' })
+  @ApiResponse({ status: 200, description: 'Token registered' })
+  async addFcmToken(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: FcmTokenDto,
+  ) {
+    return this.usersService.addFcmToken(userId, dto.token);
+  }
+
+  @Delete('fcm-token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Unregister FCM device push token' })
+  @ApiResponse({ status: 200, description: 'Token removed' })
+  async removeFcmToken(
+    @CurrentUser('userId') userId: string,
+    @Body() dto: FcmTokenDto,
+  ) {
+    return this.usersService.removeFcmToken(userId, dto.token);
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Request DPDP account deletion',
+    description:
+      'Soft-deletes user account, revokes sessions, and schedules anonymization. Fails if user owns active turfs or has upcoming bookings.',
+  })
+  @ApiResponse({ status: 200, description: 'Account scheduled for deletion' })
+  async deleteAccount(
+    @CurrentUser('userId') userId: string,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+  ) {
+    return this.usersService.deleteAccount(userId, ip, userAgent);
+  }
+}

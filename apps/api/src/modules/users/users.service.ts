@@ -1,0 +1,177 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { UserRepository } from './repositories/user.repository';
+import { UserCacheService } from './services/user-cache.service';
+import { FirebaseAdminService } from '../../firebase/firebase.module';
+import { AuditLogService } from '../admin/services/audit-log.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema';
+import { Booking, BookingDocument } from '../bookings/schemas/booking.schema';
+import { BookingStatus, TenantStatus } from '@turfhub/shared';
+
+@Injectable()
+export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
+  constructor(
+    private readonly userRepo: UserRepository,
+    private readonly userCache: UserCacheService,
+    private readonly firebaseAdmin: FirebaseAdminService,
+    private readonly auditLog: AuditLogService,
+    @InjectModel(Tenant.name)
+    private readonly tenantModel: Model<TenantDocument>,
+    @InjectModel(Booking.name)
+    private readonly bookingModel: Model<BookingDocument>,
+  ) {}
+
+  async getProfile(userId: string) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'User profile not found',
+      });
+    }
+
+    return {
+      id: user.id.toString(),
+      firebaseUid: user.firebaseUid,
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      roles: user.roles,
+      memberships: (user.memberships || []).map(m => ({
+        tenantId: m.tenantId.toString(),
+        role: m.role,
+      })),
+      status: user.status,
+      phoneVerified: Boolean(user.phone),
+      preferredSports: user.preferredSports || [],
+      preferredCity: user.preferredCity,
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt,
+    };
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const updated = await this.userRepo.updateProfile(userId, dto);
+    if (!updated) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'User profile not found',
+      });
+    }
+
+    await this.userCache.invalidate(updated.firebaseUid);
+
+    return {
+      id: updated.id.toString(),
+      name: updated.name,
+      phone: updated.phone,
+      email: updated.email,
+      avatarUrl: updated.avatarUrl,
+      preferredSports: updated.preferredSports || [],
+      preferredCity: updated.preferredCity,
+      roles: updated.roles,
+      memberships: updated.memberships,
+      status: updated.status,
+      phoneVerified: Boolean(updated.phone),
+    };
+  }
+
+  async addFcmToken(userId: string, token: string) {
+    await this.userRepo.addFcmToken(userId, token);
+    return { success: true };
+  }
+
+  async removeFcmToken(userId: string, token: string) {
+    await this.userRepo.removeFcmToken(userId, token);
+    return { success: true };
+  }
+
+  /**
+   * DPDP Compliance Account Deletion Request.
+   * Validates that user owns no ACTIVE tenant and has no upcoming confirmed bookings.
+   */
+  async deleteAccount(
+    userId: string,
+    ip?: string,
+    userAgent?: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'User profile not found',
+      });
+    }
+
+    // 1. Refuse if user owns an ACTIVE tenant
+    const activeTenant = await this.tenantModel
+      .findOne({
+        ownerUserId: user.id,
+        status: TenantStatus.ACTIVE,
+      })
+      .exec();
+
+    if (activeTenant) {
+      throw new ConflictException({
+        code: 'ACTIVE_TENANT_OWNER',
+        message:
+          'Cannot delete account while owning an active turf business. Please transfer ownership or close your venue first.',
+      });
+    }
+
+    // 2. Refuse if user has upcoming confirmed bookings
+    const upcomingBooking = await this.bookingModel
+      .findOne({
+        userId: user.id,
+        status: BookingStatus.CONFIRMED,
+        startTime: { $gt: new Date() },
+      })
+      .exec();
+
+    if (upcomingBooking) {
+      throw new ConflictException({
+        code: 'UPCOMING_BOOKINGS_EXIST',
+        message:
+          'Cannot delete account with upcoming confirmed bookings. Please cancel or complete your bookings first.',
+      });
+    }
+
+    // 3. Soft-delete user
+    await this.userRepo.softDelete(userId);
+
+    // 4. Revoke Firebase tokens & invalidate Redis cache
+    await this.firebaseAdmin.revokeRefreshTokens(user.firebaseUid);
+    await this.userCache.invalidate(user.firebaseUid);
+
+    // 5. Record audit log
+    await this.auditLog.record({
+      actorId: user.id,
+      action: 'USER_DELETION_REQUESTED',
+      entity: 'User',
+      entityId: user.id.toString(),
+      ip,
+      userAgent,
+      after: {
+        scheduledAnonymizationInDays: 30,
+      },
+    });
+
+    this.logger.log(`User ${userId} requested DPDP account deletion. Marked as soft-deleted.`);
+
+    return {
+      success: true,
+      message:
+        'Your account has been scheduled for permanent deletion. Your data will be anonymized after the retention period.',
+    };
+  }
+}

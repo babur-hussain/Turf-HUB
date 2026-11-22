@@ -11,6 +11,14 @@ export const pinoLoggerOptions: Params = {
         requestId: String(headerId || customId || 'unknown'),
       };
     },
+    redact: {
+      paths: [
+        'req.headers.authorization',
+        'req.headers["x-firebase-appcheck"]',
+        'req.headers.cookie',
+      ],
+      remove: true,
+    },
     transport:
       process.env.NODE_ENV !== 'production'
         ? {
