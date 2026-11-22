@@ -12,6 +12,7 @@ export const envSchema = z.object({
   MONGO_DB_NAME: z.string().default('turfhub'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required').default('redis://localhost:6379'),
 
+  // Firebase Admin SDK
   FIREBASE_PROJECT_ID: z.string().default('turfhub-dev'),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
@@ -19,19 +20,63 @@ export const envSchema = z.object({
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
   FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
   FIREBASE_CHECK_REVOKED: z
-    .preprocess(val => (val === 'true' || val === true ? true : val === 'false' || val === false ? false : undefined), z.boolean())
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
+  APP_CHECK_ENFORCE: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
     .default(false),
 
-  APP_CHECK_ENFORCE: z
-    .preprocess(val => (val === 'true' || val === true ? true : val === 'false' || val === false ? false : undefined), z.boolean())
+  // AWS S3 / MinIO Storage
+  AWS_REGION: z.string().default('ap-south-1'),
+  AWS_ACCESS_KEY_ID: z.string().optional().default('minioadmin'),
+  AWS_SECRET_ACCESS_KEY: z.string().optional().default('minioadmin'),
+  S3_BUCKET_KYC: z.string().default('turfhub-kyc'),
+  S3_BUCKET_PUBLIC: z.string().default('turfhub-public'),
+  S3_ENDPOINT: z.string().optional(),
+
+  // Razorpay Route
+  RAZORPAY_KEY_ID: z.string().optional().default('rzp_test_placeholder'),
+  RAZORPAY_KEY_SECRET: z.string().optional().default('rzp_secret_placeholder'),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default('rzp_webhook_secret_placeholder'),
+  RAZORPAY_MODE: z.enum(['live', 'test', 'mock']).default('mock'),
+
+  // Platform & Policies
+  DEFAULT_COMMISSION_BPS: z.coerce.number().default(250),
+  ALLOW_COMMISSION_OVERRIDE: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
     .default(false),
+  MAX_TENANTS_PER_USER: z.coerce.number().default(3),
+  CURRENT_TERMS_VERSION: z.string().default('1.0'),
 
   ACCOUNT_DELETION_RETENTION_DAYS: z.coerce.number().default(30),
 
+  // Rate Limiting
   THROTTLE_TTL: z.coerce.number().default(60000),
   THROTTLE_LIMIT: z.coerce.number().default(100),
-
-  DEFAULT_COMMISSION_BPS: z.coerce.number().default(250),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

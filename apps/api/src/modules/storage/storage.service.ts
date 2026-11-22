@@ -1,0 +1,143 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+export interface HeadObjectResult {
+  exists: boolean;
+  sizeBytes?: number;
+  contentType?: string;
+}
+
+@Injectable()
+export class StorageService {
+  private readonly logger = new Logger(StorageService.name);
+  private s3Client: S3Client | null = null;
+  private readonly isMock: boolean;
+  // In-memory registry for mock/test environments
+  private readonly mockObjects = new Map<string, { sizeBytes: number; contentType: string }>();
+
+  constructor(private readonly config: ConfigService) {
+    const region = this.config.get<string>('AWS_REGION') || 'ap-south-1';
+    const endpoint = this.config.get<string>('S3_ENDPOINT');
+    const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID') || 'minioadmin';
+    const secretAccessKey = this.config.get<string>('AWS_SECRET_ACCESS_KEY') || 'minioadmin';
+    const nodeEnv = this.config.get<string>('NODE_ENV');
+
+    // In test environment without MinIO running, allow mock fallback
+    this.isMock = nodeEnv === 'test' && !endpoint;
+
+    if (!this.isMock) {
+      this.s3Client = new S3Client({
+        region,
+        endpoint,
+        forcePathStyle: Boolean(endpoint), // Required for MinIO
+        credentials: {
+          accessKeyId,
+          secretAccessKey,
+        },
+      });
+      this.logger.log(
+        `StorageService initialized with S3 / MinIO (endpoint: ${endpoint || 'AWS'})`,
+      );
+    } else {
+      this.logger.log('StorageService initialized in test mock mode');
+    }
+  }
+
+  /**
+   * Generates a presigned PUT URL for client-side direct uploads.
+   */
+  async getPresignedUploadUrl(
+    bucket: string,
+    key: string,
+    contentType: string,
+    expiresIn = 300,
+  ): Promise<string> {
+    if (this.isMock || !this.s3Client) {
+      // Mock upload URL for tests
+      this.mockObjects.set(`${bucket}:${key}`, { sizeBytes: 1024, contentType });
+      return `https://mock-s3.local/${bucket}/${key}?presigned=put&expires=${expiresIn}`;
+    }
+
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      ContentType: contentType,
+      ServerSideEncryption: 'AES256',
+    });
+
+    return getSignedUrl(this.s3Client, command, { expiresIn });
+  }
+
+  /**
+   * Generates a short-lived presigned GET URL for viewing private documents.
+   */
+  async getPresignedDownloadUrl(bucket: string, key: string, expiresIn = 300): Promise<string> {
+    if (this.isMock || !this.s3Client) {
+      return `https://mock-s3.local/${bucket}/${key}?presigned=get&expires=${expiresIn}`;
+    }
+
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+    });
+
+    return getSignedUrl(this.s3Client, command, { expiresIn });
+  }
+
+  /**
+   * HEAD object to verify presence, size, and content type.
+   */
+  async headObject(bucket: string, key: string): Promise<HeadObjectResult> {
+    if (this.isMock || !this.s3Client) {
+      const mock = this.mockObjects.get(`${bucket}:${key}`);
+      if (mock) {
+        return { exists: true, sizeBytes: mock.sizeBytes, contentType: mock.contentType };
+      }
+      return { exists: false };
+    }
+
+    try {
+      const command = new HeadObjectCommand({ Bucket: bucket, Key: key });
+      const res = await this.s3Client.send(command);
+      return {
+        exists: true,
+        sizeBytes: res.ContentLength,
+        contentType: res.ContentType,
+      };
+    } catch (err: any) {
+      if (err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404) {
+        return { exists: false };
+      }
+      this.logger.warn(`Failed HEAD object for ${bucket}/${key}: ${err.message}`);
+      return { exists: false };
+    }
+  }
+
+  /**
+   * Deletes an object.
+   */
+  async deleteObject(bucket: string, key: string): Promise<void> {
+    if (this.isMock || !this.s3Client) {
+      this.mockObjects.delete(`${bucket}:${key}`);
+      return;
+    }
+
+    const command = new DeleteObjectCommand({ Bucket: bucket, Key: key });
+    await this.s3Client.send(command);
+  }
+
+  /**
+   * Helper to manually populate mock object metadata in tests
+   */
+  setMockObject(bucket: string, key: string, sizeBytes: number, contentType: string) {
+    this.mockObjects.set(`${bucket}:${key}`, { sizeBytes, contentType });
+  }
+}

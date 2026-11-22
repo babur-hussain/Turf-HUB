@@ -1,8 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import {
+  BusinessType,
   GatewayFeePolicy,
   KycStatus,
+  RazorpayOnboardingStatus,
   SettlementMode,
   TenantStatus,
   DEFAULT_COMMISSION_BPS,
@@ -17,6 +19,15 @@ export class KycDocumentItem {
 
   @Prop({ type: String, required: true })
   s3Key!: string;
+
+  @Prop({ type: String })
+  contentType?: string;
+
+  @Prop({ type: Number })
+  sizeBytes?: number;
+
+  @Prop({ type: Date, default: () => new Date() })
+  uploadedAt!: Date;
 }
 
 export const KycDocumentItemSchema = SchemaFactory.createForClass(KycDocumentItem);
@@ -49,14 +60,55 @@ export class TenantRazorpay {
   @Prop({ type: String })
   linkedAccountId?: string;
 
-  @Prop({ type: String })
-  onboardingStatus?: string;
+  @Prop({
+    type: String,
+    enum: RazorpayOnboardingStatus,
+    default: RazorpayOnboardingStatus.NOT_STARTED,
+  })
+  onboardingStatus!: RazorpayOnboardingStatus;
 
   @Prop({ type: Date })
   activatedAt?: Date;
 }
 
 export const TenantRazorpaySchema = SchemaFactory.createForClass(TenantRazorpay);
+
+@Schema({ _id: false })
+export class TenantAgreement {
+  @Prop({ type: String, required: true })
+  version!: string;
+
+  @Prop({ type: Date, required: true, default: () => new Date() })
+  acceptedAt!: Date;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'User' })
+  acceptedByUserId!: Types.ObjectId;
+
+  @Prop({ type: String })
+  ip?: string;
+}
+
+export const TenantAgreementSchema = SchemaFactory.createForClass(TenantAgreement);
+
+@Schema({ _id: false })
+export class TenantAddress {
+  @Prop({ type: String })
+  line1?: string;
+
+  @Prop({ type: String })
+  line2?: string;
+
+  @Prop({ type: String, required: true })
+  city!: string;
+
+  @Prop({ type: String, required: true })
+  state!: string;
+
+  @Prop({ type: String })
+  pincode?: string;
+}
+
+export const TenantAddressSchema = SchemaFactory.createForClass(TenantAddress);
 
 @Schema({ timestamps: true, collection: 'tenants' })
 export class Tenant {
@@ -65,6 +117,13 @@ export class Tenant {
 
   @Prop({ type: String, required: true, trim: true })
   businessName!: string;
+
+  @Prop({
+    type: String,
+    enum: BusinessType,
+    default: BusinessType.PROPRIETORSHIP,
+  })
+  businessType!: BusinessType;
 
   @Prop({ type: String, required: true, unique: true, lowercase: true, trim: true, index: true })
   slug!: string;
@@ -75,10 +134,22 @@ export class Tenant {
   @Prop({ type: String, required: true, lowercase: true, trim: true })
   contactEmail!: string;
 
-  @Prop({ type: TenantKycSchema, default: () => ({ status: KycStatus.NOT_STARTED, documents: [] }) })
+  @Prop({ type: TenantAddressSchema, required: true })
+  address!: TenantAddress;
+
+  @Prop({ type: TenantAgreementSchema, required: true })
+  agreement!: TenantAgreement;
+
+  @Prop({
+    type: TenantKycSchema,
+    default: () => ({ status: KycStatus.NOT_STARTED, documents: [] }),
+  })
   kyc!: TenantKyc;
 
-  @Prop({ type: TenantRazorpaySchema, default: () => ({}) })
+  @Prop({
+    type: TenantRazorpaySchema,
+    default: () => ({ onboardingStatus: RazorpayOnboardingStatus.NOT_STARTED }),
+  })
   razorpay!: TenantRazorpay;
 
   @Prop({ type: Number, default: DEFAULT_COMMISSION_BPS })
@@ -104,4 +175,8 @@ export class Tenant {
 }
 
 export const TenantSchema = SchemaFactory.createForClass(Tenant);
-TenantSchema.index({ 'razorpay.linkedAccountId': 1 }, { sparse: true });
+
+// Indexes
+TenantSchema.index({ 'razorpay.linkedAccountId': 1 }, { unique: true, sparse: true });
+TenantSchema.index({ status: 1, 'kyc.status': 1 });
+TenantSchema.index({ 'address.city': 1, status: 1 });

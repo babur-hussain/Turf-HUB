@@ -2,14 +2,18 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.config';
 import { DatabaseModule } from './database/database.module';
 import { FirebaseModule } from './firebase/firebase.module';
 import { HealthModule } from './health/health.module';
+import { StorageModule } from './modules/storage/storage.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { TenantsModule } from './modules/tenants/tenants.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { pinoLoggerOptions } from './common/logger/pino-logger.config';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
@@ -24,6 +28,9 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
       validate: validateEnv,
       envFilePath: ['.env', '.env.local'],
     }),
+
+    // Event Emitter for domain events
+    EventEmitterModule.forRoot(),
 
     // Structured JSON logging with Pino
     LoggerModule.forRoot(pinoLoggerOptions),
@@ -40,15 +47,18 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
       ],
     }),
 
-    // Core Database & Third-Party modules
+    // Core Database, Storage & Third-Party modules
     DatabaseModule,
     FirebaseModule,
     HealthModule,
+    StorageModule,
 
     // Feature Modules
     UsersModule,
     AdminModule,
     AuthModule,
+    TenantsModule,
+    PaymentsModule,
   ],
   providers: [
     {

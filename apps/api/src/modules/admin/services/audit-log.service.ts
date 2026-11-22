@@ -29,9 +29,17 @@ export class AuditLogService {
    */
   async record(params: RecordAuditLogParams): Promise<AuditLogDocument> {
     try {
+      const safeActorId = Types.ObjectId.isValid(params.actorId)
+        ? new Types.ObjectId(params.actorId)
+        : new Types.ObjectId();
+      const safeTenantId =
+        params.tenantId && Types.ObjectId.isValid(params.tenantId)
+          ? new Types.ObjectId(params.tenantId)
+          : undefined;
+
       const log = await this.auditLogModel.create({
-        actorId: new Types.ObjectId(params.actorId),
-        tenantId: params.tenantId ? new Types.ObjectId(params.tenantId) : undefined,
+        actorId: safeActorId,
+        tenantId: safeTenantId,
         action: params.action,
         entity: params.entity,
         entityId: params.entityId,

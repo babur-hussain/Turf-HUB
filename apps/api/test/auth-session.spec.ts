@@ -36,9 +36,10 @@ describe('AuthSession Concurrency & Idempotency', () => {
 
   it('creates PLAYER role on first login', async () => {
     const testUid = `test_player_${Date.now()}`;
+    const testPhone = `+9198${Math.floor(10000000 + Math.random() * 90000000)}`;
     const result = await authService.createOrUpdateSession({
       uid: testUid,
-      phone_number: '+919876500001',
+      phone_number: testPhone,
       name: 'First Timer',
     });
 
@@ -50,11 +51,12 @@ describe('AuthSession Concurrency & Idempotency', () => {
 
   it('second login updates lastLoginAt without changing roles or creating duplicates', async () => {
     const testUid = `test_player_second_${Date.now()}`;
+    const testPhone = `+9198${Math.floor(10000000 + Math.random() * 90000000)}`;
 
     // First login
     const first = await authService.createOrUpdateSession({
       uid: testUid,
-      phone_number: '+919876500002',
+      phone_number: testPhone,
       name: 'Existing Player',
     });
     expect(first.isNewUser).toBe(true);
@@ -62,7 +64,7 @@ describe('AuthSession Concurrency & Idempotency', () => {
     // Second login
     const second = await authService.createOrUpdateSession({
       uid: testUid,
-      phone_number: '+919876500002',
+      phone_number: testPhone,
       name: 'Existing Player',
     });
 
@@ -76,15 +78,14 @@ describe('AuthSession Concurrency & Idempotency', () => {
 
   it('20 concurrent logins for the same new user create exactly 1 document', async () => {
     const concurrentUid = `concurrent_uid_${Date.now()}`;
+    const concurrentPhone = `+9198${Math.floor(10000000 + Math.random() * 90000000)}`;
     const claims = {
       uid: concurrentUid,
-      phone_number: '+919876599999',
+      phone_number: concurrentPhone,
       name: 'Concurrent User',
     };
 
-    const promises = Array.from({ length: 20 }, () =>
-      authService.createOrUpdateSession(claims),
-    );
+    const promises = Array.from({ length: 20 }, () => authService.createOrUpdateSession(claims));
 
     const results = await Promise.all(promises);
     expect(results).toHaveLength(20);

@@ -53,7 +53,9 @@ export class UserRepository {
    * Atomically upserts a user from verified Firebase token claims.
    * Safe against concurrent calls (handles duplicate key error by retrying find/update).
    */
-  async upsertFirebaseUser(data: UpsertFirebaseUserData): Promise<{ user: UserDocument; isNew: boolean }> {
+  async upsertFirebaseUser(
+    data: UpsertFirebaseUserData,
+  ): Promise<{ user: UserDocument; isNew: boolean }> {
     const existing = await this.userModel.findOne({ firebaseUid: data.firebaseUid }).exec();
     if (existing) {
       existing.lastLoginAt = new Date();
@@ -83,13 +85,17 @@ export class UserRepository {
     } catch (err: any) {
       // Handle race condition where another concurrent request just inserted
       if (err.code === 11000) {
-        this.logger.debug(`Concurrent user creation detected for firebaseUid=${data.firebaseUid}, fetching existing`);
+        this.logger.debug(
+          `Concurrent user creation detected for firebaseUid=${data.firebaseUid}, fetching existing`,
+        );
+        const queryFilter: any = { firebaseUid: data.firebaseUid };
+        if (data.phone) {
+          queryFilter.$or = [{ firebaseUid: data.firebaseUid }, { phone: data.phone }];
+          delete queryFilter.firebaseUid;
+        }
+
         const updated = await this.userModel
-          .findOneAndUpdate(
-            { firebaseUid: data.firebaseUid },
-            { $set: { lastLoginAt: new Date() } },
-            { new: true },
-          )
+          .findOneAndUpdate(queryFilter, { $set: { lastLoginAt: new Date() } }, { new: true })
           .exec();
         if (updated) {
           return { user: updated, isNew: false };
@@ -111,9 +117,7 @@ export class UserRepository {
       preferredCity?: string;
     },
   ): Promise<UserDocument | null> {
-    return this.userModel
-      .findByIdAndUpdate(userId, { $set: update }, { new: true })
-      .exec();
+    return this.userModel.findByIdAndUpdate(userId, { $set: update }, { new: true }).exec();
   }
 
   /**
@@ -166,18 +170,14 @@ export class UserRepository {
    * Updates user status (e.g. ACTIVE or BLOCKED).
    */
   async updateStatus(userId: string, status: UserStatus): Promise<UserDocument | null> {
-    return this.userModel
-      .findByIdAndUpdate(userId, { $set: { status } }, { new: true })
-      .exec();
+    return this.userModel.findByIdAndUpdate(userId, { $set: { status } }, { new: true }).exec();
   }
 
   /**
    * Grants or revokes roles on a user.
    */
   async setRoles(userId: string, roles: UserRole[]): Promise<UserDocument | null> {
-    return this.userModel
-      .findByIdAndUpdate(userId, { $set: { roles } }, { new: true })
-      .exec();
+    return this.userModel.findByIdAndUpdate(userId, { $set: { roles } }, { new: true }).exec();
   }
 
   /**
