@@ -76,6 +76,15 @@ export class StorageService {
     return getSignedUrl(this.s3Client, command, { expiresIn });
   }
 
+  async createPresignedPutUrl(
+    bucket: string,
+    key: string,
+    contentType: string,
+    expiresIn = 300,
+  ): Promise<string> {
+    return this.getPresignedUploadUrl(bucket, key, contentType, expiresIn);
+  }
+
   /**
    * Generates a short-lived presigned GET URL for viewing private documents.
    */

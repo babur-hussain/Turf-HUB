@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
+import { addDays } from 'date-fns';
 import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SlotStatus, DEFAULT_TIMEZONE } from '@turfhub/shared';
 import { Slot, SlotDocument } from '../schemas/slot.schema';
@@ -28,59 +29,103 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
 
   /**
    * Generates bookable discrete slots between fromDate and toDate based on operating hours.
-   * Converts local venue operating hours to UTC timestamps.
-   * Inserts with ordered:false to safely ignore existing slots (idempotent).
+   * Supports:
+   * - Overnight hours (e.g. 18:00-02:00 next day)
+   * - Multiple windows per day
+   * - Venue closedDates auto-blocking
+   * - Idempotent insertion via unique compound index
    */
   async generateSlots(
     groundId: string | Types.ObjectId,
     fromDate: Date,
     toDate: Date,
+    session?: ClientSession,
   ): Promise<{ generatedCount: number }> {
     const groundOid = new Types.ObjectId(groundId);
-    const ground = await this.groundModel.findOne({
-      _id: groundOid,
-      tenantId: this.getTenantId(),
-    }).exec();
+    const ground = await this.groundModel
+      .findOne(
+        {
+          _id: groundOid,
+          tenantId: this.getTenantId(),
+        },
+        null,
+        session ? { session } : undefined,
+      )
+      .exec();
 
     if (!ground) {
       throw new Error(`Ground not found: ${groundId}`);
     }
 
-    const venue = await this.venueModel.findOne({
-      _id: ground.venueId,
-      tenantId: this.getTenantId(),
-    }).exec();
+    const venue = await this.venueModel
+      .findOne(
+        {
+          _id: ground.venueId,
+          tenantId: this.getTenantId(),
+        },
+        null,
+        session ? { session } : undefined,
+      )
+      .exec();
 
     const timezone = venue?.timezone || DEFAULT_TIMEZONE;
     const durationMinutes = ground.slotDurationMinutes || 60;
     const bufferMinutes = ground.bufferMinutes || 0;
     const totalSlotMinutes = durationMinutes + bufferMinutes;
 
+    const closedDateStrings = new Set(
+      (venue?.closedDates || []).map(d =>
+        format(toZonedTime(d, timezone), 'yyyy-MM-dd', { timeZone: timezone }),
+      ),
+    );
+
     const slotsToInsert: Partial<Slot>[] = [];
 
-    // Iterate through calendar days
+    // Iterate through calendar days in venue timezone
     const currentDay = new Date(fromDate);
     while (currentDay <= toDate) {
       const zonedDay = toZonedTime(currentDay, timezone);
       const dayOfWeek = zonedDay.getDay(); // 0 = Sunday, 6 = Saturday
       const dateStr = format(zonedDay, 'yyyy-MM-dd', { timeZone: timezone });
+      const nextDateStr = format(addDays(zonedDay, 1), 'yyyy-MM-dd', { timeZone: timezone });
 
-      const opHour = ground.operatingHours.find(h => h.dayOfWeek === dayOfWeek);
-      if (opHour) {
+      const isVenueClosed = closedDateStrings.has(dateStr);
+
+      // Support multiple operating windows per day
+      const windows = ground.operatingHours.filter(h => h.dayOfWeek === dayOfWeek);
+
+      for (const opHour of windows) {
         const [openHour, openMin] = opHour.open.split(':').map(Number);
         const [closeHour, closeMin] = opHour.close.split(':').map(Number);
 
-        let currentMinute = (openHour || 0) * 60 + (openMin || 0);
-        const endMinute = (closeHour || 0) * 60 + (closeMin || 0);
+        const openMinute = (openHour || 0) * 60 + (openMin || 0);
+        let endMinute = (closeHour || 0) * 60 + (closeMin || 0);
 
+        // Overnight window detection: close <= open means the window extends into the next calendar day
+        if (endMinute <= openMinute) {
+          endMinute += 24 * 60; // Add 1440 minutes for next day
+        }
+
+        let currentMinute = openMinute;
         while (currentMinute + durationMinutes <= endMinute) {
-          const slotStartH = Math.floor(currentMinute / 60);
-          const slotStartM = currentMinute % 60;
-          const slotEndH = Math.floor((currentMinute + durationMinutes) / 60);
-          const slotEndM = (currentMinute + durationMinutes) % 60;
+          const slotStartMinute = currentMinute;
+          const slotEndMinute = currentMinute + durationMinutes;
 
-          const startStr = `${dateStr} ${String(slotStartH).padStart(2, '0')}:${String(slotStartM).padStart(2, '0')}:00`;
-          const endStr = `${dateStr} ${String(slotEndH).padStart(2, '0')}:${String(slotEndM).padStart(2, '0')}:00`;
+          // Determine start date string and local HH:mm
+          const startTargetDate = slotStartMinute >= 1440 ? nextDateStr : dateStr;
+          const startMinuteOfDay =
+            slotStartMinute >= 1440 ? slotStartMinute - 1440 : slotStartMinute;
+          const startH = Math.floor(startMinuteOfDay / 60);
+          const startM = startMinuteOfDay % 60;
+
+          // Determine end date string and local HH:mm
+          const endTargetDate = slotEndMinute >= 1440 ? nextDateStr : dateStr;
+          const endMinuteOfDay = slotEndMinute >= 1440 ? slotEndMinute - 1440 : slotEndMinute;
+          const endH = Math.floor(endMinuteOfDay / 60);
+          const endM = endMinuteOfDay % 60;
+
+          const startStr = `${startTargetDate} ${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}:00`;
+          const endStr = `${endTargetDate} ${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}:00`;
 
           const utcStart = fromZonedTime(startStr, timezone);
           const utcEnd = fromZonedTime(endStr, timezone);
@@ -91,7 +136,8 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
             groundId: ground._id as Types.ObjectId,
             startTime: utcStart,
             endTime: utcEnd,
-            status: SlotStatus.AVAILABLE,
+            status: isVenueClosed ? SlotStatus.BLOCKED : SlotStatus.AVAILABLE,
+            blockReason: isVenueClosed ? 'Venue Closed' : undefined,
           });
 
           currentMinute += totalSlotMinutes;
@@ -107,7 +153,10 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
 
     let insertedCount = 0;
     try {
-      const inserted = await this.model.insertMany(slotsToInsert, { ordered: false });
+      const inserted = await this.model.insertMany(slotsToInsert, {
+        ordered: false,
+        session,
+      });
       insertedCount = inserted.length;
     } catch (err: any) {
       // E11000 duplicate key error is expected when slots already exist
@@ -122,8 +171,151 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
   }
 
   /**
+   * Blocks available slots within a range.
+   * If any slot is BOOKED or HELD, fails atomically and lists the conflicts.
+   */
+  async blockSlots(
+    groundId: string | Types.ObjectId,
+    fromDate: Date,
+    toDate: Date,
+    blockId: Types.ObjectId,
+    reason: string,
+    session?: ClientSession,
+  ): Promise<{ blockedCount: number }> {
+    const groundOid = new Types.ObjectId(groundId);
+    const tenantId = this.getTenantId();
+
+    // 1. Check for conflicting HELD or BOOKED slots
+    const conflicts = await this.model
+      .find(
+        {
+          groundId: groundOid,
+          tenantId,
+          startTime: { $lt: toDate },
+          endTime: { $gt: fromDate },
+          status: { $in: [SlotStatus.BOOKED, SlotStatus.HELD] },
+        },
+        null,
+        { session },
+      )
+      .exec();
+
+    if (conflicts.length > 0) {
+      throw new ConflictException({
+        code: 'SLOT_BLOCK_CONFLICT',
+        message: `Cannot block slots. ${conflicts.length} conflicting booking(s) or hold(s) exist in this window.`,
+        conflicts: conflicts.map(c => ({
+          slotId: c._id,
+          startTime: c.startTime,
+          endTime: c.endTime,
+          status: c.status,
+          bookingId: c.bookingId,
+        })),
+      });
+    }
+
+    // 2. Mark AVAILABLE slots as BLOCKED
+    const res = await this.model.updateMany(
+      {
+        groundId: groundOid,
+        tenantId,
+        startTime: { $lt: toDate },
+        endTime: { $gt: fromDate },
+        status: SlotStatus.AVAILABLE,
+      },
+      {
+        $set: {
+          status: SlotStatus.BLOCKED,
+          blockId,
+          blockReason: reason,
+        },
+      },
+      { session },
+    );
+
+    return { blockedCount: res.modifiedCount };
+  }
+
+  /**
+   * Unblocks only slots associated with a specific blockId.
+   */
+  async unblockSlots(
+    groundId: string | Types.ObjectId,
+    blockId: string | Types.ObjectId,
+    session?: ClientSession,
+  ): Promise<{ unblockedCount: number }> {
+    const groundOid = new Types.ObjectId(groundId);
+    const blockOid = new Types.ObjectId(blockId);
+    const tenantId = this.getTenantId();
+
+    const res = await this.model.updateMany(
+      {
+        groundId: groundOid,
+        tenantId,
+        blockId: blockOid,
+        status: SlotStatus.BLOCKED,
+      },
+      {
+        $set: {
+          status: SlotStatus.AVAILABLE,
+        },
+        $unset: {
+          blockId: 1,
+          blockReason: 1,
+        },
+      },
+      { session },
+    );
+
+    return { unblockedCount: res.modifiedCount };
+  }
+
+  /**
+   * Deletes future AVAILABLE slots when ground operating hours change.
+   */
+  async deleteFutureAvailableSlots(
+    groundId: string | Types.ObjectId,
+    fromDate: Date,
+    session?: ClientSession,
+  ): Promise<{ deletedCount: number }> {
+    const groundOid = new Types.ObjectId(groundId);
+    const tenantId = this.getTenantId();
+
+    const res = await this.model.deleteMany(
+      {
+        groundId: groundOid,
+        tenantId,
+        startTime: { $gte: fromDate },
+        status: SlotStatus.AVAILABLE,
+      },
+      { session },
+    );
+
+    return { deletedCount: res.deletedCount || 0 };
+  }
+
+  /**
+   * Checks if any future slots are BOOKED or HELD.
+   */
+  async findFutureConflictingSlots(
+    groundId: string | Types.ObjectId,
+    fromDate: Date,
+  ): Promise<SlotDocument[]> {
+    const groundOid = new Types.ObjectId(groundId);
+    const tenantId = this.getTenantId();
+
+    return this.model
+      .find({
+        groundId: groundOid,
+        tenantId,
+        startTime: { $gte: fromDate },
+        status: { $in: [SlotStatus.BOOKED, SlotStatus.HELD] },
+      })
+      .exec();
+  }
+
+  /**
    * Holds a set of slots for a user inside an atomic MongoDB transaction.
-   * If any slot is not available, the entire transaction aborts and throws SlotUnavailableError.
    */
   async holdSlots(
     slotIds: (string | Types.ObjectId)[],
@@ -221,6 +413,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
           heldUntil: undefined,
           bookingId: undefined,
           blockReason: undefined,
+          blockId: undefined,
         },
       },
       { session },
@@ -249,5 +442,21 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     );
 
     return { releasedCount: res.modifiedCount };
+  }
+
+  /**
+   * Prunes slots older than retentionDate that are AVAILABLE or BLOCKED.
+   * NEVER deletes BOOKED or HELD slots!
+   */
+  async pruneOldSlots(retentionDate: Date): Promise<{ deletedCount: number }> {
+    const res = await this.model.deleteMany(
+      {
+        startTime: { $lt: retentionDate },
+        status: { $in: [SlotStatus.AVAILABLE, SlotStatus.BLOCKED] },
+      },
+      { bypassTenantGuard: true } as any,
+    );
+
+    return { deletedCount: res.deletedCount || 0 };
   }
 }

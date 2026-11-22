@@ -72,6 +72,15 @@ export const envSchema = z.object({
   MAX_TENANTS_PER_USER: z.coerce.number().default(3),
   CURRENT_TERMS_VERSION: z.string().default('1.0'),
 
+  // Venues, Grounds, Pricing & Slots
+  MAX_VENUES_PER_TENANT: z.coerce.number().default(20),
+  SLOT_WINDOW_DAYS: z.coerce.number().default(60),
+  SLOT_RETENTION_DAYS: z.coerce.number().default(90),
+  MIN_SLOT_PRICE_PAISE: z.coerce.number().default(10000), // 100 INR
+  MAX_SLOT_PRICE_PAISE: z.coerce.number().default(5000000), // 50,000 INR
+  THUMBNAIL_WIDTH_SM: z.coerce.number().default(400),
+  THUMBNAIL_WIDTH_LG: z.coerce.number().default(1200),
+
   ACCOUNT_DELETION_RETENTION_DAYS: z.coerce.number().default(30),
 
   // Rate Limiting

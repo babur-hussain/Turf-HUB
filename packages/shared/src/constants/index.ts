@@ -165,6 +165,70 @@ export enum SportType {
   VOLLEYBALL = 'VOLLEYBALL',
 }
 
+export const VENUE_AMENITIES = [
+  'PARKING',
+  'CHANGING_ROOMS',
+  'WASHROOM',
+  'FLOODLIGHTS',
+  'DRINKING_WATER',
+  'SEATING_STANDS',
+  'FIRST_AID',
+  'EQUIPMENT_RENTAL',
+  'CAFE',
+  'WIFI',
+  'LOCKERS',
+  'SHOWERS',
+] as const;
+
+export type VenueAmenity = (typeof VENUE_AMENITIES)[number];
+
+export enum BlockRecurrenceType {
+  NONE = 'NONE',
+  WEEKLY = 'WEEKLY',
+}
+
+export enum CancellationPresetType {
+  FLEXIBLE = 'FLEXIBLE',
+  MODERATE = 'MODERATE',
+  STRICT = 'STRICT',
+}
+
+export interface CancellationTierItem {
+  hoursBeforeStart: number;
+  refundPercent: number;
+}
+
+export interface CancellationPresetDef {
+  key: CancellationPresetType;
+  name: string;
+  description: string;
+  tiers: CancellationTierItem[];
+}
+
+export const CANCELLATION_PRESETS: Record<CancellationPresetType, CancellationPresetDef> = {
+  [CancellationPresetType.FLEXIBLE]: {
+    key: CancellationPresetType.FLEXIBLE,
+    name: 'Flexible',
+    description: 'Full refund up to 2 hours before start time.',
+    tiers: [{ hoursBeforeStart: 2, refundPercent: 100 }],
+  },
+  [CancellationPresetType.MODERATE]: {
+    key: CancellationPresetType.MODERATE,
+    name: 'Moderate',
+    description: 'Full refund up to 24 hours before start, 50% refund up to 6 hours before start.',
+    tiers: [
+      { hoursBeforeStart: 6, refundPercent: 50 },
+      { hoursBeforeStart: 24, refundPercent: 100 },
+    ],
+  },
+  [CancellationPresetType.STRICT]: {
+    key: CancellationPresetType.STRICT,
+    name: 'Strict',
+    description: '50% refund up to 24 hours before start, non-refundable within 24 hours.',
+    tiers: [{ hoursBeforeStart: 24, refundPercent: 50 }],
+  },
+};
+
 export const DEFAULT_COMMISSION_BPS = 250; // 2.50%
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 export const DEFAULT_TIMEZONE = 'Asia/Kolkata';

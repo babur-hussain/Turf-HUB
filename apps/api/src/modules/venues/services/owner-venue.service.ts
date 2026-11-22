@@ -1,0 +1,522 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Types } from 'mongoose';
+import { VenueStatus, SportType, TenantStatus } from '@turfhub/shared';
+import { VenueRepository } from '../repositories/venue.repository';
+import { GroundRepository } from '../repositories/ground.repository';
+import { BookingRepository } from '../../bookings/repositories/booking.repository';
+import { TenantRepository } from '../../tenants/repositories/tenant.repository';
+import { TenantReadinessService } from '../../tenants/services/tenant-readiness.service';
+import { PricingCoverageService } from '../../pricing/services/pricing-coverage.service';
+import { AuditLogService } from '../../admin/services/audit-log.service';
+import { CancellationPolicy, CancellationTier } from '../schemas/venue.schema';
+
+export function validateCoordinatesInIndia(lat: number, lng: number): boolean {
+  return lat >= 6.0 && lat <= 38.0 && lng >= 68.0 && lng <= 98.0;
+}
+
+export function validateCancellationPolicy(policy?: CancellationPolicy): void {
+  if (!policy || !policy.tiers || policy.tiers.length === 0) {
+    return;
+  }
+
+  const seenHours = new Set<number>();
+  let prevHours = -1;
+  let prevRefund = -1;
+
+  for (const tier of policy.tiers) {
+    if (tier.hoursBeforeStart < 0) {
+      throw new BadRequestException({
+        code: 'INVALID_CANCELLATION_POLICY',
+        message: `hoursBeforeStart must be non-negative. Received: ${tier.hoursBeforeStart}`,
+      });
+    }
+
+    if (seenHours.has(tier.hoursBeforeStart)) {
+      throw new BadRequestException({
+        code: 'INVALID_CANCELLATION_POLICY',
+        message: `Duplicate hoursBeforeStart detected in policy tiers: ${tier.hoursBeforeStart}`,
+      });
+    }
+    seenHours.add(tier.hoursBeforeStart);
+
+    if (tier.hoursBeforeStart <= prevHours) {
+      throw new BadRequestException({
+        code: 'INVALID_CANCELLATION_POLICY',
+        message:
+          'Cancellation tiers must be sorted by hoursBeforeStart in strictly ascending order.',
+      });
+    }
+
+    if (tier.refundPercent < 0 || tier.refundPercent > 100) {
+      throw new BadRequestException({
+        code: 'INVALID_CANCELLATION_POLICY',
+        message: `refundPercent must be between 0 and 100. Received: ${tier.refundPercent}`,
+      });
+    }
+
+    if (tier.refundPercent < prevRefund) {
+      throw new BadRequestException({
+        code: 'INVALID_CANCELLATION_POLICY',
+        message: 'refundPercent must be non-decreasing as hoursBeforeStart increases.',
+      });
+    }
+
+    prevHours = tier.hoursBeforeStart;
+    prevRefund = tier.refundPercent;
+  }
+}
+
+export interface CreateVenueDto {
+  name: string;
+  description: string;
+  sports?: SportType[];
+  amenities?: string[];
+  address: {
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+  location: {
+    lat: number;
+    lng: number;
+  };
+  contact: string;
+  rules?: string[];
+  cancellationPolicy?: {
+    tiers: CancellationTier[];
+  };
+  timezone?: string;
+}
+
+export interface UpdateVenueDto {
+  name?: string;
+  description?: string;
+  sports?: SportType[];
+  amenities?: string[];
+  address?: {
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+  location?: {
+    lat: number;
+    lng: number;
+  };
+  contact?: string;
+  rules?: string[];
+  cancellationPolicy?: {
+    tiers: CancellationTier[];
+  };
+  timezone?: string;
+  // NOTE: status is explicitly forbidden here
+}
+
+@Injectable()
+export class OwnerVenueService {
+  private readonly maxVenuesPerTenant: number;
+
+  constructor(
+    private readonly venueRepo: VenueRepository,
+    private readonly groundRepo: GroundRepository,
+    private readonly bookingRepo: BookingRepository,
+    private readonly tenantRepo: TenantRepository,
+    private readonly readinessService: TenantReadinessService,
+    private readonly coverageService: PricingCoverageService,
+    private readonly auditLog: AuditLogService,
+    private readonly configService: ConfigService,
+  ) {
+    this.maxVenuesPerTenant = Number(this.configService.get('MAX_VENUES_PER_TENANT')) || 20;
+  }
+
+  async createVenue(dto: CreateVenueDto, userId: string, ip?: string, userAgent?: string) {
+    const tenantId = this.venueRepo.getTenantId();
+    const tenant = await this.tenantRepo.findById(tenantId);
+    if (!tenant) {
+      throw new NotFoundException({ code: 'TENANT_NOT_FOUND', message: 'Tenant not found' });
+    }
+
+    if (tenant.status === TenantStatus.SUSPENDED) {
+      throw new BadRequestException({
+        code: 'TENANT_SUSPENDED',
+        message: 'Cannot create venues while tenant account is suspended.',
+      });
+    }
+
+    const currentCount = await this.venueRepo.countByTenant();
+    if (currentCount >= this.maxVenuesPerTenant) {
+      throw new ConflictException({
+        code: 'MAX_VENUES_EXCEEDED',
+        message: `Maximum allowed venues (${this.maxVenuesPerTenant}) reached for this tenant.`,
+      });
+    }
+
+    if (!validateCoordinatesInIndia(dto.location.lat, dto.location.lng)) {
+      throw new BadRequestException({
+        code: 'COORDINATES_OUTSIDE_INDIA',
+        message: `Location coordinates [${dto.location.lat}, ${dto.location.lng}] must be within India's geographical boundaries.`,
+      });
+    }
+
+    if (dto.cancellationPolicy) {
+      validateCancellationPolicy(dto.cancellationPolicy as any);
+    }
+
+    // Generate unique slug in city
+    const baseSlug =
+      dto.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') || 'venue';
+    let candidateSlug = baseSlug;
+    let suffix = 1;
+    while (await this.venueRepo.checkCitySlugExists(dto.address.city, candidateSlug)) {
+      candidateSlug = `${baseSlug}-${suffix}`;
+      suffix++;
+    }
+
+    const venue = await this.venueRepo.create({
+      tenantId: new Types.ObjectId(tenantId),
+      name: dto.name,
+      slug: candidateSlug,
+      description: dto.description || '',
+      sports: dto.sports || [],
+      amenities: dto.amenities || [],
+      photos: [],
+      address: dto.address,
+      location: {
+        type: 'Point',
+        coordinates: [dto.location.lng, dto.location.lat], // GeoJSON: [lng, lat]
+      },
+      timezone: dto.timezone || 'Asia/Kolkata',
+      contact: dto.contact,
+      rules: dto.rules || [],
+      cancellationPolicy: dto.cancellationPolicy || { tiers: [] },
+      status: VenueStatus.DRAFT,
+      deletedAt: null,
+    } as any);
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId,
+      action: 'VENUE_CREATED',
+      entity: 'Venue',
+      entityId: venue.id,
+      after: { name: venue.name, slug: venue.slug, city: dto.address.city },
+      ip,
+      userAgent,
+    });
+
+    return venue;
+  }
+
+  async getVenues() {
+    return this.venueRepo.find({ deletedAt: null });
+  }
+
+  async getVenueById(id: string) {
+    const venue = await this.venueRepo.findById(id);
+    if (!venue || venue.deletedAt) {
+      throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
+    }
+    return venue;
+  }
+
+  async updateVenue(
+    id: string,
+    dto: UpdateVenueDto,
+    userId: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const venue = await this.getVenueById(id);
+
+    // Whitelist and reject any attempt to mutate status
+    if ((dto as any).status !== undefined) {
+      throw new BadRequestException({
+        code: 'IMMUTABLE_STATUS_FIELD',
+        message: 'Venue status cannot be modified via update endpoint.',
+      });
+    }
+
+    if (dto.location) {
+      if (!validateCoordinatesInIndia(dto.location.lat, dto.location.lng)) {
+        throw new BadRequestException({
+          code: 'COORDINATES_OUTSIDE_INDIA',
+          message: `Location coordinates [${dto.location.lat}, ${dto.location.lng}] must be within India.`,
+        });
+      }
+    }
+
+    if (dto.cancellationPolicy) {
+      validateCancellationPolicy(dto.cancellationPolicy as any);
+    }
+
+    const $set: Record<string, any> = {};
+    if (dto.name) $set.name = dto.name;
+    if (dto.description !== undefined) $set.description = dto.description;
+    if (dto.sports) $set.sports = dto.sports;
+    if (dto.amenities) $set.amenities = dto.amenities;
+    if (dto.address) $set.address = dto.address;
+    if (dto.location) {
+      $set.location = {
+        type: 'Point',
+        coordinates: [dto.location.lng, dto.location.lat],
+      };
+    }
+    if (dto.contact) $set.contact = dto.contact;
+    if (dto.rules) $set.rules = dto.rules;
+    if (dto.cancellationPolicy) $set.cancellationPolicy = dto.cancellationPolicy;
+    if (dto.timezone) $set.timezone = dto.timezone;
+
+    const updated = await this.venueRepo.findByIdAndUpdate(id, { $set });
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_UPDATED',
+      entity: 'Venue',
+      entityId: venue.id,
+      before: { name: venue.name },
+      after: dto,
+      ip,
+      userAgent,
+    });
+
+    return updated;
+  }
+
+  async deleteVenue(id: string, userId: string, ip?: string, userAgent?: string) {
+    const venue = await this.getVenueById(id);
+
+    // Refuse when upcoming confirmed bookings exist
+    const upcomingBookings = await this.bookingRepo.findUpcomingConfirmedBookingsForVenue(id);
+    if (upcomingBookings.length > 0) {
+      throw new BadRequestException({
+        code: 'UPCOMING_BOOKINGS_EXIST',
+        message: `Cannot delete venue. ${upcomingBookings.length} upcoming confirmed booking(s) exist.`,
+        bookings: upcomingBookings.map(b => ({
+          bookingId: b.id,
+          bookingCode: b.bookingCode,
+          startTime: b.startTime,
+          endTime: b.endTime,
+        })),
+      });
+    }
+
+    await this.venueRepo.softDelete(id);
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_DELETED',
+      entity: 'Venue',
+      entityId: venue.id,
+      ip,
+      userAgent,
+    });
+
+    return { success: true, message: 'Venue successfully soft-deleted.' };
+  }
+
+  async submitForReview(venueId: string, userId: string, ip?: string, userAgent?: string) {
+    const venue = await this.getVenueById(venueId);
+    const tenantId = venue.tenantId.toString();
+
+    // Evaluate 8 preconditions
+    const canAccept = await this.readinessService.canAcceptBookings(tenantId);
+    const hasPhotos = (venue.photos || []).length >= 3;
+    const hasDesc = (venue.description || '').trim().length >= 50;
+    const hasAddress = Boolean(
+      venue.address?.line1 && venue.address?.city && venue.address?.state && venue.address?.pincode,
+    );
+    const hasLocation = Boolean(venue.location?.coordinates?.length === 2);
+    const hasPolicy = Boolean(venue.cancellationPolicy?.tiers?.length >= 1);
+
+    const activeGrounds = await this.groundRepo.findActiveByVenue(venueId);
+    const hasActiveGround = activeGrounds.length >= 1;
+
+    // Check pricing coverage for each active ground
+    const groundCoverages = await Promise.all(
+      activeGrounds.map(async g => {
+        const cov = await this.coverageService.check(g.id, tenantId);
+        return {
+          groundId: g.id,
+          groundName: g.name,
+          covered: cov.covered,
+          uncoveredWindowsCount: cov.uncoveredWindows.length,
+        };
+      }),
+    );
+    const allGroundsCovered = hasActiveGround && groundCoverages.every(c => c.covered);
+
+    const checklist = [
+      { key: 'tenant_readiness', title: 'Tenant KYC & Razorpay Active', done: canAccept },
+      { key: 'photos', title: 'At least 3 photos uploaded', done: hasPhotos },
+      { key: 'description', title: 'Description at least 50 characters', done: hasDesc },
+      { key: 'address', title: 'Full address provided', done: hasAddress },
+      { key: 'location', title: 'Valid geographical location', done: hasLocation },
+      { key: 'cancellation_policy', title: 'Cancellation policy configured', done: hasPolicy },
+      { key: 'active_grounds', title: 'At least one active ground', done: hasActiveGround },
+      {
+        key: 'pricing_coverage',
+        title: 'Full 60-day pricing coverage for all active grounds',
+        done: allGroundsCovered,
+        details: groundCoverages,
+      },
+    ];
+
+    const allPassed = checklist.every(c => c.done);
+    if (!allPassed) {
+      throw new BadRequestException({
+        code: 'GO_LIVE_PRECONDITIONS_FAILED',
+        message: 'Cannot submit venue for review. Mandatory preconditions are incomplete.',
+        checklist,
+      });
+    }
+
+    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.PENDING_REVIEW);
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId,
+      action: 'VENUE_SUBMITTED_FOR_REVIEW',
+      entity: 'Venue',
+      entityId: venue.id,
+      ip,
+      userAgent,
+    });
+
+    return { success: true, venue: updated, checklist };
+  }
+
+  async pauseVenue(venueId: string, userId: string, ip?: string, userAgent?: string) {
+    const venue = await this.getVenueById(venueId);
+    if (venue.status !== VenueStatus.LIVE) {
+      throw new BadRequestException({
+        code: 'INVALID_STATUS_TRANSITION',
+        message: `Only LIVE venues can be paused. Current status: ${venue.status}`,
+      });
+    }
+
+    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.PAUSED, {
+      pausedReason: 'Paused by turf owner',
+      pausedBySuspension: false,
+    });
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_PAUSED',
+      entity: 'Venue',
+      entityId: venue.id,
+      ip,
+      userAgent,
+    });
+
+    return updated;
+  }
+
+  async resumeVenue(venueId: string, userId: string, ip?: string, userAgent?: string) {
+    const venue = await this.getVenueById(venueId);
+    if (venue.status !== VenueStatus.PAUSED) {
+      throw new BadRequestException({
+        code: 'INVALID_STATUS_TRANSITION',
+        message: `Only PAUSED venues can be resumed. Current status: ${venue.status}`,
+      });
+    }
+
+    // Re-run preconditions before resuming
+    const activeGrounds = await this.groundRepo.findActiveByVenue(venueId);
+    for (const g of activeGrounds) {
+      const cov = await this.coverageService.check(g.id, venue.tenantId.toString());
+      if (!cov.covered) {
+        throw new BadRequestException({
+          code: 'PRICING_COVERAGE_GAP',
+          message: `Ground '${g.name}' has pricing gaps. Cannot resume venue.`,
+          uncoveredWindows: cov.uncoveredWindows,
+        });
+      }
+    }
+
+    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.LIVE, {
+      pausedReason: undefined,
+      pausedBySuspension: false,
+    });
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_RESUMED',
+      entity: 'Venue',
+      entityId: venue.id,
+      ip,
+      userAgent,
+    });
+
+    return updated;
+  }
+
+  async setClosedDates(
+    venueId: string,
+    dates: string[],
+    reason: string,
+    userId: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const venue = await this.getVenueById(venueId);
+
+    const closedDates = dates.map(d => new Date(d));
+    const dateRanges = closedDates.map(d => {
+      const start = new Date(d);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(d);
+      end.setHours(23, 59, 59, 999);
+      return { start, end };
+    });
+
+    // Conflict check across all grounds
+    const conflictingBookings = await this.bookingRepo.findUpcomingBookingsForVenueDates(
+      venueId,
+      dateRanges,
+    );
+
+    if (conflictingBookings.length > 0) {
+      throw new ConflictException({
+        code: 'CLOSED_DATES_BOOKING_CONFLICT',
+        message: `Cannot close dates. Conflicting booking(s) exist.`,
+        conflicts: conflictingBookings.map(b => ({
+          bookingId: b.id,
+          bookingCode: b.bookingCode,
+          startTime: b.startTime,
+          endTime: b.endTime,
+        })),
+      });
+    }
+
+    await this.venueRepo.updateClosedDates(venueId, closedDates);
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_CLOSED_DATES_UPDATED',
+      entity: 'Venue',
+      entityId: venue.id,
+      after: { closedDates: dates, reason },
+      ip,
+      userAgent,
+    });
+
+    return { success: true, closedDates };
+  }
+}

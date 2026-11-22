@@ -13,7 +13,7 @@ import { getRequiredTenantId, getTenantContext } from '../tenant/tenant-context'
 export abstract class TenantScopedRepository<T> {
   protected constructor(protected readonly model: Model<T>) {}
 
-  protected getTenantId(): Types.ObjectId {
+  getTenantId(): Types.ObjectId {
     const tenantIdStr = getRequiredTenantId();
     return new Types.ObjectId(tenantIdStr);
   }
@@ -91,7 +91,20 @@ export abstract class TenantScopedRepository<T> {
     options?: QueryOptions<T>,
   ): Promise<T | null> {
     const scopedFilter = this.scopeFilter(filter);
-    return this.model.findOneAndUpdate(scopedFilter, update, options || { new: true }).exec() as Promise<T | null>;
+    return this.model
+      .findOneAndUpdate(scopedFilter, update, { new: true, ...options })
+      .exec() as Promise<T | null>;
+  }
+
+  async findByIdAndUpdate(
+    id: string | Types.ObjectId,
+    update: UpdateQuery<T>,
+    options?: QueryOptions<T>,
+  ): Promise<T | null> {
+    const scopedFilter = this.scopeFilter({ _id: new Types.ObjectId(id) } as FilterQuery<T>);
+    return this.model
+      .findOneAndUpdate(scopedFilter, update, { new: true, ...options })
+      .exec() as Promise<T | null>;
   }
 
   async deleteOne(filter: FilterQuery<T>, options?: Record<string, unknown>) {
@@ -99,22 +112,39 @@ export abstract class TenantScopedRepository<T> {
     return (this.model.deleteOne as any)(scopedFilter, options).exec();
   }
 
+  async deleteById(id: string | Types.ObjectId, options?: Record<string, unknown>) {
+    const scopedFilter = this.scopeFilter({ _id: new Types.ObjectId(id) } as FilterQuery<T>);
+    return (this.model.deleteOne as any)(scopedFilter, options).exec();
+  }
+
+  async findByIdAndDelete(id: string | Types.ObjectId, options?: Record<string, unknown>) {
+    return this.deleteById(id, options);
+  }
+
   async deleteMany(filter: FilterQuery<T>, options?: Record<string, unknown>) {
     const scopedFilter = this.scopeFilter(filter);
     return (this.model.deleteMany as any)(scopedFilter, options).exec();
   }
 
-  async countDocuments(filter: FilterQuery<T> = {}, options?: Record<string, unknown>): Promise<number> {
+  async count(filter: FilterQuery<T> = {}, options?: Record<string, unknown>): Promise<number> {
     const scopedFilter = this.scopeFilter(filter);
     return (this.model.countDocuments as any)(scopedFilter, options).exec();
   }
 
-  async aggregate<R = unknown>(pipeline: PipelineStage[], options?: { session?: ClientSession }): Promise<R[]> {
+  async countDocuments(
+    filter: FilterQuery<T> = {},
+    options?: Record<string, unknown>,
+  ): Promise<number> {
+    const scopedFilter = this.scopeFilter(filter);
+    return (this.model.countDocuments as any)(scopedFilter, options).exec();
+  }
+
+  async aggregate<R = unknown>(
+    pipeline: PipelineStage[],
+    options?: { session?: ClientSession },
+  ): Promise<R[]> {
     const tenantId = this.getTenantId();
-    const scopedPipeline: PipelineStage[] = [
-      { $match: { tenantId } },
-      ...pipeline,
-    ];
+    const scopedPipeline: PipelineStage[] = [{ $match: { tenantId } }, ...pipeline];
     let agg = this.model.aggregate<R>(scopedPipeline);
     if (options?.session) {
       agg = agg.session(options.session);

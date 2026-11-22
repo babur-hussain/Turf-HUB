@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import { BookingSource, BookingStatus } from '@turfhub/shared';
+import { CancellationPolicy, CancellationPolicySchema } from '../../venues/schemas/venue.schema';
 import { tenantGuardPlugin } from '../../../common/database/plugins/tenant-guard.plugin';
 
 export type BookingDocument = Booking & Document;
@@ -105,6 +106,9 @@ export class Booking {
 
   @Prop({ type: BookingCancellationSchema })
   cancellation?: BookingCancellation;
+
+  @Prop({ type: CancellationPolicySchema })
+  cancellationPolicySnapshot?: CancellationPolicy;
 
   @Prop({ type: Date })
   checkedInAt?: Date;

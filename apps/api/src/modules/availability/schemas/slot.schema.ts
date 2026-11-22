@@ -34,6 +34,9 @@ export class Slot {
   @Prop({ type: Types.ObjectId, ref: 'Booking' })
   bookingId?: Types.ObjectId;
 
+  @Prop({ type: Types.ObjectId, ref: 'VenueBlock', index: true })
+  blockId?: Types.ObjectId;
+
   @Prop({ type: String })
   blockReason?: string;
 

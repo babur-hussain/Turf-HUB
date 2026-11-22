@@ -39,6 +39,13 @@ export class TenantSuspendedEvent {
   ) {}
 }
 
+export class TenantUnsuspendedEvent {
+  constructor(
+    public readonly tenantId: string,
+    public readonly adminId: string,
+  ) {}
+}
+
 export class TenantRazorpayStatusChangedEvent {
   constructor(
     public readonly tenantId: string,

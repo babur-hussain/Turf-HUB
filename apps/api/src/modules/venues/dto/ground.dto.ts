@@ -1,0 +1,207 @@
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsArray,
+  IsEnum,
+  IsNumber,
+  Min,
+  Max,
+  ValidateNested,
+  Matches,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SportType, GroundStatus, BlockRecurrenceType } from '@turfhub/shared';
+
+export class OperatingHourDto {
+  @ApiProperty({ example: 0, description: 'Day of week: 0 = Sunday, 6 = Saturday' })
+  @IsNumber()
+  @Min(0)
+  @Max(6)
+  dayOfWeek!: number;
+
+  @ApiProperty({ example: '06:00', description: 'Opening time in HH:mm format' })
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'open must be in HH:mm format' })
+  open!: string;
+
+  @ApiProperty({
+    example: '02:00',
+    description: 'Closing time in HH:mm format (overnight supported)',
+  })
+  @IsString()
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'close must be in HH:mm format' })
+  close!: string;
+}
+
+export class CreateGroundDto {
+  @ApiProperty({ example: 'Ground Alpha' })
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @ApiProperty({ enum: SportType, example: SportType.FOOTBALL })
+  @IsEnum(SportType)
+  sport!: SportType;
+
+  @ApiProperty({ example: '7-a-side' })
+  @IsString()
+  @IsNotEmpty()
+  sizeLabel!: string;
+
+  @ApiProperty({ example: 'FIFA Pro Synthetic' })
+  @IsString()
+  @IsNotEmpty()
+  surface!: string;
+
+  @ApiPropertyOptional({ example: 14, default: 10 })
+  @IsNumber()
+  @IsOptional()
+  capacity?: number;
+
+  @ApiProperty({ example: 60, enum: [30, 60, 90, 120] })
+  @IsNumber()
+  @IsEnum([30, 60, 90, 120])
+  slotDurationMinutes!: 30 | 60 | 90 | 120;
+
+  @ApiProperty({ type: [OperatingHourDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OperatingHourDto)
+  operatingHours!: OperatingHourDto[];
+
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  minBookingSlots?: number;
+
+  @ApiPropertyOptional({ example: 4, default: 4 })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  maxBookingSlots?: number;
+
+  @ApiPropertyOptional({ example: 30, default: 14 })
+  @IsNumber()
+  @Min(1)
+  @Max(180)
+  @IsOptional()
+  advanceBookingDays?: number;
+
+  @ApiPropertyOptional({ example: 0, default: 0 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bufferMinutes?: number;
+
+  @ApiPropertyOptional({ enum: GroundStatus, default: GroundStatus.ACTIVE })
+  @IsEnum(GroundStatus)
+  @IsOptional()
+  status?: GroundStatus;
+}
+
+export class UpdateGroundDto {
+  @ApiPropertyOptional({ example: 'Ground Alpha' })
+  @IsString()
+  @IsOptional()
+  name?: string;
+
+  @ApiPropertyOptional({ enum: SportType })
+  @IsEnum(SportType)
+  @IsOptional()
+  sport?: SportType;
+
+  @ApiPropertyOptional({ example: '7-a-side' })
+  @IsString()
+  @IsOptional()
+  sizeLabel?: string;
+
+  @ApiPropertyOptional({ example: 'FIFA Pro Synthetic' })
+  @IsString()
+  @IsOptional()
+  surface?: string;
+
+  @ApiPropertyOptional({ example: 14 })
+  @IsNumber()
+  @IsOptional()
+  capacity?: number;
+
+  @ApiPropertyOptional({ example: 60, enum: [30, 60, 90, 120] })
+  @IsNumber()
+  @IsEnum([30, 60, 90, 120])
+  @IsOptional()
+  slotDurationMinutes?: 30 | 60 | 90 | 120;
+
+  @ApiPropertyOptional({ type: [OperatingHourDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OperatingHourDto)
+  @IsOptional()
+  operatingHours?: OperatingHourDto[];
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  minBookingSlots?: number;
+
+  @ApiPropertyOptional({ example: 4 })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  maxBookingSlots?: number;
+
+  @ApiPropertyOptional({ example: 30 })
+  @IsNumber()
+  @Min(1)
+  @Max(180)
+  @IsOptional()
+  advanceBookingDays?: number;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bufferMinutes?: number;
+
+  @ApiPropertyOptional({ enum: GroundStatus })
+  @IsEnum(GroundStatus)
+  @IsOptional()
+  status?: GroundStatus;
+}
+
+export class BlockRecurrenceDto {
+  @ApiProperty({ enum: BlockRecurrenceType, default: BlockRecurrenceType.NONE })
+  @IsEnum(BlockRecurrenceType)
+  type!: BlockRecurrenceType;
+
+  @ApiPropertyOptional({ example: '2026-12-31T23:59:59.000Z' })
+  @IsString()
+  @IsOptional()
+  until?: string;
+}
+
+export class BlockSlotsDto {
+  @ApiProperty({ example: '2026-12-01T10:00:00.000Z' })
+  @IsString()
+  @IsNotEmpty()
+  from!: string;
+
+  @ApiProperty({ example: '2026-12-01T14:00:00.000Z' })
+  @IsString()
+  @IsNotEmpty()
+  to!: string;
+
+  @ApiProperty({ example: 'Turf maintenance and grooming' })
+  @IsString()
+  @IsNotEmpty()
+  reason!: string;
+
+  @ApiPropertyOptional({ type: BlockRecurrenceDto })
+  @ValidateNested()
+  @Type(() => BlockRecurrenceDto)
+  @IsOptional()
+  recurrence?: BlockRecurrenceDto;
+}

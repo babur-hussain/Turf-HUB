@@ -66,6 +66,17 @@ export class VenueRating {
 
 export const VenueRatingSchema = SchemaFactory.createForClass(VenueRating);
 
+@Schema({ _id: false })
+export class VenuePriceRange {
+  @Prop({ type: Number, default: 0 })
+  minPaise!: number;
+
+  @Prop({ type: Number, default: 0 })
+  maxPaise!: number;
+}
+
+export const VenuePriceRangeSchema = SchemaFactory.createForClass(VenuePriceRange);
+
 @Schema({ timestamps: true, collection: 'venues' })
 export class Venue {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Tenant', index: true })
@@ -74,7 +85,7 @@ export class Venue {
   @Prop({ type: String, required: true, trim: true })
   name!: string;
 
-  @Prop({ type: String, required: true, lowercase: true, trim: true })
+  @Prop({ type: String, required: true, lowercase: true, trim: true, index: true })
   slug!: string;
 
   @Prop({ type: String, default: '' })
@@ -110,6 +121,21 @@ export class Venue {
   @Prop({ type: VenueRatingSchema, default: () => ({ avg: 0, count: 0 }) })
   rating!: VenueRating;
 
+  @Prop({ type: Number, index: true })
+  minPricePaise?: number;
+
+  @Prop({ type: VenuePriceRangeSchema })
+  priceRange?: VenuePriceRange;
+
+  @Prop({ type: [Date], default: [] })
+  closedDates?: Date[];
+
+  @Prop({ type: String })
+  pausedReason?: string;
+
+  @Prop({ type: Boolean, default: false })
+  pausedBySuspension?: boolean;
+
   @Prop({ type: String, enum: VenueStatus, default: VenueStatus.DRAFT, index: true })
   status!: VenueStatus;
 
@@ -125,6 +151,8 @@ export const VenueSchema = SchemaFactory.createForClass(Venue);
 // Indexes
 VenueSchema.index({ location: '2dsphere' });
 VenueSchema.index({ status: 1, 'address.city': 1 });
+VenueSchema.index({ status: 1, minPricePaise: 1 });
+VenueSchema.index({ status: 1, sports: 1 });
 VenueSchema.index({ name: 'text', description: 'text' });
 VenueSchema.index({ tenantId: 1, slug: 1 }, { unique: true });
 VenueSchema.index({ tenantId: 1, status: 1 });
