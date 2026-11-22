@@ -60,6 +60,9 @@ export class Ground {
   @Prop({ type: Number, default: 0 })
   bufferMinutes!: number;
 
+  @Prop({ type: Number, default: 30 })
+  bookingCutoffMinutes!: number;
+
   @Prop({ type: String, enum: GroundStatus, default: GroundStatus.ACTIVE, index: true })
   status!: GroundStatus;
 

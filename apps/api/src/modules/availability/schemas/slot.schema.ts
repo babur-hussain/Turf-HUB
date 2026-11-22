@@ -48,7 +48,8 @@ export const SlotSchema = SchemaFactory.createForClass(Slot);
 
 // CRITICAL INDEX: unique compound index on { groundId: 1, startTime: 1 }
 SlotSchema.index({ groundId: 1, startTime: 1 }, { unique: true });
-SlotSchema.index({ groundId: 1, startTime: 1, status: 1 });
+SlotSchema.index({ venueId: 1, status: 1, startTime: 1 });
+SlotSchema.index({ groundId: 1, status: 1, startTime: 1 });
 SlotSchema.index({ status: 1, heldUntil: 1 });
 SlotSchema.index({ tenantId: 1, venueId: 1, startTime: 1 });
 

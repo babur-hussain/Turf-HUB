@@ -1,0 +1,376 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { addDays } from 'date-fns';
+import { fromZonedTime } from 'date-fns-tz';
+import {
+  calcPlatformFee,
+  SlotStatus,
+  VenueStatus,
+  TenantStatus,
+  DEFAULT_TIMEZONE,
+} from '@turfhub/shared';
+import { CancellationPolicy } from '../../venues/schemas/venue.schema';
+import { Slot, SlotDocument } from '../schemas/slot.schema';
+import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
+import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import { Tenant, TenantDocument } from '../../tenants/schemas/tenant.schema';
+import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-rule.schema';
+import { PricingHelper } from '../../pricing/helpers/pricing.helper';
+import { TenantReadinessService } from '../../tenants/services/tenant-readiness.service';
+
+export type QuoteErrorCode =
+  | 'SLOT_UNAVAILABLE'
+  | 'NOT_CONTIGUOUS'
+  | 'BELOW_MIN_SLOTS'
+  | 'ABOVE_MAX_SLOTS'
+  | 'TOO_SOON'
+  | 'OUTSIDE_WINDOW'
+  | 'VENUE_NOT_BOOKABLE';
+
+export class BookingQuoteException extends BadRequestException {
+  constructor(
+    public readonly code: QuoteErrorCode,
+    message: string,
+    public readonly offendingSlotIds: string[] = [],
+  ) {
+    super({
+      statusCode: 400,
+      code,
+      message,
+      offendingSlotIds,
+    });
+  }
+}
+
+export interface SlotQuoteItem {
+  slotId: string;
+  startTime: Date;
+  endTime: Date;
+  pricePaise: number;
+}
+
+export interface PlayerBookingQuote {
+  groundId: string;
+  slots: SlotQuoteItem[];
+  startTime: Date;
+  endTime: Date;
+  perSlotPricePaise: number[];
+  subtotalPaise: number;
+  totalPaise: number;
+  cancellationPolicy: CancellationPolicy;
+  validUntil: Date;
+}
+
+export interface OwnerBookingQuote extends PlayerBookingQuote {
+  platformFeePaise: number;
+  ownerAmountPaise: number;
+  commissionBps: number;
+}
+
+export interface QuoteRequestParams {
+  slotIds?: string[];
+  date?: string; // YYYY-MM-DD
+  startTime?: string; // HH:mm
+  durationMinutes?: number;
+}
+
+@Injectable()
+export class BookingQuoteService {
+  constructor(
+    @InjectModel(Slot.name) private readonly slotModel: Model<SlotDocument>,
+    @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
+    @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
+    @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
+    @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
+    private readonly tenantReadinessService: TenantReadinessService,
+  ) {}
+
+  /**
+   * Generates a player-facing quote (no platform fee or commission exposed).
+   */
+  async quoteForPlayer(
+    groundId: string | Types.ObjectId,
+    params: QuoteRequestParams,
+    userId?: string,
+  ): Promise<PlayerBookingQuote> {
+    const fullQuote = await this.computeQuote(groundId, params, userId);
+    return {
+      groundId: fullQuote.groundId,
+      slots: fullQuote.slots,
+      startTime: fullQuote.startTime,
+      endTime: fullQuote.endTime,
+      perSlotPricePaise: fullQuote.perSlotPricePaise,
+      subtotalPaise: fullQuote.subtotalPaise,
+      totalPaise: fullQuote.totalPaise,
+      cancellationPolicy: fullQuote.cancellationPolicy,
+      validUntil: fullQuote.validUntil,
+    };
+  }
+
+  /**
+   * Generates an owner-facing quote (includes fee breakdown and net settlement).
+   */
+  async quoteForOwner(
+    groundId: string | Types.ObjectId,
+    params: QuoteRequestParams,
+    userId?: string,
+  ): Promise<OwnerBookingQuote> {
+    return this.computeQuote(groundId, params, userId);
+  }
+
+  /**
+   * Pure domain calculation of booking quote.
+   * Completely idempotent and without database side effects.
+   */
+  private async computeQuote(
+    groundIdInput: string | Types.ObjectId,
+    params: QuoteRequestParams,
+    userId?: string,
+  ): Promise<OwnerBookingQuote> {
+    const groundOid = new Types.ObjectId(groundIdInput);
+
+    // 1. Load Ground
+    const ground = await this.groundModel
+      .findById(groundOid, null, { bypassTenantGuard: true })
+      .exec();
+    if (!ground || ground.deletedAt) {
+      throw new NotFoundException({
+        code: 'GROUND_NOT_FOUND',
+        message: 'Ground not found',
+      });
+    }
+
+    // 2. Load Venue & Verify LIVE
+    const venue = await this.venueModel
+      .findById(ground.venueId, null, { bypassTenantGuard: true })
+      .exec();
+    if (!venue || venue.deletedAt || venue.status !== VenueStatus.LIVE) {
+      throw new BookingQuoteException(
+        'VENUE_NOT_BOOKABLE',
+        'Venue is not currently active or live for booking.',
+      );
+    }
+
+    // 3. Load Tenant & Verify ACTIVE and canAcceptBookings
+    const tenant = await this.tenantModel.findById(ground.tenantId).exec();
+    if (!tenant || tenant.deletedAt || tenant.status !== TenantStatus.ACTIVE) {
+      throw new BookingQuoteException('VENUE_NOT_BOOKABLE', 'Tenant is suspended or not active.');
+    }
+
+    const canAccept = await this.tenantReadinessService.canAcceptBookings(tenant.id);
+    if (!canAccept) {
+      throw new BookingQuoteException(
+        'VENUE_NOT_BOOKABLE',
+        'Tenant is not ready to accept bookings (KYC or Razorpay onboarding incomplete).',
+      );
+    }
+
+    // 4. Resolve Slots
+    let requestedSlots: SlotDocument[] = [];
+    const timezone = venue.timezone || DEFAULT_TIMEZONE;
+
+    if (params.slotIds && params.slotIds.length > 0) {
+      const oids = params.slotIds.map(id => new Types.ObjectId(id));
+      requestedSlots = await this.slotModel
+        .find(
+          {
+            _id: { $in: oids },
+            groundId: ground._id,
+          },
+          null,
+          { bypassTenantGuard: true },
+        )
+        .sort({ startTime: 1 })
+        .exec();
+
+      if (requestedSlots.length !== params.slotIds.length) {
+        const foundIds = new Set(requestedSlots.map(s => s._id.toString()));
+        const missingIds = params.slotIds.filter(id => !foundIds.has(id));
+        throw new BookingQuoteException(
+          'SLOT_UNAVAILABLE',
+          'One or more requested slots do not exist or belong to another ground.',
+          missingIds,
+        );
+      }
+    } else if (params.date && params.startTime) {
+      const duration = params.durationMinutes || ground.slotDurationMinutes || 60;
+      const startUtc = fromZonedTime(`${params.date} ${params.startTime}:00`, timezone);
+      const endUtc = new Date(startUtc.getTime() + duration * 60000);
+
+      requestedSlots = await this.slotModel
+        .find(
+          {
+            groundId: ground._id,
+            startTime: { $gte: startUtc, $lt: endUtc },
+          },
+          null,
+          { bypassTenantGuard: true },
+        )
+        .sort({ startTime: 1 })
+        .exec();
+
+      const totalFoundMinutes = requestedSlots.reduce(
+        (acc, s) => acc + (s.endTime.getTime() - s.startTime.getTime()) / 60000,
+        0,
+      );
+
+      if (requestedSlots.length === 0 || totalFoundMinutes < duration) {
+        throw new BookingQuoteException(
+          'SLOT_UNAVAILABLE',
+          'No slots exist covering the requested date, time, and duration.',
+        );
+      }
+    } else {
+      throw new BookingQuoteException(
+        'SLOT_UNAVAILABLE',
+        'Either slotIds array or date + startTime must be provided.',
+      );
+    }
+
+    // 5. Validate Slot Availability
+    const now = new Date();
+    const userOid = userId ? new Types.ObjectId(userId) : null;
+    const unavailableSlotIds: string[] = [];
+
+    for (const slot of requestedSlots) {
+      const isAvailable = slot.status === SlotStatus.AVAILABLE;
+      const isHeldByMe =
+        slot.status === SlotStatus.HELD &&
+        slot.heldUntil &&
+        slot.heldUntil > now &&
+        userOid &&
+        slot.heldByUserId?.equals(userOid);
+      const isExpiredHold =
+        slot.status === SlotStatus.HELD && slot.heldUntil && slot.heldUntil <= now;
+
+      if (!isAvailable && !isHeldByMe && !isExpiredHold) {
+        unavailableSlotIds.push(slot._id.toString());
+      }
+    }
+
+    if (unavailableSlotIds.length > 0) {
+      throw new BookingQuoteException(
+        'SLOT_UNAVAILABLE',
+        `${unavailableSlotIds.length} slot(s) are already booked, blocked, or held by another user.`,
+        unavailableSlotIds,
+      );
+    }
+
+    const firstSlot = requestedSlots[0]!;
+    const lastSlot = requestedSlots[requestedSlots.length - 1]!;
+
+    // 6. Validate Booking Cutoff Window
+    const cutoffMinutes = ground.bookingCutoffMinutes ?? 30;
+    const cutoffTime = new Date(now.getTime() + cutoffMinutes * 60000);
+    if (firstSlot.startTime < cutoffTime) {
+      throw new BookingQuoteException(
+        'TOO_SOON',
+        `Slot starts sooner than the required ${cutoffMinutes}-minute booking cutoff window.`,
+        [firstSlot._id.toString()],
+      );
+    }
+
+    // 7. Validate Advance Booking Window
+    const advanceDays = ground.advanceBookingDays ?? 14;
+    const maxAdvanceTime = addDays(now, advanceDays);
+    if (lastSlot.startTime > maxAdvanceTime) {
+      throw new BookingQuoteException(
+        'OUTSIDE_WINDOW',
+        `Cannot book slots more than ${advanceDays} days in advance.`,
+        [lastSlot._id.toString()],
+      );
+    }
+
+    // 8. Validate Slot Contiguity
+    for (let i = 0; i < requestedSlots.length - 1; i++) {
+      const current = requestedSlots[i]!;
+      const next = requestedSlots[i + 1]!;
+      if (current.endTime.getTime() !== next.startTime.getTime()) {
+        throw new BookingQuoteException(
+          'NOT_CONTIGUOUS',
+          'Selected slots must be contiguous without gaps.',
+          [next._id.toString()],
+        );
+      }
+    }
+
+    // 9. Validate Min / Max Slots
+    const minSlots = ground.minBookingSlots ?? 1;
+    const maxSlots = ground.maxBookingSlots ?? 4;
+    if (requestedSlots.length < minSlots) {
+      throw new BookingQuoteException(
+        'BELOW_MIN_SLOTS',
+        `Minimum booking is ${minSlots} slot(s). You selected ${requestedSlots.length}.`,
+        requestedSlots.map(s => s._id.toString()),
+      );
+    }
+    if (requestedSlots.length > maxSlots) {
+      throw new BookingQuoteException(
+        'ABOVE_MAX_SLOTS',
+        `Maximum booking is ${maxSlots} slot(s). You selected ${requestedSlots.length}.`,
+        requestedSlots.map(s => s._id.toString()),
+      );
+    }
+
+    // 10. Batch Price Resolution
+    const pricingRules = await this.pricingRuleModel
+      .find(
+        {
+          groundId: ground._id,
+          active: true,
+        },
+        null,
+        { bypassTenantGuard: true },
+      )
+      .exec();
+
+    const weekendDays: number[] = (venue as any).weekendDays || [0, 6];
+    const perSlotPricePaise = PricingHelper.resolveBatchPrices(
+      requestedSlots,
+      pricingRules,
+      timezone,
+      weekendDays,
+    );
+
+    const subtotalPaise = perSlotPricePaise.reduce((sum, p) => sum + p, 0);
+    const totalPaise = subtotalPaise; // Player pays total
+    const commissionBps = tenant.commissionBps ?? 250;
+    const platformFeePaise = calcPlatformFee(totalPaise, commissionBps);
+    const ownerAmountPaise = totalPaise - platformFeePaise;
+
+    // 11. Quote Validity
+    // If slots are held by this user, validUntil is the earliest heldUntil.
+    // Otherwise, 10-minute validity quote window.
+    let validUntil = new Date(now.getTime() + 10 * 60 * 1000);
+    const userHeldSlots = requestedSlots.filter(s => s.status === SlotStatus.HELD && s.heldUntil);
+    if (userHeldSlots.length > 0) {
+      const minHold = new Date(Math.min(...userHeldSlots.map(s => s.heldUntil!.getTime())));
+      if (minHold < validUntil) {
+        validUntil = minHold;
+      }
+    }
+
+    const slotItems: SlotQuoteItem[] = requestedSlots.map((s, idx) => ({
+      slotId: s._id.toString(),
+      startTime: s.startTime,
+      endTime: s.endTime,
+      pricePaise: perSlotPricePaise[idx]!,
+    }));
+
+    return {
+      groundId: ground.id,
+      slots: slotItems,
+      startTime: firstSlot.startTime,
+      endTime: lastSlot.endTime,
+      perSlotPricePaise,
+      subtotalPaise,
+      totalPaise,
+      cancellationPolicy: venue.cancellationPolicy,
+      validUntil,
+      platformFeePaise,
+      ownerAmountPaise,
+      commissionBps,
+    };
+  }
+}

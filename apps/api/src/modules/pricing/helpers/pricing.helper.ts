@@ -53,16 +53,7 @@ export class PricingHelper {
       .findById(ground.venueId, null, { bypassTenantGuard: true })
       .exec();
     const timezone = venue?.timezone || DEFAULT_TIMEZONE;
-
-    // Convert slotStart UTC to local time in venue's timezone
-    const zonedTime = toZonedTime(slotStart, timezone);
-    const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: timezone });
-    const timeStr = format(zonedTime, 'HH:mm', { timeZone: timezone });
-    const dayOfWeek = zonedTime.getDay(); // 0 = Sun, 6 = Sat
-
-    // Weekend definition (Sat+Sun by default, or customized via venue weekendDays)
     const weekendDays: number[] = (venue as any)?.weekendDays || [0, 6];
-    const isWeekend = weekendDays.includes(dayOfWeek);
 
     const filter: Record<string, any> = {
       groundId: groundOid,
@@ -93,8 +84,36 @@ export class PricingHelper {
       .sort({ priority: -1, createdAt: -1 })
       .exec();
 
+    return PricingHelper.resolveSlotPriceInMemory(slotStart, rules, timezone, weekendDays);
+  }
+
+  /**
+   * Pure in-memory price resolution for a single slot.
+   * Shared by resolvePrice and resolveBatchPrices for 100% equivalence.
+   */
+  static resolveSlotPriceInMemory(
+    slotStart: Date,
+    rules: (PricingRule | PricingRuleDocument)[],
+    timezone: string,
+    weekendDays: number[] = [0, 6],
+  ): number {
+    const zonedTime = toZonedTime(slotStart, timezone);
+    const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: timezone });
+    const timeStr = format(zonedTime, 'HH:mm', { timeZone: timezone });
+    const dayOfWeek = zonedTime.getDay();
+    const isWeekend = weekendDays.includes(dayOfWeek);
+
+    // Active rules sorted: specific dates > weekend/weekday > all (with priority desc, createdAt desc)
+    // Filter active validFrom/validTo for this slotStart
+    const validRules = rules.filter(r => {
+      if (!r.active) return false;
+      if (r.validFrom && r.validFrom > slotStart) return false;
+      if (r.validTo && r.validTo < slotStart) return false;
+      return true;
+    });
+
     // 1. SPECIFIC_DATES
-    const specificDateRule = rules.find(r => {
+    const specificDateRule = validRules.find(r => {
       if (r.dayType !== DayType.SPECIFIC_DATES || !r.dates?.length) return false;
       const matchesDate = r.dates.some(d => {
         const dStr = format(toZonedTime(d, timezone), 'yyyy-MM-dd', { timeZone: timezone });
@@ -109,7 +128,7 @@ export class PricingHelper {
 
     // 2. WEEKDAY / WEEKEND
     const targetDayType = isWeekend ? DayType.WEEKEND : DayType.WEEKDAY;
-    const dayTypeRule = rules.find(
+    const dayTypeRule = validRules.find(
       r => r.dayType === targetDayType && matchesTimeWindow(timeStr, r.startTime, r.endTime),
     );
 
@@ -118,7 +137,7 @@ export class PricingHelper {
     }
 
     // 3. ALL
-    const allRule = rules.find(
+    const allRule = validRules.find(
       r => r.dayType === DayType.ALL && matchesTimeWindow(timeStr, r.startTime, r.endTime),
     );
 
@@ -126,8 +145,28 @@ export class PricingHelper {
       return allRule.pricePaise;
     }
 
-    throw new Error(
-      `No active pricing rule found for ground ${groundId} at ${dateStr} ${timeStr} (${timezone}).`,
+    throw new Error(`No active pricing rule found at ${dateStr} ${timeStr} (${timezone}).`);
+  }
+
+  /**
+   * Resolves prices for multiple slots in memory with ZERO N+1 queries.
+   */
+  static resolveBatchPrices(
+    slots: { startTime: Date }[],
+    rules: (PricingRule | PricingRuleDocument)[],
+    timezone: string,
+    weekendDays: number[] = [0, 6],
+  ): number[] {
+    // Sort rules once: priority desc, createdAt desc
+    const sortedRules = [...rules].sort((a, b) => {
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      const bCreated = (b as any).createdAt ? new Date((b as any).createdAt).getTime() : 0;
+      const aCreated = (a as any).createdAt ? new Date((a as any).createdAt).getTime() : 0;
+      return bCreated - aCreated;
+    });
+
+    return slots.map(s =>
+      PricingHelper.resolveSlotPriceInMemory(s.startTime, sortedRules, timezone, weekendDays),
     );
   }
 }

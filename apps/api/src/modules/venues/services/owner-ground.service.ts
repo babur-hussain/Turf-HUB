@@ -79,6 +79,7 @@ export interface CreateGroundDto {
   maxBookingSlots?: number;
   advanceBookingDays?: number;
   bufferMinutes?: number;
+  bookingCutoffMinutes?: number;
   status?: GroundStatus;
 }
 
@@ -94,6 +95,7 @@ export interface UpdateGroundDto {
   maxBookingSlots?: number;
   advanceBookingDays?: number;
   bufferMinutes?: number;
+  bookingCutoffMinutes?: number;
   status?: GroundStatus;
 }
 

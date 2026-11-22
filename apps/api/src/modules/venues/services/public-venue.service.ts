@@ -1,12 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import crypto from 'crypto';
 import { VenueStatus, TenantStatus, SportType } from '@turfhub/shared';
 import { Venue, VenueDocument } from '../schemas/venue.schema';
 import { Ground, GroundDocument } from '../schemas/ground.schema';
 import { Tenant, TenantDocument } from '../../tenants/schemas/tenant.schema';
 import { RedisService } from '../../../database/redis.service';
+import {
+  PublicSlotReader,
+  CandidateVenueResult,
+} from '../../availability/services/public-slot-reader.service';
 
 export interface PublicVenueSearchQuery {
   city?: string;
@@ -19,6 +23,12 @@ export interface PublicVenueSearchQuery {
   lat?: number;
   lng?: number;
   radiusKm?: number;
+  date?: string;
+  startTime?: string;
+  durationMinutes?: number;
+  mode?: 'exact' | 'window';
+  windowFrom?: string;
+  windowTo?: string;
   sort?: 'distance' | 'price' | 'rating' | 'popularity';
   limit?: number;
   cursor?: string;
@@ -37,6 +47,9 @@ export interface PublicVenueListItemDto {
     count: number;
   };
   distanceMeters?: number;
+  availableFromPaise?: number;
+  nextAvailableStart?: string;
+  availableStartTimes?: string[];
 }
 
 @Injectable()
@@ -49,6 +62,7 @@ export class PublicVenueService {
     @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     private readonly redisService: RedisService,
+    @Optional() private readonly publicSlotReader?: PublicSlotReader,
   ) {}
 
   /**
@@ -126,9 +140,58 @@ export class PublicVenueService {
       ];
     }
 
-    // --- EXTENSION POINT: Date/time slot availability filtering (Prompt 6) ---
-    // In Prompt 6, slot availability filters (e.g., date, startTime, duration)
-    // will join or lookup through slots collection here.
+    // --- Date/time slot availability filtering (Prompt 6) ---
+    let candidateResult: CandidateVenueResult | null = null;
+    if (query.date && this.publicSlotReader) {
+      const dtCacheKey = this.generateCacheKey('venues:dtcandidate', {
+        date: query.date,
+        startTime: query.startTime,
+        durationMinutes: query.durationMinutes,
+        sport: query.sport,
+        mode: query.mode,
+        windowFrom: query.windowFrom,
+        windowTo: query.windowTo,
+      });
+
+      const cachedCandidates = await this.redisService.get(dtCacheKey);
+      if (cachedCandidates) {
+        try {
+          const parsed = JSON.parse(cachedCandidates);
+          candidateResult = {
+            candidateVenueIds: parsed.candidateVenueIds.map((id: string) => new Types.ObjectId(id)),
+            availableFromPaiseMap: new Map(Object.entries(parsed.availableFromPaiseMap || {})),
+            venueStartTimesMap: new Map(Object.entries(parsed.venueStartTimesMap || {})),
+          };
+        } catch {
+          // fetch fresh
+        }
+      }
+
+      if (!candidateResult) {
+        candidateResult = await this.publicSlotReader.findCandidateVenuesForDateTime({
+          dateStr: query.date,
+          startTimeStr: query.startTime,
+          durationMinutes: query.durationMinutes,
+          sport: Array.isArray(query.sport) ? query.sport[0] : query.sport,
+          mode: query.mode,
+          windowFromStr: query.windowFrom,
+          windowToStr: query.windowTo,
+        });
+
+        const toCache = {
+          candidateVenueIds: candidateResult.candidateVenueIds.map(id => id.toString()),
+          availableFromPaiseMap: Object.fromEntries(candidateResult.availableFromPaiseMap),
+          venueStartTimesMap: Object.fromEntries(candidateResult.venueStartTimesMap),
+        };
+        await this.redisService.set(dtCacheKey, JSON.stringify(toCache), 30); // 30s cache
+      }
+
+      if (candidateResult.candidateVenueIds.length === 0) {
+        return { items: [], nextCursor: null, hasMore: false };
+      }
+
+      matchFilter._id = { $in: candidateResult.candidateVenueIds };
+    }
 
     const pipeline: any[] = [];
 
@@ -198,20 +261,33 @@ export class PublicVenueService {
     const hasMore = results.length > limit;
     const itemsRaw = hasMore ? results.slice(0, limit) : results;
 
-    const items: PublicVenueListItemDto[] = itemsRaw.map(v => ({
-      id: v._id.toString(),
-      slug: v.slug,
-      name: v.name,
-      coverUrl: v.photos && v.photos.length > 0 ? v.photos[0] : null,
-      city: v.address?.city || '',
-      sports: v.sports || [],
-      minPricePaise: v.minPricePaise || 0,
-      rating: {
-        avg: v.rating?.avg || 0,
-        count: v.rating?.count || 0,
-      },
-      distanceMeters: v.distanceMeters !== undefined ? Math.round(v.distanceMeters) : undefined,
-    }));
+    const items: PublicVenueListItemDto[] = itemsRaw.map(v => {
+      const vId = v._id.toString();
+      const availableFromPaise = candidateResult?.availableFromPaiseMap.get(vId);
+      const availableStartTimes = candidateResult?.venueStartTimesMap.get(vId);
+      const nextAvailableStart =
+        availableStartTimes && availableStartTimes.length > 0
+          ? availableStartTimes[0]
+          : query.startTime;
+
+      return {
+        id: vId,
+        slug: v.slug,
+        name: v.name,
+        coverUrl: v.photos && v.photos.length > 0 ? v.photos[0] : null,
+        city: v.address?.city || '',
+        sports: v.sports || [],
+        minPricePaise: v.minPricePaise || 0,
+        rating: {
+          avg: v.rating?.avg || 0,
+          count: v.rating?.count || 0,
+        },
+        distanceMeters: v.distanceMeters !== undefined ? Math.round(v.distanceMeters) : undefined,
+        availableFromPaise: availableFromPaise ?? (query.date ? v.minPricePaise : undefined),
+        nextAvailableStart: query.date ? nextAvailableStart : undefined,
+        availableStartTimes,
+      };
+    });
 
     const nextCursor = hasMore ? Buffer.from(String(skip + limit)).toString('base64') : null;
 

@@ -1,4 +1,4 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { addDays } from 'date-fns';
@@ -7,6 +7,7 @@ import { SlotStatus, DEFAULT_TIMEZONE } from '@turfhub/shared';
 import { Slot, SlotDocument } from '../schemas/slot.schema';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import { AvailabilityStreamService } from '../services/availability-stream.service';
 import { TenantScopedRepository } from '../../../common/database/tenant-scoped.repository';
 import { withTransaction } from '../../../database/database.module';
 
@@ -23,6 +24,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     @InjectModel(Slot.name) slotModel: Model<SlotDocument>,
     @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
     @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
+    @Optional() private readonly streamService?: AvailabilityStreamService,
   ) {
     super(slotModel);
   }
@@ -214,7 +216,24 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       });
     }
 
-    // 2. Mark AVAILABLE slots as BLOCKED
+    // 2. Find matching available slot IDs for stream notification
+    const slotsToBlock = await this.model
+      .find(
+        {
+          groundId: groundOid,
+          tenantId,
+          startTime: { $lt: toDate },
+          endTime: { $gt: fromDate },
+          status: SlotStatus.AVAILABLE,
+        },
+        { _id: 1 },
+        { session },
+      )
+      .lean()
+      .exec();
+    const slotOids = slotsToBlock.map(s => s._id as Types.ObjectId);
+
+    // 3. Mark AVAILABLE slots as BLOCKED
     const res = await this.model.updateMany(
       {
         groundId: groundOid,
@@ -233,6 +252,8 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       { session },
     );
 
+    await this.notifyStream(slotOids, 'UNAVAILABLE');
+
     return { blockedCount: res.modifiedCount };
   }
 
@@ -247,6 +268,21 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     const groundOid = new Types.ObjectId(groundId);
     const blockOid = new Types.ObjectId(blockId);
     const tenantId = this.getTenantId();
+
+    const slotsToUnblock = await this.model
+      .find(
+        {
+          groundId: groundOid,
+          tenantId,
+          blockId: blockOid,
+          status: SlotStatus.BLOCKED,
+        },
+        { _id: 1 },
+        { session },
+      )
+      .lean()
+      .exec();
+    const slotOids = slotsToUnblock.map(s => s._id as Types.ObjectId);
 
     const res = await this.model.updateMany(
       {
@@ -266,6 +302,8 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       },
       { session },
     );
+
+    await this.notifyStream(slotOids, 'AVAILABLE');
 
     return { unblockedCount: res.modifiedCount };
   }
@@ -328,7 +366,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     const heldUntil = new Date(now.getTime() + holdSeconds * 1000);
     const tenantId = this.getTenantId();
 
-    return withTransaction(this.model.db, async (session: ClientSession) => {
+    const result = await withTransaction(this.model.db, async (session: ClientSession) => {
       const updateResult = await this.model.updateMany(
         {
           _id: { $in: oids },
@@ -360,6 +398,9 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
         heldUntil,
       };
     });
+
+    await this.notifyStream(oids, 'UNAVAILABLE');
+    return result;
   }
 
   /**
@@ -419,6 +460,8 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       { session },
     );
 
+    await this.notifyStream(oids, 'AVAILABLE');
+
     return { modifiedCount: res.modifiedCount };
   }
 
@@ -458,5 +501,32 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     );
 
     return { deletedCount: res.deletedCount || 0 };
+  }
+
+  private async notifyStream(
+    slotIds: Types.ObjectId[],
+    state: 'AVAILABLE' | 'UNAVAILABLE',
+  ): Promise<void> {
+    if (!this.streamService || slotIds.length === 0) return;
+    try {
+      const slots = await this.model
+        .find({ _id: { $in: slotIds } })
+        .select('_id venueId groundId startTime')
+        .lean()
+        .exec();
+
+      for (const s of slots) {
+        const dateStr = format(toZonedTime(s.startTime, DEFAULT_TIMEZONE), 'yyyy-MM-dd');
+        await this.streamService.broadcastSlotTransition({
+          venueId: s.venueId.toString(),
+          groundId: s.groundId.toString(),
+          date: dateStr,
+          slotId: (s as any)._id.toString(),
+          state,
+        });
+      }
+    } catch {
+      // Fire-and-forget; never break primary operations
+    }
   }
 }

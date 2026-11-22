@@ -66,6 +66,38 @@ export class PublicVenueQueryDto {
   @Type(() => Number)
   radiusKm?: number;
 
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'Search date YYYY-MM-DD' })
+  @IsString()
+  @IsOptional()
+  date?: string;
+
+  @ApiPropertyOptional({ example: '18:00', description: 'Start time HH:mm' })
+  @IsString()
+  @IsOptional()
+  startTime?: string;
+
+  @ApiPropertyOptional({ example: 60, description: 'Required contiguous duration in minutes' })
+  @IsNumber()
+  @Min(30)
+  @IsOptional()
+  @Type(() => Number)
+  durationMinutes?: number;
+
+  @ApiPropertyOptional({ enum: ['exact', 'window'], default: 'exact' })
+  @IsString()
+  @IsOptional()
+  mode?: 'exact' | 'window';
+
+  @ApiPropertyOptional({ example: '06:00', description: 'Window start time HH:mm' })
+  @IsString()
+  @IsOptional()
+  windowFrom?: string;
+
+  @ApiPropertyOptional({ example: '23:00', description: 'Window end time HH:mm' })
+  @IsString()
+  @IsOptional()
+  windowTo?: string;
+
   @ApiPropertyOptional({ enum: ['distance', 'price', 'rating', 'popularity'] })
   @IsString()
   @IsOptional()

@@ -96,6 +96,12 @@ export class CreateGroundDto {
   @IsOptional()
   bufferMinutes?: number;
 
+  @ApiPropertyOptional({ example: 30, default: 30 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bookingCutoffMinutes?: number;
+
   @ApiPropertyOptional({ enum: GroundStatus, default: GroundStatus.ACTIVE })
   @IsEnum(GroundStatus)
   @IsOptional()
@@ -165,6 +171,12 @@ export class UpdateGroundDto {
   @Min(0)
   @IsOptional()
   bufferMinutes?: number;
+
+  @ApiPropertyOptional({ example: 30 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  bookingCutoffMinutes?: number;
 
   @ApiPropertyOptional({ enum: GroundStatus })
   @IsEnum(GroundStatus)

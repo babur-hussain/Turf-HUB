@@ -3,9 +3,21 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Slot, SlotSchema } from './schemas/slot.schema';
 import { Ground, GroundSchema } from '../venues/schemas/ground.schema';
 import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
+import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
+import { PricingRule, PricingRuleSchema } from '../pricing/schemas/pricing-rule.schema';
 import { SlotRepository } from './repositories/slot.repository';
 import { SlotJobsService } from './services/slot-jobs.service';
+import { PublicSlotReader } from './services/public-slot-reader.service';
+import { BookingQuoteService } from './services/booking-quote.service';
+import { AvailabilityService } from './services/availability.service';
+import { AvailabilityStreamService } from './services/availability-stream.service';
+import { OwnerCalendarService } from './services/owner-calendar.service';
+import { PublicAvailabilityController } from './controllers/public-availability.controller';
+import { OwnerCalendarController } from './controllers/owner-calendar.controller';
 import { VenuesModule } from '../venues/venues.module';
+import { PricingModule } from '../pricing/pricing.module';
+import { TenantsModule } from '../tenants/tenants.module';
+import { DatabaseModule } from '../../database/database.module';
 
 @Module({
   imports: [
@@ -13,10 +25,33 @@ import { VenuesModule } from '../venues/venues.module';
       { name: Slot.name, schema: SlotSchema },
       { name: Ground.name, schema: GroundSchema },
       { name: Venue.name, schema: VenueSchema },
+      { name: Tenant.name, schema: TenantSchema },
+      { name: PricingRule.name, schema: PricingRuleSchema },
     ]),
     forwardRef(() => VenuesModule),
+    forwardRef(() => PricingModule),
+    forwardRef(() => TenantsModule),
+    DatabaseModule,
   ],
-  providers: [SlotRepository, SlotJobsService],
-  exports: [SlotRepository, SlotJobsService, MongooseModule],
+  controllers: [PublicAvailabilityController, OwnerCalendarController],
+  providers: [
+    SlotRepository,
+    SlotJobsService,
+    PublicSlotReader,
+    BookingQuoteService,
+    AvailabilityService,
+    AvailabilityStreamService,
+    OwnerCalendarService,
+  ],
+  exports: [
+    SlotRepository,
+    SlotJobsService,
+    PublicSlotReader,
+    BookingQuoteService,
+    AvailabilityService,
+    AvailabilityStreamService,
+    OwnerCalendarService,
+    MongooseModule,
+  ],
 })
 export class AvailabilityModule {}
