@@ -199,6 +199,7 @@ export enum CouponDiscountType {
 }
 
 export enum NotificationChannel {
+  INBOX = 'INBOX',
   PUSH = 'PUSH',
   SMS = 'SMS',
   WHATSAPP = 'WHATSAPP',
@@ -209,6 +210,51 @@ export enum NotificationStatus {
   QUEUED = 'QUEUED',
   SENT = 'SENT',
   FAILED = 'FAILED',
+}
+
+export enum DeliveryStatus {
+  QUEUED = 'QUEUED',
+  SENDING = 'SENDING',
+  SENT = 'SENT',
+  DELIVERED = 'DELIVERED',
+  READ = 'READ',
+  FAILED = 'FAILED',
+  SUPPRESSED = 'SUPPRESSED',
+}
+
+export enum NotificationPriority {
+  CRITICAL = 'CRITICAL',
+  NORMAL = 'NORMAL',
+  LOW = 'LOW',
+}
+
+export enum NotificationCategory {
+  BOOKINGS = 'BOOKINGS',
+  REMINDERS = 'REMINDERS',
+  REFUNDS = 'REFUNDS',
+  PAYOUTS = 'PAYOUTS',
+  DIGESTS = 'DIGESTS',
+  PROMOTIONS = 'PROMOTIONS',
+}
+
+export enum WhatsAppConsentSource {
+  SIGNUP = 'SIGNUP',
+  BOOKING = 'BOOKING',
+  SETTINGS = 'SETTINGS',
+}
+
+export enum WhatsAppTemplateStatus {
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  PAUSED = 'PAUSED',
+  DISABLED = 'DISABLED',
+  PENDING = 'PENDING',
+}
+
+export enum EmailSuppressionReason {
+  BOUNCE = 'BOUNCE',
+  COMPLAINT = 'COMPLAINT',
+  UNSUBSCRIBE = 'UNSUBSCRIBE',
 }
 
 export enum SportType {

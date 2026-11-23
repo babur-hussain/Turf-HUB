@@ -5,6 +5,37 @@ import { UserRole, UserStatus, TenantRole } from '@turfhub/shared';
 export type UserDocument = User & Document;
 
 @Schema({ _id: false })
+export class WhatsAppConsent {
+  @Prop({ type: Boolean, default: false })
+  granted!: boolean;
+
+  @Prop({ type: Date })
+  grantedAt?: Date;
+
+  @Prop({ type: String, enum: ['SIGNUP', 'BOOKING', 'SETTINGS'] })
+  source?: string;
+
+  @Prop({ type: String })
+  ip?: string;
+
+  @Prop({ type: Date })
+  revokedAt?: Date;
+}
+
+export const WhatsAppConsentSchema = SchemaFactory.createForClass(WhatsAppConsent);
+
+@Schema({ _id: false })
+export class FcmTokenRecord {
+  @Prop({ type: String, required: true })
+  token!: string;
+
+  @Prop({ type: Date, default: Date.now })
+  lastUsedAt!: Date;
+}
+
+export const FcmTokenRecordSchema = SchemaFactory.createForClass(FcmTokenRecord);
+
+@Schema({ _id: false })
 export class TenantMembership {
   @Prop({ type: Types.ObjectId, required: true })
   tenantId!: Types.ObjectId;
@@ -43,6 +74,15 @@ export class User {
 
   @Prop({ type: [String], default: [] })
   fcmTokens!: string[];
+
+  @Prop({ type: [FcmTokenRecordSchema], default: [] })
+  fcmTokenDetails!: FcmTokenRecord[];
+
+  @Prop({ type: String, default: 'en' })
+  locale!: string;
+
+  @Prop({ type: WhatsAppConsentSchema, default: () => ({ granted: false }) })
+  whatsappConsent!: WhatsAppConsent;
 
   @Prop({ type: [String], default: [] })
   preferredSports!: string[];

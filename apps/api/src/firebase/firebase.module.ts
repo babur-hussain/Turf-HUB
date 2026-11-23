@@ -39,7 +39,9 @@ export class FirebaseAdminService implements OnModuleInit {
 
     if (base64ServiceAccount) {
       try {
-        const decodedJson = JSON.parse(Buffer.from(base64ServiceAccount, 'base64').toString('utf8'));
+        const decodedJson = JSON.parse(
+          Buffer.from(base64ServiceAccount, 'base64').toString('utf8'),
+        );
         this.firebaseApp = admin.initializeApp({
           credential: admin.credential.cert(decodedJson),
           projectId: decodedJson.project_id || projectId,
@@ -145,6 +147,13 @@ export class FirebaseAdminService implements OnModuleInit {
       throw new Error('Firebase Admin SDK is not initialized');
     }
     return this.firebaseApp.auth();
+  }
+
+  getMessaging(): admin.messaging.Messaging {
+    if (!this.firebaseApp) {
+      throw new Error('Firebase Admin SDK is not initialized');
+    }
+    return this.firebaseApp.messaging();
   }
 
   isReady(): boolean {

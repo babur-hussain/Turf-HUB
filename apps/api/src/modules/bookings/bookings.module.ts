@@ -7,7 +7,6 @@ import { BookingService } from './services/booking.service';
 import { BookingStateMachine } from './services/booking-state-machine.service';
 import { BookingCheckinService } from './services/booking-checkin.service';
 import { BookingJobsService } from './services/booking-jobs.service';
-import { BookingNotificationListener } from '../../common/events/booking.events';
 import { PlayerBookingController } from './controllers/player-booking.controller';
 import { OwnerBookingController } from './controllers/owner-booking.controller';
 import { DevSimulationController } from './controllers/dev-simulation.controller';
@@ -34,7 +33,6 @@ import { PaymentsModule } from '../payments/payments.module';
     BookingStateMachine,
     BookingCheckinService,
     BookingJobsService,
-    BookingNotificationListener,
   ],
   exports: [
     BookingRepository,

@@ -13,10 +13,13 @@
     "db:seed": "tsx src/database/seed.ts",
     "admin:create": "tsx src/scripts/admin-create.ts",
     "dev:token": "tsx src/scripts/dev-token.ts",
+    "wa:templates:sync": "tsx src/scripts/wa-templates-sync.ts",
+    "wa:templates:status": "tsx src/scripts/wa-templates-status.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1175.0",
+    "@aws-sdk/client-ses": "^3.1175.0",
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@nestjs/common": "^10.4.8",
     "@nestjs/config": "^3.3.0",

@@ -108,6 +108,68 @@ export const envSchema = z.object({
   // Rate Limiting
   THROTTLE_TTL: z.coerce.number().default(60000),
   THROTTLE_LIMIT: z.coerce.number().default(100),
+
+  // Notifications Engine
+  NOTIFICATIONS_MODE: z.enum(['live', 'mock']).default('mock'),
+  NOTIFICATIONS_MODE_PUSH: z.enum(['live', 'mock']).optional(),
+  NOTIFICATIONS_MODE_WHATSAPP: z.enum(['live', 'mock']).optional(),
+  NOTIFICATIONS_MODE_SMS: z.enum(['live', 'mock']).optional(),
+  NOTIFICATIONS_MODE_EMAIL: z.enum(['live', 'mock']).optional(),
+
+  // Meta WhatsApp Cloud API
+  WA_PHONE_NUMBER_ID: z.string().optional().default('mock_wa_phone_id'),
+  WA_BUSINESS_ACCOUNT_ID: z.string().optional().default('mock_waba_id'),
+  WA_ACCESS_TOKEN: z.string().optional().default('mock_wa_access_token'),
+  WA_APP_SECRET: z.string().optional().default('mock_wa_app_secret'),
+  WA_VERIFY_TOKEN: z.string().optional().default('turfhub_wa_verify_token'),
+  WA_API_VERSION: z.string().default('v21.0'),
+  WA_FALLBACK_MINUTES: z.coerce.number().default(10),
+
+  // SMS
+  SMS_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
+  SMS_PROVIDER: z.enum(['msg91', 'mock']).default('mock'),
+  MSG91_AUTH_KEY: z.string().optional(),
+  SMS_SENDER_ID: z.string().default('TRFHUB'),
+  SMS_FALLBACK_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
+
+  // Email (SES)
+  SES_REGION: z.string().default('ap-south-1'),
+  EMAIL_FROM: z.string().default('notifications@turfhub.in'),
+  EMAIL_FROM_NAME: z.string().default('TurfHub'),
+
+  // Admin Alerts
+  ADMIN_ALERT_EMAILS: z.string().default('admin@turfhub.in'),
+  ADMIN_ALERT_SLACK_WEBHOOK: z.string().optional(),
+
+  // Channel Rate Limits (per second) & Hourly Abuse Caps per user
+  NOTIF_RATE_LIMIT_PUSH: z.coerce.number().default(100),
+  NOTIF_RATE_LIMIT_WHATSAPP: z.coerce.number().default(80),
+  NOTIF_RATE_LIMIT_SMS: z.coerce.number().default(50),
+  NOTIF_RATE_LIMIT_EMAIL: z.coerce.number().default(50),
+  NOTIF_HOURLY_CAP_PER_USER_PUSH: z.coerce.number().default(20),
+  NOTIF_HOURLY_CAP_PER_USER_WHATSAPP: z.coerce.number().default(10),
+  NOTIF_HOURLY_CAP_PER_USER_SMS: z.coerce.number().default(5),
+  NOTIF_HOURLY_CAP_PER_USER_EMAIL: z.coerce.number().default(10),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -9,7 +9,6 @@ import { AdminTenantService } from './services/admin-tenant.service';
 import { OwnerTenantController } from './controllers/owner-tenant.controller';
 import { OwnerKycController } from './controllers/owner-kyc.controller';
 import { AdminTenantController } from './controllers/admin-tenant.controller';
-import { NotificationStubListener } from '../../common/events/tenant.events';
 import { UsersModule } from '../users/users.module';
 import { AdminModule } from '../admin/admin.module';
 
@@ -26,7 +25,6 @@ import { AdminModule } from '../admin/admin.module';
     OwnerTenantService,
     OwnerKycService,
     AdminTenantService,
-    NotificationStubListener,
   ],
   exports: [TenantRepository, TenantReadinessService],
 })
