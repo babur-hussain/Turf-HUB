@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { NotificationChannel } from '@turfhub/shared';
 import { ChannelJobPayload } from './notification-queue.types';
+import { isRedisAvailable } from '../../../common/utils/redis-check';
 
 @Injectable()
 export class NotificationQueueService implements OnModuleInit, OnModuleDestroy {
@@ -14,7 +15,7 @@ export class NotificationQueueService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     const redisUrl = this.configService?.get<string>('REDIS_URL');
-    if (!redisUrl || process.env.NODE_ENV === 'test') {
+    if (!redisUrl || process.env.NODE_ENV === 'test' || !(await isRedisAvailable(redisUrl))) {
       this.logger.log('NotificationQueueService operating in local/direct test mode.');
       return;
     }

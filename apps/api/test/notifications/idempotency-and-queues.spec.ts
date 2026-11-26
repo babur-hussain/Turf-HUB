@@ -24,7 +24,7 @@ describe('Notification Idempotency & Queue Invariants', () => {
       dedupeKey: 'dedupe_order_1',
       channel: NotificationChannel.EMAIL,
       recipient: 'user@turfhub.in',
-      status: DeliveryStatus.PENDING,
+      status: DeliveryStatus.QUEUED,
       save: vi.fn().mockResolvedValue(true),
     };
     deliveryModel = vi.fn().mockImplementation(() => mockDeliveryInstance);
@@ -85,7 +85,7 @@ describe('Notification Idempotency & Queue Invariants', () => {
       dedupeKey: 'dedupe_order_1',
       channel: NotificationChannel.EMAIL,
       recipient: 'user@turfhub.in',
-      status: DeliveryStatus.PENDING,
+      status: DeliveryStatus.QUEUED,
     });
 
     const result = await service.dispatch({

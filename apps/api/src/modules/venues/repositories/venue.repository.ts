@@ -59,6 +59,29 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
     return this.findByIdAndUpdate(venueId, { $set: { closedDates } });
   }
 
+  async updateRating(
+    venueId: string | Types.ObjectId,
+    averageRating: number,
+    reviewCount: number,
+  ): Promise<void> {
+    await this.model.updateOne(
+      { _id: new Types.ObjectId(venueId) },
+      { $set: { averageRating, reviewCount } },
+      { bypassTenantGuard: true } as any,
+    );
+  }
+
+  async findPublicVenuesByIds(
+    venueIds: (string | Types.ObjectId)[],
+    projection = 'name slug city',
+  ): Promise<any[]> {
+    return this.model
+      .find({ _id: { $in: venueIds.map(id => new Types.ObjectId(id)) } }, projection, {
+        bypassTenantGuard: true,
+      } as any)
+      .lean();
+  }
+
   async updateStatus(
     venueId: string | Types.ObjectId,
     status: VenueStatus,
@@ -77,6 +100,28 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
   }
 
   // Admin & Public queries (bypass tenant guard as they aggregate cross-tenant)
+  async adminFindById(venueId: string | Types.ObjectId): Promise<VenueDocument | null> {
+    return (this.model as any)
+      .findById(new Types.ObjectId(venueId), null, { bypassTenantGuard: true })
+      .populate('tenantId', 'businessName slug status contactEmail contactPhone')
+      .exec();
+  }
+
+  async adminUpdateStatus(
+    venueId: string | Types.ObjectId,
+    status: VenueStatus,
+    options?: { pausedReason?: string; pausedBySuspension?: boolean },
+  ): Promise<VenueDocument | null> {
+    const $set: Record<string, any> = { status };
+    if (options?.pausedReason !== undefined) $set.pausedReason = options.pausedReason;
+    if (options?.pausedBySuspension !== undefined)
+      $set.pausedBySuspension = options.pausedBySuspension;
+
+    return (this.model as any)
+      .findByIdAndUpdate(new Types.ObjectId(venueId), { $set }, { new: true, bypassTenantGuard: true })
+      .exec();
+  }
+
   async adminFindVenues(filter: {
     status?: VenueStatus;
     city?: string;
@@ -112,10 +157,12 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
   }
 
   async getDistinctLiveCities(): Promise<string[]> {
-    const cities = await (this.model as any).distinct('address.city', {
-      status: VenueStatus.LIVE,
+    const query = (this.model as any).distinct('address.city', {
+      status: { $in: [VenueStatus.LIVE, VenueStatus.PENDING_REVIEW] },
       deletedAt: null,
     });
+    query.setOptions({ bypassTenantGuard: true });
+    const cities = await query.exec();
     return cities.filter(Boolean).sort();
   }
 

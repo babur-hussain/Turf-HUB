@@ -55,13 +55,13 @@ describe('Payments: Statements & Concurrent Gap-Free Invoicing', () => {
     const sequenceNums = numbers
       .map(num => {
         const match = num.match(/\/(\d+)$/);
-        return parseInt(match![1], 10);
+        return parseInt(match?.[1] || '0', 10);
       })
       .sort((a, b) => a - b);
 
     for (let i = 0; i < sequenceNums.length; i++) {
       if (i > 0) {
-        expect(sequenceNums[i]).toBe(sequenceNums[i - 1] + 1);
+        expect(sequenceNums[i]).toBe((sequenceNums[i - 1] ?? 0) + 1);
       }
     }
   });

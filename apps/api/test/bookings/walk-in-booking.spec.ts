@@ -19,7 +19,6 @@ import { runInTenantContext } from '../../src/common/tenant/tenant-context';
 describe('Walk-In Bookings Tests', () => {
   let ctx: Awaited<ReturnType<typeof setupBookingTestContext>>;
   let service: BookingService;
-  let bookingModel: mongoose.Model<any>;
   let slotModel: mongoose.Model<any>;
   let venueModel: mongoose.Model<any>;
   let groundModel: mongoose.Model<any>;
@@ -29,7 +28,6 @@ describe('Walk-In Bookings Tests', () => {
   beforeAll(async () => {
     ctx = await setupBookingTestContext();
     service = ctx.bookingService;
-    bookingModel = ctx.bookingModel;
     slotModel = ctx.slotModel;
     venueModel = ctx.venueModel;
     groundModel = ctx.groundModel;

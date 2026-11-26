@@ -45,6 +45,8 @@ import { DevOutboxController } from './controllers/dev-outbox.controller';
 import { WhatsAppWebhookController } from './webhooks/whatsapp-webhook.controller';
 import { SesWebhookController } from './webhooks/ses-webhook.controller';
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -64,7 +66,7 @@ import { SesWebhookController } from './webhooks/ses-webhook.controller';
     NotificationsController,
     PreferencesController,
     AdminNotificationsController,
-    DevOutboxController,
+    ...(!isProduction ? [DevOutboxController] : []),
     WhatsAppWebhookController,
     SesWebhookController,
   ],
@@ -96,6 +98,7 @@ import { SesWebhookController } from './webhooks/ses-webhook.controller';
     NotificationJobsService,
     NotificationConsumerService,
     DevOutboxService,
+    MongooseModule,
   ],
 })
 export class NotificationsModule {}

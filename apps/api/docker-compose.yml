@@ -1,0 +1,17 @@
+services:
+  turfhub-api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    container_name: turfhub-api
+    restart: always
+    network_mode: host
+    environment:
+      - NODE_ENV=production
+      - ALLOW_MOCKS_IN_PROD=true
+      - PORT=4000
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"

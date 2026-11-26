@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { WhatsAppRendered } from '../templates/template.types';
 import { DevOutboxService } from './dev-outbox.service';
 import { NotificationChannel } from '@turfhub/shared';
+import { CircuitBreaker } from '../../../common/resilience/circuit-breaker';
 
 export class WhatsAppThrottledException extends Error {
   constructor(
@@ -63,6 +64,12 @@ export function normalizePhoneNumber(rawPhone: string): string | null {
 @Injectable()
 export class MetaWhatsAppProvider implements WhatsAppProvider {
   private readonly logger = new Logger(MetaWhatsAppProvider.name);
+  readonly circuitBreaker = new CircuitBreaker({
+    name: 'meta_whatsapp',
+    failureThreshold: 5,
+    resetTimeoutMs: 30000,
+    callTimeoutMs: 10000,
+  });
 
   constructor(private readonly config: ConfigService) {}
 
@@ -114,54 +121,56 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
       },
     };
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
+    return this.circuitBreaker.execute(async () => {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
 
-      const body: any = await response.json();
+        const body: any = await response.json();
 
-      if (!response.ok) {
-        const error = body?.error || {};
-        const code = error.code || response.status;
-        const msg = error.message || response.statusText;
+        if (!response.ok) {
+          const error = body?.error || {};
+          const code = error.code || response.status;
+          const msg = error.message || response.statusText;
 
-        // Meta Throttling / Rate Limit errors
-        if (code === 130429 || code === 80007 || code === 4) {
-          this.logger.warn(`WhatsApp rate limit hit (code ${code}): ${msg}`);
-          throw new WhatsAppThrottledException(`Meta rate limit hit: ${msg}`);
+          // Meta Throttling / Rate Limit errors
+          if (code === 130429 || code === 80007 || code === 4) {
+            this.logger.warn(`WhatsApp rate limit hit (code ${code}): ${msg}`);
+            throw new WhatsAppThrottledException(`Meta rate limit hit: ${msg}`);
+          }
+
+          const isPermanent =
+            code === 131026 || code === 132000 || code === 132001 || code === 131051;
+          this.logger.error(`Meta WhatsApp send failed (code ${code}): ${msg}`);
+
+          return {
+            success: false,
+            error: { code, message: msg, isPermanent },
+          };
         }
 
-        const isPermanent =
-          code === 131026 || code === 132000 || code === 132001 || code === 131051;
-        this.logger.error(`Meta WhatsApp send failed (code ${code}): ${msg}`);
-
+        const messageId = body?.messages?.[0]?.id || `wamid.${Date.now()}`;
+        return { success: true, messageId };
+      } catch (err: any) {
+        if (err instanceof WhatsAppThrottledException) {
+          throw err;
+        }
+        this.logger.error(
+          `Network or unexpected error sending WhatsApp to ${to}: ${err.message}`,
+          err.stack,
+        );
         return {
           success: false,
-          error: { code, message: msg, isPermanent },
+          error: { code: 'NETWORK_ERROR', message: err.message, isPermanent: false },
         };
       }
-
-      const messageId = body?.messages?.[0]?.id || `wamid.${Date.now()}`;
-      return { success: true, messageId };
-    } catch (err: any) {
-      if (err instanceof WhatsAppThrottledException) {
-        throw err;
-      }
-      this.logger.error(
-        `Network or unexpected error sending WhatsApp to ${to}: ${err.message}`,
-        err.stack,
-      );
-      return {
-        success: false,
-        error: { code: 'NETWORK_ERROR', message: err.message, isPermanent: false },
-      };
-    }
+    });
   }
 }
 

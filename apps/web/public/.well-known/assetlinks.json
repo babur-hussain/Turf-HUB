@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.turfhub.player",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:7D:0F:52:AB:AC:6E:7B:6C:77:EC:87:6F:09:A6:6C:5F:82:1A:62:3A:9F:EE:F4:60:E9:39:19:D4:58"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.turfhub.owner",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:7D:0F:52:AB:AC:6E:7B:6C:77:EC:87:6F:09:A6:6C:5F:82:1A:62:3A:9F:EE:F4:60:E9:39:19:D4:58"
+      ]
+    }
+  }
+]

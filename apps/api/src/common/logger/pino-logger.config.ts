@@ -15,9 +15,20 @@ export const pinoLoggerOptions: Params = {
       paths: [
         'req.headers.authorization',
         'req.headers["x-firebase-appcheck"]',
+        'req.headers["x-razorpay-signature"]',
+        'req.headers["x-hub-signature-256"]',
         'req.headers.cookie',
+        'req.body.password',
+        'req.body.otp',
+        'req.body.pan',
+        'req.body.bankAccountNumber',
+        'req.body.ifsc',
+        'req.body.fcmToken',
+        'req.body.fcmTokens',
+        'req.body.token',
+        'req.body.secret',
       ],
-      remove: true,
+      censor: '[REDACTED]',
     },
     transport:
       process.env.NODE_ENV !== 'production'

@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module, Global, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from './schemas/user.schema';
 import { UserRepository } from './repositories/user.repository';
@@ -9,6 +9,7 @@ import { AdminModule } from '../admin/admin.module';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 
+@Global()
 @Module({
   imports: [
     MongooseModule.forFeature([

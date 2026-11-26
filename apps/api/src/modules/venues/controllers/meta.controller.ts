@@ -54,4 +54,34 @@ export class MetaController {
   getCancellationPresets() {
     return Object.values(CANCELLATION_PRESETS);
   }
+
+  @Public()
+  @Get('config')
+  @ApiOperation({ summary: 'Get mobile app version policy and platform config' })
+  @ApiResponse({ status: 200, description: 'Platform configuration and app version policy' })
+  @Header('Cache-Control', 'public, max-age=300')
+  getConfig() {
+    return {
+      minVersion: {
+        player: { ios: '1.0.0', android: '1.0.0' },
+        owner: { ios: '1.0.0', android: '1.0.0' },
+      },
+      recommendedVersion: {
+        player: { ios: '1.0.0', android: '1.0.0' },
+        owner: { ios: '1.0.0', android: '1.0.0' },
+      },
+      storeUrls: {
+        player: {
+          ios: 'https://apps.apple.com/app/turfhub-sports/id0000000000',
+          android: 'https://play.google.com/store/apps/details?id=com.turfhub.player',
+        },
+        owner: {
+          ios: 'https://apps.apple.com/app/turfhub-partner/id0000000000',
+          android: 'https://play.google.com/store/apps/details?id=com.turfhub.owner',
+        },
+      },
+      maintenanceMode: false,
+      disabledCities: [],
+    };
+  }
 }

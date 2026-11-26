@@ -27,7 +27,7 @@ import { IDEMPOTENCY_HEADER } from '@turfhub/shared';
 
 @ApiTags('Owner Bookings')
 @ApiBearerAuth()
-@Controller('v1/owner/bookings')
+@Controller('owner/bookings')
 @RequireTenant()
 @Roles(UserRole.OWNER, UserRole.STAFF, UserRole.ADMIN)
 @UseInterceptors(IdempotencyInterceptor)

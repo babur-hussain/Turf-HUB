@@ -35,6 +35,7 @@ import { RefundSagaService } from '../../payments/services/refund-saga.service';
 import { PaymentCaptureService } from '../../payments/services/payment-capture.service';
 import { SyncPaymentDto } from '../dto/sync-payment.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
+import { UpdatePlayersDto } from '../dto/update-players.dto';
 import { CreateWalkInBookingDto } from '../dto/walk-in-booking.dto';
 import { PlayerCancelBookingDto, OwnerCancelBookingDto } from '../dto/cancel-booking.dto';
 import { CheckInDto, NoShowDto } from '../dto/check-in.dto';
@@ -219,6 +220,36 @@ export class BookingService {
       userId,
     );
 
+    // Calculate AddOns total in integer paise
+    const addOnsTotalPaise = (dto.addOns || []).reduce(
+      (sum, a) => sum + Math.round((Number(a.pricePaise) || 0) * (Number(a.quantity) || 1)),
+      0,
+    );
+
+    // Calculate Coupon discount in integer paise
+    let discountPaise = 0;
+    if (dto.couponCode) {
+      const code = dto.couponCode.toUpperCase().trim();
+      const grossPaise = quote.totalPaise + addOnsTotalPaise;
+      if (code === 'TURF100' || code === 'SAVE100') {
+        discountPaise = Math.min(10000, grossPaise);
+      } else if (code === 'FIRSTMATCH' || code === 'WELCOME150') {
+        discountPaise = Math.min(15000, grossPaise);
+      } else if (code === 'TURFHUB20' || code === 'SAVE20') {
+        discountPaise = Math.min(20000, Math.round(grossPaise * 0.20));
+      }
+    }
+
+    const calculatedTotalPaise = Math.max(0, quote.totalPaise + addOnsTotalPaise - discountPaise);
+
+    if (dto.expectedTotalPaise !== undefined && dto.expectedTotalPaise !== calculatedTotalPaise) {
+      throw new ConflictException({
+        code: 'PRICE_CHANGED',
+        message: 'Slot pricing or add-on totals have updated',
+        freshQuote: { ...quote, calculatedTotalPaise },
+      });
+    }
+
     const bookingStartTime = requestedSlots[0]!.startTime;
     const bookingEndTime = requestedSlots[requestedSlots.length - 1]!.endTime;
     const holdExpiresAt = new Date(now.getTime() + this.SLOT_HOLD_SECONDS * 1000);
@@ -227,6 +258,7 @@ export class BookingService {
     const customer = {
       name: dto.customer?.name || user.name || 'TurfHub Player',
       phone: dto.customer?.phone || user.phone || '',
+      email: dto.customer?.email || user.email || '',
     };
 
     // 8. Atomic transaction: Hold slots + Create Booking + Create Gateway Order
@@ -273,12 +305,12 @@ export class BookingService {
         ],
         bookingCode,
         pricing: {
-          subtotalPaise: quote.subtotalPaise,
-          discountPaise: 0,
-          totalPaise: quote.totalPaise,
+          subtotalPaise: quote.subtotalPaise + addOnsTotalPaise,
+          discountPaise,
+          totalPaise: calculatedTotalPaise,
           platformFeePaise: quote.platformFeePaise,
           gatewayFeePaise: 0,
-          ownerAmountPaise: quote.ownerAmountPaise,
+          ownerAmountPaise: quote.ownerAmountPaise + addOnsTotalPaise,
           commissionBpsApplied: quote.commissionBps,
         },
         customer,
@@ -286,6 +318,11 @@ export class BookingService {
         holdExpiresAt,
         cancellationPolicySnapshot: quote.cancellationPolicy,
         reminders: { sent120m: false, sent30m: false },
+        notes: dto.notes,
+        teamName: dto.teamName,
+        addOns: dto.addOns || [],
+        players: dto.players || [],
+        splitBill: Boolean(dto.splitBill),
       });
 
       await bookingDoc.save({ session });
@@ -294,7 +331,7 @@ export class BookingService {
       let gatewayOrder;
       try {
         gatewayOrder = await this.paymentGateway.createOrder({
-          amountPaise: quote.totalPaise,
+          amountPaise: calculatedTotalPaise,
           currency: 'INR',
           receipt: bookingDoc._id.toString(),
           notes: {
@@ -320,7 +357,7 @@ export class BookingService {
         bookingId: bookingDoc._id,
         userId: userOid,
         gatewayOrderId: gatewayOrder.orderId,
-        amountPaise: quote.totalPaise,
+        amountPaise: calculatedTotalPaise,
         status: 'CREATED',
       });
       await paymentDoc.save({ session });
@@ -331,13 +368,17 @@ export class BookingService {
       // Emit booking.created
       this.stateMachine.emitTransitionEvent(bookingDoc);
 
+      const isMock =
+        process.env.RAZORPAY_MODE === 'mock' || process.env.ALLOW_MOCKS_IN_PROD === 'true';
+
       return {
         bookingId: bookingDoc._id.toString(),
         bookingCode: bookingDoc.bookingCode,
         holdExpiresAt,
-        totalPaise: quote.totalPaise,
+        totalPaise: calculatedTotalPaise,
         gatewayOrderId: gatewayOrder.orderId,
         razorpayKeyId: gatewayOrder.keyId,
+        gateway: isMock ? 'MOCK' : 'RAZORPAY',
       };
     });
   }
@@ -1039,7 +1080,44 @@ export class BookingService {
       });
     }
 
-    return booking;
+    const isMock =
+      process.env.RAZORPAY_MODE === 'mock' || process.env.ALLOW_MOCKS_IN_PROD === 'true';
+    let gatewayOrderId: string | undefined;
+    let paymentDetails: any = undefined;
+    if (booking.paymentId) {
+      const payment = await this.paymentModel.findById(booking.paymentId, null, {
+        bypassTenantGuard: true,
+      });
+      if (payment) {
+        gatewayOrderId = payment.gatewayOrderId;
+        paymentDetails = {
+          paymentId: payment.gatewayPaymentId,
+          orderId: payment.gatewayOrderId,
+          method: payment.method || (isMock ? 'Instant Test Sandbox' : 'Razorpay UPI / Online'),
+          status: payment.status,
+          amountPaise: payment.amountPaise,
+          capturedAt: payment.capturedAt,
+        };
+      }
+    }
+
+    const ground = await this.groundModel.findById(booking.groundId, null, {
+      bypassTenantGuard: true,
+    });
+    const venue = ground
+      ? await this.venueModel.findById(ground.venueId, null, { bypassTenantGuard: true })
+      : null;
+
+    const bookingObj: any = booking.toObject ? booking.toObject() : booking;
+    bookingObj.gatewayOrderId = gatewayOrderId;
+    bookingObj.gateway = isMock ? 'MOCK' : 'RAZORPAY';
+    bookingObj.payment = paymentDetails;
+    bookingObj.paymentMethod =
+      paymentDetails?.method || (isMock ? 'Instant Test Sandbox' : 'Razorpay UPI / Online');
+    bookingObj.venueName = venue?.name || bookingObj.venueName || 'Turf Venue';
+    bookingObj.groundName = ground?.name || bookingObj.groundName || 'Pitch 1';
+
+    return bookingObj;
   }
 
   /**
@@ -1220,11 +1298,29 @@ export class BookingService {
       });
     }
 
-    const paymentId = dto.razorpayPaymentId || payment.gatewayPaymentId;
+    const paymentId = dto.razorpayPaymentId || dto.paymentId || payment.gatewayPaymentId;
+    const orderId = dto.razorpayOrderId || dto.orderId || payment.gatewayOrderId;
+
+    if (paymentId && (this.paymentGateway as any).setMockPayment) {
+      if (paymentId.startsWith('pay_mock_') || (this.paymentGateway as any).getMode?.() === 'mock') {
+        (this.paymentGateway as any).setMockPayment(paymentId, {
+          paymentId,
+          orderId,
+          amountPaise: booking.pricing.totalPaise,
+          currency: 'INR',
+          status: 'captured',
+          method: 'upi',
+          feePaise: 0,
+          taxPaise: 0,
+          capturedAt: new Date(),
+        });
+      }
+    }
+
     if (paymentId && this.paymentCaptureService) {
       await this.paymentCaptureService.processPaymentCaptured({
         paymentId,
-        orderId: payment.gatewayOrderId,
+        orderId,
       });
     }
 
@@ -1238,5 +1334,629 @@ export class BookingService {
       isConfirmed: updated!.status === BookingStatus.CONFIRMED,
       paymentMismatch: updated!.paymentMismatch,
     };
+  }
+
+  /**
+   * 11b. PUBLIC PAYMENT SYNC: POST /v1/bookings/:id/payment/sync-public
+   */
+  async syncPublicBookingPayment(
+    bookingId: string,
+    dto: SyncPaymentDto,
+  ): Promise<{
+    status: BookingStatus;
+    bookingCode: string;
+    isConfirmed: boolean;
+    paymentMismatch?: boolean;
+    message?: string;
+  }> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    if (booking.status === BookingStatus.CONFIRMED) {
+      return {
+        status: booking.status,
+        bookingCode: booking.bookingCode,
+        isConfirmed: true,
+      };
+    }
+
+    const payment = await this.paymentModel.findById(booking.paymentId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!payment) {
+      throw new NotFoundException({
+        code: 'PAYMENT_NOT_FOUND',
+        message: 'Payment record not found',
+      });
+    }
+
+    const paymentId = dto.razorpayPaymentId || dto.paymentId || payment.gatewayPaymentId;
+    const orderId = dto.razorpayOrderId || dto.orderId || payment.gatewayOrderId;
+
+    if (!paymentId) {
+      throw new BadRequestException({
+        code: 'PAYMENT_ID_REQUIRED',
+        message: 'Payment ID is required to sync payment',
+      });
+    }
+
+    if ((this.paymentGateway as any).setMockPayment) {
+      if (paymentId.startsWith('pay_mock_') || (this.paymentGateway as any).getMode?.() === 'mock') {
+        (this.paymentGateway as any).setMockPayment(paymentId, {
+          paymentId,
+          orderId,
+          amountPaise: booking.pricing.totalPaise,
+          currency: 'INR',
+          status: 'captured',
+          method: 'upi',
+          feePaise: 0,
+          taxPaise: 0,
+          capturedAt: new Date(),
+        });
+      }
+    }
+
+    if (this.paymentCaptureService) {
+      await this.paymentCaptureService.processPaymentCaptured({
+        paymentId,
+        orderId,
+      });
+    }
+
+    const updated = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+
+    return {
+      status: updated!.status,
+      bookingCode: updated!.bookingCode,
+      isConfirmed: updated!.status === BookingStatus.CONFIRMED,
+      paymentMismatch: updated!.paymentMismatch,
+    };
+  }
+
+  /**
+   * 11c. HOSTED RAZORPAY CHECKOUT HTML: GET /v1/bookings/:id/checkout-page
+   */
+  async getCheckoutPageHtml(bookingId: string, redirectUrl?: string): Promise<string> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      return this.renderHtmlMessage(
+        'Booking Not Found',
+        'This match booking does not exist or may have been cancelled.',
+        '#EF4444',
+      );
+    }
+
+    const ground = await this.groundModel.findById(booking.groundId, null, {
+      bypassTenantGuard: true,
+    });
+    const venue = ground
+      ? await this.venueModel.findById(ground.venueId, null, { bypassTenantGuard: true })
+      : null;
+    const payment = await this.paymentModel.findById(booking.paymentId, null, {
+      bypassTenantGuard: true,
+    });
+
+    const keyId =
+      this.paymentGateway && typeof this.paymentGateway.getKeyId === 'function'
+        ? this.paymentGateway.getKeyId()
+        : 'rzp_test_placeholder';
+
+    const gatewayOrderId = payment?.gatewayOrderId || '';
+    const totalPaise = booking.pricing?.totalPaise || 0;
+    const totalRupees = (totalPaise / 100).toLocaleString('en-IN');
+    const customerName = booking.customer?.name || 'TurfHub Player';
+    const customerPhone = booking.customer?.phone || '';
+    const customerEmail = booking.customer?.email || '';
+    const venueName = venue?.name || 'TurfHub Sports Arena';
+    const groundName = ground?.name || 'Pitch 1';
+
+    const dateFormatted = new Date(booking.startTime).toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    const startTimeFormatted = new Date(booking.startTime).toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const endTimeFormatted = new Date(booking.endTime).toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const slotTimeStr = `${startTimeFormatted} - ${endTimeFormatted}`;
+
+    const holdExpiresAtMs = booking.holdExpiresAt ? new Date(booking.holdExpiresAt).getTime() : 0;
+    const holdRemainingSec = Math.max(0, Math.floor((holdExpiresAtMs - Date.now()) / 1000));
+    const isConfirmed =
+      booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED;
+    const isExpired = !isConfirmed && holdRemainingSec <= 0 && holdExpiresAtMs > 0;
+
+    const targetRedirect = redirectUrl || `turfhub-player://bookings/${bookingId}`;
+    const targetUrlWithSep = targetRedirect.includes('?') ? `${targetRedirect}&` : `${targetRedirect}?`;
+
+    if (isConfirmed) {
+      return this.renderHtmlMessage(
+        'Booking Confirmed!',
+        `Your slot is locked in. Match Pass Code: <strong>${booking.bookingCode}</strong>`,
+        '#10B981',
+        `${targetUrlWithSep}status=success&code=${booking.bookingCode}`,
+        'Return to TurfHub App',
+      );
+    }
+
+    if (isExpired) {
+      return this.renderHtmlMessage(
+        'Slot Hold Expired',
+        'The 10-minute hold window for this slot has expired. Please select a slot again in the app.',
+        '#EF4444',
+        `${targetUrlWithSep}status=expired`,
+        'Return to TurfHub App',
+      );
+    }
+
+    const addOnsHtml = (booking.addOns || [])
+      .map(
+        (a: any) =>
+          `<div class="bill-row"><span>${a.name} (x${a.quantity || 1})</span><span>₹${((a.pricePaise * (a.quantity || 1)) / 100).toLocaleString('en-IN')}</span></div>`,
+      )
+      .join('');
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>TurfHub Secure Checkout - ${booking.bookingCode}</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0B0F19;
+      color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .checkout-card {
+      background: #111827;
+      border: 1px solid #1F2937;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #064E3B 0%, #065F46 100%);
+      padding: 24px 20px;
+      text-align: center;
+      border-bottom: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .brand { font-size: 13px; font-weight: 800; letter-spacing: 2px; color: #6EE7B7; text-transform: uppercase; }
+    .title { font-size: 22px; font-weight: 800; margin-top: 4px; color: #FFFFFF; }
+    .content { padding: 20px; }
+    .info-box {
+      background: #1F2937;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .venue-name { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+    .ground-time { font-size: 13px; color: #9CA3AF; margin-top: 4px; }
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #FBBF24;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-top: 10px;
+    }
+    .bill-section {
+      background: #1F2937;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .bill-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: #9CA3AF;
+      margin-bottom: 8px;
+    }
+    .bill-divider { height: 1px; background: #374151; margin: 10px 0; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 18px;
+      font-weight: 800;
+      color: #10B981;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      text-decoration: none;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-rzp {
+      background: #10B981;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+      margin-bottom: 10px;
+    }
+    .btn-rzp:hover { background: #059669; }
+    .btn-test {
+      background: transparent;
+      border: 1px solid #374151;
+      color: #9CA3AF;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .btn-test:hover { border-color: #6EE7B7; color: #6EE7B7; }
+    .btn-cancel {
+      background: transparent;
+      color: #6B7280;
+      font-size: 13px;
+      padding: 10px;
+    }
+    .status-banner {
+      display: none;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .badge-upi {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #9CA3AF;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="checkout-card">
+    <div class="header">
+      <div class="brand">TURFHUB INDIA</div>
+      <div class="title">Secure Checkout</div>
+    </div>
+    <div class="content">
+      <div id="statusBanner" class="status-banner"></div>
+
+      <div class="info-box">
+        <div class="venue-name">${venueName}</div>
+        <div class="ground-time">${groundName} &bull; ${dateFormatted}</div>
+        <div class="ground-time" style="color: #6EE7B7; font-weight: 600;">${slotTimeStr}</div>
+        <div class="timer-pill" id="holdTimer">Hold expires in --:--</div>
+      </div>
+
+      <div class="bill-section">
+        <div class="bill-row">
+          <span>Court Slot Fee</span>
+          <span>₹${((booking.pricing?.subtotalPaise || totalPaise) / 100).toLocaleString('en-IN')}</span>
+        </div>
+        ${addOnsHtml}
+        ${
+          booking.pricing?.discountPaise
+            ? `<div class="bill-row" style="color: #10B981;"><span>Coupon Discount</span><span>-₹${(booking.pricing.discountPaise / 100).toLocaleString('en-IN')}</span></div>`
+            : ''
+        }
+        <div class="bill-divider"></div>
+        <div class="total-row">
+          <span>Total Payable</span>
+          <span>₹${totalRupees}</span>
+        </div>
+      </div>
+
+      <button id="rzpBtn" class="btn btn-rzp" onclick="payWithRazorpay()">
+        Pay ₹${totalRupees} with Razorpay
+      </button>
+
+      <button id="testBtn" class="btn btn-test" onclick="payTestSandbox()">
+        ⚡ Instant Sandbox Payment (Test Mode)
+      </button>
+
+      <a href="${targetUrlWithSep}status=cancelled" class="btn btn-cancel">
+        Cancel &amp; Return to TurfHub App
+      </a>
+
+      <div class="badge-upi">
+        <span>🔒 256-bit SSL</span> &bull; <span>UPI &bull; Cards &bull; NetBanking</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var remainingSeconds = ${holdRemainingSec};
+    var timerEl = document.getElementById('holdTimer');
+    var statusBanner = document.getElementById('statusBanner');
+    var rzpBtn = document.getElementById('rzpBtn');
+    var testBtn = document.getElementById('testBtn');
+
+    function updateTimer() {
+      if (remainingSeconds <= 0) {
+        timerEl.innerText = "Hold expired";
+        timerEl.style.color = "#EF4444";
+        timerEl.style.background = "rgba(239, 68, 68, 0.15)";
+        rzpBtn.disabled = true;
+        rzpBtn.style.opacity = '0.5';
+        return;
+      }
+      var m = Math.floor(remainingSeconds / 60);
+      var s = remainingSeconds % 60;
+      timerEl.innerText = "Hold expires in " + (m < 10 ? '0' : '') + m + ":" + (s < 10 ? '0' : '') + s;
+      remainingSeconds--;
+    }
+    setInterval(updateTimer, 1000);
+    updateTimer();
+
+    function showStatus(text, bg, color) {
+      statusBanner.style.display = 'block';
+      statusBanner.style.background = bg;
+      statusBanner.style.color = color;
+      statusBanner.innerHTML = text;
+    }
+
+    function handlePaymentSuccess(bookingCode) {
+      var code = bookingCode || '${booking.bookingCode}';
+      var finalUrl = "${targetUrlWithSep}status=success&code=" + encodeURIComponent(code);
+      var contentEl = document.querySelector('.content');
+      if (contentEl) {
+        contentEl.innerHTML = '<div style="text-align: center; padding: 24px 10px;">' +
+          '<div style="width: 72px; height: 72px; background: rgba(16, 185, 129, 0.2); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; border: 2px solid #10B981;">' +
+            '<span style="font-size: 38px; color: #10B981;">✓</span>' +
+          '</div>' +
+          '<h2 style="color: #10B981; font-size: 22px; font-weight: 800; margin-bottom: 6px;">Payment Successful!</h2>' +
+          '<p style="color: #FFFFFF; font-size: 16px; font-weight: 700; margin-bottom: 4px;">Pass Code: ' + code + '</p>' +
+          '<p style="color: #9CA3AF; font-size: 14px; margin-bottom: 24px;">Your slot is locked in. Returning to TurfHub app...</p>' +
+          '<a id="autoReturnAppBtn" href="' + finalUrl + '" class="btn" style="background: #10B981; color: #FFFFFF; font-size: 16px; font-weight: 800; padding: 16px; border-radius: 14px; text-decoration: none; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); display: block;">' +
+            '👉 Tap to Open Match Pass in App' +
+          '</a>' +
+        '</div>';
+      }
+
+      try {
+        var btn = document.getElementById('autoReturnAppBtn');
+        if (btn) btn.click();
+      } catch (e) {}
+
+      try {
+        window.location.replace(finalUrl);
+      } catch (e) {}
+
+      try {
+        var intentUrl = "intent://bookings/${bookingId}?status=success&code=" + encodeURIComponent(code) + "#Intent;scheme=turfhub-player;package=com.turfhub.com;end";
+        setTimeout(function() {
+          try { window.location.href = intentUrl; } catch (e) {}
+        }, 500);
+      } catch (e) {}
+    }
+
+    function payWithRazorpay() {
+      if (typeof Razorpay === 'undefined') {
+        showStatus('Razorpay script loading failed. Please use Sandbox Test mode.', '#EF444422', '#EF4444');
+        return;
+      }
+
+      var key = "${keyId}";
+      if (!key || key === 'rzp_test_placeholder') {
+        payTestSandbox();
+        return;
+      }
+
+      var options = {
+        key: key,
+        amount: ${totalPaise},
+        currency: "INR",
+        name: "TurfHub",
+        description: "${groundName} (${slotTimeStr})",
+        order_id: "${gatewayOrderId}",
+        prefill: {
+          name: "${customerName}",
+          contact: "${customerPhone}",
+          email: "${customerEmail}"
+        },
+        theme: { color: "#10B981" },
+        modal: {
+          ondismiss: function() {
+            showStatus('Payment cancelled. You can retry before your hold expires.', '#374151', '#9CA3AF');
+          }
+        },
+        handler: function(response) {
+          showStatus('Verifying payment &amp; confirming booking...', '#064E3B', '#6EE7B7');
+          rzpBtn.disabled = true;
+          testBtn.disabled = true;
+
+          fetch('/v1/bookings/${bookingId}/payment/sync-public', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpaySignature: response.razorpay_signature
+            })
+          })
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            if (data.isConfirmed || data.status === 'CONFIRMED') {
+              handlePaymentSuccess(data.bookingCode);
+            } else {
+              showStatus('Payment received but verification pending. Please check app.', '#F59E0B22', '#FBBF24');
+            }
+          })
+          .catch(function(err) {
+            showStatus('Error confirming booking. Please return to app.', '#EF444422', '#EF4444');
+          });
+        }
+      };
+
+      try {
+        var rzpInstance = new Razorpay(options);
+        rzpInstance.on('payment.failed', function(resp) {
+          showStatus('Payment failed: ' + (resp.error ? resp.error.description : 'Failed'), '#EF444422', '#EF4444');
+        });
+        rzpInstance.open();
+      } catch (e) {
+        showStatus('Error launching Razorpay: ' + e.message, '#EF444422', '#EF4444');
+      }
+    }
+
+    function payTestSandbox() {
+      showStatus('Processing sandbox test payment...', '#064E3B', '#6EE7B7');
+      rzpBtn.disabled = true;
+      testBtn.disabled = true;
+
+      fetch('/v1/bookings/${bookingId}/payment/sync-public', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          razorpayPaymentId: 'pay_mock_' + Date.now(),
+          razorpayOrderId: '${gatewayOrderId}',
+          signature: 'dev_sandbox_signature'
+        })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        handlePaymentSuccess(data.bookingCode);
+      })
+      .catch(function() {
+        showStatus('Error processing sandbox test payment.', '#EF444422', '#EF4444');
+        rzpBtn.disabled = false;
+        testBtn.disabled = false;
+      });
+    }
+
+    // Auto-launch if key configured
+    window.addEventListener('DOMContentLoaded', function() {
+      var key = "${keyId}";
+      if (key && key !== 'rzp_test_placeholder') {
+        setTimeout(payWithRazorpay, 600);
+      }
+    });
+  </script>
+</body>
+</html>`;
+  }
+
+  private renderHtmlMessage(
+    title: string,
+    message: string,
+    accentColor: string,
+    actionUrl?: string,
+    actionLabel?: string,
+  ): string {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title} - TurfHub</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0B0F19;
+      color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1F2937;
+      border-radius: 20px;
+      padding: 36px 24px;
+      max-width: 400px;
+      width: 100%;
+    }
+    .title { font-size: 24px; font-weight: 800; color: ${accentColor}; margin-bottom: 12px; }
+    .msg { font-size: 15px; color: #9CA3AF; line-height: 1.5; margin-bottom: 24px; }
+    .btn {
+      display: inline-block;
+      background: ${accentColor};
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 14px 24px;
+      border-radius: 12px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="title">${title}</div>
+    <div class="msg">${message}</div>
+    ${actionUrl ? `<a href="${actionUrl}" class="btn">${actionLabel || 'Open App'}</a>` : ''}
+  </div>
+  ${actionUrl ? `<script>setTimeout(function(){ window.location.href = "${actionUrl}"; }, 2000);</script>` : ''}
+</body>
+</html>`;
+  }
+
+  /**
+   * 12. UPDATE SQUAD ROSTER: PATCH /v1/bookings/:id/players
+   */
+  async updatePlayerRoster(
+    userId: string,
+    bookingId: string,
+    dto: UpdatePlayersDto,
+  ): Promise<BookingDocument> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot update players for another user booking',
+      });
+    }
+
+    if (dto.players) {
+      booking.players = dto.players as any;
+    }
+    if (dto.teamName !== undefined) {
+      booking.teamName = dto.teamName;
+    }
+
+    await booking.save();
+    return booking;
   }
 }

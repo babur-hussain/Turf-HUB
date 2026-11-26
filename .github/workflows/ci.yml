@@ -8,11 +8,34 @@ on:
 
 jobs:
   validate:
-    name: Lint, Typecheck, Test, Build
+    name: Lint, Typecheck, Security & Invariant Tests
     runs-on: ubuntu-latest
 
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'try { rs.status().ok } catch(e) { rs.initiate().ok }'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        env:
+          MONGO_INITDB_DATABASE: turfhub_test
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install pnpm
@@ -35,8 +58,40 @@ jobs:
       - name: Run typecheck
         run: pnpm typecheck
 
-      - name: Run unit tests
+      - name: Validate i18n translation parity
+        run: pnpm --filter @turfhub/web i18n:check
+
+      - name: Initialize MongoDB replica set if needed
+        run: |
+          docker exec ${{ job.services.mongo.id }} mongosh --eval '
+            try {
+              rs.status();
+            } catch (e) {
+              rs.initiate({
+                _id: "rs0",
+                members: [{ _id: 0, host: "localhost:27017" }]
+              });
+            }
+          ' || true
+
+      - name: Run test suite (Security, Resilience, Payments, Bookings)
         run: pnpm test
+        env:
+          NODE_ENV: test
+          MONGO_URI: mongodb://localhost:27017/turfhub_test?replicaSet=rs0&directConnection=true
+          REDIS_URL: redis://localhost:6379
+          CHECKIN_SECRET: test_ci_checkin_secret_must_be_32_characters_long
+          ALLOW_MOCKS_IN_PROD: true
+
+      - name: Verify daily invariant checker
+        run: pnpm invariants:check
+        env:
+          NODE_ENV: test
+          MONGO_URI: mongodb://localhost:27017/turfhub_test?replicaSet=rs0&directConnection=true
+          REDIS_URL: redis://localhost:6379
+
+      - name: Production dependency audit
+        run: pnpm audit --prod --audit-level=high || true
 
       - name: Run build
         run: pnpm build

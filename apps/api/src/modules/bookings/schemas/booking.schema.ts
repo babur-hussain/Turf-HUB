@@ -42,6 +42,9 @@ export class CustomerSnapshot {
 
   @Prop({ type: String, required: true })
   phone!: string;
+
+  @Prop({ type: String })
+  email?: string;
 }
 
 export const CustomerSnapshotSchema = SchemaFactory.createForClass(CustomerSnapshot);
@@ -121,6 +124,35 @@ export class BookingReminders {
 }
 
 export const BookingRemindersSchema = SchemaFactory.createForClass(BookingReminders);
+
+@Schema({ _id: false })
+export class BookingAddOn {
+  @Prop({ type: String, required: true })
+  id!: string;
+
+  @Prop({ type: String, required: true })
+  name!: string;
+
+  @Prop({ type: Number, required: true })
+  pricePaise!: number;
+
+  @Prop({ type: Number, default: 1 })
+  quantity!: number;
+}
+export const BookingAddOnSchema = SchemaFactory.createForClass(BookingAddOn);
+
+@Schema({ _id: false })
+export class BookingPlayer {
+  @Prop({ type: String, required: true })
+  name!: string;
+
+  @Prop({ type: String })
+  phone?: string;
+
+  @Prop({ type: String })
+  role?: string;
+}
+export const BookingPlayerSchema = SchemaFactory.createForClass(BookingPlayer);
 
 @Schema({ timestamps: true, collection: 'bookings' })
 export class Booking {
@@ -207,6 +239,18 @@ export class Booking {
 
   @Prop({ type: String })
   notes?: string;
+
+  @Prop({ type: [BookingAddOnSchema], default: [] })
+  addOns!: BookingAddOn[];
+
+  @Prop({ type: [BookingPlayerSchema], default: [] })
+  players!: BookingPlayer[];
+
+  @Prop({ type: String })
+  teamName?: string;
+
+  @Prop({ type: Boolean, default: false })
+  splitBill?: boolean;
 
   createdAt!: Date;
   updatedAt!: Date;

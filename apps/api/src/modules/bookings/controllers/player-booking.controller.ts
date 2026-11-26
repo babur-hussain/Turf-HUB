@@ -2,16 +2,20 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Query,
   Req,
+  Res,
   Headers,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
+import { Public } from '../../../common/decorators/public.decorator';
 import { BookingService } from '../services/booking.service';
 import { CreateBookingDto } from '../dto/create-booking.dto';
+import { UpdatePlayersDto } from '../dto/update-players.dto';
 import { PlayerCancelBookingDto } from '../dto/cancel-booking.dto';
 import { PlayerBookingQueryDto } from '../dto/booking-query.dto';
 import { PlayerBookingResponseDto } from '../dto/player-booking-response.dto';
@@ -24,7 +28,7 @@ import { SyncPaymentDto } from '../dto/sync-payment.dto';
 
 @ApiTags('Player Bookings')
 @ApiBearerAuth()
-@Controller('v1/bookings')
+@Controller('bookings')
 @UseInterceptors(IdempotencyInterceptor)
 export class PlayerBookingController {
   constructor(private readonly bookingService: BookingService) {}
@@ -98,6 +102,38 @@ export class PlayerBookingController {
     return this.bookingService.syncBookingPayment(userId, id, dto);
   }
 
+  @Public()
+  @Get(':id/checkout-page')
+  @ApiOperation({ summary: 'Hosted Razorpay checkout page for web and mobile webview' })
+  async getCheckoutPage(
+    @Param('id') id: string,
+    @Query('redirectUrl') redirectUrl: string,
+    @Res() res: any,
+  ) {
+    const html = await this.bookingService.getCheckoutPageHtml(id, redirectUrl);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  }
+
+  @Public()
+  @Post(':id/payment/sync-public')
+  @ApiOperation({ summary: 'Public sync endpoint called by hosted checkout page on payment completion' })
+  async syncPublicPayment(@Param('id') id: string, @Body() dto: SyncPaymentDto) {
+    return this.bookingService.syncPublicBookingPayment(id, dto);
+  }
+
+  @Patch(':id/players')
+  @ApiOperation({ summary: 'Update squad roster or team name on a booking' })
+  async updatePlayers(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: UpdatePlayersDto,
+  ): Promise<PlayerBookingResponseDto> {
+    const userId = req.user.userId;
+    const booking = await this.bookingService.updatePlayerRoster(userId, id, dto);
+    return this.mapToPlayerResponse(booking);
+  }
+
   private mapToPlayerResponse(booking: any): PlayerBookingResponseDto {
     return {
       id: booking._id.toString(),
@@ -113,6 +149,18 @@ export class PlayerBookingController {
       slotIds: (booking.slotIds || []).map((s: any) => s.toString()),
       customer: booking.customer,
       totalPaise: booking.pricing?.totalPaise || 0,
+      pricing: booking.pricing
+        ? {
+            subtotalPaise: booking.pricing.subtotalPaise,
+            discountPaise: booking.pricing.discountPaise || 0,
+            totalPaise: booking.pricing.totalPaise,
+          }
+        : undefined,
+      payment: booking.payment,
+      paymentMethod:
+        booking.paymentMethod ||
+        booking.payment?.method ||
+        (booking.gateway === 'MOCK' ? 'Instant Test Sandbox' : 'Razorpay UPI / Online'),
       holdExpiresAt: booking.holdExpiresAt,
       cancellationPolicySnapshot: booking.cancellationPolicySnapshot,
       cancellation: booking.cancellation
@@ -124,6 +172,13 @@ export class PlayerBookingController {
           }
         : undefined,
       checkedInAt: booking.checkedInAt,
+      gatewayOrderId: booking.gatewayOrderId,
+      gateway: booking.gateway,
+      addOns: booking.addOns || [],
+      players: booking.players || [],
+      teamName: booking.teamName,
+      notes: booking.notes,
+      splitBill: booking.splitBill,
       createdAt: booking.createdAt,
     };
   }

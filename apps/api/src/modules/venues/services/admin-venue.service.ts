@@ -32,7 +32,7 @@ export class AdminVenueService {
   }
 
   async approveVenue(venueId: string, actorId: string, ip?: string, userAgent?: string) {
-    const venue = await this.venueRepo.findById(venueId);
+    const venue = await this.venueRepo.adminFindById(venueId);
     if (!venue) {
       throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
     }
@@ -44,19 +44,19 @@ export class AdminVenueService {
       });
     }
 
-    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.LIVE, {
+    const updated = await this.venueRepo.adminUpdateStatus(venueId, VenueStatus.LIVE, {
       pausedReason: undefined,
       pausedBySuspension: false,
     });
 
     this.eventEmitter.emit(
       'venue.approved',
-      new VenueApprovedEvent(venueId, venue.tenantId.toString()),
+      new VenueApprovedEvent(venueId, venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString()),
     );
 
     await this.auditLog.record({
       actorId,
-      tenantId: venue.tenantId.toString(),
+      tenantId: venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString(),
       action: 'VENUE_APPROVED',
       entity: 'Venue',
       entityId: venue.id,
@@ -76,7 +76,7 @@ export class AdminVenueService {
     ip?: string,
     userAgent?: string,
   ) {
-    const venue = await this.venueRepo.findById(venueId);
+    const venue = await this.venueRepo.adminFindById(venueId);
     if (!venue) {
       throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
     }
@@ -88,19 +88,19 @@ export class AdminVenueService {
       });
     }
 
-    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.REJECTED, {
+    const updated = await this.venueRepo.adminUpdateStatus(venueId, VenueStatus.REJECTED, {
       pausedReason: reason,
       pausedBySuspension: false,
     });
 
     this.eventEmitter.emit(
       'venue.rejected',
-      new VenueRejectedEvent(venueId, venue.tenantId.toString(), reason),
+      new VenueRejectedEvent(venueId, venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString(), reason),
     );
 
     await this.auditLog.record({
       actorId,
-      tenantId: venue.tenantId.toString(),
+      tenantId: venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString(),
       action: 'VENUE_REJECTED',
       entity: 'Venue',
       entityId: venue.id,
@@ -120,24 +120,24 @@ export class AdminVenueService {
     ip?: string,
     userAgent?: string,
   ) {
-    const venue = await this.venueRepo.findById(venueId);
+    const venue = await this.venueRepo.adminFindById(venueId);
     if (!venue) {
       throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
     }
 
-    const updated = await this.venueRepo.updateStatus(venueId, VenueStatus.PAUSED, {
+    const updated = await this.venueRepo.adminUpdateStatus(venueId, VenueStatus.PAUSED, {
       pausedReason: reason || 'Paused by platform administrator',
       pausedBySuspension: false,
     });
 
     this.eventEmitter.emit(
       'venue.paused',
-      new VenuePausedEvent(venueId, venue.tenantId.toString(), reason),
+      new VenuePausedEvent(venueId, venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString(), reason),
     );
 
     await this.auditLog.record({
       actorId,
-      tenantId: venue.tenantId.toString(),
+      tenantId: venue.tenantId._id ? venue.tenantId._id.toString() : venue.tenantId.toString(),
       action: 'VENUE_PAUSED',
       entity: 'Venue',
       entityId: venue.id,

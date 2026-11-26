@@ -129,4 +129,53 @@ export class AdminUsersService {
       message: `User ${user.name} has been restored to active status.`,
     };
   }
+
+  async updateUserRole(
+    adminId: string,
+    targetUserId: string,
+    role: UserRole,
+    reason?: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const user = await this.userRepo.findById(targetUserId);
+    if (!user) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Target user not found',
+      });
+    }
+
+    const beforeRoles = [...user.roles];
+    const rolesSet = new Set(user.roles);
+    if (role === UserRole.ADMIN) {
+      rolesSet.add(UserRole.ADMIN);
+    } else {
+      rolesSet.delete(UserRole.ADMIN);
+      if (rolesSet.size === 0) {
+        rolesSet.add(UserRole.PLAYER);
+      }
+    }
+    const newRoles = Array.from(rolesSet);
+
+    await this.userRepo.updateRoles(targetUserId, newRoles);
+    await this.userCache.invalidate(user.firebaseUid);
+
+    await this.auditLog.record({
+      actorId: adminId,
+      action: 'USER_ROLE_MODIFIED',
+      entity: 'User',
+      entityId: targetUserId,
+      before: { roles: beforeRoles },
+      after: { roles: newRoles, reason },
+      ip,
+      userAgent,
+    });
+
+    return {
+      success: true,
+      roles: newRoles,
+      message: `User ${user.name} roles updated successfully.`,
+    };
+  }
 }

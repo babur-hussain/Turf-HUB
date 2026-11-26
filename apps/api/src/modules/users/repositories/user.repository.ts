@@ -56,13 +56,32 @@ export class UserRepository {
   async upsertFirebaseUser(
     data: UpsertFirebaseUserData,
   ): Promise<{ user: UserDocument; isNew: boolean }> {
-    const existing = await this.userModel.findOne({ firebaseUid: data.firebaseUid }).exec();
+    const cleanPhone = data.phone?.trim() || undefined;
+    const cleanEmail = data.email?.trim().toLowerCase() || undefined;
+
+    // 1. Look for existing user by firebaseUid, phone, or email to support account linking
+    const orLookup: any[] = [{ firebaseUid: data.firebaseUid }];
+    if (cleanPhone) orLookup.push({ phone: cleanPhone });
+    if (cleanEmail) orLookup.push({ email: cleanEmail });
+
+    let existing = await this.userModel.findOne({ $or: orLookup }).exec();
     if (existing) {
+      if (existing.firebaseUid !== data.firebaseUid) {
+        existing.firebaseUid = data.firebaseUid;
+      }
+      if (cleanPhone && !existing.phone) {
+        existing.phone = cleanPhone;
+      }
+      if (cleanEmail && !existing.email) {
+        existing.email = cleanEmail;
+      }
+      if (data.name && (!existing.name || existing.name === 'Player' || existing.name === 'TurfHub Player')) {
+        existing.name = data.name;
+      }
+      if (data.avatarUrl && !existing.avatarUrl) {
+        existing.avatarUrl = data.avatarUrl;
+      }
       existing.lastLoginAt = new Date();
-      if (data.phone && !existing.phone) existing.phone = data.phone;
-      if (data.email && !existing.email) existing.email = data.email.toLowerCase();
-      if (data.name && (!existing.name || existing.name === 'Player')) existing.name = data.name;
-      if (data.avatarUrl && !existing.avatarUrl) existing.avatarUrl = data.avatarUrl;
       const saved = await existing.save();
       return { user: saved, isNew: false };
     }
@@ -70,10 +89,10 @@ export class UserRepository {
     try {
       const created = await this.userModel.create({
         firebaseUid: data.firebaseUid,
-        phone: data.phone,
-        email: data.email?.toLowerCase(),
-        name: data.name || (data.phone ? `Player ${data.phone.slice(-4)}` : 'Player'),
-        avatarUrl: data.avatarUrl,
+        phone: cleanPhone,
+        email: cleanEmail,
+        name: data.name || (cleanPhone ? `Player ${cleanPhone.slice(-4)}` : 'Player'),
+        avatarUrl: data.avatarUrl || undefined,
         roles: [UserRole.PLAYER],
         memberships: [],
         status: UserStatus.ACTIVE,
@@ -83,19 +102,27 @@ export class UserRepository {
       });
       return { user: created, isNew: true };
     } catch (err: any) {
-      // Handle race condition where another concurrent request just inserted
+      // Handle race condition or duplicate key
       if (err.code === 11000) {
         this.logger.debug(
           `Concurrent user creation detected for firebaseUid=${data.firebaseUid}, fetching existing`,
         );
-        const queryFilter: any = { firebaseUid: data.firebaseUid };
-        if (data.phone) {
-          queryFilter.$or = [{ firebaseUid: data.firebaseUid }, { phone: data.phone }];
-          delete queryFilter.firebaseUid;
-        }
+        const queryFilter: any = { $or: orLookup };
 
         const updated = await this.userModel
-          .findOneAndUpdate(queryFilter, { $set: { lastLoginAt: new Date() } }, { new: true })
+          .findOneAndUpdate(
+            queryFilter,
+            {
+              $set: {
+                firebaseUid: data.firebaseUid,
+                lastLoginAt: new Date(),
+                ...(data.name && { name: data.name }),
+                ...(cleanEmail && { email: cleanEmail }),
+                ...(cleanPhone && { phone: cleanPhone }),
+              },
+            },
+            { new: true },
+          )
           .exec();
         if (updated) {
           return { user: updated, isNew: false };
@@ -120,10 +147,18 @@ export class UserRepository {
     return this.userModel.findByIdAndUpdate(userId, { $set: update }, { new: true }).exec();
   }
 
+  async updateRoles(userId: string, roles: UserRole[]): Promise<UserDocument | null> {
+    return this.userModel.findByIdAndUpdate(userId, { $set: { roles } }, { new: true }).exec();
+  }
+
   /**
    * Adds an FCM token with a cap of 10 tokens (drops oldest, dedupes).
    */
-  async addFcmToken(userId: string, token: string): Promise<UserDocument | null> {
+  async addFcmToken(
+    userId: string,
+    token: string,
+    details?: { platform?: string; appVersion?: string; appId?: string; locale?: string },
+  ): Promise<UserDocument | null> {
     const user = await this.userModel.findById(userId).exec();
     if (!user) return null;
 
@@ -133,8 +168,22 @@ export class UserRepository {
     if (filtered.length > 10) {
       filtered.splice(0, filtered.length - 10);
     }
-
     user.fcmTokens = filtered;
+
+    const detailsList = (user.fcmTokenDetails || []).filter(d => d.token !== token);
+    detailsList.push({
+      token,
+      lastUsedAt: new Date(),
+      platform: details?.platform,
+      appVersion: details?.appVersion,
+      appId: details?.appId,
+      locale: details?.locale,
+    } as any);
+    if (detailsList.length > 10) {
+      detailsList.splice(0, detailsList.length - 10);
+    }
+    user.fcmTokenDetails = detailsList;
+
     return user.save();
   }
 

@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsArray,
   IsNumber,
+  IsBoolean,
   Min,
   ValidateNested,
   Matches,
@@ -21,6 +22,50 @@ export class CustomerInfoDto {
   @IsString()
   @IsNotEmpty()
   phone!: string;
+
+  @ApiPropertyOptional({ example: 'rahul@example.com' })
+  @IsOptional()
+  @IsString()
+  email?: string;
+}
+
+export class AddOnItemDto {
+  @ApiProperty({ example: 'addon_ball' })
+  @IsString()
+  @IsNotEmpty()
+  id!: string;
+
+  @ApiProperty({ example: 'Match Football (FIFA Pro)' })
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @ApiProperty({ example: 10000, description: 'Price in integer paise' })
+  @IsNumber()
+  @Min(0)
+  pricePaise!: number;
+
+  @ApiProperty({ example: 1, default: 1 })
+  @IsNumber()
+  @Min(1)
+  quantity!: number;
+}
+
+export class PlayerItemDto {
+  @ApiProperty({ example: 'Rohit Sharma' })
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @ApiPropertyOptional({ example: '+919876543211' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'Striker' })
+  @IsOptional()
+  @IsString()
+  role?: string;
 }
 
 export class CreateBookingDto {
@@ -62,4 +107,47 @@ export class CreateBookingDto {
   @ValidateNested()
   @Type(() => CustomerInfoDto)
   customer?: CustomerInfoDto;
+
+  @ApiPropertyOptional({ example: 200000, description: 'Expected total in integer paise for price-race detection' })
+  @IsOptional()
+  @IsNumber()
+  expectedTotalPaise?: number;
+
+  @ApiPropertyOptional({ example: 'SAVE20', description: 'Coupon code' })
+  @IsOptional()
+  @IsString()
+  couponCode?: string;
+
+  @ApiPropertyOptional({ example: true, description: 'WhatsApp booking updates consent' })
+  @IsOptional()
+  whatsAppConsent?: boolean;
+
+  @ApiPropertyOptional({ type: [AddOnItemDto], description: 'Selected add-on amenities' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AddOnItemDto)
+  addOns?: AddOnItemDto[];
+
+  @ApiPropertyOptional({ type: [PlayerItemDto], description: 'Squad roster or player list' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PlayerItemDto)
+  players?: PlayerItemDto[];
+
+  @ApiPropertyOptional({ example: 'Mumbai Warriors FC' })
+  @IsOptional()
+  @IsString()
+  teamName?: string;
+
+  @ApiPropertyOptional({ example: 'Need extra stumps & ball' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  splitBill?: boolean;
 }

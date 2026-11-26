@@ -5,6 +5,9 @@ export const envSchema = z.object({
   PORT: z.coerce.number().default(4000),
   API_PREFIX: z.string().default('v1'),
 
+  PROCESS_TYPE: z.enum(['api', 'worker', 'all']).default('all'),
+  SHUTDOWN_GRACE_SECONDS: z.coerce.number().default(30),
+
   MONGO_URI: z
     .string()
     .min(1, 'MONGO_URI is required')
@@ -68,6 +71,17 @@ export const envSchema = z.object({
       z.boolean(),
     )
     .default(true),
+  ALLOW_MOCKS_IN_PROD: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
   ROUTE_FEE_BPS: z.coerce.number().default(25),
   GST_RATE_BPS: z.coerce.number().default(1800),
   PLATFORM_FEE_GST_MODE: z.enum(['INCLUSIVE', 'EXCLUSIVE']).default('INCLUSIVE'),
@@ -103,11 +117,28 @@ export const envSchema = z.object({
   THUMBNAIL_WIDTH_SM: z.coerce.number().default(400),
   THUMBNAIL_WIDTH_LG: z.coerce.number().default(1200),
 
+  CHECKIN_SECRET: z.string().default('turfhub_dev_secret_at_least_32_characters_long_1234567890'),
   ACCOUNT_DELETION_RETENTION_DAYS: z.coerce.number().default(30),
 
-  // Rate Limiting
+  // Rate Limiting & HTTP Hardening
   THROTTLE_TTL: z.coerce.number().default(60000),
   THROTTLE_LIMIT: z.coerce.number().default(100),
+  CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3001,http://localhost:4000,http://localhost:8081,https://server.turfhub.lfvs.in,https://turfhub.lfvs.in,https://owner.turfhub.lfvs.in'),
+
+  // Admin Security
+  ADMIN_ALLOWED_IPS: z.string().optional(),
+  ADMIN_SECRET_HEADER: z.string().optional(),
+  ADMIN_REQUIRE_MFA: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
 
   // Notifications Engine
   NOTIFICATIONS_MODE: z.enum(['live', 'mock']).default('mock'),
@@ -170,6 +201,20 @@ export const envSchema = z.object({
   NOTIF_HOURLY_CAP_PER_USER_WHATSAPP: z.coerce.number().default(10),
   NOTIF_HOURLY_CAP_PER_USER_SMS: z.coerce.number().default(5),
   NOTIF_HOURLY_CAP_PER_USER_EMAIL: z.coerce.number().default(10),
+
+  // Metrics & Tracing
+  PROMETHEUS_METRICS_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(true),
+  OTEL_TRACES_SAMPLER_ARG: z.string().default('0.1'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
@@ -182,5 +227,68 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
       .join(', ');
     throw new Error(`Environment validation failed: ${errorDetails}`);
   }
-  return result.data;
+
+  const data = result.data;
+
+  // Strict Production Boot Checks
+  if (data.NODE_ENV === 'production') {
+    const errors: string[] = [];
+
+    // 1. Mock checks
+    const hasMocks =
+      data.PAYMENTS_MODE === 'mock' ||
+      data.NOTIFICATIONS_MODE === 'mock' ||
+      data.RAZORPAY_MODE === 'mock';
+
+    if (hasMocks) {
+      if (!data.ALLOW_MOCKS_IN_PROD) {
+        errors.push(
+          `Mock modes (PAYMENTS_MODE=${data.PAYMENTS_MODE}, NOTIFICATIONS_MODE=${data.NOTIFICATIONS_MODE}, RAZORPAY_MODE=${data.RAZORPAY_MODE}) are forbidden in production unless ALLOW_MOCKS_IN_PROD=true is explicitly set.`,
+        );
+      } else {
+        // Loud warning
+        console.warn(
+          '⚠️ [SECURITY WARNING] TurfHub is running in PRODUCTION with mock adapters enabled (ALLOW_MOCKS_IN_PROD=true)! Do NOT use with live customer funds!',
+        );
+      }
+    }
+
+    // 2. CHECKIN_SECRET check
+    if (
+      !data.CHECKIN_SECRET ||
+      data.CHECKIN_SECRET.length < 32 ||
+      data.CHECKIN_SECRET.startsWith('turfhub_dev_secret')
+    ) {
+      errors.push(
+        'CHECKIN_SECRET must be at least 32 characters long and cannot use default/example value in production.',
+      );
+    }
+
+    // 3. CORS check
+    if (data.CORS_ALLOWED_ORIGINS && data.CORS_ALLOWED_ORIGINS.includes('*')) {
+      errors.push('CORS_ALLOWED_ORIGINS cannot contain wildcard "*" in production.');
+    }
+
+    // 4. Live Razorpay credentials check if not in mock
+    if (data.PAYMENTS_MODE === 'razorpay' || data.RAZORPAY_MODE === 'live') {
+      if (!data.RAZORPAY_KEY_ID || data.RAZORPAY_KEY_ID.includes('placeholder')) {
+        errors.push('Valid RAZORPAY_KEY_ID is required for production payments.');
+      }
+      if (!data.RAZORPAY_KEY_SECRET || data.RAZORPAY_KEY_SECRET.includes('placeholder')) {
+        errors.push('Valid RAZORPAY_KEY_SECRET is required for production payments.');
+      }
+      if (
+        !data.RAZORPAY_WEBHOOK_SECRET ||
+        data.RAZORPAY_WEBHOOK_SECRET.includes('placeholder')
+      ) {
+        errors.push('Valid RAZORPAY_WEBHOOK_SECRET is required for production payments.');
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new Error(`Production environment boot validation failed:\n - ${errors.join('\n - ')}`);
+    }
+  }
+
+  return data;
 }

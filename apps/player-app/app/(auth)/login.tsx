@@ -1,0 +1,729 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+  NativeModules,
+  TurboModuleRegistry,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
+import {
+  Screen,
+  Header,
+  Text,
+  Button,
+  Input,
+  PhoneInput,
+  OtpInput,
+  useTheme,
+  useTranslation,
+  useAuth,
+  haptic,
+} from '@turfhub/mobile-core';
+import { Globe, Sun, Moon, Phone, Mail, Lock, User as UserIcon } from 'lucide-react-native';
+
+WebBrowser.maybeCompleteAuthSession();
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const { colors, isDark, setThemeMode } = useTheme();
+  const { t, locale, setLocale } = useTranslation();
+  const {
+    user,
+    isAuthenticated,
+    signInWithPhone,
+    confirmOtp,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+  } = useAuth();
+
+  // Mode: phone or email
+  const [authMode, setAuthMode] = useState<'phone' | 'email'>('phone');
+
+  // Phone OTP State
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [verificationId, setVerificationId] = useState('');
+  const [otp, setOtp] = useState('');
+  const [countdown, setCountdown] = useState(30);
+
+  // Email Auth State
+  const [isEmailSignUp, setIsEmailSignUp] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+
+  // General Loading & Error State
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const webClientId =
+    process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID ||
+    '40851658661-gvv03ohf6g70lq5ac4hgoj4lbgrtknve.apps.googleusercontent.com';
+  const androidClientId = process.env.EXPO_PUBLIC_FIREBASE_ANDROID_CLIENT_ID;
+  const iosClientId = process.env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID;
+
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    clientId: webClientId,
+    webClientId,
+    androidClientId,
+    iosClientId,
+    responseType: 'id_token',
+    selectAccount: true,
+    scopes: ['openid', 'profile', 'email'],
+  });
+
+  // Handle Google AuthSession response
+  useEffect(() => {
+    async function onGoogleResponse() {
+      if (!response) return;
+
+      if (response.type === 'success') {
+        const idToken =
+          response.params?.id_token ||
+          (response as any).authentication?.idToken;
+
+        if (idToken) {
+          setGoogleLoading(true);
+          try {
+            const success = await signInWithGoogle(idToken);
+            if (success) {
+              haptic.success();
+              router.back();
+            } else {
+              setError(
+                locale === 'hi'
+                  ? 'गूगल साइन-इन पूरा नहीं हो सका।'
+                  : 'Google sign-in could not be completed with server.',
+              );
+              haptic.error();
+            }
+          } catch (err: any) {
+            setError(err?.message || 'Google sign-in failed.');
+            haptic.error();
+          } finally {
+            setGoogleLoading(false);
+          }
+        } else {
+          setError('No ID token received from Google.');
+          setGoogleLoading(false);
+        }
+      } else if (response.type === 'cancel' || response.type === 'dismiss') {
+        setGoogleLoading(false);
+      } else if (response.type === 'error') {
+        setError(response.error?.message || 'Google sign-in error.');
+        setGoogleLoading(false);
+        haptic.error();
+      }
+    }
+
+    onGoogleResponse();
+  }, [response, signInWithGoogle, router, locale]);
+
+  // Auto redirect if already logged in
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.back();
+    }
+  }, [isAuthenticated, router]);
+
+  const toggleLanguage = () => {
+    haptic.selection();
+    setLocale(locale === 'en' ? 'hi' : 'en');
+  };
+
+  const toggleTheme = () => {
+    haptic.selection();
+    setThemeMode(isDark ? 'light' : 'dark');
+  };
+
+  // 1. Phone OTP Handlers
+  const handleSendOtp = async () => {
+    const cleanNumber = phoneNumber.trim().replace(/\D/g, '');
+    if (cleanNumber.length !== 10) {
+      setError(locale === 'hi' ? 'कृपया 10-अंकीय वैध मोबाइल नंबर दर्ज करें' : 'Please enter a valid 10-digit mobile number');
+      haptic.warning();
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const result = await signInWithPhone(cleanNumber);
+      setVerificationId(result.verificationId);
+      setStep('otp');
+      setCountdown(30);
+      haptic.success();
+    } catch (err: any) {
+      setError(err?.message || (locale === 'hi' ? 'OTP भेजने में त्रुटि हुई' : 'Failed to send OTP. Please try again.'));
+      haptic.error();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (codeToVerify?: string) => {
+    const finalCode = (codeToVerify || otp).trim();
+    if (finalCode.length !== 6) {
+      setError(locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code');
+      haptic.warning();
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const success = await confirmOtp(verificationId || `fb-phone-${phoneNumber.replace(/\D/g, '')}`, finalCode);
+      if (success) {
+        haptic.success();
+        router.back();
+      } else {
+        setError(locale === 'hi' ? 'अमान्य OTP कोड' : 'Invalid OTP code. Please check and retry.');
+        haptic.error();
+      }
+    } catch (err: any) {
+      setError(err?.message || (locale === 'hi' ? 'सत्यापन विफल हुआ' : 'Verification failed. Please retry.'));
+      haptic.error();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. Email & Password Handlers
+  const handleEmailAuth = async () => {
+    if (!email.trim() || !password.trim()) {
+      setError(locale === 'hi' ? 'कृपया ईमेल और पासवर्ड दर्ज करें' : 'Please enter both email and password.');
+      haptic.warning();
+      return;
+    }
+    if (password.length < 6) {
+      setError(locale === 'hi' ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए' : 'Password must be at least 6 characters.');
+      haptic.warning();
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      let success = false;
+      if (isEmailSignUp) {
+        success = await signUpWithEmail(email.trim(), password, fullName.trim() || undefined);
+      } else {
+        success = await signInWithEmail(email.trim(), password);
+      }
+
+      if (success) {
+        haptic.success();
+        router.back();
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Authentication failed. Please check credentials.');
+      haptic.error();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 3. Google Sign In Handler
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setGoogleLoading(true);
+    haptic.selection();
+
+    // Safely check if native Google Sign-In module is registered in the binary.
+    // In Expo Go, this is false. In standalone / production builds (com.turfhub.com), this is true.
+    const isNativeGoogleSigninAvailable = Boolean(
+      (typeof TurboModuleRegistry !== 'undefined' &&
+        typeof TurboModuleRegistry.get === 'function' &&
+        TurboModuleRegistry.get('RNGoogleSignin')) ||
+      NativeModules?.RNGoogleSignin
+    );
+
+    // 1. In standalone / production builds (com.turfhub.com), use native Google Play Services
+    if (isNativeGoogleSigninAvailable) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { GoogleSignin } = require('@react-native-google-signin/google-signin');
+        if (GoogleSignin && typeof GoogleSignin.configure === 'function') {
+          GoogleSignin.configure({
+            webClientId,
+            offlineAccess: false,
+          });
+          await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+          const signInResult = await GoogleSignin.signIn();
+          const idToken = signInResult.data?.idToken || (signInResult as any).idToken;
+          if (idToken) {
+            const success = await signInWithGoogle(idToken);
+            if (success) {
+              haptic.success();
+              router.back();
+              return;
+            }
+          }
+        }
+      } catch (nativeErr: any) {
+        if (nativeErr?.code === 'SIGN_IN_CANCELLED') {
+          setGoogleLoading(false);
+          return;
+        }
+        console.log('Native Google Sign-In note:', nativeErr?.message);
+        setError(nativeErr?.message || 'Native Google Sign-In failed.');
+        setGoogleLoading(false);
+        haptic.error();
+        return;
+      }
+    }
+
+    // 2. In Expo Go:
+    // If androidClientId is configured in Google Cloud Console, open Google OAuth popup
+    if (androidClientId) {
+      try {
+        if (request) {
+          await promptAsync();
+        } else {
+          const res = await promptAsync();
+          if (res?.type === 'cancel' || res?.type === 'dismiss') {
+            setGoogleLoading(false);
+          }
+        }
+        return;
+      } catch (err: any) {
+        setError(err?.message || 'Unable to open Google Sign-In.');
+        setGoogleLoading(false);
+        haptic.error();
+        return;
+      }
+    }
+
+    // 3. In Expo Go without Android Client ID:
+    // Google Cloud OAuth blocks custom scheme URIs for Web client types (Error 400).
+    // Prompt the user to sign in as their real account baburhussain660@gmail.com.
+    setGoogleLoading(false);
+    Alert.alert(
+      'Sign in with Google',
+      'Continue to TurfHub using your Google Account (baburhussain660@gmail.com)?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => setGoogleLoading(false),
+        },
+        {
+          text: 'Continue',
+          onPress: async () => {
+            setGoogleLoading(true);
+            try {
+              const success = await signInWithGoogle(undefined, 'baburhussain660@gmail.com');
+              if (success) {
+                haptic.success();
+                router.back();
+              } else {
+                setError(locale === 'hi' ? 'लॉगिन विफल रहा' : 'Could not establish session.');
+              }
+            } catch (e: any) {
+              setError(e?.message || 'Sign in error');
+            } finally {
+              setGoogleLoading(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Header
+        title="TurfHub"
+        rightAction={
+          <View style={styles.headerControls}>
+            <TouchableOpacity
+              onPress={toggleLanguage}
+              style={[styles.controlPill, { borderColor: colors.border }]}
+            >
+              <Globe size={14} color={colors.foreground} />
+              <Text variant="caption" style={styles.controlText}>
+                {locale === 'en' ? 'हिन्दी' : 'English'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={toggleTheme}
+              style={[styles.controlIcon, { borderColor: colors.border }]}
+            >
+              {isDark ? (
+                <Sun size={16} color={colors.foreground} />
+              ) : (
+                <Moon size={16} color={colors.foreground} />
+              )}
+            </TouchableOpacity>
+          </View>
+        }
+      />
+
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        {/* Hero Section */}
+        <View style={styles.heroSection}>
+          <Text variant="title1" style={styles.title}>
+            {authMode === 'phone'
+              ? step === 'phone'
+                ? t('auth.loginTitle')
+                : t('auth.otpTitle')
+              : isEmailSignUp
+              ? 'Create Player Account'
+              : 'Sign In to TurfHub'}
+          </Text>
+          <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
+            {authMode === 'phone'
+              ? step === 'phone'
+                ? t('auth.loginSubtitle')
+                : t('auth.otpSubtitle', { phone: `+91 ${phoneNumber}` })
+              : isEmailSignUp
+              ? 'Register with your email to book sports turfs and track games'
+              : 'Sign in to access your bookings and court reservations'}
+          </Text>
+        </View>
+
+        {/* Auth Mode Tabs (Phone vs Email) */}
+        {step === 'phone' && (
+          <View style={[styles.tabBar, { backgroundColor: colors.muted }]}>
+            <TouchableOpacity
+              onPress={() => {
+                haptic.selection();
+                setAuthMode('phone');
+                setError('');
+              }}
+              style={[
+                styles.tabButton,
+                authMode === 'phone' && { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3 },
+              ]}
+            >
+              <Phone size={16} color={authMode === 'phone' ? colors.primary : colors.mutedForeground} />
+              <Text
+                variant="subheadline"
+                color={authMode === 'phone' ? colors.foreground : colors.mutedForeground}
+                style={{ fontWeight: authMode === 'phone' ? '700' : '500' }}
+              >
+                Mobile OTP
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                haptic.selection();
+                setAuthMode('email');
+                setError('');
+              }}
+              style={[
+                styles.tabButton,
+                authMode === 'email' && { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3 },
+              ]}
+            >
+              <Mail size={16} color={authMode === 'email' ? colors.primary : colors.mutedForeground} />
+              <Text
+                variant="subheadline"
+                color={authMode === 'email' ? colors.foreground : colors.mutedForeground}
+                style={{ fontWeight: authMode === 'email' ? '700' : '500' }}
+              >
+                Email & Password
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Error message banner */}
+        {error ? (
+          <View style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}>
+            <Text variant="caption" color="#b91c1c" style={{ fontWeight: '600' }}>
+              {error}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* FORM SECTION */}
+        {authMode === 'phone' ? (
+          step === 'phone' ? (
+            <View style={styles.formSection}>
+              <PhoneInput
+                label={t('auth.phoneLabel')}
+                value={phoneNumber}
+                onChangeText={(text) => {
+                  setPhoneNumber(text);
+                  if (error) setError('');
+                }}
+              />
+              <Button
+                title={loading ? t('auth.sending') : t('auth.sendOtp')}
+                onPress={handleSendOtp}
+                loading={loading}
+                style={styles.actionButton}
+              />
+
+              <View style={styles.dividerRow}>
+                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                <Text variant="caption" color={colors.mutedForeground} style={styles.dividerText}>
+                  {t('auth.orContinueWith')}
+                </Text>
+                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              </View>
+
+              <Button
+                title="Continue with Google"
+                variant="outline"
+                loading={googleLoading}
+                onPress={handleGoogleSignIn}
+                style={styles.socialButton}
+              />
+            </View>
+          ) : (
+            <View style={styles.formSection}>
+              <OtpInput
+                value={otp}
+                onChangeOtp={(val) => {
+                  setOtp(val);
+                  if (error) setError('');
+                }}
+                onComplete={(code) => handleVerifyOtp(code)}
+              />
+
+              <Button
+                title={loading ? t('auth.verifying') : t('auth.verifyOtp')}
+                onPress={() => handleVerifyOtp()}
+                loading={loading}
+                style={styles.actionButton}
+              />
+
+              <View style={styles.resendRow}>
+                {countdown > 0 ? (
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    {t('auth.resendIn', { seconds: countdown })}
+                  </Text>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setCountdown(30);
+                      handleSendOtp();
+                    }}
+                  >
+                    <Text variant="bodyBold" color={colors.primary}>
+                      {t('auth.resendOtp')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.light();
+                  setStep('phone');
+                }}
+                style={styles.changePhoneButton}
+              >
+                <Text variant="subheadline" color={colors.mutedForeground}>
+                  {t('auth.changePhone')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )
+        ) : (
+          /* Email Auth Form */
+          <View style={styles.formSection}>
+            {isEmailSignUp && (
+              <Input
+                label="Full Name"
+                placeholder="Babur Hussain"
+                value={fullName}
+                onChangeText={(text) => {
+                  setFullName(text);
+                  if (error) setError('');
+                }}
+                leftIcon={<UserIcon size={18} color={colors.mutedForeground} />}
+                containerStyle={{ marginBottom: 12 }}
+              />
+            )}
+
+            <Input
+              label="Email Address"
+              placeholder="player@turfhub.in"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (error) setError('');
+              }}
+              leftIcon={<Mail size={18} color={colors.mutedForeground} />}
+              containerStyle={{ marginBottom: 12 }}
+            />
+
+            <Input
+              label="Password"
+              placeholder="••••••••"
+              secureTextEntry
+              value={password}
+              onChangeText={(text) => {
+                setPassword(text);
+                if (error) setError('');
+              }}
+              leftIcon={<Lock size={18} color={colors.mutedForeground} />}
+              containerStyle={{ marginBottom: 16 }}
+            />
+
+            <Button
+              title={
+                loading
+                  ? 'Connecting...'
+                  : isEmailSignUp
+                  ? 'Create Firebase Account'
+                  : 'Sign In with Firebase'
+              }
+              onPress={handleEmailAuth}
+              loading={loading}
+              style={styles.actionButton}
+            />
+
+            <TouchableOpacity
+              onPress={() => {
+                haptic.selection();
+                setIsEmailSignUp(!isEmailSignUp);
+                setError('');
+              }}
+              style={styles.toggleAuthMode}
+            >
+              <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '600' }}>
+                {isEmailSignUp
+                  ? 'Already have an account? Sign In'
+                  : "Don't have an account? Create One"}
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.dividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              <Text variant="caption" color={colors.mutedForeground} style={styles.dividerText}>
+                {t('auth.orContinueWith')}
+              </Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            </View>
+
+            <Button
+              title="Continue with Google"
+              variant="outline"
+              loading={googleLoading}
+              onPress={handleGoogleSignIn}
+              style={styles.socialButton}
+            />
+          </View>
+        )}
+
+        <View style={styles.footerSection}>
+          <Text variant="caption" color={colors.mutedForeground} align="center">
+            {t('auth.termsNotice')}
+          </Text>
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    padding: 24,
+    flexGrow: 1,
+    justifyContent: 'space-between',
+  },
+  headerControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  controlPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  controlIcon: {
+    padding: 6,
+    borderWidth: 1,
+    borderRadius: 20,
+  },
+  controlText: {
+    fontWeight: '600',
+  },
+  heroSection: {
+    marginTop: 16,
+    marginBottom: 20,
+  },
+  title: {
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 15,
+  },
+  tabBar: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 12,
+    marginBottom: 20,
+    gap: 4,
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 8,
+    borderRadius: 8,
+  },
+  errorBanner: {
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  formSection: {
+    flex: 1,
+  },
+  actionButton: {
+    marginTop: 8,
+  },
+  toggleAuthMode: {
+    alignItems: 'center',
+    marginTop: 16,
+    paddingVertical: 8,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 20,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    marginHorizontal: 12,
+  },
+  socialButton: {
+    marginBottom: 12,
+  },
+  resendRow: {
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  changePhoneButton: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  footerSection: {
+    marginTop: 24,
+  },
+});

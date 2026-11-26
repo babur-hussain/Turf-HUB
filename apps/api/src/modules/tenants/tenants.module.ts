@@ -26,6 +26,13 @@ import { AdminModule } from '../admin/admin.module';
     OwnerKycService,
     AdminTenantService,
   ],
-  exports: [TenantRepository, TenantReadinessService],
+  exports: [
+    TenantRepository,
+    TenantReadinessService,
+    OwnerTenantService,
+    OwnerKycService,
+    AdminTenantService,
+    MongooseModule,
+  ],
 })
 export class TenantsModule {}

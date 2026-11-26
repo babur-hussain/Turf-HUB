@@ -1,9 +1,14 @@
 import { IsString, IsOptional, IsNumber, IsEnum, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SportType } from '@turfhub/shared';
+import { SportType, VenueStatus } from '@turfhub/shared';
 
 export class PublicVenueQueryDto {
+  @ApiPropertyOptional({ enum: VenueStatus, example: VenueStatus.LIVE })
+  @IsEnum(VenueStatus)
+  @IsOptional()
+  status?: VenueStatus;
+
   @ApiPropertyOptional({ example: 'Bhopal' })
   @IsString()
   @IsOptional()
@@ -45,6 +50,11 @@ export class PublicVenueQueryDto {
   @IsString()
   @IsOptional()
   q?: string;
+
+  @ApiPropertyOptional({ example: 'cricket arena', description: 'Alias for q' })
+  @IsString()
+  @IsOptional()
+  search?: string;
 
   @ApiPropertyOptional({ example: 23.2599, description: 'Latitude' })
   @IsNumber()
@@ -106,7 +116,7 @@ export class PublicVenueQueryDto {
   @ApiPropertyOptional({ example: 20, default: 20 })
   @IsNumber()
   @Min(1)
-  @Max(30)
+  @Max(50)
   @IsOptional()
   @Type(() => Number)
   limit?: number;

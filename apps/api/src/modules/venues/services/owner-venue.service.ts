@@ -77,6 +77,7 @@ export interface CreateVenueDto {
   description: string;
   sports?: SportType[];
   amenities?: string[];
+  photos?: string[];
   address: {
     line1: string;
     line2?: string;
@@ -101,6 +102,7 @@ export interface UpdateVenueDto {
   description?: string;
   sports?: SportType[];
   amenities?: string[];
+  photos?: string[];
   address?: {
     line1: string;
     line2?: string;
@@ -191,7 +193,7 @@ export class OwnerVenueService {
       description: dto.description || '',
       sports: dto.sports || [],
       amenities: dto.amenities || [],
-      photos: [],
+      photos: dto.photos || [],
       address: dto.address,
       location: {
         type: 'Point',
@@ -275,6 +277,7 @@ export class OwnerVenueService {
     }
     if (dto.contact) $set.contact = dto.contact;
     if (dto.rules) $set.rules = dto.rules;
+    if (dto.photos) $set.photos = dto.photos;
     if (dto.cancellationPolicy) $set.cancellationPolicy = dto.cancellationPolicy;
     if (dto.timezone) $set.timezone = dto.timezone;
 

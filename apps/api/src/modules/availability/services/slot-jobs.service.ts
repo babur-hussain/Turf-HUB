@@ -5,7 +5,9 @@ import { Model } from 'mongoose';
 import { Queue, Worker } from 'bullmq';
 import { addDays, subDays } from 'date-fns';
 import { VenueStatus, GroundStatus } from '@turfhub/shared';
+import { runInTenantContext } from '../../../common/tenant/tenant-context';
 import { SlotRepository } from '../repositories/slot.repository';
+import { isRedisAvailable } from '../../../common/utils/redis-check';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 
@@ -28,8 +30,14 @@ export class SlotJobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
+    const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
+    if (processType === 'api') {
+      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in SlotJobsService');
+      return;
+    }
+
     const redisUrl = this.configService.get<string>('REDIS_URL');
-    if (!redisUrl || process.env.NODE_ENV === 'test') {
+    if (!redisUrl || process.env.NODE_ENV === 'test' || !(await isRedisAvailable(redisUrl))) {
       this.logger.log('BullMQ slot jobs queue running in standalone/test mode.');
       return;
     }
@@ -135,8 +143,13 @@ export class SlotJobsService implements OnModuleInit, OnModuleDestroy {
       const toDate = addDays(now, windowDays);
 
       try {
-        const result = await this.slotRepo.generateSlots(ground._id, now, toDate);
-        totalGenerated += result.generatedCount;
+        await runInTenantContext(
+          { tenantId: ground.tenantId.toString(), userId: 'system' },
+          async () => {
+            const result = await this.slotRepo.generateSlots(ground._id, now, toDate);
+            totalGenerated += result.generatedCount;
+          },
+        );
       } catch (err: any) {
         this.logger.error(`Error generating slots for ground ${ground._id}: ${err.message}`);
       }

@@ -439,6 +439,9 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       { session, bypassTenantGuard: true } as any,
     );
 
+    // Immediately broadcast transition to invalidate cache and update live viewers
+    await this.notifyStream(oids, 'UNAVAILABLE');
+
     return { modifiedCount: res.modifiedCount };
   }
 

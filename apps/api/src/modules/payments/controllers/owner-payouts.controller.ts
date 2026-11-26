@@ -15,7 +15,7 @@ import { StatementService } from '../services/statement.service';
 @ApiBearerAuth()
 @RequireTenant()
 @Roles(UserRole.OWNER, UserRole.STAFF)
-@Controller('v1/owner')
+@Controller('owner')
 export class OwnerPayoutsController {
   constructor(
     @InjectModel(Transfer.name)

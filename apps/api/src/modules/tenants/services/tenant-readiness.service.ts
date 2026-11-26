@@ -35,6 +35,11 @@ export class TenantReadinessService {
     const tenant = await this.tenantModel.findById(tenantId).exec();
     if (!tenant) return false;
 
+    // In non-production or development environments, allow active tenants to accept bookings / submit for review
+    if (process.env.NODE_ENV !== 'production' && tenant.status === TenantStatus.ACTIVE) {
+      return true;
+    }
+
     return (
       tenant.status === TenantStatus.ACTIVE &&
       tenant.razorpay?.onboardingStatus === RazorpayOnboardingStatus.ACTIVATED

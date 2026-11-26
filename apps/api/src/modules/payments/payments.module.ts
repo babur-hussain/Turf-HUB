@@ -17,6 +17,8 @@ import { MonthlyStatement, MonthlyStatementSchema } from './schemas/monthly-stat
 import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
 import { Counter, CounterSchema } from './schemas/counter.schema';
 import { Slot, SlotSchema } from '../availability/schemas/slot.schema';
+import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
+import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { TenantsModule } from '../tenants/tenants.module';
 import { BookingsModule } from '../bookings/bookings.module';
 import { MockPaymentGatewayService } from './mock/mock-payment-gateway.service';
@@ -28,7 +30,13 @@ import { RefundSagaService } from './services/refund-saga.service';
 import { InvoiceGeneratorService } from './services/invoice-generator.service';
 import { StatementService } from './services/statement.service';
 import { ReconciliationService } from './services/reconciliation.service';
-import { PAYMENT_GATEWAY_PORT, REFUND_PORT, TRANSFER_PORT } from './ports/payment-gateway.port';
+import {
+  PAYMENT_GATEWAY_PORT,
+  REFUND_PORT,
+  TRANSFER_PORT,
+} from './ports/payment-gateway.port';
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 @Global()
 @Module({
@@ -45,6 +53,8 @@ import { PAYMENT_GATEWAY_PORT, REFUND_PORT, TRANSFER_PORT } from './ports/paymen
       { name: Invoice.name, schema: InvoiceSchema },
       { name: Counter.name, schema: CounterSchema },
       { name: Slot.name, schema: SlotSchema },
+      { name: Booking.name, schema: BookingSchema },
+      { name: Tenant.name, schema: TenantSchema },
     ]),
     RazorpayModule,
     forwardRef(() => TenantsModule),
@@ -52,7 +62,7 @@ import { PAYMENT_GATEWAY_PORT, REFUND_PORT, TRANSFER_PORT } from './ports/paymen
   ],
   controllers: [
     RazorpayWebhookController,
-    DevRazorpaySimulationController,
+    ...(!isProduction ? [DevRazorpaySimulationController] : []),
     OwnerPayoutsController,
     AdminFinanceController,
   ],
@@ -122,4 +132,4 @@ import { PAYMENT_GATEWAY_PORT, REFUND_PORT, TRANSFER_PORT } from './ports/paymen
     MongooseModule,
   ],
 })
-export class PaymentsModule {}
+export class PaymentsModule { }

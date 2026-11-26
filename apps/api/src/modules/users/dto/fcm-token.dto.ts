@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
 
 export class FcmTokenDto {
   @ApiProperty({
@@ -9,4 +9,24 @@ export class FcmTokenDto {
   @IsNotEmpty()
   @IsString()
   token!: string;
+
+  @ApiPropertyOptional({ enum: ['ios', 'android'] })
+  @IsOptional()
+  @IsEnum(['ios', 'android'])
+  platform?: 'ios' | 'android';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  appVersion?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  appId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  locale?: string;
 }

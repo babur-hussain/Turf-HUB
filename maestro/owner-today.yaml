@@ -1,0 +1,21 @@
+appId: com.turfhub.owner
+---
+# Owner Operations & Player Check-In Flow
+- launchApp
+- assertVisible: "Today's Schedule"
+- assertVisible: "Live Court Status"
+
+# Verify Today's Collections & Slots
+- assertVisible: "Today's Bookings"
+- assertVisible: "Court 1"
+
+# Trigger Player Check-In
+- tapOn: "Check In"
+
+# Assert Booking Details Sheet
+- assertVisible: "Booking Details"
+- assertVisible: "Mark Checked In"
+
+# Confirm Check-In
+- tapOn: "Mark Checked In"
+- assertVisible: "Today's Schedule"

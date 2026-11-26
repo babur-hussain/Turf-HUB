@@ -6,6 +6,7 @@ import { BookingStatus } from '@turfhub/shared';
 import { BookingRepository } from '../repositories/booking.repository';
 import { BookingService } from './booking.service';
 import { BookingStateMachine } from './booking-state-machine.service';
+import { isRedisAvailable } from '../../../common/utils/redis-check';
 import { BookingReminderEvent } from '../../../common/events/booking.events';
 
 @Injectable()
@@ -24,8 +25,14 @@ export class BookingJobsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
+    const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
+    if (processType === 'api') {
+      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in BookingJobsService');
+      return;
+    }
+
     const redisUrl = this.configService?.get<string>('REDIS_URL');
-    if (!redisUrl || process.env.NODE_ENV === 'test') {
+    if (!redisUrl || process.env.NODE_ENV === 'test' || !(await isRedisAvailable(redisUrl))) {
       this.logger.log('BullMQ booking lifecycle jobs running in standalone/test mode.');
       return;
     }

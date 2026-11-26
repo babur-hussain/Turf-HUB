@@ -9,12 +9,17 @@ import { BookingCheckinService } from './services/booking-checkin.service';
 import { BookingJobsService } from './services/booking-jobs.service';
 import { PlayerBookingController } from './controllers/player-booking.controller';
 import { OwnerBookingController } from './controllers/owner-booking.controller';
+import { AdminBookingController } from './controllers/admin-booking.controller';
 import { DevSimulationController } from './controllers/dev-simulation.controller';
 import { AvailabilityModule } from '../availability/availability.module';
 import { VenuesModule } from '../venues/venues.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { UsersModule } from '../users/users.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { AdminModule } from '../admin/admin.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 @Module({
   imports: [
@@ -24,9 +29,16 @@ import { PaymentsModule } from '../payments/payments.module';
     forwardRef(() => VenuesModule),
     forwardRef(() => TenantsModule),
     forwardRef(() => UsersModule),
-    PaymentsModule,
+    forwardRef(() => PaymentsModule),
+    forwardRef(() => AdminModule),
+    forwardRef(() => NotificationsModule),
   ],
-  controllers: [PlayerBookingController, OwnerBookingController, DevSimulationController],
+  controllers: [
+    PlayerBookingController,
+    OwnerBookingController,
+    AdminBookingController,
+    ...(!isProduction ? [DevSimulationController] : []),
+  ],
   providers: [
     BookingRepository,
     BookingService,

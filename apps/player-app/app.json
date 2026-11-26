@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "TurfHub",
+    "slug": "turfhub-player",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "turfhub-player",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#15803d"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.turfhub.player",
+      "associatedDomains": ["applinks:turfhub.in"]
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#15803d"
+      },
+      "package": "com.turfhub.com",
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "turfhub.in",
+              "pathPrefix": "/venues"
+            },
+            {
+              "scheme": "https",
+              "host": "turfhub.in",
+              "pathPrefix": "/bookings"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

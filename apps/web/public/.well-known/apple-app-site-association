@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID1234.com.turfhub.player",
+        "paths": ["/venues/*", "/bookings/*", "/notifications", "/review/*"]
+      },
+      {
+        "appID": "TEAMID1234.com.turfhub.owner",
+        "paths": ["/owner/bookings/*", "/staff/join"]
+      }
+    ]
+  }
+}

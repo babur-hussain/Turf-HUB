@@ -76,4 +76,27 @@ export class AdminUsersController {
   ) {
     return this.adminUsersService.unblockUser(adminId, targetUserId, ip, userAgent);
   }
+
+  @Post(':id/role')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Modify user RBAC role (Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Role modified' })
+  async updateRole(
+    @CurrentUser('userId') adminId: string,
+    @Param('id') targetUserId: string,
+    @Body() body: { role: UserRole; reason?: string },
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+  ) {
+    return this.adminUsersService.updateUserRole(
+      adminId,
+      targetUserId,
+      body.role,
+      body.reason,
+      ip,
+      userAgent,
+    );
+  }
 }

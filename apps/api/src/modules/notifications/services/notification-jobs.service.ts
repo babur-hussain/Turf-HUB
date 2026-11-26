@@ -10,6 +10,7 @@ import { User, UserDocument } from '../../users/schemas/user.schema';
 import { Delivery, DeliveryDocument } from '../schemas/delivery.schema';
 import { NotificationService } from './notification.service';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
+import { isRedisAvailable } from '../../../common/utils/redis-check';
 
 @Injectable()
 export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
@@ -32,8 +33,14 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
+    const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
+    if (processType === 'api') {
+      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in NotificationJobsService');
+      return;
+    }
+
     const redisUrl = this.configService?.get<string>('REDIS_URL');
-    if (!redisUrl || process.env.NODE_ENV === 'test') {
+    if (!redisUrl || process.env.NODE_ENV === 'test' || !(await isRedisAvailable(redisUrl))) {
       this.logger.log('NotificationJobsService operating in standalone test mode.');
       return;
     }

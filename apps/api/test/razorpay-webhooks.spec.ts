@@ -34,8 +34,26 @@ describe('Razorpay Webhooks & Lifecycle State Transitions', () => {
     razorpayService = new RazorpayService(config);
     tenantRepo = new TenantRepository(tenantModel as any);
     const eventEmitter = new EventEmitter2();
+    const mockModel = {
+      findOne: vi.fn(),
+      find: vi.fn(),
+      create: vi.fn(),
+      updateOne: vi.fn(),
+      findOneAndUpdate: vi.fn(),
+    } as any;
+    const mockLedgerService = {
+      recordEntry: vi.fn(),
+    } as any;
 
-    webhookProcessor = new RazorpayWebhookProcessor(tenantRepo, eventEmitter);
+    webhookProcessor = new RazorpayWebhookProcessor(
+      tenantRepo,
+      eventEmitter,
+      mockModel,
+      mockModel,
+      mockModel,
+      mockModel,
+      mockLedgerService,
+    );
     webhookController = new RazorpayWebhookController(
       razorpayService,
       webhookProcessor,

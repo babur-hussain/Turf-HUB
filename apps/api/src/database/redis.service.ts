@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter } from 'events';
 import Redis from 'ioredis';
@@ -11,8 +11,8 @@ export class RedisService implements OnModuleDestroy {
   private readonly localBus = new EventEmitter();
   private readonly redisUrl: string;
 
-  constructor(private readonly config: ConfigService) {
-    this.redisUrl = this.config.get<string>('REDIS_URL') || 'redis://localhost:6379';
+  constructor(@Optional() private readonly config?: ConfigService) {
+    this.redisUrl = this.config?.get<string>('REDIS_URL') || process.env.REDIS_URL || 'redis://localhost:6379';
     try {
       this.client = new Redis(this.redisUrl, {
         lazyConnect: true,

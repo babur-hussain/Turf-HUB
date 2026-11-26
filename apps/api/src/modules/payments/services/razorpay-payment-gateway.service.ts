@@ -68,4 +68,12 @@ export class RazorpayPaymentGatewayService implements PaymentGatewayPort, Refund
   ): Promise<GatewayReversalResult> {
     return this.razorpayService.reverseTransfer(transferId, params);
   }
+
+  setMockPayment(paymentId: string, payment: GatewayPaymentResult): void {
+    this.razorpayService.setMockPayment(paymentId, payment);
+  }
+
+  getKeyId(): string {
+    return this.razorpayService.getKeyId();
+  }
 }

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
-import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { getModelToken } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
 import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
 import { DatabaseModule } from '../../src/database/database.module';
 import { IdempotencyModule } from '../../src/modules/idempotency/idempotency.module';
@@ -16,7 +16,6 @@ describe('Idempotency Infrastructure Tests', () => {
   let moduleRef: TestingModule;
   let service: IdempotencyService;
   let model: Model<IdempotencyKeyDocument>;
-  let connection: Connection;
 
   beforeEach(async () => {
     moduleRef = await Test.createTestingModule({
@@ -32,7 +31,6 @@ describe('Idempotency Infrastructure Tests', () => {
 
     service = moduleRef.get<IdempotencyService>(IdempotencyService);
     model = moduleRef.get<Model<IdempotencyKeyDocument>>(getModelToken(IdempotencyKey.name));
-    connection = moduleRef.get<Connection>(getConnectionToken());
 
     await model.deleteMany({});
   });

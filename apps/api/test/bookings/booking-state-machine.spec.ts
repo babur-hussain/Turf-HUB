@@ -88,7 +88,6 @@ describe('BookingStateMachine Tests', () => {
     const terminalStates = [
       BookingStatus.COMPLETED,
       BookingStatus.NO_SHOW,
-      BookingStatus.EXPIRED,
       BookingStatus.CANCELLED,
     ];
 
@@ -104,6 +103,15 @@ describe('BookingStateMachine Tests', () => {
         BadRequestException,
       );
     }
+
+    // EXPIRED can transition to CONFIRMED (late payment recovery), but not other terminal states
+    const expired = mockBooking(BookingStatus.EXPIRED);
+    expect(() => stateMachine.transition(expired, BookingStatus.CANCELLED, { role: 'ADMIN' })).toThrow(
+      BadRequestException,
+    );
+    expect(() => stateMachine.transition(expired, BookingStatus.COMPLETED, { role: 'ADMIN' })).toThrow(
+      BadRequestException,
+    );
   });
 
   it('emits domain events upon transition event trigger', () => {

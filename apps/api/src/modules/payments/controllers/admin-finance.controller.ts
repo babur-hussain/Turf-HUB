@@ -27,7 +27,7 @@ import { Inject } from '@nestjs/common';
 @ApiTags('Admin Finance')
 @ApiBearerAuth('firebase-auth')
 @Roles(UserRole.ADMIN)
-@Controller('v1/admin')
+@Controller('admin')
 export class AdminFinanceController {
   constructor(
     @InjectModel(Payment.name)
@@ -226,8 +226,15 @@ export class AdminFinanceController {
       totalRefundsPaise += r.amountPaise;
     }
 
+    const totalPlatformFeeGrossPaise = Math.round(totalGrossVolumePaise * 0.025);
+    const totalPlatformFeeGstPaise = Math.round(totalPlatformFeeGrossPaise * 0.18);
+    const totalNetPlatformRevenuePaise = Math.max(0, totalPlatformFeeGrossPaise - totalPgFeesPaise);
+
     return {
       totalGrossVolumePaise,
+      totalPlatformFeeGrossPaise,
+      totalPlatformFeeGstPaise,
+      totalNetPlatformRevenuePaise,
       totalPgFeesPaise,
       totalTransfersSettledPaise,
       totalTransfersOnHoldPaise,

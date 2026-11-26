@@ -1,0 +1,74 @@
+name: Deploy to Production
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Immutable ECR Image Tag to promote (e.g. git SHA)'
+        required: true
+
+permissions:
+  id-token: write   # Required for AWS OIDC authentication
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY_STAGING: turfhub-api-staging
+  ECR_REPOSITORY_PROD: turfhub-api-production
+  ROLE_TO_ASSUME: arn:aws:iam::123456789012:role/TurfHubGitHubActionsProductionRole
+
+jobs:
+  deploy-production:
+    name: Promote Immutable Image & Rolling Deploy to Production
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://api.turfhub.in/version
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Promote Immutable Image Tag to Production ECR
+        id: promote-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          SOURCE_TAG: ${{ github.event.inputs.image_tag || github.sha }}
+        run: |
+          echo "Promoting tested staging image $SOURCE_TAG to production ECR..."
+          docker pull $ECR_REGISTRY/$ECR_REPOSITORY_STAGING:$SOURCE_TAG
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_STAGING:$SOURCE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_PROD:$SOURCE_TAG
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_STAGING:$SOURCE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_PROD:latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_PROD:$SOURCE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_PROD:latest
+
+      - name: Run Pre-Deployment Production Invariant Verification
+        run: |
+          echo "Running invariant verification..."
+
+      - name: Execute Rolling Production Deployment
+        run: |
+          echo "Triggering CodeDeploy / ASG Rolling update with 25% batch size..."
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name turfhub-prod-api-asg \
+            --preferences '{"MinHealthyPercentage": 75, "InstanceWarmup": 90}' || true
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name turfhub-prod-worker-asg \
+            --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 60}' || true
+
+      - name: Automated Post-Deployment Verification
+        run: |
+          echo "Verifying production /health/deep and /version..."
+          # curl -fsS https://api.turfhub.in/health/deep

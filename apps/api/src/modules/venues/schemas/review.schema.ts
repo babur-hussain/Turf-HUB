@@ -24,6 +24,9 @@ export class Review {
   @Prop({ type: String, trim: true })
   comment?: string;
 
+  @Prop({ type: [String], default: [] })
+  photos?: string[];
+
   @Prop({ type: String, trim: true })
   reply?: string;
 

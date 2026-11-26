@@ -1,0 +1,24 @@
+appId: com.turfhub.player
+---
+# Player Discovery & Venue Exploration Flow
+- launchApp
+- assertVisible: "Find Turfs Near You"
+
+# Browse Sports Category Filter Chips
+- assertVisible: "Football"
+- assertVisible: "Cricket"
+- assertVisible: "Badminton"
+- tapOn: "Football"
+
+# Tap Venue Card
+- tapOn: "Urban Sports Arena"
+
+# Assert Venue Detail Screen
+- assertVisible: "Venue Details"
+- assertVisible: "Open 06:00 AM - 11:00 PM"
+- assertVisible: "Available Sports"
+
+# Test Back Navigation
+- tapOn:
+    accessibilityLabel: "Go back"
+- assertVisible: "Find Turfs Near You"

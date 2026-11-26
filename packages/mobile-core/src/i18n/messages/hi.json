@@ -1,0 +1,61 @@
+{
+  "auth": {
+    "loginTitle": "TurfHub में आपका स्वागत है",
+    "loginSubtitle": "टर्फ बुक करने और मैच प्रबंधित करने के लिए अपना मोबाइल नंबर दर्ज करें",
+    "phoneLabel": "मोबाइल नंबर",
+    "phonePlaceholder": "98765 43210",
+    "sendOtp": "ओटीपी भेजें",
+    "sending": "भेजा जा रहा है...",
+    "otpTitle": "सत्यापन कोड दर्ज करें",
+    "otpSubtitle": "हमने {phone} पर 6-अंकीय कोड भेजा है",
+    "verifyOtp": "सत्यापित करें और आगे बढ़ें",
+    "verifying": "सत्यापन हो रहा है...",
+    "resendOtp": "कोड पुनः भेजें",
+    "resendIn": "{seconds} सेकंड में पुनः भेजें",
+    "changePhone": "नंबर बदलें",
+    "orContinueWith": "या इसके साथ जारी रखें",
+    "continueWithGoogle": "Google के साथ जारी रखें",
+    "continueWithApple": "Apple के साथ जारी रखें",
+    "termsNotice": "आगे बढ़कर, आप हमारी सेवा की शर्तों और गोपनीयता नीति से सहमत होते हैं।"
+  },
+  "playerHome": {
+    "searchPlaceholder": "टर्फ, ग्राउंड या खेल खोजें...",
+    "activeBookingTitle": "आगामी मैच",
+    "startsIn": "{time} में शुरू",
+    "viewPass": "एंट्री पास देखें",
+    "popularNearYou": "आपके आस-पास लोकप्रिय टर्फ",
+    "topRated": "शीर्ष रेटेड बॉक्स एरीना",
+    "seeAll": "सभी देखें",
+    "fromPerHour": "{price}/घंटा से",
+    "away": "{distance} दूर"
+  },
+  "ownerToday": {
+    "todaySchedule": "आज का शेड्यूल",
+    "occupancy": "ऑक्यूपेंसी",
+    "courtsActive": "{active} / {total} कोर्ट सक्रिय",
+    "bookingsCount": "बुकिंग",
+    "grossGmv": "कुल GMV",
+    "checkedIn": "चेक-इन",
+    "checkIn": "चेक-इन करें",
+    "checkedInStatus": "चेक-इन संपन्न",
+    "bookWalkIn": "+ वॉक-इन स्लॉट बुक करें",
+    "scanQr": "प्लेयर QR स्कैन करें",
+    "availableSlot": "उपलब्ध - वॉक-इन स्लॉट बुक करें",
+    "court": "कोर्ट"
+  },
+  "common": {
+    "all": "सभी",
+    "today": "आज",
+    "retry": "पुनः प्रयास करें",
+    "offline": "आप ऑफ़लाइन हैं। पुनः कनेक्ट हो रहा है...",
+    "loading": "लोड हो रहा है..."
+  },
+  "sports": {
+    "FOOTBALL": "फुटबॉल",
+    "CRICKET": "बॉक्स क्रिकेट",
+    "BADMINTON": "बैडमिंटन",
+    "TENNIS": "टेनिस",
+    "BASKETBALL": "बास्केटबॉल",
+    "PICKLEBALL": "पिकलबॉल"
+  }
+}

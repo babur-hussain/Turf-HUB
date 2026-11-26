@@ -11,4 +11,24 @@ export class SyncPaymentDto {
   @IsOptional()
   @IsString()
   razorpaySignature?: string;
+
+  @ApiPropertyOptional({ description: 'Razorpay Order ID' })
+  @IsOptional()
+  @IsString()
+  razorpayOrderId?: string;
+
+  @ApiPropertyOptional({ description: 'Generic Payment ID / Mock' })
+  @IsOptional()
+  @IsString()
+  paymentId?: string;
+
+  @ApiPropertyOptional({ description: 'Generic Order ID / Mock' })
+  @IsOptional()
+  @IsString()
+  orderId?: string;
+
+  @ApiPropertyOptional({ description: 'Generic Signature / Mock' })
+  @IsOptional()
+  @IsString()
+  signature?: string;
 }

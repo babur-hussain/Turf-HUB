@@ -1,3 +1,4 @@
+import './common/utils/suppress-aws-warning';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -20,11 +21,17 @@ import { AvailabilityModule } from './modules/availability/availability.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { MetricsModule } from './modules/metrics/metrics.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
+import { NoSqlSanitizerMiddleware } from './common/middleware/nosql-sanitizer.middleware';
 import { pinoLoggerOptions } from './common/logger/pino-logger.config';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { AdminSecurityGuard } from './common/guards/admin-security.guard';
 import { TenantContextInterceptor } from './common/tenant/tenant-context.interceptor';
+import { AdminAuditLogInterceptor } from './common/interceptors/admin-audit-log.interceptor';
+import { RedisThrottlerStorageService } from './common/throttler/redis-throttler-storage.service';
+import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-storage.module';
 
 @Module({
   imports: [
@@ -41,16 +48,21 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
     // Structured JSON logging with Pino
     LoggerModule.forRoot(pinoLoggerOptions),
 
-    // Rate limiting with Throttler
+    // Rate limiting with Throttler backed by Redis storage
+    RedisThrottlerStorageModule,
     ThrottlerModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => [
-        {
-          ttl: config.get<number>('THROTTLE_TTL') || 60000,
-          limit: config.get<number>('THROTTLE_LIMIT') || 100,
-        },
-      ],
+      imports: [ConfigModule, RedisThrottlerStorageModule],
+      inject: [ConfigService, RedisThrottlerStorageService],
+      useFactory: (config: ConfigService, redisStorage: RedisThrottlerStorageService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: config.get<number>('THROTTLE_TTL') || 60000,
+            limit: config.get<number>('THROTTLE_LIMIT') || 100,
+          },
+        ],
+        storage: redisStorage,
+      }),
     }),
 
     // Core Database, Storage & Third-Party modules
@@ -71,6 +83,7 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
     BookingsModule,
     IdempotencyModule,
     NotificationsModule,
+    MetricsModule,
   ],
   providers: [
     {
@@ -86,13 +99,23 @@ import { TenantContextInterceptor } from './common/tenant/tenant-context.interce
       useClass: RolesGuard,
     },
     {
+      provide: APP_GUARD,
+      useClass: AdminSecurityGuard,
+    },
+    {
       provide: APP_INTERCEPTOR,
       useClass: TenantContextInterceptor,
     },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AdminAuditLogInterceptor,
+    },
   ],
+  exports: [RedisThrottlerStorageModule],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(NoSqlSanitizerMiddleware).forRoutes('*');
   }
 }

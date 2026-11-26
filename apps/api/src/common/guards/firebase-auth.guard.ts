@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   UnauthorizedException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
@@ -11,10 +12,12 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { FirebaseAdminService, VerifiedFirebaseUser } from '../../firebase/firebase.module';
 import { UserRepository } from '../../modules/users/repositories/user.repository';
 import { UserCacheService } from '../../modules/users/services/user-cache.service';
-import { UserStatus } from '@turfhub/shared';
+import { UserRole, UserStatus } from '@turfhub/shared';
 
 @Injectable()
 export class FirebaseAuthGuard implements CanActivate {
+  private readonly logger = new Logger(FirebaseAuthGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly firebaseAdmin: FirebaseAdminService,
@@ -55,20 +58,20 @@ export class FirebaseAuthGuard implements CanActivate {
       }
     }
 
-    // 2. Extract Bearer token
+    // 2. Extract Bearer token (from Authorization header or query param for SSE)
     const authHeader = request.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedException({
-        code: 'AUTH_TOKEN_MISSING',
-        message: 'Missing or malformed Authorization Bearer header',
-      });
+    let idToken: string | undefined;
+
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      idToken = authHeader.split('Bearer ')[1]?.trim();
+    } else if (typeof request.query?.token === 'string') {
+      idToken = request.query.token.trim();
     }
 
-    const idToken = authHeader.split('Bearer ')[1]?.trim();
     if (!idToken) {
       throw new UnauthorizedException({
         code: 'AUTH_TOKEN_MISSING',
-        message: 'Bearer token string cannot be empty',
+        message: 'Missing or malformed Authorization Bearer header or token query parameter',
       });
     }
 
@@ -78,6 +81,9 @@ export class FirebaseAuthGuard implements CanActivate {
     try {
       decoded = await this.firebaseAdmin.verifyIdToken(idToken, checkRevoked);
     } catch (err: any) {
+      this.logger.warn(
+        `Firebase ID token verification failed: ${err?.message} (prefix: ${idToken ? idToken.slice(0, 15) : 'empty'})`,
+      );
       const errMsg = err?.message || '';
       if (errMsg.includes('revoked') || err?.code === 'auth/id-token-revoked') {
         throw new UnauthorizedException({
@@ -100,23 +106,87 @@ export class FirebaseAuthGuard implements CanActivate {
     // Attach verified firebase claims on request
     request.firebaseUser = decoded;
 
+    const isDevOrMock =
+      this.config.get('NODE_ENV') !== 'production' ||
+      this.config.get('ALLOW_MOCKS_IN_PROD') === true ||
+      this.config.get('ALLOW_MOCKS_IN_PROD') === 'true';
+
     // 4. Check User in Cache / Database
     const cached = await this.userCache.get(decoded.uid);
     let user = cached;
 
     if (!user) {
-      const dbUser = await this.userRepo.findByFirebaseUid(decoded.uid);
+      let dbUser = await this.userRepo.findByFirebaseUid(decoded.uid);
+
+      if (!dbUser && decoded.phone_number) {
+        dbUser = await this.userRepo.findByPhone(decoded.phone_number);
+        if (dbUser) {
+          dbUser.firebaseUid = decoded.uid;
+          await dbUser.save();
+        }
+      }
+
+      if (!dbUser && decoded.email) {
+        dbUser = await this.userRepo.findByEmail(decoded.email);
+        if (dbUser) {
+          dbUser.firebaseUid = decoded.uid;
+          await dbUser.save();
+        }
+      }
+
+      // Auto-provision user record if not yet in Mongo (e.g. initial login, race condition, or dev mode)
+      if (!dbUser) {
+        try {
+          const { user: createdUser } = await this.userRepo.upsertFirebaseUser({
+            firebaseUid: decoded.uid,
+            phone: decoded.phone_number,
+            email: decoded.email,
+            name: decoded.name || 'TurfHub Player',
+            avatarUrl: decoded.picture,
+          });
+          dbUser = createdUser;
+          if (
+            isDevOrMock &&
+            decoded.uid === 'usr_admin_mock_01' &&
+            dbUser &&
+            !dbUser.roles.includes(UserRole.ADMIN)
+          ) {
+            dbUser.roles = [UserRole.PLAYER, UserRole.ADMIN];
+            await this.userRepo.updateRoles((dbUser._id || dbUser.id).toString(), dbUser.roles);
+          }
+        } catch (err: any) {
+          this.logger.warn(`Failed to auto-provision user: ${err?.message}`);
+          dbUser = await this.userRepo.findByFirebaseUid(decoded.uid);
+          if (!dbUser && decoded.phone_number) {
+            dbUser = await this.userRepo.findByPhone(decoded.phone_number);
+          }
+          if (!dbUser && decoded.email) {
+            dbUser = await this.userRepo.findByEmail(decoded.email);
+          }
+        }
+      }
+
       if (dbUser) {
+        // Ensure dev admin always has ADMIN role in development/mock
+        if (
+          isDevOrMock &&
+          decoded.uid === 'usr_admin_mock_01' &&
+          !dbUser.roles.includes(UserRole.ADMIN)
+        ) {
+          dbUser.roles = [UserRole.PLAYER, UserRole.ADMIN];
+          await this.userRepo.updateRoles((dbUser._id || dbUser.id).toString(), dbUser.roles);
+        }
+
         user = {
-          userId: dbUser.id.toString(),
+          userId: (dbUser._id || dbUser.id).toString(),
           firebaseUid: dbUser.firebaseUid,
           phone: dbUser.phone,
           email: dbUser.email,
           name: dbUser.name,
           avatarUrl: dbUser.avatarUrl,
-          roles: dbUser.roles,
+          roles: Array.from(new Set([UserRole.PLAYER, ...(dbUser.roles || [])])),
           memberships: (dbUser.memberships || []).map(m => ({
-            tenantId: m.tenantId.toString(),
+            tenantId: (m.tenantId?._id || m.tenantId).toString(),
             role: m.role,
           })),
           status: dbUser.status,

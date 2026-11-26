@@ -13,6 +13,7 @@ import {
 } from '../../availability/services/public-slot-reader.service';
 
 export interface PublicVenueSearchQuery {
+  status?: VenueStatus;
   city?: string;
   sport?: SportType | SportType[];
   amenities?: string | string[];
@@ -20,6 +21,7 @@ export interface PublicVenueSearchQuery {
   maxPrice?: number;
   minRating?: number;
   q?: string;
+  search?: string;
   lat?: number;
   lng?: number;
   radiusKm?: number;
@@ -55,7 +57,7 @@ export interface PublicVenueListItemDto {
 @Injectable()
 export class PublicVenueService {
   private readonly defaultLimit = 20;
-  private readonly maxLimit = 30;
+  private readonly maxLimit = 50;
 
   constructor(
     @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
@@ -104,7 +106,7 @@ export class PublicVenueService {
     // Build Match criteria
     const matchFilter: Record<string, any> = {
       tenantId: { $in: activeTenantIds },
-      status: VenueStatus.LIVE,
+      status: query.status || VenueStatus.LIVE,
       deletedAt: null,
     };
 
@@ -132,11 +134,12 @@ export class PublicVenueService {
       matchFilter['rating.avg'] = { $gte: Number(query.minRating) };
     }
 
-    if (query.q) {
+    const searchTerm = query.q || query.search;
+    if (searchTerm) {
       matchFilter.$or = [
-        { name: new RegExp(query.q, 'i') },
-        { description: new RegExp(query.q, 'i') },
-        { 'address.city': new RegExp(query.q, 'i') },
+        { name: new RegExp(searchTerm, 'i') },
+        { description: new RegExp(searchTerm, 'i') },
+        { 'address.city': new RegExp(searchTerm, 'i') },
       ];
     }
 
@@ -312,11 +315,19 @@ export class PublicVenueService {
       }
     }
 
-    const venue = await this.venueModel
+    let venue = await this.venueModel
       .findOne({ slug: slug.toLowerCase(), status: VenueStatus.LIVE, deletedAt: null }, null, {
         bypassTenantGuard: true,
       } as any)
       .exec();
+
+    if (!venue && Types.ObjectId.isValid(slug)) {
+      venue = await this.venueModel
+        .findOne({ _id: new Types.ObjectId(slug), status: VenueStatus.LIVE, deletedAt: null }, null, {
+          bypassTenantGuard: true,
+        } as any)
+        .exec();
+    }
 
     if (!venue) {
       throw new NotFoundException({
@@ -353,10 +364,13 @@ export class PublicVenueService {
       id: venue.id,
       slug: venue.slug,
       name: venue.name,
+      status: venue.status,
+      city: venue.address?.city || '',
       description: venue.description,
       sports: venue.sports,
       amenities: venue.amenities,
       photos: venue.photos,
+      images: venue.photos,
       address: venue.address,
       location: venue.location,
       rating: venue.rating,

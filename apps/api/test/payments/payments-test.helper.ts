@@ -54,27 +54,37 @@ import { AdminFinanceController } from '../../src/modules/payments/controllers/a
 export async function setupPaymentsTestContext(customConfig: Record<string, any> = {}) {
   const connection = await setupTestDb();
 
-  const transferModel =
+  const transferModel: mongoose.Model<any> =
     mongoose.models[Transfer.name] || mongoose.model(Transfer.name, TransferSchema);
-  const ledgerModel =
+  const ledgerModel: mongoose.Model<any> =
     mongoose.models[LedgerEntry.name] || mongoose.model(LedgerEntry.name, LedgerEntrySchema);
-  const runModel =
+  const runModel: mongoose.Model<any> =
     mongoose.models[ReconciliationRun.name] ||
     mongoose.model(ReconciliationRun.name, ReconciliationRunSchema);
-  const statementModel =
+  const statementModel: mongoose.Model<any> =
     mongoose.models[MonthlyStatement.name] ||
     mongoose.model(MonthlyStatement.name, MonthlyStatementSchema);
-  const invoiceModel = mongoose.models[Invoice.name] || mongoose.model(Invoice.name, InvoiceSchema);
-  const counterModel = mongoose.models[Counter.name] || mongoose.model(Counter.name, CounterSchema);
-  const paymentModel = mongoose.models[Payment.name] || mongoose.model(Payment.name, PaymentSchema);
-  const refundModel = mongoose.models[Refund.name] || mongoose.model(Refund.name, RefundSchema);
-  const bookingModel = mongoose.models[Booking.name] || mongoose.model(Booking.name, BookingSchema);
-  const tenantModel = mongoose.models[Tenant.name] || mongoose.model(Tenant.name, TenantSchema);
-  const userModel = mongoose.models[User.name] || mongoose.model(User.name, UserSchema);
-  const slotModel = mongoose.models[Slot.name] || mongoose.model(Slot.name, SlotSchema);
-  const groundModel = mongoose.models[Ground.name] || mongoose.model(Ground.name, GroundSchema);
-  const venueModel = mongoose.models[Venue.name] || mongoose.model(Venue.name, VenueSchema);
-  const pricingRuleModel =
+  const invoiceModel: mongoose.Model<any> =
+    mongoose.models[Invoice.name] || mongoose.model(Invoice.name, InvoiceSchema);
+  const counterModel: mongoose.Model<any> =
+    mongoose.models[Counter.name] || mongoose.model(Counter.name, CounterSchema);
+  const paymentModel: mongoose.Model<any> =
+    mongoose.models[Payment.name] || mongoose.model(Payment.name, PaymentSchema);
+  const refundModel: mongoose.Model<any> =
+    mongoose.models[Refund.name] || mongoose.model(Refund.name, RefundSchema);
+  const bookingModel: mongoose.Model<any> =
+    mongoose.models[Booking.name] || mongoose.model(Booking.name, BookingSchema);
+  const tenantModel: mongoose.Model<any> =
+    mongoose.models[Tenant.name] || mongoose.model(Tenant.name, TenantSchema);
+  const userModel: mongoose.Model<any> =
+    mongoose.models[User.name] || mongoose.model(User.name, UserSchema);
+  const slotModel: mongoose.Model<any> =
+    mongoose.models[Slot.name] || mongoose.model(Slot.name, SlotSchema);
+  const groundModel: mongoose.Model<any> =
+    mongoose.models[Ground.name] || mongoose.model(Ground.name, GroundSchema);
+  const venueModel: mongoose.Model<any> =
+    mongoose.models[Venue.name] || mongoose.model(Venue.name, VenueSchema);
+  const pricingRuleModel: mongoose.Model<any> =
     mongoose.models[PricingRule.name] || mongoose.model(PricingRule.name, PricingRuleSchema);
 
   const configService = new ConfigService({

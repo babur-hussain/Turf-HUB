@@ -1,0 +1,853 @@
+import React, { useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+  Linking,
+  Modal,
+  TextInput,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  Screen,
+  Header,
+  Text,
+  Card,
+  Button,
+  StatusBadge,
+  MoneyText,
+  useTheme,
+  useTranslation,
+  useQuery,
+  useQueryClient,
+  mobileApi,
+  haptic,
+} from '@turfhub/mobile-core';
+import {
+  QrCode,
+  Calendar,
+  Clock,
+  MapPin,
+  User,
+  Users,
+  CheckCircle2,
+  Share2,
+  Navigation,
+  Plus,
+  Trash2,
+  Package,
+  CreditCard,
+  ShieldCheck,
+  Tag,
+} from 'lucide-react-native';
+
+export default function BookingPassScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { colors, radii } = useTheme();
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+
+  const [cancelling, setCancelling] = useState(false);
+  const [rosterModalVisible, setRosterModalVisible] = useState(false);
+  const [savingRoster, setSavingRoster] = useState(false);
+  const [modalTeamName, setModalTeamName] = useState('');
+  const [modalPlayers, setModalPlayers] = useState<Array<{ name: string; phone?: string; role?: string }>>([]);
+
+  // 1. Fetch live booking details
+  const {
+    data: booking,
+    isLoading: bookingLoading,
+    error: bookingError,
+    isRefetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['booking-detail', id],
+    queryFn: async () => {
+      return mobileApi.get<any>(`/bookings/${id}`);
+    },
+    enabled: !!id,
+    staleTime: 15 * 1000,
+  });
+
+  const isConfirmed = booking?.status === 'CONFIRMED';
+
+  // 2. Fetch live QR Token for check-in
+  const { data: qrData } = useQuery({
+    queryKey: ['booking-qr', id],
+    queryFn: async () => {
+      return mobileApi.get<{ token: string; bookingId?: string }>(`/bookings/${id}/qr`);
+    },
+    enabled: !!id && isConfirmed,
+    staleTime: 60 * 1000,
+  });
+
+  // 3. Fetch refund preview if eligible for cancellation
+  const { data: refundPreview } = useQuery({
+    queryKey: ['booking-refund-preview', id],
+    queryFn: async () => {
+      return mobileApi.get<{
+        refundable: boolean;
+        refundPaise: number;
+        retainedPaise: number;
+        refundPercent: number;
+      }>(`/bookings/${id}/refund-preview`);
+    },
+    enabled: !!id && isConfirmed,
+    staleTime: 60 * 1000,
+  });
+
+  // WhatsApp Share Invite
+  const handleShareMatch = async () => {
+    if (!booking) return;
+    haptic.selection();
+
+    const dateStr = new Date(booking.startTime).toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    const startTimeStr = new Date(booking.startTime).toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const endTimeStr = new Date(booking.endTime).toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const inviteText = `⚽ Match Invite via TurfHub! 🏏\n\n` +
+      `🏟️ Venue: ${booking.venueName}\n` +
+      `⛳ Pitch: ${booking.groundName} (${booking.sport})\n` +
+      `📅 Date: ${dateStr}\n` +
+      `⏰ Time: ${startTimeStr} - ${endTimeStr}\n` +
+      `🎟️ Match Pass Code: #${booking.bookingCode}\n\n` +
+      `Be there on time! ⚡`;
+
+    const whatsappUrl = `whatsapp://send?text=${encodeURIComponent(inviteText)}`;
+    const webWhatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(inviteText)}`;
+
+    try {
+      const supported = await Linking.canOpenURL(whatsappUrl);
+      if (supported) {
+        await Linking.openURL(whatsappUrl);
+      } else {
+        await Linking.openURL(webWhatsappUrl);
+      }
+    } catch {
+      Alert.alert('Share Match', inviteText);
+    }
+  };
+
+  // Open Google Maps
+  const handleOpenDirections = () => {
+    if (!booking) return;
+    haptic.selection();
+    const query = encodeURIComponent(`${booking.venueName} ${booking.groundName}`);
+    Linking.openURL(`https://maps.google.com/?q=${query}`).catch(() => {});
+  };
+
+  // Manage Squad Roster
+  const openRosterModal = () => {
+    haptic.selection();
+    setModalTeamName(booking?.teamName || '');
+    setModalPlayers(
+      booking?.players && booking.players.length > 0
+        ? [...booking.players]
+        : [{ name: booking?.customer?.name || 'Player 1', role: 'Captain' }],
+    );
+    setRosterModalVisible(true);
+  };
+
+  const handleSaveRoster = async () => {
+    if (!id) return;
+    setSavingRoster(true);
+    haptic.selection();
+    try {
+      const validPlayers = modalPlayers
+        .filter(p => p.name && p.name.trim().length > 0)
+        .map(p => ({
+          name: p.name.trim(),
+          phone: p.phone?.trim() || undefined,
+          role: p.role || 'Player',
+        }));
+
+      await mobileApi.patch(`/bookings/${id}/players`, {
+        teamName: modalTeamName.trim() || undefined,
+        players: validPlayers,
+      });
+
+      haptic.success();
+      queryClient.invalidateQueries({ queryKey: ['booking-detail', id] });
+      refetch();
+      setRosterModalVisible(false);
+      Alert.alert('Roster Updated', 'Squad details updated successfully on your Match Pass.');
+    } catch (err: any) {
+      haptic.error();
+      Alert.alert('Update Failed', err?.message || 'Could not update squad roster.');
+    } finally {
+      setSavingRoster(false);
+    }
+  };
+
+  const handleCancelBooking = () => {
+    if (!booking) return;
+
+    const refundAmountFormatted = refundPreview?.refundPaise
+      ? `₹${(refundPreview.refundPaise / 100).toFixed(2)}`
+      : '₹0';
+
+    Alert.alert(
+      'Cancel Match Booking',
+      `Are you sure you want to cancel this booking? Expected refund: ${refundAmountFormatted}. This action cannot be undone.`,
+      [
+        { text: 'Keep Match', style: 'cancel' },
+        {
+          text: 'Confirm Cancellation',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelling(true);
+            haptic.warning();
+            try {
+              await mobileApi.post(`/bookings/${id}/cancel`, {
+                expectedRefundPaise: refundPreview?.refundPaise || 0,
+                reason: 'Cancelled by player via app',
+              });
+              queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+              queryClient.invalidateQueries({ queryKey: ['active-booking'] });
+              haptic.success();
+              refetch();
+              Alert.alert('Booking Cancelled', 'Your slot has been cancelled. Refund will be credited as per policy.');
+            } catch (err: any) {
+              haptic.error();
+              Alert.alert('Cancellation Failed', err?.message || 'Could not cancel booking. Please try again.');
+            } finally {
+              setCancelling(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  if (bookingLoading) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <Header title="Match Pass" onBack={() => router.back()} />
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
+            Loading booking pass...
+          </Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (bookingError || !booking) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <Header title="Match Pass" onBack={() => router.back()} />
+        <View style={styles.centerContainer}>
+          <Text variant="title3">Booking Not Found</Text>
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4, textAlign: 'center' }}>
+            We could not find the requested booking record.
+          </Text>
+          <Button title="Back to Bookings" variant="outline" style={{ marginTop: 16 }} onPress={() => router.back()} />
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Header title={`Pass #${booking.bookingCode}`} onBack={() => router.back()} />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              haptic.light();
+              refetch();
+            }}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Match Pass Ticket */}
+        <Card style={styles.passCard}>
+          <View style={styles.statusRow}>
+            <StatusBadge status={booking.status} />
+            <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '700' }}>
+              Ref: {booking.bookingCode}
+            </Text>
+          </View>
+
+          <Text variant="title1" style={styles.courtName}>
+            {booking.groundName} ({booking.sport})
+          </Text>
+          <Text variant="body" color={colors.mutedForeground}>
+            {booking.venueName}
+          </Text>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          {/* QR Check-in Box */}
+          <View style={styles.qrContainer}>
+            <View style={[styles.qrPlaceholder, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+              {booking.checkedInAt ? (
+                <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                  <CheckCircle2 size={64} color="#166534" />
+                  <Text variant="bodyBold" style={{ marginTop: 8, color: '#166534' }}>
+                    Checked In Successfully
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+                    {new Date(booking.checkedInAt).toLocaleTimeString('en-IN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <QrCode size={130} color={colors.foreground} />
+                  <Text variant="caption" style={styles.qrHint} color={colors.primary}>
+                    {qrData?.token ? 'Scan at turf check-in desk' : booking.bookingCode}
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ fontSize: 11, marginTop: 2 }}>
+                    Show this QR or code #{booking.bookingCode} upon arrival
+                  </Text>
+                </>
+              )}
+            </View>
+          </View>
+
+          {/* Quick Action Buttons */}
+          <View style={styles.actionButtonsRow}>
+            <TouchableOpacity
+              onPress={handleShareMatch}
+              style={[styles.actionBtn, { backgroundColor: '#25D36622', borderColor: '#25D36655' }]}
+            >
+              <Share2 size={16} color="#25D366" />
+              <Text variant="caption" color="#25D366" style={{ marginLeft: 6, fontWeight: '700' }}>
+                Share on WhatsApp
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleOpenDirections}
+              style={[styles.actionBtn, { backgroundColor: `${colors.primary}20`, borderColor: `${colors.primary}55` }]}
+            >
+              <Navigation size={16} color={colors.primary} />
+              <Text variant="caption" color={colors.primary} style={{ marginLeft: 6, fontWeight: '700' }}>
+                Directions
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.detailsRow}>
+            <View style={styles.detailCol}>
+              <View style={styles.iconLabel}>
+                <Calendar size={13} color={colors.mutedForeground} />
+                <Text variant="caption" color={colors.mutedForeground}>Date</Text>
+              </View>
+              <Text variant="bodyBold" style={styles.detailVal}>
+                {new Date(booking.startTime).toLocaleDateString('en-IN', {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short',
+                })}
+              </Text>
+            </View>
+            <View style={styles.detailCol}>
+              <View style={styles.iconLabel}>
+                <Clock size={13} color={colors.mutedForeground} />
+                <Text variant="caption" color={colors.mutedForeground}>Time</Text>
+              </View>
+              <Text variant="bodyBold" style={styles.detailVal}>
+                {new Date(booking.startTime).toLocaleTimeString('en-IN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {' - '}
+                {new Date(booking.endTime).toLocaleTimeString('en-IN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.detailsRow, { marginTop: 12 }]}>
+            <View style={styles.detailCol}>
+              <View style={styles.iconLabel}>
+                <User size={13} color={colors.mutedForeground} />
+                <Text variant="caption" color={colors.mutedForeground}>Host Player</Text>
+              </View>
+              <Text variant="bodyBold" style={styles.detailVal}>
+                {booking.customer?.name || 'Registered Player'}
+              </Text>
+            </View>
+            <View style={styles.detailCol}>
+              <Text variant="caption" color={colors.mutedForeground}>Total Amount Paid</Text>
+              <MoneyText paise={booking.totalPaise} variant="bodyBold" color={colors.primary} />
+            </View>
+          </View>
+        </Card>
+
+        {/* Add-on Amenities Card */}
+        {booking.addOns && booking.addOns.length > 0 && (
+          <Card style={styles.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+              <Package size={18} color={colors.primary} />
+              <Text variant="title3" style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}>
+                Add-on Amenities & Gear
+              </Text>
+            </View>
+            {booking.addOns.map((addon: any, idx: number) => (
+              <View key={idx} style={styles.addonItemRow}>
+                <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
+                  {addon.quantity}x {addon.name}
+                </Text>
+                <MoneyText paise={addon.pricePaise * addon.quantity} variant="bodyBold" color={colors.primary} />
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {/* Payment & Transaction Details Card */}
+        <Card style={styles.card}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <ShieldCheck size={20} color="#10B981" />
+              <Text
+                variant="title3"
+                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
+              >
+                Payment &amp; Billing Details
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.paidBadge,
+                { backgroundColor: '#10B98120', borderColor: '#10B98160' },
+              ]}
+            >
+              <CheckCircle2 size={12} color="#10B981" />
+              <Text
+                variant="caption"
+                color="#10B981"
+                style={{ marginLeft: 4, fontWeight: '800' }}
+              >
+                PAID &amp; CONFIRMED
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.billBreakdown}>
+            <View style={styles.billRow}>
+              <Text variant="body" color={colors.mutedForeground}>
+                Payment Mode
+              </Text>
+              <Text variant="bodyBold" color={colors.foreground}>
+                {booking.paymentMethod ||
+                  booking.payment?.method ||
+                  (booking.gateway === 'MOCK'
+                    ? 'Instant Test Sandbox'
+                    : 'Razorpay UPI / Online')}
+              </Text>
+            </View>
+
+            <View style={styles.billRow}>
+              <Text variant="body" color={colors.mutedForeground}>
+                Court Slot Fee
+              </Text>
+              <MoneyText
+                paise={booking.pricing?.subtotalPaise || booking.totalPaise}
+                variant="body"
+                color={colors.foreground}
+              />
+            </View>
+
+            {booking.pricing?.discountPaise ? (
+              <View style={styles.billRow}>
+                <Text variant="body" color="#10B981">
+                  Coupon Discount
+                </Text>
+                <Text variant="bodyBold" color="#10B981">
+                  -₹{(booking.pricing.discountPaise / 100).toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+
+            {booking.addOns && booking.addOns.length > 0 && (
+              <View style={styles.billRow}>
+                <Text variant="body" color={colors.mutedForeground}>
+                  Add-ons Subtotal
+                </Text>
+                <MoneyText
+                  paise={booking.addOns.reduce(
+                    (sum: number, a: any) => sum + a.pricePaise * (a.quantity || 1),
+                    0,
+                  )}
+                  variant="body"
+                  color={colors.foreground}
+                />
+              </View>
+            )}
+
+            <View
+              style={[
+                styles.divider,
+                { backgroundColor: colors.border, marginVertical: 8 },
+              ]}
+            />
+
+            <View style={[styles.billRow, { marginBottom: 4 }]}>
+              <Text
+                variant="title3"
+                color={colors.foreground}
+                style={{ fontWeight: '800' }}
+              >
+                Total Amount Paid
+              </Text>
+              <MoneyText
+                paise={booking.totalPaise}
+                variant="title2"
+                color="#10B981"
+                style={{ fontWeight: '800' }}
+              />
+            </View>
+
+            {booking.gatewayOrderId ? (
+              <View style={[styles.billRow, { marginTop: 6 }]}>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Order Reference
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ fontWeight: '600' }}
+                >
+                  {booking.gatewayOrderId}
+                </Text>
+              </View>
+            ) : null}
+
+            {booking.payment?.paymentId ? (
+              <View style={styles.billRow}>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Transaction ID
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ fontWeight: '600' }}
+                >
+                  {booking.payment.paymentId}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </Card>
+
+        {/* Squad & Player Roster Card */}
+        <Card style={styles.card}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Users size={18} color={colors.primary} />
+              <Text variant="title3" style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}>
+                {booking.teamName ? `${booking.teamName} Roster` : 'Squad Roster'}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={openRosterModal}>
+              <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                MANAGE SQUAD
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {booking.players && booking.players.length > 0 ? (
+            booking.players.map((p: any, idx: number) => (
+              <View key={idx} style={styles.playerListItem}>
+                <View style={styles.playerNumBadge}>
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    {idx + 1}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text variant="bodyBold" color={colors.foreground}>
+                    {p.name}
+                  </Text>
+                  {p.phone && (
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      {p.phone}
+                    </Text>
+                  )}
+                </View>
+                <View style={[styles.roleBadge, { backgroundColor: `${colors.primary}20` }]}>
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    {p.role || 'Player'}
+                  </Text>
+                </View>
+              </View>
+            ))
+          ) : (
+            <View style={{ paddingVertical: 8 }}>
+              <Text variant="body" color={colors.mutedForeground}>
+                No squad mates added yet. Tap "Manage Squad" to add teammates.
+              </Text>
+            </View>
+          )}
+        </Card>
+
+        {/* Cancellation Section */}
+        {isConfirmed && (
+          <Card style={styles.card}>
+            <Text variant="title3" style={styles.sectionHeader}>Cancellation & Refund</Text>
+            {refundPreview ? (
+              <View style={styles.policyStrip}>
+                <Text variant="body" color={colors.mutedForeground}>
+                  {refundPreview.refundable
+                    ? `Eligible for ${refundPreview.refundPercent}% refund (₹${(refundPreview.refundPaise / 100).toFixed(2)}) if cancelled now.`
+                    : 'Non-refundable: Cancellation cutoff time has passed.'}
+                </Text>
+                {refundPreview.refundable && (
+                  <Button
+                    title={cancelling ? 'Cancelling...' : 'Cancel Booking'}
+                    variant="outline"
+                    loading={cancelling}
+                    style={{ marginTop: 12, borderColor: '#DC2626' }}
+                    onPress={handleCancelBooking}
+                  />
+                )}
+              </View>
+            ) : (
+              <Text variant="caption" color={colors.mutedForeground}>
+                Checking refund eligibility...
+              </Text>
+            )}
+          </Card>
+        )}
+      </ScrollView>
+
+      {/* Manage Squad Roster Modal */}
+      <Modal visible={rosterModalVisible} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
+            <Text variant="title2" color={colors.foreground} style={{ marginBottom: 12, fontWeight: '700' }}>
+              Manage Squad Roster
+            </Text>
+
+            <TextInput
+              style={[styles.modalInput, { borderColor: colors.border, color: colors.foreground }]}
+              placeholder="Team Name (e.g. Bangalore Strikers)"
+              placeholderTextColor={colors.mutedForeground}
+              value={modalTeamName}
+              onChangeText={setModalTeamName}
+            />
+
+            <ScrollView style={{ maxHeight: 280, marginVertical: 8 }}>
+              {modalPlayers.map((p, idx) => (
+                <View key={idx} style={[styles.modalPlayerRow, { borderColor: colors.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <TextInput
+                      style={[styles.smallModalInput, { borderColor: colors.border, color: colors.foreground }]}
+                      placeholder={`Player ${idx + 1} Name`}
+                      placeholderTextColor={colors.mutedForeground}
+                      value={p.name}
+                      onChangeText={val => {
+                        const copy = [...modalPlayers];
+                        copy[idx].name = val;
+                        setModalPlayers(copy);
+                      }}
+                    />
+                    <TextInput
+                      style={[
+                        styles.smallModalInput,
+                        { borderColor: colors.border, color: colors.foreground, marginTop: 4 },
+                      ]}
+                      placeholder="Phone (optional)"
+                      placeholderTextColor={colors.mutedForeground}
+                      keyboardType="phone-pad"
+                      value={p.phone || ''}
+                      onChangeText={val => {
+                        const copy = [...modalPlayers];
+                        copy[idx].phone = val;
+                        setModalPlayers(copy);
+                      }}
+                    />
+                  </View>
+                  {modalPlayers.length > 1 && (
+                    <TouchableOpacity
+                      onPress={() => setModalPlayers(modalPlayers.filter((_, i) => i !== idx))}
+                      style={{ padding: 8 }}
+                    >
+                      <Trash2 size={18} color="#DC2626" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+
+              <TouchableOpacity
+                onPress={() => setModalPlayers([...modalPlayers, { name: '', role: 'Player' }])}
+                style={[styles.addPlayerModalBtn, { borderColor: colors.primary }]}
+              >
+                <Plus size={14} color={colors.primary} />
+                <Text variant="caption" color={colors.primary} style={{ marginLeft: 4, fontWeight: '700' }}>
+                  Add Another Player
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <Button
+                title="Cancel"
+                variant="outline"
+                style={{ flex: 1 }}
+                onPress={() => setRosterModalVisible(false)}
+              />
+              <Button
+                title={savingRoster ? 'Saving...' : 'Save Roster'}
+                variant="primary"
+                loading={savingRoster}
+                style={{ flex: 1 }}
+                onPress={handleSaveRoster}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 14, paddingBottom: 40 },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  passCard: { padding: 20 },
+  card: { padding: 16 },
+  statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  courtName: { marginTop: 12, marginBottom: 4 },
+  divider: { height: 1, marginVertical: 16 },
+  qrContainer: { alignItems: 'center', marginVertical: 8 },
+  qrPlaceholder: { padding: 20, borderRadius: 16, borderWidth: 1, alignItems: 'center', width: '100%' },
+  qrHint: { marginTop: 10, fontWeight: '700' },
+  actionButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  detailsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
+  detailCol: { gap: 4, flex: 1 },
+  detailVal: { fontWeight: '600' },
+  iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sectionHeader: { marginBottom: 8, fontWeight: '700' },
+  policyStrip: { marginTop: 4 },
+  addonItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ffffff10',
+  },
+  playerListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ffffff10',
+  },
+  playerNumBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#ffffff10',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    maxHeight: '80%',
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 15,
+    marginBottom: 8,
+  },
+  modalPlayerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+  },
+  smallModalInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 14,
+  },
+  addPlayerModalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  paidBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  billBreakdown: {
+    gap: 8,
+    marginTop: 4,
+  },
+  billRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+});

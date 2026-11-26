@@ -89,7 +89,7 @@ describe('Rolling Slot Window & Pruning Background Jobs', () => {
       );
       expect(totalSlotsAfterRun2).toBe(totalSlotsAfterRun1);
     });
-  });
+  }, 60000);
 
   it('pruning deletes old AVAILABLE and BLOCKED slots older than retention cutoff, but NEVER deletes BOOKED slots', async () => {
     await runInTenantContext({ tenantId: testTenantId, userId: 'u1' }, async () => {

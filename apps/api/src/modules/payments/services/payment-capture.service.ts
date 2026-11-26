@@ -15,6 +15,8 @@ import { LedgerService } from './ledger.service';
 import { TransferService } from './transfer.service';
 import { calculatePlatformFeeSplit } from '../utils/payment-math.helper';
 import { Slot, SlotDocument } from '../../availability/schemas/slot.schema';
+import { Booking } from '../../bookings/schemas/booking.schema';
+import { Tenant } from '../../tenants/schemas/tenant.schema';
 
 export interface ProcessPaymentCapturedParams {
   paymentId: string;
@@ -34,9 +36,9 @@ export class PaymentCaptureService {
   constructor(
     @InjectModel(Payment.name)
     private readonly paymentModel: Model<PaymentDocument>,
-    @InjectModel('Booking')
+    @InjectModel(Booking.name)
     private readonly bookingModel: Model<any>,
-    @InjectModel('Tenant')
+    @InjectModel(Tenant.name)
     private readonly tenantModel: Model<any>,
     @InjectModel(Slot.name)
     private readonly slotModel: Model<SlotDocument>,

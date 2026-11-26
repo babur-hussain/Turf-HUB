@@ -92,6 +92,8 @@ export interface PaymentGatewayPort {
   createOrder(params: CreateOrderParams): Promise<GatewayOrderResult>;
   fetchPayment(paymentId: string): Promise<GatewayPaymentResult>;
   verifyWebhookSignature(body: string, signature: string): boolean;
+  getKeyId?(): string;
+  setMockPayment?(paymentId: string, payment: GatewayPaymentResult): void;
 }
 
 export interface RefundPort {

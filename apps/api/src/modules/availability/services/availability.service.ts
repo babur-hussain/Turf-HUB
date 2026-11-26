@@ -222,6 +222,7 @@ export class AvailabilityService {
         const pricePaise = perSlotPrices[i] || venue.minPricePaise || 100000;
 
         let state: SlotItemDto['state'];
+        let reason: string | undefined;
         let secondsLeft: number | undefined;
 
         const isHeldByCurrentUser =
@@ -233,12 +234,18 @@ export class AvailabilityService {
 
         if (isHeldByCurrentUser) {
           state = 'HELD_BY_YOU';
+          reason = 'Reserved by You';
           containsHeldByYou = true;
           secondsLeft = Math.max(0, Math.round((slot.heldUntil!.getTime() - now.getTime()) / 1000));
         } else if (slot.startTime < now) {
           state = 'PAST';
+          reason = 'Past';
         } else if (slot.startTime < cutoffTime) {
           state = 'TOO_SOON';
+          reason = 'Cutoff Closed';
+        } else if (slot.status === SlotStatus.BOOKED) {
+          state = 'BOOKED';
+          reason = 'Already Booked';
         } else if (
           slot.status === SlotStatus.AVAILABLE ||
           (slot.status === SlotStatus.HELD && slot.heldUntil && slot.heldUntil <= now)
@@ -247,9 +254,13 @@ export class AvailabilityService {
           if (!nextAvailableSlot) {
             nextAvailableSlot = slot.startTime;
           }
+        } else if (slot.status === SlotStatus.HELD) {
+          state = 'HELD';
+          reason = 'Slot on Hold';
         } else {
-          // BOOKED, BLOCKED, or HELD by someone else
+          // BLOCKED, MAINTENANCE, or OTHER
           state = 'UNAVAILABLE';
+          reason = 'Unavailable';
         }
 
         slotItems.push({
@@ -257,6 +268,7 @@ export class AvailabilityService {
           startTime: slot.startTime,
           endTime: slot.endTime,
           state,
+          reason,
           pricePaise,
           secondsLeft,
         });

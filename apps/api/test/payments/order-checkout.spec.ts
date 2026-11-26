@@ -1,11 +1,9 @@
 import mongoose from 'mongoose';
 import { setupPaymentsTestContext } from './payments-test.helper';
 import {
-  BookingStatus,
   SlotStatus,
   DayType,
   SportType,
-  TenantRole,
   VenueStatus,
   GroundStatus,
 } from '@turfhub/shared';

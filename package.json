@@ -10,6 +10,9 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:owner": "pnpm --filter @turfhub/owner-web dev",
+    "dev:web": "pnpm --filter @turfhub/web dev",
+    "dev:api": "pnpm --filter @turfhub/api dev",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint",
@@ -19,13 +22,18 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @turfhub/api db:migrate",
     "db:logs": "docker compose logs -f",
-    "db:seed": "pnpm --filter @turfhub/api db:seed",
+    "invariants:check": "pnpm --filter @turfhub/api invariants:check",
+    "prod:preflight": "pnpm --filter @turfhub/api prod:preflight",
     "admin:create": "pnpm --filter @turfhub/api admin:create",
     "dev:token": "pnpm --filter @turfhub/api dev:token",
+    "deploy:api": "bash apps/api/deploy-docker.sh",
     "prepare": "husky || true"
   },
   "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
     "@commitlint/cli": "^19.6.0",
     "@commitlint/config-conventional": "^19.6.0",
     "@typescript-eslint/eslint-plugin": "^8.16.0",
@@ -47,5 +55,8 @@
     "*.{json,md,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.29.15"
   }
 }

@@ -7,6 +7,7 @@ import { EmailRendered } from '../templates/template.types';
 import { EmailSuppression, EmailSuppressionDocument } from '../schemas/email-suppression.schema';
 import { DevOutboxService } from './dev-outbox.service';
 import { NotificationChannel } from '@turfhub/shared';
+import { CircuitBreaker } from '../../../common/resilience/circuit-breaker';
 
 export interface EmailSendResult {
   success: boolean;
@@ -30,6 +31,12 @@ export interface EmailProvider {
 export class SesEmailProvider implements EmailProvider {
   private readonly logger = new Logger(SesEmailProvider.name);
   private sesClient: SESClient | null = null;
+  readonly circuitBreaker = new CircuitBreaker({
+    name: 'aws_ses',
+    failureThreshold: 5,
+    resetTimeoutMs: 30000,
+    callTimeoutMs: 10000,
+  });
 
   constructor(
     private readonly config: ConfigService,
@@ -79,30 +86,32 @@ export class SesEmailProvider implements EmailProvider {
       };
     }
 
-    try {
-      const command = new SendEmailCommand({
-        Source: source,
-        Destination: {
-          ToAddresses: [cleanEmail],
-        },
-        Message: {
-          Subject: { Data: content.subject, Charset: 'UTF-8' },
-          Body: {
-            Html: { Data: content.html, Charset: 'UTF-8' },
-            Text: { Data: content.text, Charset: 'UTF-8' },
+    return this.circuitBreaker.execute(async () => {
+      try {
+        const command = new SendEmailCommand({
+          Source: source,
+          Destination: {
+            ToAddresses: [cleanEmail],
           },
-        },
-      });
+          Message: {
+            Subject: { Data: content.subject, Charset: 'UTF-8' },
+            Body: {
+              Html: { Data: content.html, Charset: 'UTF-8' },
+              Text: { Data: content.text, Charset: 'UTF-8' },
+            },
+          },
+        });
 
-      const res = await this.sesClient.send(command);
-      return { success: true, messageId: res.MessageId || `ses_${Date.now()}` };
-    } catch (err: any) {
-      this.logger.error(`SES send failed to ${cleanEmail}: ${err.message}`, err.stack);
-      return {
-        success: false,
-        error: { code: err.name || 'SES_ERROR', message: err.message },
-      };
-    }
+        const res = await this.sesClient!.send(command);
+        return { success: true, messageId: res.MessageId || `ses_${Date.now()}` };
+      } catch (err: any) {
+        this.logger.error(`SES send failed to ${cleanEmail}: ${err.message}`, err.stack);
+        return {
+          success: false,
+          error: { code: err.name || 'SES_ERROR', message: err.message },
+        };
+      }
+    });
   }
 }
 

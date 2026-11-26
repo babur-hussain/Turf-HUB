@@ -99,6 +99,12 @@ export class CreateVenueDto {
   @IsOptional()
   amenities?: string[];
 
+  @ApiPropertyOptional({ type: [String], example: ['https://images.unsplash.com/photo-1574629810360-7efbbe195018'] })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  photos?: string[];
+
   @ApiProperty({ type: AddressDto })
   @ValidateNested()
   @Type(() => AddressDto)
@@ -154,6 +160,12 @@ export class UpdateVenueDto {
   @IsString({ each: true })
   @IsOptional()
   amenities?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  photos?: string[];
 
   @ApiPropertyOptional({ type: AddressDto })
   @ValidateNested()

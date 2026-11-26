@@ -86,8 +86,15 @@ export class UsersService {
     };
   }
 
-  async addFcmToken(userId: string, token: string) {
-    await this.userRepo.addFcmToken(userId, token);
+  async addFcmToken(userId: string, dtoOrToken: any) {
+    const token = typeof dtoOrToken === 'string' ? dtoOrToken : dtoOrToken.token;
+    const details = typeof dtoOrToken === 'string' ? undefined : {
+      platform: dtoOrToken.platform,
+      appVersion: dtoOrToken.appVersion,
+      appId: dtoOrToken.appId,
+      locale: dtoOrToken.locale,
+    };
+    await this.userRepo.addFcmToken(userId, token, details);
     return { success: true };
   }
 
@@ -173,5 +180,54 @@ export class UsersService {
       message:
         'Your account has been scheduled for permanent deletion. Your data will be anonymized after the retention period.',
     };
+  }
+
+  /**
+   * DPDP Data Portability Export
+   */
+  async exportData(userId: string) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const bookings = await this.bookingModel
+      .find({ userId: user.id }, null, { bypassTenantGuard: true })
+      .lean();
+
+    return {
+      exportedAt: new Date(),
+      user: {
+        id: user.id.toString(),
+        name: user.name,
+        phone: user.phone,
+        email: user.email,
+        preferredSports: user.preferredSports,
+        preferredCity: user.preferredCity,
+        createdAt: user.createdAt,
+      },
+      bookings: bookings.map(b => ({
+        id: b._id.toString(),
+        bookingCode: b.bookingCode,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        status: b.status,
+        totalPaise: b.pricing?.totalPaise || 0,
+        createdAt: b.createdAt,
+      })),
+    };
+  }
+
+  /**
+   * Revoke active sessions across all devices
+   */
+  async revokeSessions(userId: string) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+    await this.firebaseAdmin.revokeRefreshTokens(user.firebaseUid);
+    await this.userCache.invalidate(user.firebaseUid);
+    return { success: true, message: 'All active sessions have been revoked' };
   }
 }

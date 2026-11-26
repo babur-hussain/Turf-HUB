@@ -57,7 +57,7 @@ export class UsersController {
     @CurrentUser('userId') userId: string,
     @Body() dto: FcmTokenDto,
   ) {
-    return this.usersService.addFcmToken(userId, dto.token);
+    return this.usersService.addFcmToken(userId, dto);
   }
 
   @Delete('fcm-token')
@@ -85,5 +85,21 @@ export class UsersController {
     @Headers('user-agent') userAgent: string,
   ) {
     return this.usersService.deleteAccount(userId, ip, userAgent);
+  }
+
+  @Post('export-data')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Export user data for DPDP data portability' })
+  @ApiResponse({ status: 200, description: 'User data exported' })
+  async exportData(@CurrentUser('userId') userId: string) {
+    return this.usersService.exportData(userId);
+  }
+
+  @Post('revoke-sessions')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Revoke all active sessions' })
+  @ApiResponse({ status: 200, description: 'Sessions revoked' })
+  async revokeSessions(@CurrentUser('userId') userId: string) {
+    return this.usersService.revokeSessions(userId);
   }
 }

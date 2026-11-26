@@ -1,0 +1,57 @@
+import React, { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import {
+  ThemeProvider,
+  useTheme,
+  I18nProvider,
+  AuthProvider,
+  CityProvider,
+  CityPickerModal,
+  UpdateGateProvider,
+  MobileQueryProvider,
+  notificationService,
+  initAnalytics,
+  initSentry,
+} from '@turfhub/mobile-core';
+
+function RootLayoutNav() {
+  const { isDark } = useTheme();
+
+  useEffect(() => {
+    initAnalytics();
+    initSentry({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN });
+    notificationService.setupChannels();
+  }, []);
+
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)/login" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="bookings/[id]" options={{ headerShown: false }} />
+      </Stack>
+      <CityPickerModal />
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <MobileQueryProvider>
+      <ThemeProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <CityProvider>
+              <UpdateGateProvider>
+                <RootLayoutNav />
+              </UpdateGateProvider>
+            </CityProvider>
+          </AuthProvider>
+        </I18nProvider>
+      </ThemeProvider>
+    </MobileQueryProvider>
+  );
+}

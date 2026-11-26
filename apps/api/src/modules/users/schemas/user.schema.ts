@@ -31,6 +31,18 @@ export class FcmTokenRecord {
 
   @Prop({ type: Date, default: Date.now })
   lastUsedAt!: Date;
+
+  @Prop({ type: String, enum: ['ios', 'android'] })
+  platform?: string;
+
+  @Prop({ type: String })
+  appVersion?: string;
+
+  @Prop({ type: String })
+  appId?: string;
+
+  @Prop({ type: String })
+  locale?: string;
 }
 
 export const FcmTokenRecordSchema = SchemaFactory.createForClass(FcmTokenRecord);

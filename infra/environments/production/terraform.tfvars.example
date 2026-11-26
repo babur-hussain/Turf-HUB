@@ -1,0 +1,7 @@
+aws_region          = "ap-south-1"
+project_name        = "turfhub"
+domain_name         = "turfhub.in"
+api_subdomain       = "api.turfhub.in"
+certificate_arn     = "arn:aws:acm:ap-south-1:123456789012:certificate/prod-cert-uuid"
+github_repo         = "turfhub/sports-management-software"
+sns_alert_topic_arn = "arn:aws:sns:ap-south-1:123456789012:turfhub-p1-critical-alerts"

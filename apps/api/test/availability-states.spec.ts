@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
-import { addMinutes, subMinutes } from 'date-fns';
+import { addDays, addMinutes, subMinutes } from 'date-fns';
 import { format, toZonedTime } from 'date-fns-tz';
 import { setupTestDb, teardownTestDb } from './test-db.helper';
 import { AvailabilityService } from '../src/modules/availability/services/availability.service';
@@ -34,7 +34,9 @@ describe('Availability Slot States & Privacy Spec', () => {
   let venueId: mongoose.Types.ObjectId;
   let groundId: mongoose.Types.ObjectId;
 
-  const testDateStr = '2026-11-25';
+  const testDateStr = format(toZonedTime(addDays(new Date(), 1), DEFAULT_TIMEZONE), 'yyyy-MM-dd', {
+    timeZone: DEFAULT_TIMEZONE,
+  });
   const playerUserId = new mongoose.Types.ObjectId();
   const otherUserId = new mongoose.Types.ObjectId();
 
@@ -108,7 +110,7 @@ describe('Availability Slot States & Privacy Spec', () => {
       status: GroundStatus.ACTIVE,
       slotDurationMinutes: 60,
       bookingCutoffMinutes: 30,
-      operatingHours: [{ dayOfWeek: 3, open: '06:00', close: '23:00' }],
+      operatingHours: [0, 1, 2, 3, 4, 5, 6].map(d => ({ dayOfWeek: d, open: '00:00', close: '23:59' })),
     });
 
     await pricingRuleModel.create({

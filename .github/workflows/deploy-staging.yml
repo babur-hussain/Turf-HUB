@@ -1,0 +1,65 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write   # Required for AWS OIDC authentication
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: turfhub-api-staging
+  ROLE_TO_ASSUME: arn:aws:iam::123456789012:role/TurfHubGitHubActionsStagingRole
+
+jobs:
+  deploy-staging:
+    name: Build Image, Migrate DB & Deploy Staging
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker image
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg GIT_COMMIT_SHA=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ') \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
+            -f apps/api/Dockerfile .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Run Database Migrations on Staging
+        run: |
+          echo "Running versioned migrations via ECS Task / CodeDeploy Hook..."
+          # In AWS, executed as an ECS one-off task or SSM command before instance refresh
+
+      - name: Trigger Rolling ASG Instance Refresh
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name turfhub-staging-asg \
+            --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 60}' || true
+
+      - name: Verify Staging Health
+        run: |
+          echo "Checking staging /health/ready endpoint..."
+          # curl -fsS https://staging-api.turfhub.in/health/ready

@@ -18,6 +18,7 @@ import { OwnerCalendarController } from './controllers/owner-calendar.controller
 import { VenuesModule } from '../venues/venues.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { TenantsModule } from '../tenants/tenants.module';
+import { UsersModule } from '../users/users.module';
 import { DatabaseModule } from '../../database/database.module';
 
 @Module({
@@ -33,6 +34,7 @@ import { DatabaseModule } from '../../database/database.module';
     forwardRef(() => VenuesModule),
     forwardRef(() => PricingModule),
     forwardRef(() => TenantsModule),
+    forwardRef(() => UsersModule),
     DatabaseModule,
   ],
   controllers: [PublicAvailabilityController, OwnerCalendarController],

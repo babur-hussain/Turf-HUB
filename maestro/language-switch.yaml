@@ -1,0 +1,26 @@
+appId: com.turfhub.player
+---
+# Bilingual Language Toggle Flow (English <-> हिन्दी)
+- launchApp
+
+# Go to Account & Settings
+- tapOn: "Profile"
+- assertVisible: "Language"
+- assertVisible: "English (EN)"
+
+# Switch to Hindi
+- tapOn: "Language"
+- assertVisible: "हिन्दी (HI)"
+
+# Verify Devanagari text rendered across key elements
+- tapOn: "Home"
+- assertVisible: "अपने पास टर्फ खोजें"
+- assertVisible: "फुटबॉल"
+- assertVisible: "क्रिकेट"
+
+# Switch Back to English
+- tapOn: "Profile"
+- tapOn: "Language"
+- assertVisible: "English (EN)"
+- tapOn: "Home"
+- assertVisible: "Find Turfs Near You"

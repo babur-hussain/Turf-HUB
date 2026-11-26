@@ -1,0 +1,36 @@
+appId: com.turfhub.player
+---
+# Player Authentication Flow: Phone Input -> 6-Digit OTP Cells -> Home Screen
+- launchApp
+- assertVisible: "TurfHub"
+
+# Navigate to Profile / Login
+- tapOn: "Profile"
+- assertVisible: "Sign In / Register"
+- tapOn: "Sign In / Register"
+
+# Verify Login Screen
+- assertVisible: "Welcome Back"
+- assertVisible: "Enter your 10-digit mobile number"
+
+# Input Phone Number
+- tapOn:
+    id: "phone-input"
+- inputText: "9876543210"
+- hideKeyboard
+
+# Request OTP
+- tapOn: "Get Verification Code"
+
+# Verify 6-digit OTP Cells Render
+- assertVisible: "Enter 6-Digit OTP"
+- assertVisible: "Sent via SMS to +91 98765 43210"
+
+# Enter OTP
+- tapOn:
+    id: "otp-cell-0"
+- inputText: "123456"
+
+# Verify Home Navigation
+- tapOn: "Verify & Continue"
+- assertVisible: "Find Turfs Near You"

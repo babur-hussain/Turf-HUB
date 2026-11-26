@@ -25,6 +25,7 @@ import {
 import { SesEmailProvider, MockEmailProvider, EmailProvider } from '../providers/email.provider';
 import { Msg91SmsProvider, MockSmsProvider, SmsProvider } from '../providers/sms.provider';
 import { RedisService } from '../../../database/redis.service';
+import { isRedisAvailable } from '../../../common/utils/redis-check';
 
 @Injectable()
 export class NotificationConsumerService implements OnModuleInit, OnModuleDestroy {
@@ -87,8 +88,14 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
   }
 
   async onModuleInit() {
+    const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
+    if (processType === 'api') {
+      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker in NotificationConsumerService');
+      return;
+    }
+
     const redisUrl = this.configService?.get<string>('REDIS_URL');
-    if (!redisUrl || process.env.NODE_ENV === 'test') {
+    if (!redisUrl || process.env.NODE_ENV === 'test' || !(await isRedisAvailable(redisUrl))) {
       return;
     }
 

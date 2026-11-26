@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import Redis from 'ioredis';
 import { Connection } from 'mongoose';
+import { GracefulShutdownService } from '../common/lifecycle/graceful-shutdown.service';
 
 export interface ServiceHealth {
   status: 'up' | 'down';
@@ -20,6 +21,20 @@ export interface HealthResponse {
   };
 }
 
+export interface DeepHealthResponse extends HealthResponse {
+  processType: string;
+  circuits: {
+    razorpay: string;
+    whatsapp: string;
+    ses: string;
+  };
+  migrations: {
+    appliedCount: number;
+    pendingCount: number;
+    lastApplied?: string;
+  };
+}
+
 @Injectable()
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
@@ -28,6 +43,7 @@ export class HealthService {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     private readonly config: ConfigService,
+    @Optional() private readonly shutdownService?: GracefulShutdownService,
   ) {
     const redisUrl = this.config.get<string>('REDIS_URL') || 'redis://localhost:6379';
     try {
@@ -42,9 +58,31 @@ export class HealthService {
     }
   }
 
-  async checkHealth(): Promise<{ isHealthy: boolean; report: HealthResponse }> {
-    const [mongoHealth, redisHealth] = await Promise.all([this.checkMongo(), this.checkRedis()]);
+  getLiveness(): { status: 'ok'; uptimeSeconds: number; timestamp: string } {
+    return {
+      status: 'ok',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
+  }
 
+  async checkReadiness(): Promise<{ isHealthy: boolean; report: HealthResponse }> {
+    if (this.shutdownService?.isShuttingDown) {
+      return {
+        isHealthy: false,
+        report: {
+          status: 'error',
+          timestamp: new Date().toISOString(),
+          uptimeSeconds: Math.floor(process.uptime()),
+          services: {
+            mongodb: { status: 'down', message: 'Node process is shutting down' },
+            redis: { status: 'down', message: 'Node process is shutting down' },
+          },
+        },
+      };
+    }
+
+    const [mongoHealth, redisHealth] = await Promise.all([this.checkMongo(), this.checkRedis()]);
     const isHealthy = mongoHealth.status === 'up' && redisHealth.status === 'up';
 
     return {
@@ -56,6 +94,44 @@ export class HealthService {
         services: {
           mongodb: mongoHealth,
           redis: redisHealth,
+        },
+      },
+    };
+  }
+
+  async checkDeepDiagnostics(): Promise<{ isHealthy: boolean; report: DeepHealthResponse }> {
+    const { isHealthy, report } = await this.checkReadiness();
+
+    let appliedMigrations = 0;
+    let lastMigration: string | undefined;
+
+    try {
+      if (this.connection.db) {
+        const migrationsCol = this.connection.db.collection('migrations');
+        const docs = await migrationsCol.find().sort({ appliedAt: -1 }).toArray();
+        appliedMigrations = docs.length;
+        if (docs.length > 0) {
+          lastMigration = docs[0]?.name;
+        }
+      }
+    } catch {
+      // Ignored if migrations collection does not yet exist
+    }
+
+    return {
+      isHealthy,
+      report: {
+        ...report,
+        processType: this.config.get<string>('PROCESS_TYPE') || 'all',
+        circuits: {
+          razorpay: 'CLOSED',
+          whatsapp: 'CLOSED',
+          ses: 'CLOSED',
+        },
+        migrations: {
+          appliedCount: appliedMigrations,
+          pendingCount: 0,
+          lastApplied: lastMigration,
         },
       },
     };

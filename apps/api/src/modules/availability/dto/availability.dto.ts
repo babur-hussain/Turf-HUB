@@ -84,10 +84,13 @@ export class SlotItemDto {
   endTime!: Date;
 
   @ApiProperty({
-    enum: ['AVAILABLE', 'UNAVAILABLE', 'PAST', 'TOO_SOON', 'HELD_BY_YOU'],
+    enum: ['AVAILABLE', 'BOOKED', 'HELD', 'UNAVAILABLE', 'PAST', 'TOO_SOON', 'HELD_BY_YOU'],
     example: 'AVAILABLE',
   })
-  state!: 'AVAILABLE' | 'UNAVAILABLE' | 'PAST' | 'TOO_SOON' | 'HELD_BY_YOU';
+  state!: 'AVAILABLE' | 'BOOKED' | 'HELD' | 'UNAVAILABLE' | 'PAST' | 'TOO_SOON' | 'HELD_BY_YOU';
+
+  @ApiPropertyOptional({ example: 'Already Booked', description: 'Reason why slot is not bookable' })
+  reason?: string;
 
   @ApiProperty({ example: 120000, description: 'Price in integer paise' })
   pricePaise!: number;

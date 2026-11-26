@@ -64,6 +64,47 @@ export class PlayerBookingResponseDto {
   @ApiPropertyOptional({ example: '2026-12-01T12:05:00.000Z' })
   checkedInAt?: Date;
 
+  @ApiPropertyOptional()
+  payment?: {
+    paymentId?: string;
+    orderId?: string;
+    method?: string;
+    status?: string;
+    amountPaise?: number;
+    capturedAt?: Date;
+  };
+
+  @ApiPropertyOptional()
+  paymentMethod?: string;
+
+  @ApiPropertyOptional({ example: 'order_DA2134x' })
+  gatewayOrderId?: string;
+
+  @ApiPropertyOptional({ example: 'MOCK', enum: ['RAZORPAY', 'MOCK'] })
+  gateway?: string;
+
+  @ApiPropertyOptional()
+  pricing?: {
+    subtotalPaise: number;
+    discountPaise: number;
+    totalPaise: number;
+  };
+
+  @ApiPropertyOptional()
+  addOns?: Array<{ id: string; name: string; pricePaise: number; quantity: number }>;
+
+  @ApiPropertyOptional()
+  players?: Array<{ name: string; phone?: string; role?: string }>;
+
+  @ApiPropertyOptional({ example: 'Mumbai Warriors FC' })
+  teamName?: string;
+
+  @ApiPropertyOptional()
+  notes?: string;
+
+  @ApiPropertyOptional()
+  splitBill?: boolean;
+
   @ApiProperty({ example: '2026-12-01T11:50:00.000Z' })
   createdAt!: Date;
 }

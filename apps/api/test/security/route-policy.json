@@ -1,0 +1,1208 @@
+{
+  "GET /health": {
+    "policy": "PUBLIC",
+    "controller": "health/health.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/health"
+  },
+  "GET /admin/users": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/admin-users.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/users"
+  },
+  "POST /admin/users/:id/block": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/admin-users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/users/:id/block"
+  },
+  "POST /admin/users/:id/unblock": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/admin-users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/users/:id/unblock"
+  },
+  "POST /admin/users/:id/role": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/admin-users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/users/:id/role"
+  },
+  "GET /admin/audit": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-audit.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/audit"
+  },
+  "GET /admin/nav-counts": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-nav.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/nav-counts"
+  },
+  "GET /admin/reviews": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-reviews.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/reviews"
+  },
+  "POST /admin/reviews/:id/hide": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-reviews.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/reviews/:id/hide"
+  },
+  "POST /admin/reviews/:id/publish": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-reviews.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/reviews/:id/publish"
+  },
+  "POST /auth/session": {
+    "policy": "PLAYER",
+    "controller": "modules/auth/auth.controller.ts",
+    "handler": "HttpCode",
+    "path": "/auth/session"
+  },
+  "POST /auth/logout": {
+    "policy": "PLAYER",
+    "controller": "modules/auth/auth.controller.ts",
+    "handler": "HttpCode",
+    "path": "/auth/logout"
+  },
+  "GET /owner/venues/:venueId/calendar": {
+    "policy": "OWNER",
+    "controller": "modules/availability/controllers/owner-calendar.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:venueId/calendar"
+  },
+  "GET /owner/grounds/:groundId/calendar": {
+    "policy": "OWNER",
+    "controller": "modules/availability/controllers/owner-calendar.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/calendar"
+  },
+  "GET /owner/venues/:venueId/occupancy": {
+    "policy": "OWNER",
+    "controller": "modules/availability/controllers/owner-calendar.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:venueId/occupancy"
+  },
+  "GET /venues/:venueId/availability": {
+    "policy": "PUBLIC",
+    "controller": "modules/availability/controllers/public-availability.controller.ts",
+    "handler": "UseInterceptors",
+    "path": "/venues/:venueId/availability"
+  },
+  "GET /venues/:venueId/availability/range": {
+    "policy": "PUBLIC",
+    "controller": "modules/availability/controllers/public-availability.controller.ts",
+    "handler": "Throttle",
+    "path": "/venues/:venueId/availability/range"
+  },
+  "POST /venues/:venueId/grounds/:groundId/quote": {
+    "policy": "PUBLIC",
+    "controller": "modules/availability/controllers/public-availability.controller.ts",
+    "handler": "UseInterceptors",
+    "path": "/venues/:venueId/grounds/:groundId/quote"
+  },
+  "GET /venues/:venueId/popular-times": {
+    "policy": "PUBLIC",
+    "controller": "modules/availability/controllers/public-availability.controller.ts",
+    "handler": "Throttle",
+    "path": "/venues/:venueId/popular-times"
+  },
+  "POST /v1/dev/bookings/:id/simulate-payment": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/dev/bookings/:id/simulate-payment"
+  },
+  "POST /v1/dev/bookings/:id/simulate-payment-failure": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/dev/bookings/:id/simulate-payment-failure"
+  },
+  "POST /v1/dev/bookings/:id/simulate-expiry": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/dev/bookings/:id/simulate-expiry"
+  },
+  "POST /v1/dev/bookings/:id/simulate-late-payment": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/dev/bookings/:id/simulate-late-payment"
+  },
+  "POST /v1/dev/bookings/:id/simulate-payment-mismatch": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/dev/bookings/:id/simulate-payment-mismatch"
+  },
+  "POST /v1/coupons/validate": {
+    "policy": "PUBLIC",
+    "controller": "modules/pricing/controllers/public-coupon.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/coupons/validate"
+  },
+  "POST /v1/storage/presigned-upload": {
+    "policy": "PLAYER",
+    "controller": "modules/storage/storage.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/storage/presigned-upload"
+  },
+  "POST /me/export-data": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me/export-data"
+  },
+  "POST /me/revoke-sessions": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me/revoke-sessions"
+  },
+  "POST /v1/bookings/:id/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/reviews"
+  },
+  "PATCH /v1/bookings/:id/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/reviews"
+  },
+  "GET /v1/users/me/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/users/me/reviews"
+  },
+  "GET /v1/venues/:venueId/reviews": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/public-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/venues/:venueId/reviews"
+  },
+  "GET /v1/owner/bookings/summary": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/summary"
+  },
+  "GET /v1/owner/bookings": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings"
+  },
+  "GET /v1/owner/bookings/:id": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/:id"
+  },
+  "POST /v1/owner/bookings/walk-in": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "Idempotent",
+    "path": "/v1/owner/bookings/walk-in"
+  },
+  "POST /v1/owner/bookings/:id/cancel": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/:id/cancel"
+  },
+  "POST /v1/owner/bookings/:id/check-in": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/:id/check-in"
+  },
+  "POST /v1/owner/bookings/:id/no-show": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/:id/no-show"
+  },
+  "PATCH /v1/owner/bookings/:id/notes": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/bookings/:id/notes"
+  },
+  "POST /v1/bookings": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "Idempotent",
+    "path": "/v1/bookings"
+  },
+  "GET /v1/bookings": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings"
+  },
+  "GET /v1/bookings/:id": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id"
+  },
+  "GET /v1/bookings/:id/refund-preview": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/refund-preview"
+  },
+  "POST /v1/bookings/:id/cancel": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/cancel"
+  },
+  "GET /v1/bookings/:id/qr": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/qr"
+  },
+  "POST /v1/bookings/:id/payment/sync": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/bookings/:id/payment/sync"
+  },
+  "GET /admin/notifications": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications"
+  },
+  "POST /admin/notifications/:id/retry": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/:id/retry"
+  },
+  "GET /admin/notifications/stats": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/stats"
+  },
+  "GET /dev/outbox": {
+    "policy": "DEV",
+    "controller": "modules/notifications/controllers/dev-outbox.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/outbox"
+  },
+  "DELETE /dev/outbox": {
+    "policy": "DEV",
+    "controller": "modules/notifications/controllers/dev-outbox.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/outbox"
+  },
+  "GET /notifications": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications"
+  },
+  "GET /notifications/unread-count": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications/unread-count"
+  },
+  "POST /notifications/:id/read": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications/:id/read"
+  },
+  "POST /notifications/read-all": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications/read-all"
+  },
+  "DELETE /notifications/:id": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications/:id"
+  },
+  "GET /notifications/stream": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/notifications/stream"
+  },
+  "GET /me/notification-preferences": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/preferences.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me/notification-preferences"
+  },
+  "PUT /me/notification-preferences": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/preferences.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me/notification-preferences"
+  },
+  "PUT /owner/notification-settings": {
+    "policy": "OWNER",
+    "controller": "modules/notifications/controllers/preferences.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/notification-settings"
+  },
+  "POST /webhooks/ses": {
+    "policy": "WEBHOOK",
+    "controller": "modules/notifications/webhooks/ses-webhook.controller.ts",
+    "handler": "HttpCode",
+    "path": "/webhooks/ses"
+  },
+  "GET /webhooks/whatsapp": {
+    "policy": "WEBHOOK",
+    "controller": "modules/notifications/webhooks/whatsapp-webhook.controller.ts",
+    "handler": "verifyWebhook",
+    "path": "/webhooks/whatsapp"
+  },
+  "POST /webhooks/whatsapp": {
+    "policy": "WEBHOOK",
+    "controller": "modules/notifications/webhooks/whatsapp-webhook.controller.ts",
+    "handler": "HttpCode",
+    "path": "/webhooks/whatsapp"
+  },
+  "GET /v1/admin/payments": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/payments"
+  },
+  "GET /v1/admin/payments/:id": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/payments/:id"
+  },
+  "POST /v1/admin/payments/:id/resync": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/payments/:id/resync"
+  },
+  "GET /v1/admin/transfers": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/transfers"
+  },
+  "POST /v1/admin/transfers/:id/release": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/transfers/:id/release"
+  },
+  "POST /v1/admin/transfers/:id/retry": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/transfers/:id/retry"
+  },
+  "POST /v1/admin/bookings/:id/refund": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/bookings/:id/refund"
+  },
+  "GET /v1/admin/reconciliation/runs": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/reconciliation/runs"
+  },
+  "POST /v1/admin/reconciliation/run": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/reconciliation/run"
+  },
+  "POST /v1/admin/reconciliation/recover-webhooks": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/reconciliation/recover-webhooks"
+  },
+  "GET /v1/admin/finance/summary": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/admin/finance/summary"
+  },
+  "GET /v1/owner/payouts": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/payouts"
+  },
+  "GET /v1/owner/payouts/summary": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/payouts/summary"
+  },
+  "GET /v1/owner/payouts/bookings/:bookingId": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/payouts/bookings/:bookingId"
+  },
+  "GET /v1/owner/statements/:month": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/statements/:month"
+  },
+  "GET /v1/owner/statements/:month/export": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/statements/:month/export"
+  },
+  "POST /v1/owner/statements/:month/close": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/statements/:month/close"
+  },
+  "GET /v1/owner/invoices": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/invoices"
+  },
+  "GET /v1/owner/invoices/:id": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/v1/owner/invoices/:id"
+  },
+  "POST /dev/razorpay/simulate-webhook": {
+    "policy": "DEV",
+    "controller": "modules/payments/razorpay/dev-simulation.controller.ts",
+    "handler": "HttpCode",
+    "path": "/dev/razorpay/simulate-webhook"
+  },
+  "POST /webhooks/razorpay": {
+    "policy": "WEBHOOK",
+    "controller": "modules/payments/webhooks/razorpay-webhook.controller.ts",
+    "handler": "HttpCode",
+    "path": "/webhooks/razorpay"
+  },
+  "POST /owner/grounds/:groundId/pricing-rules": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/pricing-rules"
+  },
+  "GET /owner/grounds/:groundId/pricing-rules": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/pricing-rules"
+  },
+  "PATCH /owner/pricing-rules/:ruleId": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/pricing-rules/:ruleId"
+  },
+  "DELETE /owner/pricing-rules/:ruleId": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/pricing-rules/:ruleId"
+  },
+  "GET /owner/grounds/:groundId/pricing-preview": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/pricing-preview"
+  },
+  "POST /owner/grounds/:groundId/pricing-rules/validate": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/pricing-rules/validate"
+  },
+  "GET /admin/tenants": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/tenants"
+  },
+  "GET /admin/tenants/:id": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/tenants/:id"
+  },
+  "POST /admin/tenants/:id/approve": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/tenants/:id/approve"
+  },
+  "POST /admin/tenants/:id/reject": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/tenants/:id/reject"
+  },
+  "POST /admin/tenants/:id/suspend": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/tenants/:id/suspend"
+  },
+  "POST /admin/tenants/:id/unsuspend": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/tenants/:id/unsuspend"
+  },
+  "PATCH /admin/tenants/:id/commission": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/tenants/:id/commission"
+  },
+  "POST /owner/kyc/upload-url": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-kyc.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/kyc/upload-url"
+  },
+  "POST /owner/kyc/documents": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-kyc.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/kyc/documents"
+  },
+  "POST /owner/kyc/submit": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-kyc.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/kyc/submit"
+  },
+  "GET /owner/payout-account": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-kyc.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/payout-account"
+  },
+  "POST /owner/register": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-tenant.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/register"
+  },
+  "GET /owner/tenant": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-tenant.controller.ts",
+    "handler": "RequireTenant",
+    "path": "/owner/tenant"
+  },
+  "PATCH /owner/tenant": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-tenant.controller.ts",
+    "handler": "RequireTenant",
+    "path": "/owner/tenant"
+  },
+  "GET /owner/onboarding": {
+    "policy": "OWNER",
+    "controller": "modules/tenants/controllers/owner-tenant.controller.ts",
+    "handler": "RequireTenant",
+    "path": "/owner/onboarding"
+  },
+  "GET /me": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me"
+  },
+  "PATCH /me": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "Throttle",
+    "path": "/me"
+  },
+  "POST /me/fcm-token": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/me/fcm-token"
+  },
+  "DELETE /me/fcm-token": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/me/fcm-token"
+  },
+  "DELETE /me": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/me"
+  },
+  "GET /admin/venues": {
+    "policy": "ADMIN",
+    "controller": "modules/venues/controllers/admin-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/venues"
+  },
+  "POST /admin/venues/:id/approve": {
+    "policy": "ADMIN",
+    "controller": "modules/venues/controllers/admin-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/venues/:id/approve"
+  },
+  "POST /admin/venues/:id/reject": {
+    "policy": "ADMIN",
+    "controller": "modules/venues/controllers/admin-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/venues/:id/reject"
+  },
+  "POST /admin/venues/:id/pause": {
+    "policy": "ADMIN",
+    "controller": "modules/venues/controllers/admin-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/admin/venues/:id/pause"
+  },
+  "GET /meta/sports": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/meta.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/meta/sports"
+  },
+  "GET /meta/amenities": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/meta.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/meta/amenities"
+  },
+  "GET /meta/cities": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/meta.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/meta/cities"
+  },
+  "GET /meta/cancellation-presets": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/meta.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/meta/cancellation-presets"
+  },
+  "GET /meta/config": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/meta.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/meta/config"
+  },
+  "POST /owner/venues/:venueId/grounds": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:venueId/grounds"
+  },
+  "GET /owner/venues/:venueId/grounds": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:venueId/grounds"
+  },
+  "GET /owner/grounds/:groundId": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId"
+  },
+  "PATCH /owner/grounds/:groundId": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId"
+  },
+  "PATCH /owner/grounds/:groundId/status": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/status"
+  },
+  "POST /owner/grounds/:groundId/blocks": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/blocks"
+  },
+  "DELETE /owner/grounds/:groundId/blocks/:blockId": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-ground.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/grounds/:groundId/blocks/:blockId"
+  },
+  "POST /owner/venues": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues"
+  },
+  "GET /owner/venues": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues"
+  },
+  "GET /owner/venues/:id": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id"
+  },
+  "PATCH /owner/venues/:id": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id"
+  },
+  "DELETE /owner/venues/:id": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id"
+  },
+  "POST /owner/venues/:id/photos/upload-url": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/photos/upload-url"
+  },
+  "POST /owner/venues/:id/photos": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/photos"
+  },
+  "PATCH /owner/venues/:id/photos/order": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/photos/order"
+  },
+  "DELETE /owner/venues/:id/photos": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/photos"
+  },
+  "POST /owner/venues/:id/submit-for-review": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/submit-for-review"
+  },
+  "POST /owner/venues/:id/pause": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/pause"
+  },
+  "POST /owner/venues/:id/resume": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/resume"
+  },
+  "PUT /owner/venues/:id/closed-dates": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/closed-dates"
+  },
+  "GET /venues": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/public-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/venues"
+  },
+  "GET /venues/sitemap": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/public-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/venues/sitemap"
+  },
+  "GET /venues/:slug": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/public-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/venues/:slug"
+  },
+  "GET /health/live": {
+    "policy": "PUBLIC",
+    "controller": "health.controller.ts",
+    "handler": "getLive",
+    "path": "/health/live"
+  },
+  "GET /health/ready": {
+    "policy": "PUBLIC",
+    "controller": "health.controller.ts",
+    "handler": "getReady",
+    "path": "/health/ready"
+  },
+  "GET /health/deep": {
+    "policy": "PUBLIC",
+    "controller": "health.controller.ts",
+    "handler": "getDeep",
+    "path": "/health/deep"
+  },
+  "GET /metrics": {
+    "policy": "PUBLIC",
+    "controller": "metrics.controller.ts",
+    "handler": "getMetrics",
+    "path": "/metrics"
+  },
+  "POST /admin/approvals": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/approval-requests.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/approvals"
+  },
+  "GET /admin/approvals": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/approval-requests.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/approvals"
+  },
+  "GET /admin/approvals/:id": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/approval-requests.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/approvals/:id"
+  },
+  "POST /admin/approvals/:id/approve": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/approval-requests.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/approvals/:id/approve"
+  },
+  "POST /admin/approvals/:id/reject": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/approval-requests.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/approvals/:id/reject"
+  },
+  "POST /admin/reveal": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/pii-reveal.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/reveal"
+  },
+  "GET /admin/bookings": {
+    "policy": "ADMIN",
+    "controller": "modules/bookings/controllers/admin-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/bookings"
+  },
+  "GET /admin/bookings/:id": {
+    "policy": "ADMIN",
+    "controller": "modules/bookings/controllers/admin-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/bookings/:id"
+  },
+  "POST /admin/bookings/:id/dispute": {
+    "policy": "ADMIN",
+    "controller": "modules/bookings/controllers/admin-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/bookings/:id/dispute"
+  },
+  "POST /dev/bookings/:id/simulate-payment": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/bookings/:id/simulate-payment"
+  },
+  "POST /dev/bookings/:id/simulate-payment-failure": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/bookings/:id/simulate-payment-failure"
+  },
+  "POST /dev/bookings/:id/simulate-expiry": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/bookings/:id/simulate-expiry"
+  },
+  "POST /dev/bookings/:id/simulate-late-payment": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/bookings/:id/simulate-late-payment"
+  },
+  "POST /dev/bookings/:id/simulate-payment-mismatch": {
+    "policy": "DEV",
+    "controller": "modules/bookings/controllers/dev-simulation.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/dev/bookings/:id/simulate-payment-mismatch"
+  },
+  "POST /coupons/validate": {
+    "policy": "PUBLIC",
+    "controller": "modules/pricing/controllers/public-coupon.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/coupons/validate"
+  },
+  "POST /storage/presigned-upload": {
+    "policy": "PLAYER",
+    "controller": "modules/storage/storage.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/storage/presigned-upload"
+  },
+  "POST /bookings/:id/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/reviews"
+  },
+  "PATCH /bookings/:id/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/reviews"
+  },
+  "GET /users/me/reviews": {
+    "policy": "PLAYER",
+    "controller": "modules/venues/controllers/player-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/users/me/reviews"
+  },
+  "GET /venues/:venueId/reviews": {
+    "policy": "PUBLIC",
+    "controller": "modules/venues/controllers/public-review.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/venues/:venueId/reviews"
+  },
+  "GET /owner/bookings/summary": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/summary"
+  },
+  "GET /owner/bookings": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings"
+  },
+  "GET /owner/bookings/:id": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/:id"
+  },
+  "POST /owner/bookings/walk-in": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "Idempotent",
+    "path": "/owner/bookings/walk-in"
+  },
+  "POST /owner/bookings/:id/cancel": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/:id/cancel"
+  },
+  "POST /owner/bookings/:id/check-in": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/:id/check-in"
+  },
+  "POST /owner/bookings/:id/no-show": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/:id/no-show"
+  },
+  "PATCH /owner/bookings/:id/notes": {
+    "policy": "OWNER",
+    "controller": "modules/bookings/controllers/owner-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/bookings/:id/notes"
+  },
+  "POST /bookings": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "Idempotent",
+    "path": "/bookings"
+  },
+  "GET /bookings": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings"
+  },
+  "GET /bookings/:id": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id"
+  },
+  "GET /bookings/:id/refund-preview": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/refund-preview"
+  },
+  "POST /bookings/:id/cancel": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/cancel"
+  },
+  "GET /bookings/:id/qr": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/qr"
+  },
+  "POST /bookings/:id/payment/sync": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/payment/sync"
+  },
+  "GET /admin/payments": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/payments"
+  },
+  "GET /admin/payments/:id": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/payments/:id"
+  },
+  "POST /admin/payments/:id/resync": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/payments/:id/resync"
+  },
+  "GET /admin/transfers": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/transfers"
+  },
+  "POST /admin/transfers/:id/release": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/transfers/:id/release"
+  },
+  "POST /admin/transfers/:id/retry": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/transfers/:id/retry"
+  },
+  "POST /admin/bookings/:id/refund": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/bookings/:id/refund"
+  },
+  "GET /admin/reconciliation/runs": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/reconciliation/runs"
+  },
+  "POST /admin/reconciliation/run": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/reconciliation/run"
+  },
+  "POST /admin/reconciliation/recover-webhooks": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/reconciliation/recover-webhooks"
+  },
+  "GET /admin/finance/summary": {
+    "policy": "ADMIN",
+    "controller": "modules/payments/controllers/admin-finance.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/finance/summary"
+  },
+  "GET /owner/payouts": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/payouts"
+  },
+  "GET /owner/payouts/summary": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/payouts/summary"
+  },
+  "GET /owner/payouts/bookings/:bookingId": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/payouts/bookings/:bookingId"
+  },
+  "GET /owner/statements/:month": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/statements/:month"
+  },
+  "GET /owner/statements/:month/export": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/statements/:month/export"
+  },
+  "POST /owner/statements/:month/close": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/statements/:month/close"
+  },
+  "GET /owner/invoices": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/invoices"
+  },
+  "GET /owner/invoices/:id": {
+    "policy": "OWNER",
+    "controller": "modules/payments/controllers/owner-payouts.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/invoices/:id"
+  }
+}

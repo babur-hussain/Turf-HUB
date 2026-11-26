@@ -1,0 +1,61 @@
+{
+  "auth": {
+    "loginTitle": "Welcome to TurfHub",
+    "loginSubtitle": "Enter your mobile number to book turfs and manage matches",
+    "phoneLabel": "Phone number",
+    "phonePlaceholder": "98765 43210",
+    "sendOtp": "Send verification code",
+    "sending": "Sending...",
+    "otpTitle": "Enter verification code",
+    "otpSubtitle": "We have sent a 6-digit code to {phone}",
+    "verifyOtp": "Verify & Continue",
+    "verifying": "Verifying...",
+    "resendOtp": "Resend code",
+    "resendIn": "Resend code in {seconds}s",
+    "changePhone": "Change phone number",
+    "orContinueWith": "or continue with",
+    "continueWithGoogle": "Continue with Google",
+    "continueWithApple": "Continue with Apple",
+    "termsNotice": "By continuing, you agree to our Terms of Service & Privacy Policy."
+  },
+  "playerHome": {
+    "searchPlaceholder": "Search arenas, grounds, sports...",
+    "activeBookingTitle": "Upcoming Match",
+    "startsIn": "Starts in {time}",
+    "viewPass": "View Entry Pass",
+    "popularNearYou": "Popular Turfs Near You",
+    "topRated": "Top Rated Box Arenas",
+    "seeAll": "See all",
+    "fromPerHour": "From {price}/hr",
+    "away": "{distance} away"
+  },
+  "ownerToday": {
+    "todaySchedule": "Today's Schedule",
+    "occupancy": "Occupancy",
+    "courtsActive": "{active} / {total} Courts Active",
+    "bookingsCount": "Bookings",
+    "grossGmv": "Gross GMV",
+    "checkedIn": "Checked In",
+    "checkIn": "Check In",
+    "checkedInStatus": "Checked In",
+    "bookWalkIn": "+ Book Walk-in Entry",
+    "scanQr": "Scan Player QR",
+    "availableSlot": "AVAILABLE - Tap to book walk-in",
+    "court": "Court"
+  },
+  "common": {
+    "all": "All",
+    "today": "Today",
+    "retry": "Retry",
+    "offline": "You're offline. Reconnecting...",
+    "loading": "Loading..."
+  },
+  "sports": {
+    "FOOTBALL": "Football",
+    "CRICKET": "Box Cricket",
+    "BADMINTON": "Badminton",
+    "TENNIS": "Tennis",
+    "BASKETBALL": "Basketball",
+    "PICKLEBALL": "Pickleball"
+  }
+}
