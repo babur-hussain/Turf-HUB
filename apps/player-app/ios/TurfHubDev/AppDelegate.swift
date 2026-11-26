@@ -1,6 +1,7 @@
 internal import Expo
 import React
 import ReactAppDependencyProvider
+import GoogleSignIn
 
 @main
 class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
@@ -23,6 +24,14 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     // The window is created and React Native is started by `SceneDelegate` under the
     // scene-based life cycle (required by the iOS 27 SDK).
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  public override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    return GIDSignIn.sharedInstance.handle(url) || super.application(app, open: url, options: options)
   }
 }
 

@@ -31,7 +31,17 @@
           <string>com.turfhub.com</string>
         </array>
       </dict>
+      <dict>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
+        <key>CFBundleURLSchemes</key>
+        <array>
+          <string>com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe</string>
+        </array>
+      </dict>
     </array>
+    <key>GIDClientID</key>
+    <string>40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe.apps.googleusercontent.com</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>

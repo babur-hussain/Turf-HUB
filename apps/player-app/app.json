@@ -14,8 +14,20 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.turfhub.player",
-      "associatedDomains": ["applinks:turfhub.in"]
+      "bundleIdentifier": "com.turfhub.com",
+      "associatedDomains": ["applinks:turfhub.in"],
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": [
+              "turfhub-player",
+              "com.turfhub.com",
+              "com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe"
+            ]
+          }
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
