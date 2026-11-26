@@ -61,7 +61,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "expo-modules-autolinking@58.1.0": "patches/expo-modules-autolinking@58.1.0.patch"
+      "expo-modules-autolinking@58.1.0": "patches/expo-modules-autolinking@58.1.0.patch",
+      "expo-constants@58.0.16": "patches/expo-constants@58.0.16.patch"
     }
   }
 }

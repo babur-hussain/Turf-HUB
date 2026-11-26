@@ -1,0 +1,31 @@
+diff --git a/scripts/get-app-config-android.gradle b/scripts/get-app-config-android.gradle
+index 7911284daf803ee15cff2e0743248ac82e91bc36..7a56cf41e2bc65f28bb110f109e2053e138b669b 100644
+--- a/scripts/get-app-config-android.gradle
++++ b/scripts/get-app-config-android.gradle	
+@@ -3,13 +3,21 @@
+ import org.apache.tools.ant.taskdefs.condition.Os
+ 
+ 
+-def expoConstantsDir = project.providers.exec {
+-  workingDir(projectDir)
+-  commandLine("node", "-e", "console.log(require('path').dirname(require.resolve('expo-constants/package.json')));")
+-}.standardOutput.asText.get().trim()
++def userHome = System.getProperty("user.home") ?: ""
++def candidates = [
++  System.getenv("NODE_BINARY"),
++  System.getProperty("NODE_BINARY"),
++  "/opt/homebrew/bin/node",
++  "${userHome}/.local/node/bin/node",
++  "/usr/local/bin/node",
++  "node"
++]
++def nodeExec = candidates.find { it && new File(it).canExecute() } ?: "node"
++
++def expoConstantsDir = file("${projectDir}/..").absolutePath
+ 
+ def config = project.hasProperty("react") ? project.react : [];
+-def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: ["node"]
++def nodeExecutableAndArgs = config.nodeExecutableAndArgs ?: [nodeExec]
+ 
+ afterEvaluate {
+   def expoGradleExtension = gradle.extensions.findByName("expoGradle")
