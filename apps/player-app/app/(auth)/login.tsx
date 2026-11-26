@@ -68,7 +68,9 @@ export default function LoginScreen() {
     process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID ||
     '40851658661-gvv03ohf6g70lq5ac4hgoj4lbgrtknve.apps.googleusercontent.com';
   const androidClientId = process.env.EXPO_PUBLIC_FIREBASE_ANDROID_CLIENT_ID;
-  const iosClientId = process.env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID;
+  const iosClientId =
+    process.env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID ||
+    '40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe.apps.googleusercontent.com';
 
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: webClientId,
@@ -86,9 +88,7 @@ export default function LoginScreen() {
       if (!response) return;
 
       if (response.type === 'success') {
-        const idToken =
-          response.params?.id_token ||
-          (response as any).authentication?.idToken;
+        const idToken = response.params?.id_token || (response as any).authentication?.idToken;
 
         if (idToken) {
           setGoogleLoading(true);
@@ -148,7 +148,11 @@ export default function LoginScreen() {
   const handleSendOtp = async () => {
     const cleanNumber = phoneNumber.trim().replace(/\D/g, '');
     if (cleanNumber.length !== 10) {
-      setError(locale === 'hi' ? 'कृपया 10-अंकीय वैध मोबाइल नंबर दर्ज करें' : 'Please enter a valid 10-digit mobile number');
+      setError(
+        locale === 'hi'
+          ? 'कृपया 10-अंकीय वैध मोबाइल नंबर दर्ज करें'
+          : 'Please enter a valid 10-digit mobile number',
+      );
       haptic.warning();
       return;
     }
@@ -161,7 +165,10 @@ export default function LoginScreen() {
       setCountdown(30);
       haptic.success();
     } catch (err: any) {
-      setError(err?.message || (locale === 'hi' ? 'OTP भेजने में त्रुटि हुई' : 'Failed to send OTP. Please try again.'));
+      setError(
+        err?.message ||
+          (locale === 'hi' ? 'OTP भेजने में त्रुटि हुई' : 'Failed to send OTP. Please try again.'),
+      );
       haptic.error();
     } finally {
       setLoading(false);
@@ -171,14 +178,19 @@ export default function LoginScreen() {
   const handleVerifyOtp = async (codeToVerify?: string) => {
     const finalCode = (codeToVerify || otp).trim();
     if (finalCode.length !== 6) {
-      setError(locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code');
+      setError(
+        locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code',
+      );
       haptic.warning();
       return;
     }
     setError('');
     setLoading(true);
     try {
-      const success = await confirmOtp(verificationId || `fb-phone-${phoneNumber.replace(/\D/g, '')}`, finalCode);
+      const success = await confirmOtp(
+        verificationId || `fb-phone-${phoneNumber.replace(/\D/g, '')}`,
+        finalCode,
+      );
       if (success) {
         haptic.success();
         router.back();
@@ -187,7 +199,9 @@ export default function LoginScreen() {
         haptic.error();
       }
     } catch (err: any) {
-      setError(err?.message || (locale === 'hi' ? 'सत्यापन विफल हुआ' : 'Verification failed. Please retry.'));
+      setError(
+        err?.message || (locale === 'hi' ? 'सत्यापन विफल हुआ' : 'Verification failed. Please retry.'),
+      );
       haptic.error();
     } finally {
       setLoading(false);
@@ -197,12 +211,18 @@ export default function LoginScreen() {
   // 2. Email & Password Handlers
   const handleEmailAuth = async () => {
     if (!email.trim() || !password.trim()) {
-      setError(locale === 'hi' ? 'कृपया ईमेल और पासवर्ड दर्ज करें' : 'Please enter both email and password.');
+      setError(
+        locale === 'hi' ? 'कृपया ईमेल और पासवर्ड दर्ज करें' : 'Please enter both email and password.',
+      );
       haptic.warning();
       return;
     }
     if (password.length < 6) {
-      setError(locale === 'hi' ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए' : 'Password must be at least 6 characters.');
+      setError(
+        locale === 'hi'
+          ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए'
+          : 'Password must be at least 6 characters.',
+      );
       haptic.warning();
       return;
     }
@@ -241,17 +261,18 @@ export default function LoginScreen() {
       (typeof TurboModuleRegistry !== 'undefined' &&
         typeof TurboModuleRegistry.get === 'function' &&
         TurboModuleRegistry.get('RNGoogleSignin')) ||
-      NativeModules?.RNGoogleSignin
+      NativeModules?.RNGoogleSignin,
     );
 
     // 1. In standalone / production builds (com.turfhub.com), use native Google Play Services
     if (isNativeGoogleSigninAvailable) {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
         const { GoogleSignin } = require('@react-native-google-signin/google-signin');
         if (GoogleSignin && typeof GoogleSignin.configure === 'function') {
           GoogleSignin.configure({
             webClientId,
+            iosClientId,
             offlineAccess: false,
           });
           await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -374,8 +395,8 @@ export default function LoginScreen() {
                 ? t('auth.loginTitle')
                 : t('auth.otpTitle')
               : isEmailSignUp
-              ? 'Create Player Account'
-              : 'Sign In to TurfHub'}
+                ? 'Create Player Account'
+                : 'Sign In to TurfHub'}
           </Text>
           <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
             {authMode === 'phone'
@@ -383,8 +404,8 @@ export default function LoginScreen() {
                 ? t('auth.loginSubtitle')
                 : t('auth.otpSubtitle', { phone: `+91 ${phoneNumber}` })
               : isEmailSignUp
-              ? 'Register with your email to book sports turfs and track games'
-              : 'Sign in to access your bookings and court reservations'}
+                ? 'Register with your email to book sports turfs and track games'
+                : 'Sign in to access your bookings and court reservations'}
           </Text>
         </View>
 
@@ -399,10 +420,18 @@ export default function LoginScreen() {
               }}
               style={[
                 styles.tabButton,
-                authMode === 'phone' && { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3 },
+                authMode === 'phone' && {
+                  backgroundColor: colors.card,
+                  shadowColor: '#000',
+                  shadowOpacity: 0.05,
+                  shadowRadius: 3,
+                },
               ]}
             >
-              <Phone size={16} color={authMode === 'phone' ? colors.primary : colors.mutedForeground} />
+              <Phone
+                size={16}
+                color={authMode === 'phone' ? colors.primary : colors.mutedForeground}
+              />
               <Text
                 variant="subheadline"
                 color={authMode === 'phone' ? colors.foreground : colors.mutedForeground}
@@ -420,10 +449,18 @@ export default function LoginScreen() {
               }}
               style={[
                 styles.tabButton,
-                authMode === 'email' && { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3 },
+                authMode === 'email' && {
+                  backgroundColor: colors.card,
+                  shadowColor: '#000',
+                  shadowOpacity: 0.05,
+                  shadowRadius: 3,
+                },
               ]}
             >
-              <Mail size={16} color={authMode === 'email' ? colors.primary : colors.mutedForeground} />
+              <Mail
+                size={16}
+                color={authMode === 'email' ? colors.primary : colors.mutedForeground}
+              />
               <Text
                 variant="subheadline"
                 color={authMode === 'email' ? colors.foreground : colors.mutedForeground}
@@ -437,7 +474,9 @@ export default function LoginScreen() {
 
         {/* Error message banner */}
         {error ? (
-          <View style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}>
+          <View
+            style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}
+          >
             <Text variant="caption" color="#b91c1c" style={{ fontWeight: '600' }}>
               {error}
             </Text>
@@ -451,7 +490,7 @@ export default function LoginScreen() {
               <PhoneInput
                 label={t('auth.phoneLabel')}
                 value={phoneNumber}
-                onChangeText={(text) => {
+                onChangeText={text => {
                   setPhoneNumber(text);
                   if (error) setError('');
                 }}
@@ -483,11 +522,11 @@ export default function LoginScreen() {
             <View style={styles.formSection}>
               <OtpInput
                 value={otp}
-                onChangeOtp={(val) => {
+                onChangeOtp={val => {
                   setOtp(val);
                   if (error) setError('');
                 }}
-                onComplete={(code) => handleVerifyOtp(code)}
+                onComplete={code => handleVerifyOtp(code)}
               />
 
               <Button
@@ -537,7 +576,7 @@ export default function LoginScreen() {
                 label="Full Name"
                 placeholder="Babur Hussain"
                 value={fullName}
-                onChangeText={(text) => {
+                onChangeText={text => {
                   setFullName(text);
                   if (error) setError('');
                 }}
@@ -552,7 +591,7 @@ export default function LoginScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
-              onChangeText={(text) => {
+              onChangeText={text => {
                 setEmail(text);
                 if (error) setError('');
               }}
@@ -565,7 +604,7 @@ export default function LoginScreen() {
               placeholder="••••••••"
               secureTextEntry
               value={password}
-              onChangeText={(text) => {
+              onChangeText={text => {
                 setPassword(text);
                 if (error) setError('');
               }}
@@ -578,8 +617,8 @@ export default function LoginScreen() {
                 loading
                   ? 'Connecting...'
                   : isEmailSignUp
-                  ? 'Create Firebase Account'
-                  : 'Sign In with Firebase'
+                    ? 'Create Firebase Account'
+                    : 'Sign In with Firebase'
               }
               onPress={handleEmailAuth}
               loading={loading}

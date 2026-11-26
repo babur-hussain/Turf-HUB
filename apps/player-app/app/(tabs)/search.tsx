@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Platform,
+  Image,
 } from 'react-native';
 import {
   Screen,
@@ -32,7 +33,6 @@ import {
   X,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
 import { SPORTS_LIST, getTurfImage, getSportEmoji } from '../../constants/turf-assets';
 
 export default function SearchScreen() {
@@ -215,12 +215,7 @@ export default function SearchScreen() {
               >
                 {/* Hero Image */}
                 <View style={styles.imageWrapper}>
-                  <Image
-                    source={{ uri: turfImg }}
-                    style={styles.turfImage}
-                    contentFit="cover"
-                    transition={250}
-                  />
+                  <Image source={{ uri: turfImg }} style={styles.turfImage} resizeMode="cover" />
 
                   {/* Top Overlay Badges */}
                   <View style={styles.imageOverlayTop}>

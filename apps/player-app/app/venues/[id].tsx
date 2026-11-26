@@ -7,10 +7,10 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import {
   Screen,
   Header,
@@ -195,12 +195,7 @@ export default function VenueDetailScreen() {
       >
         {/* 1. Hero Cover Banner */}
         <View style={styles.heroWrapper}>
-          <Image
-            source={{ uri: turfImg }}
-            style={styles.heroImage}
-            contentFit="cover"
-            transition={250}
-          />
+          <Image source={{ uri: turfImg }} style={styles.heroImage} resizeMode="cover" />
           <View style={styles.heroOverlayTop}>
             <View style={styles.sportBadge}>
               <Text style={styles.sportBadgeText}>{getSportEmoji(venue.sports?.[0])}</Text>

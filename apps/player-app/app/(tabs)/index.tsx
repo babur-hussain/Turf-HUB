@@ -8,9 +8,9 @@ import {
   RefreshControl,
   ActivityIndicator,
   Platform,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
 import {
   Screen,
   Text,
@@ -478,12 +478,7 @@ export default function PlayerHomeScreen() {
               >
                 {/* Hero Turf Photo */}
                 <View style={styles.imageWrapper}>
-                  <Image
-                    source={{ uri: turfImg }}
-                    style={styles.turfImage}
-                    contentFit="cover"
-                    transition={250}
-                  />
+                  <Image source={{ uri: turfImg }} style={styles.turfImage} resizeMode="cover" />
 
                   {/* Top Overlay Badges */}
                   <View style={styles.imageOverlayTop}>
