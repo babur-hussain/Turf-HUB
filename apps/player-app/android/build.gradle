@@ -24,3 +24,11 @@ allprojects {
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
+
+gradle.taskGraph.whenReady { taskGraph ->
+  taskGraph.allTasks.each { task ->
+    if (task.name == 'generateStubPCH') {
+      task.enabled = false
+    }
+  }
+}
