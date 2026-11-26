@@ -1,9 +1,15 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  Platform,
+} from 'react-native';
 import {
   Screen,
   Text,
-  Card,
   Button,
   useTheme,
   useTranslation,
@@ -13,11 +19,11 @@ import {
   haptic,
 } from '@turfhub/mobile-core';
 import { useRouter } from 'expo-router';
-import { Globe, Sun, Moon, User as UserIcon } from 'lucide-react-native';
+import { Globe, Sun, Moon, ChevronRight, ShieldCheck, Phone, LogOut } from 'lucide-react-native';
 
 export default function ProfileScreen() {
   const { colors, isDark, setThemeMode } = useTheme();
-  const { t, locale, setLocale } = useTranslation();
+  const { locale, setLocale } = useTranslation();
   const { user, isAuthenticated, signOut } = useAuth();
   const router = useRouter();
 
@@ -49,12 +55,15 @@ export default function ProfileScreen() {
 
   return (
     <Screen edges={['top']}>
-      <View style={styles.header}>
-        <Text variant="title2">Account & Settings</Text>
+      <View style={[styles.header, { backgroundColor: colors.background }]}>
+        <Text variant="title1" style={styles.headerTitle}>
+          Account & Settings
+        </Text>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -67,79 +76,141 @@ export default function ProfileScreen() {
         }
       >
         {isAuthenticated && user ? (
-          <Card style={styles.profileCard}>
+          <View
+            style={[
+              styles.profileCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
             <View style={styles.userHeader}>
               <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                <Text variant="title2" style={{ color: '#FFFFFF' }}>
+                <Text variant="title2" style={{ color: '#FFFFFF', fontWeight: '800' }}>
                   {displayPhone ? displayPhone.slice(-2) : 'TH'}
                 </Text>
               </View>
               <View style={styles.userInfo}>
-                <Text variant="title3">{displayName}</Text>
-                {displayPhone && displayName !== displayPhone ? (
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    {displayPhone}
-                  </Text>
-                ) : null}
-                <Text variant="caption" color={colors.primary} style={{ fontWeight: '600', marginTop: 2 }}>
-                  Verified Player
+                <Text variant="title2" style={{ fontWeight: '800' }}>
+                  {displayName}
                 </Text>
+                {displayPhone && displayName !== displayPhone ? (
+                  <View style={styles.phoneRow}>
+                    <Phone size={12} color={colors.mutedForeground} />
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      {displayPhone}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.verifiedBadge}>
+                  <ShieldCheck size={13} color={colors.primary} />
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    Verified Player
+                  </Text>
+                </View>
               </View>
             </View>
-          </Card>
+          </View>
         ) : (
-          <Card style={styles.profileCard}>
-            <Text variant="title3">Welcome to TurfHub</Text>
+          <View
+            style={[
+              styles.profileCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text variant="title2" style={{ fontWeight: '800' }}>
+              Welcome to TurfHub
+            </Text>
             <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
-              Sign in with your mobile number to view and manage your match bookings.
+              Sign in with your mobile number to view and manage your confirmed match bookings.
             </Text>
             <Button
               title="Sign In / Register"
               variant="primary"
-              style={{ marginTop: 12 }}
+              style={{ marginTop: 16 }}
               onPress={() => router.push('/(auth)/login')}
             />
-          </Card>
+          </View>
         )}
 
         <Text variant="subheadline" color={colors.mutedForeground} style={styles.sectionTitle}>
-          Preferences
+          Preferences & Controls
         </Text>
 
-        <Card style={styles.settingsCard}>
-          <TouchableOpacity style={styles.settingRow} onPress={toggleLanguage}>
+        <View
+          style={[
+            styles.settingsCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <TouchableOpacity style={styles.settingRow} onPress={toggleLanguage} activeOpacity={0.7}>
             <View style={styles.rowLeft}>
-              <Globe size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.rowText}>Language</Text>
+              <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                <Globe size={18} color={colors.primary} />
+              </View>
+              <View>
+                <Text variant="bodyBold">Language</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  App display language
+                </Text>
+              </View>
             </View>
-            <Text variant="bodyBold" color={colors.primary}>
-              {locale === 'en' ? 'English (EN)' : 'हिन्दी (HI)'}
-            </Text>
+            <View style={styles.rowRight}>
+              <Text variant="bodyBold" color={colors.primary}>
+                {locale === 'en' ? 'English (EN)' : 'हिन्दी (HI)'}
+              </Text>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </View>
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-          <TouchableOpacity style={styles.settingRow} onPress={toggleTheme}>
+          <TouchableOpacity style={styles.settingRow} onPress={toggleTheme} activeOpacity={0.7}>
             <View style={styles.rowLeft}>
-              {isDark ? <Moon size={20} color={colors.foreground} /> : <Sun size={20} color={colors.foreground} />}
-              <Text variant="body" style={styles.rowText}>Appearance</Text>
+              <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                {isDark ? (
+                  <Moon size={18} color={colors.primary} />
+                ) : (
+                  <Sun size={18} color={colors.primary} />
+                )}
+              </View>
+              <View>
+                <Text variant="bodyBold">Appearance</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Dark or light theme
+                </Text>
+              </View>
             </View>
-            <Text variant="bodyBold" color={colors.primary}>
-              {isDark ? 'Dark Mode' : 'Light Mode'}
-            </Text>
+            <View style={styles.rowRight}>
+              <Text variant="bodyBold" color={colors.primary}>
+                {isDark ? 'Dark Mode' : 'Light Mode'}
+              </Text>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </View>
           </TouchableOpacity>
-        </Card>
+        </View>
 
         {isAuthenticated && (
-          <Button
-            title="Sign Out"
-            variant="outline"
-            style={styles.signOutButton}
+          <TouchableOpacity
+            style={[styles.signOutBtn, { borderColor: '#EF444460', backgroundColor: '#EF444410' }]}
             onPress={async () => {
               haptic.warning();
               await signOut();
             }}
-          />
+            activeOpacity={0.8}
+          >
+            <LogOut size={16} color="#EF4444" />
+            <Text variant="bodyBold" color="#EF4444">
+              Sign Out
+            </Text>
+          </TouchableOpacity>
         )}
       </ScrollView>
     </Screen>
@@ -147,17 +218,120 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: 16 },
-  container: { padding: 16, gap: 16, paddingBottom: 40 },
-  profileCard: { padding: 16 },
-  userHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  userInfo: { flex: 1 },
-  sectionTitle: { marginTop: 8, marginBottom: -4, fontWeight: '600' },
-  settingsCard: { paddingHorizontal: 16, paddingVertical: 8 },
-  settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowText: { fontWeight: '500' },
-  divider: { height: 1 },
-  signOutButton: { marginTop: 12 },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 10,
+  },
+  headerTitle: {
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  container: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 16,
+    paddingBottom: 44,
+  },
+  profileCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  userHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  avatar: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userInfo: {
+    flex: 1,
+  },
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  sectionTitle: {
+    fontWeight: '700',
+    marginTop: 6,
+    marginBottom: -4,
+  },
+  settingsCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  settingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  settingIconBg: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  divider: {
+    height: 1,
+  },
+  signOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 8,
+  },
 });

@@ -7,14 +7,15 @@ import {
   TextInput,
   RefreshControl,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import {
   Screen,
   Text,
   Card,
   MoneyText,
-  SportIcon,
   StatusBadge,
   useTheme,
   useTranslation,
@@ -36,15 +37,12 @@ import {
   QrCode,
   User,
   Calendar,
+  Star,
+  Zap,
+  X,
+  Sparkles,
 } from 'lucide-react-native';
-
-const SPORTS = [
-  { key: 'ALL', labelKey: 'common.all' },
-  { key: 'FOOTBALL', labelKey: 'sports.FOOTBALL' },
-  { key: 'CRICKET', labelKey: 'sports.CRICKET' },
-  { key: 'BADMINTON', labelKey: 'sports.BADMINTON' },
-  { key: 'TENNIS', labelKey: 'sports.TENNIS' },
-];
+import { SPORTS_LIST, getTurfImage, getSportEmoji } from '../../constants/turf-assets';
 
 export default function PlayerHomeScreen() {
   const router = useRouter();
@@ -114,56 +112,125 @@ export default function PlayerHomeScreen() {
 
   return (
     <Screen edges={['top']}>
-      {/* Top Header */}
-      <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <View style={styles.brandRow}>
-          <Text variant="title2" color={colors.primary} style={styles.brandTitle}>
-            TurfHub
-          </Text>
-          <TouchableOpacity style={styles.citySelector} onPress={openCityPicker}>
-            <MapPin size={14} color={colors.primary} />
-            <Text variant="subheadline" style={styles.cityName}>
-              {selectedCity}
+      {/* 1. Header: Spacious 2-tier Modern Mobile Header */}
+      <View style={[styles.headerContainer, { backgroundColor: colors.background }]}>
+        {/* Tier 1: Logo Brand + Quick Action Controls */}
+        <View style={styles.topRow}>
+          <View style={styles.logoGroup}>
+            <View style={[styles.logoIconBg, { backgroundColor: `${colors.primary}18` }]}>
+              <Zap size={18} color={colors.primary} fill={colors.primary} />
+            </View>
+            <Text variant="title1" color={colors.primary} style={styles.brandTitle}>
+              TurfHub
             </Text>
-            {isDetecting ? (
-              <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 2 }} />
-            ) : (
-              <ChevronDown size={14} color={colors.mutedForeground} />
-            )}
-          </TouchableOpacity>
+          </View>
+
+          <View style={styles.topActionGroup}>
+            {/* Language Switcher Pill */}
+            <TouchableOpacity
+              onPress={toggleLanguage}
+              style={[
+                styles.langPill,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+              activeOpacity={0.75}
+            >
+              <Globe size={13} color={colors.foreground} />
+              <Text variant="caption" style={styles.langPillText}>
+                {locale === 'en' ? 'हिन्दी' : 'EN'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Dark/Light Mode Circle */}
+            <TouchableOpacity
+              onPress={toggleTheme}
+              style={[
+                styles.circleActionBtn,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+              activeOpacity={0.75}
+            >
+              {isDark ? (
+                <Sun size={15} color={colors.foreground} />
+              ) : (
+                <Moon size={15} color={colors.foreground} />
+              )}
+            </TouchableOpacity>
+
+            {/* Notifications Bell */}
+            <TouchableOpacity
+              style={[
+                styles.circleActionBtn,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+              onPress={() => router.push('/(tabs)/inbox')}
+              activeOpacity={0.75}
+            >
+              <Bell size={15} color={colors.foreground} />
+            </TouchableOpacity>
+
+            {/* Profile Avatar */}
+            <TouchableOpacity
+              style={[
+                styles.circleActionBtn,
+                {
+                  backgroundColor: isAuthenticated ? `${colors.primary}20` : colors.card,
+                  borderColor: isAuthenticated ? colors.primary : colors.border,
+                },
+              ]}
+              onPress={() => router.push(isAuthenticated ? '/(tabs)/profile' : '/(auth)/login')}
+              activeOpacity={0.75}
+            >
+              <User
+                size={15}
+                color={isAuthenticated ? colors.primary : colors.foreground}
+                strokeWidth={2.2}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <View style={styles.topActions}>
+        {/* Tier 2: Location Chip + Tagline */}
+        <View style={styles.locationRow}>
           <TouchableOpacity
-            onPress={toggleLanguage}
-            style={[styles.toggleBtn, { borderColor: colors.border }]}
+            style={[styles.cityChip, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={openCityPicker}
+            activeOpacity={0.75}
           >
-            <Globe size={14} color={colors.foreground} />
-            <Text variant="caption" style={styles.toggleText}>
-              {locale === 'en' ? 'हिन्दी' : 'EN'}
+            <View style={[styles.cityPinDot, { backgroundColor: colors.primary }]}>
+              <MapPin size={11} color="#FFFFFF" />
+            </View>
+            <View>
+              <Text variant="caption" color={colors.mutedForeground} style={styles.cityOverline}>
+                Your Location
+              </Text>
+              <View style={styles.cityNameRow}>
+                <Text variant="subheadline" style={styles.cityName}>
+                  {selectedCity}
+                </Text>
+                {isDetecting ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={colors.primary}
+                    style={{ marginLeft: 3 }}
+                  />
+                ) : (
+                  <ChevronDown size={14} color={colors.primary} />
+                )}
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          <View style={[styles.liveStatusPill, { backgroundColor: `${colors.primary}12` }]}>
+            <View style={[styles.livePulseDot, { backgroundColor: colors.primary }]} />
+            <Text variant="caption" color={colors.primary} style={styles.liveStatusText}>
+              Live Slots
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={toggleTheme}
-            style={[styles.iconBtn, { borderColor: colors.border }]}
-          >
-            {isDark ? <Sun size={15} color={colors.foreground} /> : <Moon size={15} color={colors.foreground} />}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconBtn, { borderColor: colors.border }]}
-            onPress={() => router.push('/(tabs)/inbox')}
-          >
-            <Bell size={15} color={colors.foreground} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconBtn, { borderColor: colors.border }]}
-            onPress={() => router.push(isAuthenticated ? '/(tabs)/profile' : '/(auth)/login')}
-          >
-            <User size={15} color={isAuthenticated ? colors.primary : colors.foreground} />
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
 
+      {/* Main Content Area */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -175,7 +242,7 @@ export default function PlayerHomeScreen() {
           />
         }
       >
-        {/* Search Bar */}
+        {/* 2. Elevated Search Bar */}
         <View
           style={[
             styles.searchBar,
@@ -185,23 +252,33 @@ export default function PlayerHomeScreen() {
             },
           ]}
         >
-          <Search size={18} color={colors.mutedForeground} />
+          <Search size={18} color={colors.primary} />
           <TextInput
             placeholder={t('playerHome.searchPlaceholder')}
             placeholderTextColor={colors.mutedForeground}
             value={searchQuery}
             onChangeText={setSearchQuery}
             style={[styles.searchInput, { color: colors.foreground }]}
+            returnKeyType="search"
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              style={styles.clearBtn}
+              activeOpacity={0.7}
+            >
+              <X size={15} color={colors.mutedForeground} />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* Sports Horizontal Filter Chips */}
+        {/* 3. Sports Filter Carousel */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sportChipsContainer}
+          contentContainerStyle={styles.sportsCarousel}
         >
-          {SPORTS.map((sport) => {
+          {SPORTS_LIST.map(sport => {
             const isSelected = selectedSport === sport.key;
             return (
               <TouchableOpacity
@@ -210,26 +287,25 @@ export default function PlayerHomeScreen() {
                   haptic.selection();
                   setSelectedSport(sport.key);
                 }}
+                activeOpacity={0.8}
                 style={[
-                  styles.sportChip,
-                  {
-                    backgroundColor: isSelected ? colors.primary : colors.card,
-                    borderColor: isSelected ? colors.primary : colors.border,
-                  },
+                  styles.sportPill,
+                  isSelected
+                    ? [
+                        styles.sportPillActive,
+                        { backgroundColor: colors.primary, borderColor: colors.primary },
+                      ]
+                    : [
+                        styles.sportPillInactive,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ],
                 ]}
               >
-                {sport.key !== 'ALL' && (
-                  <SportIcon
-                    sport={sport.key}
-                    size={16}
-                    color={isSelected ? colors.primaryForeground : colors.foreground}
-                    style={styles.sportChipIcon}
-                  />
-                )}
+                <Text style={styles.sportEmoji}>{sport.emoji}</Text>
                 <Text
                   variant="caption"
                   color={isSelected ? colors.primaryForeground : colors.foreground}
-                  style={styles.sportChipLabel}
+                  style={styles.sportLabel}
                 >
                   {t(sport.labelKey)}
                 </Text>
@@ -238,148 +314,289 @@ export default function PlayerHomeScreen() {
           })}
         </ScrollView>
 
-        {/* Active Booking Entry Pass Card (if user has confirmed match) */}
+        {/* 4. Active Match Pass Ticket (if player has confirmed booking) */}
         {activeBooking && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text variant="title3">{t('playerHome.activeBookingTitle')}</Text>
+          <View style={styles.activeBookingSection}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleWithBadge}>
+                <Sparkles size={16} color={colors.primary} />
+                <Text variant="title3">{t('playerHome.activeBookingTitle')}</Text>
+              </View>
               <StatusBadge status={activeBooking.status} />
             </View>
 
-            <Card
-              variant="elevated"
-              style={styles.activePassCard}
+            <TouchableOpacity
+              activeOpacity={0.9}
               onPress={() => {
                 haptic.light();
                 router.push(`/bookings/${activeBooking.id}` as any);
               }}
+              style={[
+                styles.ticketCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
             >
-              <View style={styles.passHeader}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text variant="bodyBold">{activeBooking.venueName}</Text>
-                  <Text variant="caption" color={colors.mutedForeground}>
+              <View style={styles.ticketMain}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text variant="title3" numberOfLines={1}>
+                    {activeBooking.venueName}
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
                     {activeBooking.groundName} • {activeBooking.sport}
                   </Text>
+
+                  <View style={styles.ticketTimeRow}>
+                    <Calendar size={13} color={colors.primary} />
+                    <Text variant="caption" style={styles.ticketTimeText}>
+                      {new Date(activeBooking.startTime).toLocaleDateString('en-IN', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                      {', '}
+                      {new Date(activeBooking.startTime).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
                 </View>
-                <View style={[styles.qrIconBadge, { backgroundColor: colors.muted }]}>
-                  <QrCode size={24} color={colors.primary} />
+
+                <View style={[styles.qrBadge, { backgroundColor: `${colors.primary}12` }]}>
+                  <QrCode size={28} color={colors.primary} />
+                  <Text variant="caption" color={colors.primary} style={styles.passCodeText}>
+                    {activeBooking.bookingCode}
+                  </Text>
                 </View>
               </View>
 
-              <View style={[styles.passTimeStrip, { backgroundColor: colors.muted }]}>
+              <View style={[styles.ticketDivider, { borderColor: colors.border }]} />
+
+              <View style={styles.ticketFooter}>
                 <View>
                   <Text variant="caption" color={colors.mutedForeground}>
-                    {new Date(activeBooking.startTime).toLocaleDateString('en-IN', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                    })}
-                    {', '}
-                    {new Date(activeBooking.startTime).toLocaleTimeString('en-IN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                    {' - '}
-                    {new Date(activeBooking.endTime).toLocaleTimeString('en-IN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    Total Paid
                   </Text>
-                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700', marginTop: 2 }}>
-                    Code: {activeBooking.bookingCode}
-                  </Text>
+                  <MoneyText
+                    paise={activeBooking.totalPaise}
+                    variant="bodyBold"
+                    color={colors.foreground}
+                  />
                 </View>
-                <MoneyText paise={activeBooking.totalPaise} variant="bodyBold" color={colors.foreground} />
-              </View>
 
-              <View style={styles.viewPassLink}>
-                <Text variant="bodyBold" color={colors.primary}>
-                  {t('playerHome.viewPass')}
-                </Text>
-                <ArrowRight size={16} color={colors.primary} />
+                <View style={[styles.ticketCtaBtn, { backgroundColor: colors.primary }]}>
+                  <Text variant="caption" style={styles.ticketCtaText}>
+                    {t('playerHome.viewPass')}
+                  </Text>
+                  <ArrowRight size={13} color="#FFFFFF" strokeWidth={2.5} />
+                </View>
               </View>
-            </Card>
-          </>
+            </TouchableOpacity>
+          </View>
         )}
 
-        {/* Venues Section */}
-        <View style={styles.sectionHeader}>
-          <Text variant="title3">{t('playerHome.popularNearYou')}</Text>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/search')}>
+        {/* 5. Venues Section Header */}
+        <View style={styles.venuesHeaderRow}>
+          <View>
+            <Text variant="title3" style={styles.sectionHeading}>
+              {t('playerHome.popularNearYou')}
+            </Text>
+            <Text variant="caption" color={colors.mutedForeground}>
+              Book top verified courts & turfs in {selectedCity}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/search')}
+            activeOpacity={0.7}
+            style={styles.seeAllBtn}
+          >
             <Text variant="caption" color={colors.primary} style={styles.seeAllText}>
               {t('playerHome.seeAll')}
             </Text>
+            <ArrowRight size={13} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
+        {/* 6. Venue Cards Feed */}
         {venuesLoading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
-              Finding live turfs in {selectedCity}...
+            <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
+              Finding live venues in {selectedCity}...
             </Text>
           </View>
         ) : venues.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Calendar size={36} color={colors.mutedForeground} style={{ alignSelf: 'center', marginBottom: 8 }} />
-            <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '600' }}>
+            <Calendar
+              size={38}
+              color={colors.mutedForeground}
+              style={{ alignSelf: 'center', marginBottom: 10 }}
+            />
+            <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
               No turfs found in {selectedCity}
             </Text>
-            <Text variant="caption" color={colors.mutedForeground} style={{ textAlign: 'center', marginTop: 4 }}>
-              Try selecting another sport or city to explore live venues.
+            <Text
+              variant="caption"
+              color={colors.mutedForeground}
+              style={{ textAlign: 'center', marginTop: 4 }}
+            >
+              Try selecting another sport or switch cities to discover verified turf arenas.
             </Text>
+            <TouchableOpacity
+              style={[styles.switchCityCta, { backgroundColor: `${colors.primary}15` }]}
+              onPress={openCityPicker}
+            >
+              <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                Change City
+              </Text>
+            </TouchableOpacity>
           </Card>
         ) : (
-          venues.map((turf) => (
-            <Card
-              key={turf.id || turf.slug}
-              style={styles.turfCard}
-              onPress={() => {
-                haptic.light();
-                router.push(`/venues/${turf.slug || turf.id}` as any);
-              }}
-            >
-              <View style={styles.turfHeader}>
-                <View style={styles.turfInfo}>
-                  <Text variant="bodyBold">{turf.name}</Text>
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    {turf.city || selectedCity}
-                    {turf.distanceMeters ? ` • ${(turf.distanceMeters / 1000).toFixed(1)} km` : ''}
-                  </Text>
-                </View>
-                <View style={[styles.ratingPill, { backgroundColor: colors.secondary }]}>
-                  <Text variant="caption" style={styles.ratingText}>
-                    ★ {turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : '5.0'}
-                  </Text>
-                </View>
-              </View>
+          venues.map(turf => {
+            const turfImg = getTurfImage(turf);
+            const sportLabel = getSportEmoji(turf.sports?.[0]);
+            const ratingScore = turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : '5.0';
 
-              <View style={styles.turfFooter}>
-                <View style={styles.sportsTags}>
-                  {(turf.sports || []).map((sp: string) => (
-                    <View key={sp} style={[styles.sportTag, { backgroundColor: colors.muted }]}>
-                      <Text variant="caption" color={colors.mutedForeground}>
-                        {sp.toLowerCase()}
+            return (
+              <TouchableOpacity
+                key={turf.id || turf.slug}
+                activeOpacity={0.92}
+                onPress={() => {
+                  haptic.light();
+                  router.push(`/venues/${turf.slug || turf.id}` as any);
+                }}
+                style={[
+                  styles.venueHeroCard,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                {/* Hero Turf Photo */}
+                <View style={styles.imageWrapper}>
+                  <Image
+                    source={{ uri: turfImg }}
+                    style={styles.turfImage}
+                    contentFit="cover"
+                    transition={250}
+                  />
+
+                  {/* Top Overlay Badges */}
+                  <View style={styles.imageOverlayTop}>
+                    <View style={styles.sportBadge}>
+                      <Text style={styles.sportBadgeText}>{sportLabel}</Text>
+                    </View>
+
+                    <View style={styles.ratingBadge}>
+                      <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                      <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
+                      <Text style={styles.ratingCountText}>(40+)</Text>
+                    </View>
+                  </View>
+
+                  {/* Instant Confirmation Pill */}
+                  <View style={styles.instantTag}>
+                    <Zap size={11} color="#10B981" fill="#10B981" />
+                    <Text style={styles.instantTagText}>Instant Confirmation</Text>
+                  </View>
+                </View>
+
+                {/* Card Information Body */}
+                <View style={styles.cardBody}>
+                  <View style={styles.nameLocationGroup}>
+                    <Text variant="title3" numberOfLines={1} style={styles.turfName}>
+                      {turf.name}
+                    </Text>
+
+                    <View style={styles.locationSubtitleRow}>
+                      <MapPin size={13} color={colors.mutedForeground} />
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        numberOfLines={1}
+                        style={styles.locationSubtitle}
+                      >
+                        {turf.address?.area ? `${turf.address.area}, ` : ''}
+                        {turf.city || selectedCity}
+                        {turf.distanceMeters
+                          ? ` • ${(turf.distanceMeters / 1000).toFixed(1)} km away`
+                          : ' • Arena'}
                       </Text>
                     </View>
-                  ))}
+                  </View>
+
+                  {/* Curated Amenities Chips */}
+                  <View style={styles.amenityRow}>
+                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.amenityText}
+                      >
+                        💡 Floodlights
+                      </Text>
+                    </View>
+                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.amenityText}
+                      >
+                        🅿️ Parking
+                      </Text>
+                    </View>
+                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.amenityText}
+                      >
+                        🚿 Changing Room
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Card Footer: Starting Price + Book Slot CTA */}
+                  <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+                    <View style={styles.priceContainer}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.priceSub}
+                      >
+                        {locale === 'hi' ? 'शुरुआती कीमत' : 'Starting from'}
+                      </Text>
+                      <View style={styles.priceValueRow}>
+                        <MoneyText
+                          paise={turf.minPricePaise || turf.availableFromPaise || 80000}
+                          variant="title2"
+                          color={colors.primary}
+                        />
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.perHour}
+                        >
+                          / hour
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.bookBtn, { backgroundColor: colors.primary }]}>
+                      <Text variant="subheadline" style={styles.bookBtnText}>
+                        Book Slot
+                      </Text>
+                      <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    </View>
+                  </View>
                 </View>
-                <View style={styles.priceContainer}>
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    {locale === 'hi' ? 'से ' : 'From '}
-                  </Text>
-                  <MoneyText
-                    paise={turf.minPricePaise || turf.availableFromPaise || 80000}
-                    variant="bodyBold"
-                    color={colors.primary}
-                  />
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    /hr
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          ))
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
     </Screen>
@@ -387,170 +604,446 @@ export default function PlayerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    height: 54,
+  headerContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 14,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  brandTitle: {
-    fontWeight: '800',
-  },
-  citySelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  cityName: {
-    fontWeight: '600',
-  },
-  topActions: {
+  logoGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  toggleBtn: {
+  logoIconBg: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  brandTitle: {
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  topActionGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 16,
+    gap: 8,
   },
-  toggleText: {
-    fontWeight: '600',
-  },
-  iconBtn: {
-    padding: 6,
+  langPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     borderWidth: 1,
-    borderRadius: 16,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 18,
+  },
+  langPillText: {
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  circleActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  cityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  cityPinDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cityOverline: {
+    fontSize: 10,
+    lineHeight: 12,
+  },
+  cityNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  cityName: {
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  liveStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  livePulseDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  liveStatusText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 44,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 48,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    height: 52,
     marginBottom: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.04,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
   },
   searchInput: {
     flex: 1,
-    marginLeft: 8,
+    marginLeft: 10,
     fontSize: 15,
   },
-  sportChipsContainer: {
-    gap: 8,
-    marginBottom: 20,
+  clearBtn: {
+    padding: 4,
   },
-  sportChip: {
+  sportsCarousel: {
+    gap: 10,
+    paddingBottom: 18,
+  },
+  sportPill: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: 22,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    gap: 6,
   },
-  sportChipIcon: {
-    marginRight: 6,
+  sportPillActive: {
+    ...Platform.select({
+      ios: {
+        shadowColor: '#11833b',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
-  sportChipLabel: {
-    fontWeight: '600',
+  sportPillInactive: {},
+  sportEmoji: {
+    fontSize: 15,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 12,
+  sportLabel: {
+    fontWeight: '700',
+    fontSize: 13,
   },
-  seeAllText: {
-    fontWeight: '600',
-  },
-  activePassCard: {
+  activeBookingSection: {
     marginBottom: 24,
   },
-  passHeader: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  qrIconBadge: {
-    padding: 8,
-    borderRadius: 8,
-  },
-  passTimeStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  viewPassLink: {
+  sectionTitleWithBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
-    paddingTop: 4,
   },
-  turfCard: {
-    marginBottom: 12,
+  ticketCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
-  turfHeader: {
+  ticketMain: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
+    alignItems: 'center',
+    padding: 16,
   },
-  turfInfo: {
-    flex: 1,
+  ticketTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
   },
-  ratingPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  ticketTimeText: {
+    fontWeight: '600',
+    fontSize: 12,
   },
-  ratingText: {
+  qrBadge: {
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 12,
+    gap: 4,
+  },
+  passCodeText: {
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  ticketDivider: {
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+  },
+  ticketFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  ticketCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  ticketCtaText: {
+    color: '#FFFFFF',
     fontWeight: '700',
+    fontSize: 12,
   },
-  turfFooter: {
+  venuesHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  sectionHeading: {
+    fontWeight: '800',
+  },
+  seeAllBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
   },
-  sportsTags: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  sportTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+  seeAllText: {
+    fontWeight: '700',
+    fontSize: 13,
   },
   loadingContainer: {
-    padding: 32,
+    paddingVertical: 48,
     alignItems: 'center',
   },
   emptyCard: {
     padding: 24,
+    borderRadius: 18,
     alignItems: 'center',
+  },
+  switchCityCta: {
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  venueHeroCard: {
+    borderWidth: 1,
+    borderRadius: 20,
+    overflow: 'hidden',
+    marginBottom: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
+  },
+  imageWrapper: {
+    position: 'relative',
+    height: 180,
+    width: '100%',
+    backgroundColor: '#0F172A',
+  },
+  turfImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imageOverlayTop: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sportBadge: {
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+  },
+  sportBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 14,
+    gap: 4,
+  },
+  ratingBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  ratingCountText: {
+    color: '#94A3B8',
+    fontSize: 10,
+  },
+  instantTag: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(5, 46, 22, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.4)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    gap: 4,
+  },
+  instantTagText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  cardBody: {
+    padding: 16,
+  },
+  nameLocationGroup: {
+    marginBottom: 10,
+  },
+  turfName: {
+    fontWeight: '800',
+    fontSize: 18,
+  },
+  locationSubtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  locationSubtitle: {
+    flex: 1,
+    fontSize: 12,
+  },
+  amenityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 14,
+  },
+  amenityChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  amenityText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  priceContainer: {},
+  priceSub: {
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  priceValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+    marginTop: 1,
+  },
+  perHour: {
+    fontSize: 11,
+  },
+  bookBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 22,
+  },
+  bookBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
 });

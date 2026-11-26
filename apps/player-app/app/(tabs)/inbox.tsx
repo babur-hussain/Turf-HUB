@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -14,7 +15,6 @@ import {
   Card,
   Button,
   useTheme,
-  useTranslation,
   useAuth,
   useQuery,
   mobileApi,
@@ -25,15 +25,9 @@ import { CheckCircle2, Tag, Bell, BellOff } from 'lucide-react-native';
 export default function InboxScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { t } = useTranslation();
   const { user, isAuthenticated } = useAuth();
 
-  const {
-    data,
-    isLoading,
-    isRefetching,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['notifications', user?.uid],
     queryFn: async () => {
       return mobileApi.get<{ items: any[] }>('/notifications');
@@ -56,23 +50,28 @@ export default function InboxScreen() {
 
   return (
     <Screen edges={['top']}>
-      <View style={styles.header}>
-        <Text variant="title2">Notifications</Text>
+      <View style={[styles.header, { backgroundColor: colors.background }]}>
+        <Text variant="title1" style={styles.headerTitle}>
+          Notifications
+        </Text>
       </View>
 
       {!isAuthenticated ? (
         <View style={styles.authNoticeContainer}>
           <Card style={styles.authCard}>
-            <Bell size={40} color={colors.primary} style={{ alignSelf: 'center', marginBottom: 12 }} />
-            <Text variant="title3" style={{ textAlign: 'center' }}>
+            <View style={[styles.iconCircle, { backgroundColor: `${colors.primary}15` }]}>
+              <Bell size={36} color={colors.primary} />
+            </View>
+            <Text variant="title2" style={{ textAlign: 'center', marginTop: 12 }}>
               Sign In to View Alerts
             </Text>
             <Text
               variant="caption"
               color={colors.mutedForeground}
-              style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}
+              style={{ textAlign: 'center', marginTop: 6, marginBottom: 20 }}
             >
-              Sign in with your mobile number to get live booking confirmations, match reminders, and special offers.
+              Sign in with your mobile number to get live booking confirmations, match reminders,
+              and special offers.
             </Text>
             <Button
               title="Sign In / Register"
@@ -84,6 +83,7 @@ export default function InboxScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -98,31 +98,45 @@ export default function InboxScreen() {
           {isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
+              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
                 Loading notifications...
               </Text>
             </View>
           ) : notifications.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <BellOff size={36} color={colors.mutedForeground} style={{ alignSelf: 'center', marginBottom: 8 }} />
-              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '600' }}>
+              <BellOff
+                size={38}
+                color={colors.mutedForeground}
+                style={{ alignSelf: 'center', marginBottom: 10 }}
+              />
+              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
                 All caught up!
               </Text>
-              <Text variant="caption" color={colors.mutedForeground} style={{ textAlign: 'center', marginTop: 4 }}>
-                You have no notifications right now. Any booking confirmations or match alerts will appear here.
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ textAlign: 'center', marginTop: 4 }}
+              >
+                You have no notifications right now. Any booking confirmations or match alerts will
+                appear here.
               </Text>
             </Card>
           ) : (
-            notifications.map((item) => {
+            notifications.map(item => {
               const isTag = item.type === 'MARKETING' || item.type === 'PROMOTION';
               return (
-                <Card
+                <TouchableOpacity
                   key={item._id || item.id}
+                  activeOpacity={0.88}
+                  onPress={() => handleMarkRead(item._id || item.id)}
                   style={[
                     styles.notificationCard,
-                    !item.read && { borderColor: colors.primary, borderWidth: 1.5 },
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: !item.read ? colors.primary : colors.border,
+                      borderWidth: !item.read ? 1.5 : 1,
+                    },
                   ]}
-                  onPress={() => handleMarkRead(item._id || item.id)}
                 >
                   <View style={styles.row}>
                     <View
@@ -141,7 +155,11 @@ export default function InboxScreen() {
                       <Text variant="subheadline" style={styles.title}>
                         {item.title}
                       </Text>
-                      <Text variant="caption" color={colors.mutedForeground}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.bodyText}
+                      >
                         {item.body || item.message}
                       </Text>
                       {item.createdAt && (
@@ -156,7 +174,7 @@ export default function InboxScreen() {
                       )}
                     </View>
                   </View>
-                </Card>
+                </TouchableOpacity>
               );
             })
           )}
@@ -167,16 +185,87 @@ export default function InboxScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: 16, paddingBottom: 8 },
-  list: { padding: 16, gap: 12, paddingBottom: 40 },
-  authNoticeContainer: { padding: 16, flex: 1, justifyContent: 'center' },
-  authCard: { padding: 24 },
-  notificationCard: { padding: 14 },
-  row: { flexDirection: 'row', gap: 12 },
-  iconContainer: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  content: { flex: 1 },
-  title: { fontWeight: '600', marginBottom: 2 },
-  time: { marginTop: 6 },
-  loadingContainer: { padding: 32, alignItems: 'center' },
-  emptyCard: { padding: 24, alignItems: 'center' },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 10,
+  },
+  headerTitle: {
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  list: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 12,
+    paddingBottom: 44,
+  },
+  authNoticeContainer: {
+    padding: 20,
+    flex: 1,
+    justifyContent: 'center',
+  },
+  authCard: {
+    padding: 28,
+    borderRadius: 20,
+    alignItems: 'center',
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyCard: {
+    padding: 28,
+    borderRadius: 20,
+    alignItems: 'center',
+  },
+  loadingContainer: {
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+  notificationCard: {
+    borderRadius: 18,
+    padding: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+  },
+  iconContainer: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  content: {
+    flex: 1,
+  },
+  title: {
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  bodyText: {
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  time: {
+    marginTop: 6,
+    fontSize: 11,
+  },
 });

@@ -5,11 +5,11 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
-  ActivityIndicator,
   Alert,
   TextInput,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import {
@@ -21,7 +21,6 @@ import {
   MoneyText,
   Input,
   useTheme,
-  useTranslation,
   useAuth,
   useQueryClient,
   mobileApi,
@@ -105,8 +104,8 @@ interface PlayerEntry {
 
 export default function BookingCheckoutScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, radii } = useTheme();
-  const { t, locale } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -384,7 +383,9 @@ export default function BookingCheckoutScreen() {
             clearInterval(pollTimer);
             try {
               WebBrowser.dismissAuthSession();
-            } catch {}
+            } catch {
+              // ignore session dismiss error
+            }
 
             queryClient.invalidateQueries({ queryKey: ['active-booking'] });
             queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
@@ -422,7 +423,7 @@ export default function BookingCheckoutScreen() {
             router.replace(`/bookings/${bookingRes.bookingId}` as any);
             return;
           }
-        } catch (verifyErr) {
+        } catch {
           // Continue to fallback alert
         }
 
@@ -443,7 +444,8 @@ export default function BookingCheckoutScreen() {
       haptic.error();
       Alert.alert(
         'Booking Unsuccessful',
-        err?.message || 'Unable to confirm booking. The slot hold may have expired. Please try again.',
+        err?.message ||
+          'Unable to confirm booking. The slot hold may have expired. Please try again.',
       );
     } finally {
       setSubmitting(false);
@@ -452,11 +454,7 @@ export default function BookingCheckoutScreen() {
 
   return (
     <Screen edges={['top', 'bottom']} style={{ backgroundColor: colors.background }}>
-      <Header
-        title="Confirm Match Booking"
-        subtitle={venueName}
-        onBack={() => router.back()}
-      />
+      <Header title="Confirm Match Booking" subtitle={venueName} onBack={() => router.back()} />
 
       {/* 1. Slot Hold Banner */}
       <View
@@ -478,10 +476,7 @@ export default function BookingCheckoutScreen() {
         </Text>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 2. Match Details Card */}
         <Card variant="outlined" style={styles.card}>
           <View style={styles.cardHeaderRow}>
@@ -505,13 +500,21 @@ export default function BookingCheckoutScreen() {
           <View style={styles.matchMetaRow}>
             <View style={styles.metaItem}>
               <Calendar size={16} color={colors.mutedForeground} />
-              <Text variant="body" color={colors.foreground} style={{ marginLeft: 6, fontWeight: '600' }}>
+              <Text
+                variant="body"
+                color={colors.foreground}
+                style={{ marginLeft: 6, fontWeight: '600' }}
+              >
                 {dateStr}
               </Text>
             </View>
             <View style={styles.metaItem}>
               <Clock size={16} color={colors.mutedForeground} />
-              <Text variant="body" color={colors.foreground} style={{ marginLeft: 6, fontWeight: '600' }}>
+              <Text
+                variant="body"
+                color={colors.foreground}
+                style={{ marginLeft: 6, fontWeight: '600' }}
+              >
                 {startTime} - {endTime}
               </Text>
             </View>
@@ -601,7 +604,11 @@ export default function BookingCheckoutScreen() {
                     style={[styles.addBtn, { borderColor: colors.primary }]}
                   >
                     <Plus size={14} color={colors.primary} />
-                    <Text variant="caption" color={colors.primary} style={{ marginLeft: 4, fontWeight: '700' }}>
+                    <Text
+                      variant="caption"
+                      color={colors.primary}
+                      style={{ marginLeft: 4, fontWeight: '700' }}
+                    >
                       ADD
                     </Text>
                   </TouchableOpacity>
@@ -627,7 +634,11 @@ export default function BookingCheckoutScreen() {
             containerStyle={{ marginBottom: 12 }}
           />
 
-          <Text variant="subheadline" color={colors.foreground} style={{ marginBottom: 8, fontWeight: '600' }}>
+          <Text
+            variant="subheadline"
+            color={colors.foreground}
+            style={{ marginBottom: 8, fontWeight: '600' }}
+          >
             Player Details Configuration
           </Text>
 
@@ -705,7 +716,10 @@ export default function BookingCheckoutScreen() {
                 <View key={idx} style={[styles.playerRow, { borderColor: colors.border }]}>
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <TextInput
-                      style={[styles.smallInput, { color: colors.foreground, borderColor: colors.border }]}
+                      style={[
+                        styles.smallInput,
+                        { color: colors.foreground, borderColor: colors.border },
+                      ]}
                       placeholder={`Player ${idx + 1} Name`}
                       placeholderTextColor={colors.mutedForeground}
                       value={player.name}
@@ -724,10 +738,7 @@ export default function BookingCheckoutScreen() {
                     />
                   </View>
                   {players.length > 1 && (
-                    <TouchableOpacity
-                      onPress={() => removePlayer(idx)}
-                      style={styles.trashBtn}
-                    >
+                    <TouchableOpacity onPress={() => removePlayer(idx)} style={styles.trashBtn}>
                       <Trash2 size={18} color={colors.destructive} />
                     </TouchableOpacity>
                   )}
@@ -739,7 +750,11 @@ export default function BookingCheckoutScreen() {
                 style={[styles.addPlayerBtn, { borderColor: colors.primary }]}
               >
                 <Plus size={16} color={colors.primary} />
-                <Text variant="body" color={colors.primary} style={{ marginLeft: 6, fontWeight: '600' }}>
+                <Text
+                  variant="body"
+                  color={colors.primary}
+                  style={{ marginLeft: 6, fontWeight: '600' }}
+                >
                   Add Another Player
                 </Text>
               </TouchableOpacity>
@@ -769,7 +784,11 @@ export default function BookingCheckoutScreen() {
                 </Text>
               </View>
               <TouchableOpacity onPress={removeCoupon}>
-                <Text variant="subheadline" color={colors.destructive} style={{ fontWeight: '700' }}>
+                <Text
+                  variant="subheadline"
+                  color={colors.destructive}
+                  style={{ fontWeight: '700' }}
+                >
                   REMOVE
                 </Text>
               </TouchableOpacity>
@@ -821,7 +840,11 @@ export default function BookingCheckoutScreen() {
                     style={[styles.couponChip, { borderColor: `${colors.primary}60` }]}
                   >
                     <Sparkles size={12} color={colors.primary} />
-                    <Text variant="caption" color={colors.primary} style={{ marginLeft: 4, fontWeight: '700' }}>
+                    <Text
+                      variant="caption"
+                      color={colors.primary}
+                      style={{ marginLeft: 4, fontWeight: '700' }}
+                    >
                       {code}
                     </Text>
                   </TouchableOpacity>
@@ -862,7 +885,11 @@ export default function BookingCheckoutScreen() {
             <View style={{ flex: 1, marginRight: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <MessageCircle size={16} color="#25D366" />
-                <Text variant="body" color={colors.foreground} style={{ marginLeft: 6, fontWeight: '600' }}>
+                <Text
+                  variant="body"
+                  color={colors.foreground}
+                  style={{ marginLeft: 6, fontWeight: '600' }}
+                >
                   WhatsApp Match Pass
                 </Text>
               </View>
@@ -925,10 +952,7 @@ export default function BookingCheckoutScreen() {
                   },
                 ]}
               >
-                <IconComp
-                  size={20}
-                  color={isSelected ? colors.primary : colors.mutedForeground}
-                />
+                <IconComp size={20} color={isSelected ? colors.primary : colors.mutedForeground} />
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
@@ -1017,17 +1041,19 @@ export default function BookingCheckoutScreen() {
             <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
               Total Amount Payable
             </Text>
-            <MoneyText
-              paise={totalPayablePaise}
-              variant="title3"
-              color={colors.primary}
-            />
+            <MoneyText paise={totalPayablePaise} variant="title3" color={colors.primary} />
           </View>
 
           {/* Cancellation Policy Banner */}
-          <View style={[styles.policyBox, { backgroundColor: colors.muted, borderRadius: radii.sm }]}>
+          <View
+            style={[styles.policyBox, { backgroundColor: colors.muted, borderRadius: radii.sm }]}
+          >
             <ShieldCheck size={16} color={colors.primary} />
-            <Text variant="caption" color={colors.mutedForeground} style={{ marginLeft: 6, flex: 1 }}>
+            <Text
+              variant="caption"
+              color={colors.mutedForeground}
+              style={{ marginLeft: 6, flex: 1 }}
+            >
               Free cancellation up to 6 hours before slot start time. 100% instant refund.
             </Text>
           </View>
@@ -1044,6 +1070,7 @@ export default function BookingCheckoutScreen() {
           {
             backgroundColor: colors.card,
             borderTopColor: colors.border,
+            paddingBottom: Math.max(insets.bottom, 16),
           },
         ]}
       >
@@ -1051,11 +1078,7 @@ export default function BookingCheckoutScreen() {
           <Text variant="caption" color={colors.mutedForeground}>
             Total Payable
           </Text>
-          <MoneyText
-            paise={totalPayablePaise}
-            variant="title2"
-            color={colors.primary}
-          />
+          <MoneyText paise={totalPayablePaise} variant="title2" color={colors.primary} />
         </View>
 
         <Button
@@ -1085,6 +1108,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
+    paddingBottom: 130,
   },
   card: {
     padding: 16,

@@ -21,7 +21,6 @@ import {
   StatusBadge,
   MoneyText,
   useTheme,
-  useTranslation,
   useQuery,
   useQueryClient,
   mobileApi,
@@ -31,7 +30,6 @@ import {
   QrCode,
   Calendar,
   Clock,
-  MapPin,
   User,
   Users,
   CheckCircle2,
@@ -40,23 +38,22 @@ import {
   Plus,
   Trash2,
   Package,
-  CreditCard,
   ShieldCheck,
-  Tag,
 } from 'lucide-react-native';
 
 export default function BookingPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { colors, radii } = useTheme();
-  const { t } = useTranslation();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
 
   const [cancelling, setCancelling] = useState(false);
   const [rosterModalVisible, setRosterModalVisible] = useState(false);
   const [savingRoster, setSavingRoster] = useState(false);
   const [modalTeamName, setModalTeamName] = useState('');
-  const [modalPlayers, setModalPlayers] = useState<Array<{ name: string; phone?: string; role?: string }>>([]);
+  const [modalPlayers, setModalPlayers] = useState<
+    Array<{ name: string; phone?: string; role?: string }>
+  >([]);
 
   // 1. Fetch live booking details
   const {
@@ -120,7 +117,8 @@ export default function BookingPassScreen() {
       minute: '2-digit',
     });
 
-    const inviteText = `⚽ Match Invite via TurfHub! 🏏\n\n` +
+    const inviteText =
+      `⚽ Match Invite via TurfHub! 🏏\n\n` +
       `🏟️ Venue: ${booking.venueName}\n` +
       `⛳ Pitch: ${booking.groundName} (${booking.sport})\n` +
       `📅 Date: ${dateStr}\n` +
@@ -221,10 +219,16 @@ export default function BookingPassScreen() {
               queryClient.invalidateQueries({ queryKey: ['active-booking'] });
               haptic.success();
               refetch();
-              Alert.alert('Booking Cancelled', 'Your slot has been cancelled. Refund will be credited as per policy.');
+              Alert.alert(
+                'Booking Cancelled',
+                'Your slot has been cancelled. Refund will be credited as per policy.',
+              );
             } catch (err: any) {
               haptic.error();
-              Alert.alert('Cancellation Failed', err?.message || 'Could not cancel booking. Please try again.');
+              Alert.alert(
+                'Cancellation Failed',
+                err?.message || 'Could not cancel booking. Please try again.',
+              );
             } finally {
               setCancelling(false);
             }
@@ -254,10 +258,19 @@ export default function BookingPassScreen() {
         <Header title="Match Pass" onBack={() => router.back()} />
         <View style={styles.centerContainer}>
           <Text variant="title3">Booking Not Found</Text>
-          <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4, textAlign: 'center' }}>
+          <Text
+            variant="caption"
+            color={colors.mutedForeground}
+            style={{ marginTop: 4, textAlign: 'center' }}
+          >
             We could not find the requested booking record.
           </Text>
-          <Button title="Back to Bookings" variant="outline" style={{ marginTop: 16 }} onPress={() => router.back()} />
+          <Button
+            title="Back to Bookings"
+            variant="outline"
+            style={{ marginTop: 16 }}
+            onPress={() => router.back()}
+          />
         </View>
       </Screen>
     );
@@ -299,7 +312,12 @@ export default function BookingPassScreen() {
 
           {/* QR Check-in Box */}
           <View style={styles.qrContainer}>
-            <View style={[styles.qrPlaceholder, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.qrPlaceholder,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+            >
               {booking.checkedInAt ? (
                 <View style={{ alignItems: 'center', paddingVertical: 16 }}>
                   <CheckCircle2 size={64} color="#166534" />
@@ -319,7 +337,11 @@ export default function BookingPassScreen() {
                   <Text variant="caption" style={styles.qrHint} color={colors.primary}>
                     {qrData?.token ? 'Scan at turf check-in desk' : booking.bookingCode}
                   </Text>
-                  <Text variant="caption" color={colors.mutedForeground} style={{ fontSize: 11, marginTop: 2 }}>
+                  <Text
+                    variant="caption"
+                    color={colors.mutedForeground}
+                    style={{ fontSize: 11, marginTop: 2 }}
+                  >
                     Show this QR or code #{booking.bookingCode} upon arrival
                   </Text>
                 </>
@@ -341,10 +363,17 @@ export default function BookingPassScreen() {
 
             <TouchableOpacity
               onPress={handleOpenDirections}
-              style={[styles.actionBtn, { backgroundColor: `${colors.primary}20`, borderColor: `${colors.primary}55` }]}
+              style={[
+                styles.actionBtn,
+                { backgroundColor: `${colors.primary}20`, borderColor: `${colors.primary}55` },
+              ]}
             >
               <Navigation size={16} color={colors.primary} />
-              <Text variant="caption" color={colors.primary} style={{ marginLeft: 6, fontWeight: '700' }}>
+              <Text
+                variant="caption"
+                color={colors.primary}
+                style={{ marginLeft: 6, fontWeight: '700' }}
+              >
                 Directions
               </Text>
             </TouchableOpacity>
@@ -354,7 +383,9 @@ export default function BookingPassScreen() {
             <View style={styles.detailCol}>
               <View style={styles.iconLabel}>
                 <Calendar size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>Date</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Date
+                </Text>
               </View>
               <Text variant="bodyBold" style={styles.detailVal}>
                 {new Date(booking.startTime).toLocaleDateString('en-IN', {
@@ -367,7 +398,9 @@ export default function BookingPassScreen() {
             <View style={styles.detailCol}>
               <View style={styles.iconLabel}>
                 <Clock size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>Time</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Time
+                </Text>
               </View>
               <Text variant="bodyBold" style={styles.detailVal}>
                 {new Date(booking.startTime).toLocaleTimeString('en-IN', {
@@ -387,14 +420,18 @@ export default function BookingPassScreen() {
             <View style={styles.detailCol}>
               <View style={styles.iconLabel}>
                 <User size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>Host Player</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Host Player
+                </Text>
               </View>
               <Text variant="bodyBold" style={styles.detailVal}>
                 {booking.customer?.name || 'Registered Player'}
               </Text>
             </View>
             <View style={styles.detailCol}>
-              <Text variant="caption" color={colors.mutedForeground}>Total Amount Paid</Text>
+              <Text variant="caption" color={colors.mutedForeground}>
+                Total Amount Paid
+              </Text>
               <MoneyText paise={booking.totalPaise} variant="bodyBold" color={colors.primary} />
             </View>
           </View>
@@ -405,7 +442,10 @@ export default function BookingPassScreen() {
           <Card style={styles.card}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
               <Package size={18} color={colors.primary} />
-              <Text variant="title3" style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}>
+              <Text
+                variant="title3"
+                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
+              >
                 Add-on Amenities & Gear
               </Text>
             </View>
@@ -414,7 +454,11 @@ export default function BookingPassScreen() {
                 <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
                   {addon.quantity}x {addon.name}
                 </Text>
-                <MoneyText paise={addon.pricePaise * addon.quantity} variant="bodyBold" color={colors.primary} />
+                <MoneyText
+                  paise={addon.pricePaise * addon.quantity}
+                  variant="bodyBold"
+                  color={colors.primary}
+                />
               </View>
             ))}
           </Card>
@@ -440,17 +484,10 @@ export default function BookingPassScreen() {
               </Text>
             </View>
             <View
-              style={[
-                styles.paidBadge,
-                { backgroundColor: '#10B98120', borderColor: '#10B98160' },
-              ]}
+              style={[styles.paidBadge, { backgroundColor: '#10B98120', borderColor: '#10B98160' }]}
             >
               <CheckCircle2 size={12} color="#10B981" />
-              <Text
-                variant="caption"
-                color="#10B981"
-                style={{ marginLeft: 4, fontWeight: '800' }}
-              >
+              <Text variant="caption" color="#10B981" style={{ marginLeft: 4, fontWeight: '800' }}>
                 PAID &amp; CONFIRMED
               </Text>
             </View>
@@ -464,9 +501,7 @@ export default function BookingPassScreen() {
               <Text variant="bodyBold" color={colors.foreground}>
                 {booking.paymentMethod ||
                   booking.payment?.method ||
-                  (booking.gateway === 'MOCK'
-                    ? 'Instant Test Sandbox'
-                    : 'Razorpay UPI / Online')}
+                  (booking.gateway === 'MOCK' ? 'Instant Test Sandbox' : 'Razorpay UPI / Online')}
               </Text>
             </View>
 
@@ -508,19 +543,10 @@ export default function BookingPassScreen() {
               </View>
             )}
 
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: colors.border, marginVertical: 8 },
-              ]}
-            />
+            <View style={[styles.divider, { backgroundColor: colors.border, marginVertical: 8 }]} />
 
             <View style={[styles.billRow, { marginBottom: 4 }]}>
-              <Text
-                variant="title3"
-                color={colors.foreground}
-                style={{ fontWeight: '800' }}
-              >
+              <Text variant="title3" color={colors.foreground} style={{ fontWeight: '800' }}>
                 Total Amount Paid
               </Text>
               <MoneyText
@@ -565,10 +591,20 @@ export default function BookingPassScreen() {
 
         {/* Squad & Player Roster Card */}
         <Card style={styles.card}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 10,
+            }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Users size={18} color={colors.primary} />
-              <Text variant="title3" style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}>
+              <Text
+                variant="title3"
+                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
+              >
                 {booking.teamName ? `${booking.teamName} Roster` : 'Squad Roster'}
               </Text>
             </View>
@@ -616,7 +652,9 @@ export default function BookingPassScreen() {
         {/* Cancellation Section */}
         {isConfirmed && (
           <Card style={styles.card}>
-            <Text variant="title3" style={styles.sectionHeader}>Cancellation & Refund</Text>
+            <Text variant="title3" style={styles.sectionHeader}>
+              Cancellation & Refund
+            </Text>
             {refundPreview ? (
               <View style={styles.policyStrip}>
                 <Text variant="body" color={colors.mutedForeground}>
@@ -647,7 +685,11 @@ export default function BookingPassScreen() {
       <Modal visible={rosterModalVisible} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <Text variant="title2" color={colors.foreground} style={{ marginBottom: 12, fontWeight: '700' }}>
+            <Text
+              variant="title2"
+              color={colors.foreground}
+              style={{ marginBottom: 12, fontWeight: '700' }}
+            >
               Manage Squad Roster
             </Text>
 
@@ -664,7 +706,10 @@ export default function BookingPassScreen() {
                 <View key={idx} style={[styles.modalPlayerRow, { borderColor: colors.border }]}>
                   <View style={{ flex: 1 }}>
                     <TextInput
-                      style={[styles.smallModalInput, { borderColor: colors.border, color: colors.foreground }]}
+                      style={[
+                        styles.smallModalInput,
+                        { borderColor: colors.border, color: colors.foreground },
+                      ]}
                       placeholder={`Player ${idx + 1} Name`}
                       placeholderTextColor={colors.mutedForeground}
                       value={p.name}
@@ -706,7 +751,11 @@ export default function BookingPassScreen() {
                 style={[styles.addPlayerModalBtn, { borderColor: colors.primary }]}
               >
                 <Plus size={14} color={colors.primary} />
-                <Text variant="caption" color={colors.primary} style={{ marginLeft: 4, fontWeight: '700' }}>
+                <Text
+                  variant="caption"
+                  color={colors.primary}
+                  style={{ marginLeft: 4, fontWeight: '700' }}
+                >
                   Add Another Player
                 </Text>
               </TouchableOpacity>
@@ -735,7 +784,7 @@ export default function BookingPassScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 14, paddingBottom: 40 },
+  container: { paddingHorizontal: 20, paddingTop: 14, gap: 16, paddingBottom: 48 },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   passCard: { padding: 20 },
   card: { padding: 16 },
@@ -743,7 +792,13 @@ const styles = StyleSheet.create({
   courtName: { marginTop: 12, marginBottom: 4 },
   divider: { height: 1, marginVertical: 16 },
   qrContainer: { alignItems: 'center', marginVertical: 8 },
-  qrPlaceholder: { padding: 20, borderRadius: 16, borderWidth: 1, alignItems: 'center', width: '100%' },
+  qrPlaceholder: {
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
   qrHint: { marginTop: 10, fontWeight: '700' },
   actionButtonsRow: {
     flexDirection: 'row',
