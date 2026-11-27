@@ -3,11 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Users,
-  Search,
-  ArrowRight,
-} from 'lucide-react';
+import { Users, Search, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -36,7 +32,9 @@ interface TenantItem {
 export default function AdminTenantsDirectoryPage() {
   const client = getBrowserApiClient();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_APPROVAL' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'PENDING_APPROVAL' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED'
+  >('ALL');
 
   // Fetch real tenants list from API
   const {
@@ -49,14 +47,23 @@ export default function AdminTenantsDirectoryPage() {
     queryKey: ['admin-tenants-list', statusFilter, search],
     queryFn: async () => {
       const res = await client.admin.getTenants({
-        status: statusFilter === 'ALL' ? undefined : statusFilter === 'PENDING_APPROVAL' ? ('PENDING' as any) : statusFilter,
+        status:
+          statusFilter === 'ALL'
+            ? undefined
+            : statusFilter === 'PENDING_APPROVAL'
+              ? 'PENDING'
+              : statusFilter,
         search: search || undefined,
       });
-      const rawList = Array.isArray(res) ? res : res?.items || res?.data || [];
-      return rawList.map((item: any) => ({
+      const rawList: Record<string, unknown>[] = Array.isArray(res)
+        ? res
+        : res?.items || res?.data || [];
+      return rawList.map(item => ({
         ...item,
-        id: item._id || item.id,
-        status: item.status === 'PENDING' ? 'PENDING_APPROVAL' : item.status,
+        id: String(item._id || item.id || ''),
+        status: (item.status === 'PENDING'
+          ? 'PENDING_APPROVAL'
+          : item.status) as TenantItem['status'],
       }));
     },
     staleTime: 20000,
@@ -65,7 +72,7 @@ export default function AdminTenantsDirectoryPage() {
   const allTenants: TenantItem[] = (tenantsData as TenantItem[]) || [];
 
   // Filter tenants
-  const filteredTenants = allTenants.filter((t) => {
+  const filteredTenants = allTenants.filter(t => {
     const matchesStatus = statusFilter === 'ALL' || t.status === statusFilter;
     const matchesSearch =
       !search ||
@@ -76,9 +83,9 @@ export default function AdminTenantsDirectoryPage() {
   });
 
   // KPI counts
-  const pendingCount = allTenants.filter((t) => t.status === 'PENDING_APPROVAL').length;
-  const activeCount = allTenants.filter((t) => t.status === 'ACTIVE').length;
-  const suspendedCount = allTenants.filter((t) => t.status === 'SUSPENDED').length;
+  const pendingCount = allTenants.filter(t => t.status === 'PENDING_APPROVAL').length;
+  const activeCount = allTenants.filter(t => t.status === 'ACTIVE').length;
+  const suspendedCount = allTenants.filter(t => t.status === 'SUSPENDED').length;
 
   return (
     <div className="space-y-6">
@@ -90,7 +97,8 @@ export default function AdminTenantsDirectoryPage() {
             <span>Tenants & KYC Moderation</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Review business entity registrations, inspect KYC documents, manage commission rates, and enforce platform compliance.
+            Review business entity registrations, inspect KYC documents, manage commission rates,
+            and enforce platform compliance.
           </p>
         </div>
       </div>
@@ -98,25 +106,39 @@ export default function AdminTenantsDirectoryPage() {
       {/* KPI Overview Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Total Registered</span>
-          <div className="text-xl font-mono font-black text-foreground mt-1">{allTenants.length}</div>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Total Registered
+          </span>
+          <div className="text-xl font-mono font-black text-foreground mt-1">
+            {allTenants.length}
+          </div>
           <span className="text-[11px] text-muted-foreground">Marketplace Partners</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-amber-500/30 bg-amber-500/5 shadow-xs">
-          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">Pending KYC Review</span>
-          <div className="text-xl font-mono font-black text-amber-700 dark:text-amber-400 mt-1">{pendingCount}</div>
-          <span className="text-[11px] text-amber-600 dark:text-amber-300">Requires Audit Action</span>
+          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">
+            Pending KYC Review
+          </span>
+          <div className="text-xl font-mono font-black text-amber-700 dark:text-amber-400 mt-1">
+            {pendingCount}
+          </div>
+          <span className="text-[11px] text-amber-600 dark:text-amber-300">
+            Requires Audit Action
+          </span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Active Verified</span>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Active Verified
+          </span>
           <div className="text-xl font-mono font-black text-emerald-600 mt-1">{activeCount}</div>
           <span className="text-[11px] text-muted-foreground">Live Route Payouts</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Suspended / Rejected</span>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Suspended / Rejected
+          </span>
           <div className="text-xl font-mono font-black text-destructive mt-1">{suspendedCount}</div>
           <span className="text-[11px] text-muted-foreground">Blocked Operations</span>
         </div>
@@ -126,7 +148,7 @@ export default function AdminTenantsDirectoryPage() {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Status Filter Tabs */}
         <div className="flex border-b sm:border-b-0 border-border gap-1 overflow-x-auto pb-2 sm:pb-0">
-          {(['ALL', 'PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const).map((st) => (
+          {(['ALL', 'PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const).map(st => (
             <button
               key={st}
               type="button"
@@ -152,7 +174,7 @@ export default function AdminTenantsDirectoryPage() {
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={e => setSearch(e.target.value)}
             placeholder="Search business, city, PAN..."
             className="pl-8 text-xs h-9"
           />
@@ -190,7 +212,7 @@ export default function AdminTenantsDirectoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredTenants.map((t) => (
+                {filteredTenants.map(t => (
                   <tr key={t.id} className="hover:bg-muted/20 transition-colors">
                     {/* Business Name */}
                     <td className="py-3 px-4">
@@ -211,9 +233,7 @@ export default function AdminTenantsDirectoryPage() {
                     </td>
 
                     {/* City */}
-                    <td className="py-3 px-4 font-medium text-foreground">
-                      {t.city || 'N/A'}
-                    </td>
+                    <td className="py-3 px-4 font-medium text-foreground">{t.city || 'N/A'}</td>
 
                     {/* Status */}
                     <td className="py-3 px-4 text-center">
@@ -245,7 +265,9 @@ export default function AdminTenantsDirectoryPage() {
                       {t.razorpayAccountId ? (
                         <div className="flex items-center gap-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                          <span className="font-mono font-bold text-foreground">{t.razorpayAccountId}</span>
+                          <span className="font-mono font-bold text-foreground">
+                            {t.razorpayAccountId}
+                          </span>
                         </div>
                       ) : (
                         <span className="text-muted-foreground italic">Not Linked</span>

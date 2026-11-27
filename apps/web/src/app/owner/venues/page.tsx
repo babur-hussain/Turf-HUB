@@ -3,16 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Building2,
-  Plus,
-  Search,
-  ExternalLink,
-  MapPin,
-  Sparkles,
-  Pause,
-  Play,
-} from 'lucide-react';
+import { Building2, Plus, Search, ExternalLink, MapPin, Sparkles, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
@@ -42,7 +33,9 @@ export default function OwnerVenuesPage() {
   const client = getBrowserApiClient();
   const { currentTenantId, setCurrentTenantId } = useAuth();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'PENDING_REVIEW' | 'DRAFT' | 'PAUSED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'LIVE' | 'PENDING_REVIEW' | 'DRAFT' | 'PAUSED'
+  >('ALL');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   // Auto-set dev active tenant if not yet set in session
@@ -66,27 +59,42 @@ export default function OwnerVenuesPage() {
     queryKey: ['owner-venues-list', currentTenantId],
     queryFn: async () => {
       const res = await client.owner.getVenues();
-      const rawList = Array.isArray(res) ? res : res?.venues || res?.items || res?.data || [];
-      return rawList.map((item: any) => ({
-        id: item._id || item.id,
-        name: item.name,
-        slug: item.slug,
-        city: item.address?.city || item.city || '',
-        locality: item.address?.locality || item.locality || '',
-        status: item.status,
-        sports: item.sports || [],
-        photos: item.photos || item.images || [],
-        groundsCount: item.grounds?.length || 1,
-        minPricePaise: item.minPricePaise || 100000,
-        createdAt: item.createdAt || new Date().toISOString(),
-      }));
+      const rawList: Record<string, unknown>[] = Array.isArray(res)
+        ? res
+        : res?.venues || res?.items || res?.data || [];
+      return rawList.map(item => {
+        const addressObj =
+          typeof item.address === 'object' && item.address !== null
+            ? (item.address as Record<string, unknown>)
+            : null;
+        const groundsArr = Array.isArray(item.grounds) ? item.grounds : [];
+        const photosArr = Array.isArray(item.photos)
+          ? item.photos
+          : Array.isArray(item.images)
+            ? item.images
+            : [];
+        const sportsArr = Array.isArray(item.sports) ? item.sports : [];
+        return {
+          id: String(item._id || item.id || ''),
+          name: String(item.name || ''),
+          slug: String(item.slug || ''),
+          city: String(addressObj?.city || item.city || ''),
+          locality: String(addressObj?.locality || item.locality || ''),
+          status: item.status as VenueItem['status'],
+          sports: sportsArr as string[],
+          photos: photosArr as string[],
+          groundsCount: groundsArr.length || 1,
+          minPricePaise: Number(item.minPricePaise) || 100000,
+          createdAt: String(item.createdAt || new Date().toISOString()),
+        };
+      });
     },
     staleTime: 15000,
   });
 
   const allVenues: VenueItem[] = (venuesData as VenueItem[]) || [];
 
-  const filteredVenues = allVenues.filter((v) => {
+  const filteredVenues = allVenues.filter(v => {
     const matchesStatus = statusFilter === 'ALL' || v.status === statusFilter;
     const matchesSearch =
       !search ||
@@ -97,9 +105,9 @@ export default function OwnerVenuesPage() {
   });
 
   const totalCount = allVenues.length;
-  const liveCount = allVenues.filter((v) => v.status === 'LIVE').length;
-  const pendingCount = allVenues.filter((v) => v.status === 'PENDING_REVIEW').length;
-  const draftCount = allVenues.filter((v) => v.status === 'DRAFT').length;
+  const liveCount = allVenues.filter(v => v.status === 'LIVE').length;
+  const pendingCount = allVenues.filter(v => v.status === 'PENDING_REVIEW').length;
+  const draftCount = allVenues.filter(v => v.status === 'DRAFT').length;
 
   // Handlers
   const handleSubmitForReview = async (venueId: string, venueName: string) => {
@@ -108,8 +116,8 @@ export default function OwnerVenuesPage() {
       await client.owner.submitVenueForReview(venueId);
       toast.success(`🎉 ${venueName} submitted for live marketplace approval!`);
       refetch();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to submit venue for review.');
+    } catch (err: unknown) {
+      toast.error((err as Error).message || 'Failed to submit venue for review.');
     } finally {
       setActionLoadingId(null);
     }
@@ -121,8 +129,8 @@ export default function OwnerVenuesPage() {
       await client.owner.pauseVenue(venueId, { reason: 'Paused by turf operator' });
       toast.success(`${venueName} paused from live bookings.`);
       refetch();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to pause venue.');
+    } catch (err: unknown) {
+      toast.error((err as Error).message || 'Failed to pause venue.');
     } finally {
       setActionLoadingId(null);
     }
@@ -134,8 +142,8 @@ export default function OwnerVenuesPage() {
       await client.owner.resumeVenue(venueId);
       toast.success(`${venueName} resumed and live on marketplace.`);
       refetch();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to resume venue.');
+    } catch (err: unknown) {
+      toast.error((err as Error).message || 'Failed to resume venue.');
     } finally {
       setActionLoadingId(null);
     }
@@ -147,7 +155,9 @@ export default function OwnerVenuesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
         <div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-            <Link href="/owner" className="hover:underline">Owner Portal</Link>
+            <Link href="/owner" className="hover:underline">
+              Owner Portal
+            </Link>
             <span>/</span>
             <span className="text-foreground font-medium">Turfs & Grounds</span>
           </div>
@@ -156,12 +166,16 @@ export default function OwnerVenuesPage() {
             <span>My Sports Turfs & Arenas</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Manage your sports facilities, court configurations, ground surface types, and live booking availability.
+            Manage your sports facilities, court configurations, ground surface types, and live
+            booking availability.
           </p>
         </div>
 
         <Link href="/owner/venues/new">
-          <Button size="lg" className="gap-2 font-bold bg-primary text-primary-foreground shadow-md hover:bg-primary/90">
+          <Button
+            size="lg"
+            className="gap-2 font-bold bg-primary text-primary-foreground shadow-md hover:bg-primary/90"
+          >
             <Plus className="w-5 h-5" />
             <span>Register New Turf</span>
           </Button>
@@ -177,7 +191,9 @@ export default function OwnerVenuesPage() {
           <span className="text-2xl font-black text-foreground font-mono mt-1 block">
             {totalCount}
           </span>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Across active tenant</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">
+            Across active tenant
+          </span>
         </Card>
 
         <Card className="p-4 rounded-2xl border border-border shadow-xs bg-emerald-500/5 border-emerald-500/20">
@@ -187,7 +203,9 @@ export default function OwnerVenuesPage() {
           <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1 block">
             {liveCount}
           </span>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Bookable by players</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">
+            Bookable by players
+          </span>
         </Card>
 
         <Card className="p-4 rounded-2xl border border-border shadow-xs bg-amber-500/5 border-amber-500/20">
@@ -197,7 +215,9 @@ export default function OwnerVenuesPage() {
           <span className="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono mt-1 block">
             {pendingCount}
           </span>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">Admin approval queue</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 block">
+            Admin approval queue
+          </span>
         </Card>
 
         <Card className="p-4 rounded-2xl border border-border shadow-xs">
@@ -218,13 +238,13 @@ export default function OwnerVenuesPage() {
           <Input
             placeholder="Search venue by name, locality, city..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={e => setSearch(e.target.value)}
             className="pl-9 h-10 text-xs"
           />
         </div>
 
         <div className="flex flex-wrap gap-1.5 p-1 bg-muted/40 rounded-xl border border-border text-xs">
-          {(['ALL', 'LIVE', 'PENDING_REVIEW', 'DRAFT', 'PAUSED'] as const).map((st) => (
+          {(['ALL', 'LIVE', 'PENDING_REVIEW', 'DRAFT', 'PAUSED'] as const).map(st => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -237,8 +257,8 @@ export default function OwnerVenuesPage() {
               {st === 'ALL'
                 ? 'All Turfs'
                 : st === 'PENDING_REVIEW'
-                ? 'Under Review'
-                : st.replace('_', ' ')}
+                  ? 'Under Review'
+                  : st.replace('_', ' ')}
             </button>
           ))}
         </div>
@@ -281,8 +301,9 @@ export default function OwnerVenuesPage() {
       {/* Venues Grid */}
       {!isLoading && !isError && filteredVenues.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredVenues.map((v) => {
-            const coverPhoto = v.photos?.[0] || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018';
+          {filteredVenues.map(v => {
+            const coverPhoto =
+              v.photos?.[0] || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018';
             const isActionLoading = actionLoadingId === v.id;
 
             return (
@@ -300,7 +321,7 @@ export default function OwnerVenuesPage() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-3 left-3">
-                      <StatusBadge status={v.status as any} />
+                      <StatusBadge status={v.status} />
                     </div>
                     <div className="absolute bottom-3 right-3 bg-black/70 backdrop-blur-xs text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg">
                       ₹{(v.minPricePaise ? v.minPricePaise / 100 : 1000).toLocaleString('en-IN')}/hr
@@ -317,7 +338,8 @@ export default function OwnerVenuesPage() {
                         <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                           <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                           <span>
-                            {v.locality ? `${v.locality}, ` : ''}{v.city}
+                            {v.locality ? `${v.locality}, ` : ''}
+                            {v.city}
                           </span>
                         </p>
                       </div>
@@ -325,8 +347,12 @@ export default function OwnerVenuesPage() {
 
                     {/* Sports Badges */}
                     <div className="flex flex-wrap gap-1">
-                      {(v.sports || []).map((sp) => (
-                        <Badge key={sp} variant="secondary" className="text-[10px] font-semibold py-0.5 px-2">
+                      {(v.sports || []).map(sp => (
+                        <Badge
+                          key={sp}
+                          variant="secondary"
+                          className="text-[10px] font-semibold py-0.5 px-2"
+                        >
                           {sp}
                         </Badge>
                       ))}
@@ -334,13 +360,17 @@ export default function OwnerVenuesPage() {
 
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-border/60">
                       <div className="p-2 rounded-xl bg-muted/20 border border-border">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">Courts / Pitches</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
+                          Courts / Pitches
+                        </span>
                         <span className="font-bold text-foreground font-mono mt-0.5 block">
                           {v.groundsCount} Court{v.groundsCount !== 1 ? 's' : ''}
                         </span>
                       </div>
                       <div className="p-2 rounded-xl bg-muted/20 border border-border">
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">Photos</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold block">
+                          Photos
+                        </span>
                         <span className="font-bold text-foreground font-mono mt-0.5 block">
                           {v.photos.length} Uploaded
                         </span>

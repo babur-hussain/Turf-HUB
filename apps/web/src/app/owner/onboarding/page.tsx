@@ -30,7 +30,9 @@ export default function OwnerOnboardingPage() {
 
   // Step 1: Business Profile
   const [businessName, setBusinessName] = useState('');
-  const [businessType, setBusinessType] = useState<'PROPRIETORSHIP' | 'LLP' | 'PRIVATE_LIMITED' | 'INDIVIDUAL'>('PROPRIETORSHIP');
+  const [businessType, setBusinessType] = useState<
+    'PROPRIETORSHIP' | 'LLP' | 'PRIVATE_LIMITED' | 'INDIVIDUAL'
+  >('PROPRIETORSHIP');
   const [contactPhone, setContactPhone] = useState('+919876543210');
   const [contactEmail, setContactEmail] = useState('contact@turfbusiness.in');
   const [city, setCity] = useState('Bhopal');
@@ -108,8 +110,8 @@ export default function OwnerOnboardingPage() {
 
       toast.success('Business entity registered successfully!');
       setStepIndex(1);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to register business entity.');
+    } catch (err: unknown) {
+      toast.error((err as Error).message || 'Failed to register business entity.');
     } finally {
       setIsSubmitting(false);
     }
@@ -159,8 +161,8 @@ export default function OwnerOnboardingPage() {
       toast.success('KYC and settlement account connected successfully!');
       setStepIndex(2);
       refetchTenant();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to submit KYC details.');
+    } catch (err: unknown) {
+      toast.error((err as Error).message || 'Failed to submit KYC details.');
     } finally {
       setIsSubmitting(false);
     }
@@ -171,7 +173,9 @@ export default function OwnerOnboardingPage() {
       {/* Header */}
       <div className="border-b border-border pb-6">
         <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-          <Link href="/owner" className="hover:underline">Owner Portal</Link>
+          <Link href="/owner" className="hover:underline">
+            Owner Portal
+          </Link>
           <span>/</span>
           <span className="text-foreground font-medium">Turf Onboarding & KYC</span>
         </div>
@@ -180,7 +184,8 @@ export default function OwnerOnboardingPage() {
           <span>Turf Operator Onboarding & KYC</span>
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Complete business verification and link your settlement bank account to receive automated payouts for online bookings.
+          Complete business verification and link your settlement bank account to receive automated
+          payouts for online bookings.
         </p>
       </div>
 
@@ -189,7 +194,7 @@ export default function OwnerOnboardingPage() {
         <Stepper
           steps={steps}
           currentStepIndex={stepIndex}
-          onStepClick={(idx) => {
+          onStepClick={idx => {
             if (idx <= stepIndex) setStepIndex(idx);
           }}
         />
@@ -204,7 +209,8 @@ export default function OwnerOnboardingPage() {
               <span>Step 1: Business Profile & Registration</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Provide legal entity credentials and contact information for your sports facility enterprise.
+              Provide legal entity credentials and contact information for your sports facility
+              enterprise.
             </p>
           </div>
 
@@ -216,7 +222,7 @@ export default function OwnerOnboardingPage() {
               <Input
                 placeholder="e.g. Apex Sports Arena LLP"
                 value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
+                onChange={e => setBusinessName(e.target.value)}
                 className="h-11"
               />
             </div>
@@ -228,7 +234,11 @@ export default function OwnerOnboardingPage() {
                 </label>
                 <select
                   value={businessType}
-                  onChange={(e) => setBusinessType(e.target.value as any)}
+                  onChange={e =>
+                    setBusinessType(
+                      e.target.value as 'PROPRIETORSHIP' | 'LLP' | 'PRIVATE_LIMITED' | 'INDIVIDUAL',
+                    )
+                  }
                   className="w-full h-11 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
                 >
                   <option value="PROPRIETORSHIP">Sole Proprietorship</option>
@@ -245,7 +255,7 @@ export default function OwnerOnboardingPage() {
                 <Input
                   placeholder="+919876543210"
                   value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
+                  onChange={e => setContactPhone(e.target.value)}
                   className="h-11 font-mono text-xs"
                 />
               </div>
@@ -258,7 +268,7 @@ export default function OwnerOnboardingPage() {
                   type="email"
                   placeholder="contact@turfbusiness.in"
                   value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
+                  onChange={e => setContactEmail(e.target.value)}
                   className="h-11 text-xs"
                 />
               </div>
@@ -270,7 +280,7 @@ export default function OwnerOnboardingPage() {
                 <Input
                   placeholder="Bhopal"
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={e => setCity(e.target.value)}
                   className="h-11 text-xs"
                 />
               </div>
@@ -282,7 +292,7 @@ export default function OwnerOnboardingPage() {
                 <Input
                   placeholder="14 Arera Colony, E-Sector"
                   value={line1}
-                  onChange={(e) => setLine1(e.target.value)}
+                  onChange={e => setLine1(e.target.value)}
                   className="h-11 text-xs"
                 />
               </div>
@@ -294,7 +304,7 @@ export default function OwnerOnboardingPage() {
                 <Input
                   placeholder="Madhya Pradesh"
                   value={state}
-                  onChange={(e) => setState(e.target.value)}
+                  onChange={e => setState(e.target.value)}
                   className="h-11 text-xs"
                 />
               </div>
@@ -307,7 +317,7 @@ export default function OwnerOnboardingPage() {
                   placeholder="462016"
                   maxLength={6}
                   value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
+                  onChange={e => setPincode(e.target.value)}
                   className="h-11 font-mono text-xs"
                 />
               </div>
@@ -320,13 +330,20 @@ export default function OwnerOnboardingPage() {
                   type="checkbox"
                   id="acceptTerms"
                   checked={acceptTerms}
-                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  onChange={e => setAcceptTerms(e.target.checked)}
                   className="mt-1 rounded text-primary focus:ring-primary w-4 h-4"
                 />
-                <label htmlFor="acceptTerms" className="text-xs text-foreground cursor-pointer leading-relaxed">
-                  <span className="font-bold">I accept TurfHub terms and standard commission agreement.</span>
+                <label
+                  htmlFor="acceptTerms"
+                  className="text-xs text-foreground cursor-pointer leading-relaxed"
+                >
+                  <span className="font-bold">
+                    I accept TurfHub terms and standard commission agreement.
+                  </span>
                   <span className="text-muted-foreground block text-[11px] mt-0.5">
-                    A flat 2.5% platform fee (250 basis points) applies exclusively on completed online player bookings. There are zero upfront setup fees, zero monthly subscription costs, and no hidden charges.
+                    A flat 2.5% platform fee (250 basis points) applies exclusively on completed
+                    online player bookings. There are zero upfront setup fees, zero monthly
+                    subscription costs, and no hidden charges.
                   </span>
                 </label>
               </div>
@@ -369,7 +386,7 @@ export default function OwnerOnboardingPage() {
                   placeholder="AAAPA1234A"
                   maxLength={10}
                   value={pan}
-                  onChange={(e) => setPan(e.target.value.toUpperCase())}
+                  onChange={e => setPan(e.target.value.toUpperCase())}
                   className="h-11 font-mono uppercase text-xs"
                 />
               </div>
@@ -382,7 +399,7 @@ export default function OwnerOnboardingPage() {
                   placeholder="29AAAPA1234A1Z5"
                   maxLength={15}
                   value={gstin}
-                  onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                  onChange={e => setGstin(e.target.value.toUpperCase())}
                   className="h-11 font-mono uppercase text-xs"
                 />
               </div>
@@ -394,7 +411,7 @@ export default function OwnerOnboardingPage() {
                 <Input
                   placeholder="919876543210"
                   value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
+                  onChange={e => setAccountNumber(e.target.value)}
                   className="h-11 font-mono text-xs"
                 />
               </div>
@@ -407,19 +424,20 @@ export default function OwnerOnboardingPage() {
                   placeholder="HDFC0000317"
                   maxLength={11}
                   value={ifsc}
-                  onChange={(e) => setIfsc(e.target.value.toUpperCase())}
+                  onChange={e => setIfsc(e.target.value.toUpperCase())}
                   className="h-11 font-mono uppercase text-xs"
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label className="text-xs font-bold text-foreground block mb-1">
-                  Account Beneficiary Name (As per Bank Records) <span className="text-destructive">*</span>
+                  Account Beneficiary Name (As per Bank Records){' '}
+                  <span className="text-destructive">*</span>
                 </label>
                 <Input
                   placeholder="Apex Sports Arena"
                   value={beneficiaryName}
-                  onChange={(e) => setBeneficiaryName(e.target.value)}
+                  onChange={e => setBeneficiaryName(e.target.value)}
                   className="h-11 text-xs"
                 />
               </div>
@@ -440,7 +458,7 @@ export default function OwnerOnboardingPage() {
                   <Input
                     placeholder="Rahul Verma"
                     value={stakeholderName}
-                    onChange={(e) => setStakeholderName(e.target.value)}
+                    onChange={e => setStakeholderName(e.target.value)}
                     className="h-9 text-xs"
                   />
                 </div>
@@ -451,7 +469,7 @@ export default function OwnerOnboardingPage() {
                   <Input
                     placeholder="rahul@turfbusiness.in"
                     value={stakeholderEmail}
-                    onChange={(e) => setStakeholderEmail(e.target.value)}
+                    onChange={e => setStakeholderEmail(e.target.value)}
                     className="h-9 text-xs"
                   />
                 </div>
@@ -462,7 +480,7 @@ export default function OwnerOnboardingPage() {
                   <Input
                     placeholder="+919876543210"
                     value={stakeholderPhone}
-                    onChange={(e) => setStakeholderPhone(e.target.value)}
+                    onChange={e => setStakeholderPhone(e.target.value)}
                     className="h-9 text-xs font-mono"
                   />
                 </div>
@@ -494,11 +512,10 @@ export default function OwnerOnboardingPage() {
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-2xl font-black text-foreground">
-              Onboarding Completed!
-            </h2>
+            <h2 className="text-2xl font-black text-foreground">Onboarding Completed!</h2>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Your business entity and Razorpay Route settlement bank account are connected. You can now register sports facilities and list pitches for online booking.
+              Your business entity and Razorpay Route settlement bank account are connected. You can
+              now register sports facilities and list pitches for online booking.
             </p>
           </div>
 
@@ -509,7 +526,9 @@ export default function OwnerOnboardingPage() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Payout Account:</span>
-              <span className="font-mono font-bold text-foreground">•••• {accountNumber.slice(-4) || '3210'}</span>
+              <span className="font-mono font-bold text-foreground">
+                •••• {accountNumber.slice(-4) || '3210'}
+              </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Platform Fee:</span>
@@ -519,7 +538,10 @@ export default function OwnerOnboardingPage() {
 
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
             <Link href="/owner/venues/new">
-              <Button size="lg" className="w-full sm:w-auto gap-2 font-bold bg-primary text-primary-foreground">
+              <Button
+                size="lg"
+                className="w-full sm:w-auto gap-2 font-bold bg-primary text-primary-foreground"
+              >
                 <Sparkles className="w-4 h-4" />
                 <span>Register Your First Turf</span>
               </Button>

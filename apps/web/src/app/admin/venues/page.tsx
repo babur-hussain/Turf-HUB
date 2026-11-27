@@ -43,7 +43,9 @@ interface VenueItem {
 export default function AdminVenuesModerationPage() {
   const client = getBrowserApiClient();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_APPROVAL' | 'ACTIVE' | 'PAUSED' | 'REJECTED'>('PENDING_APPROVAL');
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'PENDING_APPROVAL' | 'ACTIVE' | 'PAUSED' | 'REJECTED'
+  >('PENDING_APPROVAL');
 
   // Dialog actions
   const [selectedVenue, setSelectedVenue] = useState<VenueItem | null>(null);
@@ -62,39 +64,53 @@ export default function AdminVenuesModerationPage() {
     queryKey: ['admin-venues-list', statusFilter, search],
     queryFn: async () => {
       const res = await client.admin.getVenues();
-      const rawList = Array.isArray(res) ? res : res?.venues || res?.data || res?.items || [];
-      return rawList.map((item: any) => ({
-        id: item._id || item.id,
-        name: item.name,
-        slug: item.slug,
-        tenantId: item.tenantId?._id || item.tenantId || '',
-        tenantName: item.tenantId?.businessName || item.tenantName || 'Platform Tenant',
-        city: item.address?.city || item.city || '',
-        locality: item.address?.locality || item.locality || '',
-        status:
-          item.status === 'PENDING_REVIEW'
+      const rawList: Record<string, unknown>[] = Array.isArray(res)
+        ? res
+        : res?.venues || res?.data || res?.items || [];
+      return rawList.map(item => {
+        const tenantObj =
+          typeof item.tenantId === 'object' && item.tenantId !== null
+            ? (item.tenantId as Record<string, unknown>)
+            : null;
+        const addressObj =
+          typeof item.address === 'object' && item.address !== null
+            ? (item.address as Record<string, unknown>)
+            : null;
+        const groundsArr = Array.isArray(item.grounds) ? item.grounds : [];
+        const imagesArr = Array.isArray(item.images) ? item.images : [];
+        return {
+          id: String(item._id || item.id || ''),
+          name: String(item.name || ''),
+          slug: String(item.slug || ''),
+          tenantId: String(tenantObj?._id || item.tenantId || ''),
+          tenantName: String(tenantObj?.businessName || item.tenantName || 'Platform Tenant'),
+          city: String(addressObj?.city || item.city || ''),
+          locality: String(addressObj?.locality || item.locality || ''),
+          status: (item.status === 'PENDING_REVIEW'
             ? 'PENDING_APPROVAL'
             : item.status === 'LIVE'
-            ? 'ACTIVE'
-            : item.status,
-        groundsCount: item.grounds?.length || item.groundsCount || 1,
-        sports: item.sports || item.supportedSports || ['CRICKET'],
-        submittedAt: item.createdAt || item.submittedAt || new Date().toISOString(),
-        approvedAt: item.approvedAt,
-        photosCount: item.images?.length || item.photosCount || 0,
-      }));
+              ? 'ACTIVE'
+              : item.status) as VenueItem['status'],
+          groundsCount: groundsArr.length || Number(item.groundsCount) || 1,
+          sports: (item.sports || item.supportedSports || ['CRICKET']) as string[],
+          submittedAt: String(item.createdAt || item.submittedAt || new Date().toISOString()),
+          approvedAt: item.approvedAt ? String(item.approvedAt) : undefined,
+          photosCount: imagesArr.length || Number(item.photosCount) || 0,
+        };
+      });
     },
     staleTime: 20000,
   });
 
   const allVenues: VenueItem[] = (venuesData as VenueItem[]) || [];
 
-  const filteredVenues = allVenues.filter((v) => {
+  const filteredVenues = allVenues.filter(v => {
+    const statusStr = String(v.status);
     const matchesStatus =
       statusFilter === 'ALL' ||
       v.status === statusFilter ||
-      (statusFilter === 'PENDING_APPROVAL' && (v.status as any) === 'PENDING_REVIEW') ||
-      (statusFilter === 'ACTIVE' && (v.status as any) === 'LIVE');
+      (statusFilter === 'PENDING_APPROVAL' && statusStr === 'PENDING_REVIEW') ||
+      (statusFilter === 'ACTIVE' && statusStr === 'LIVE');
     const matchesSearch =
       !search ||
       v.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -104,12 +120,12 @@ export default function AdminVenuesModerationPage() {
   });
 
   const pendingCount = allVenues.filter(
-    (v) => v.status === 'PENDING_APPROVAL' || (v.status as any) === 'PENDING_REVIEW',
+    v => v.status === 'PENDING_APPROVAL' || String(v.status) === 'PENDING_REVIEW',
   ).length;
   const liveCount = allVenues.filter(
-    (v) => v.status === 'ACTIVE' || (v.status as any) === 'LIVE',
+    v => v.status === 'ACTIVE' || String(v.status) === 'LIVE',
   ).length;
-  const pausedCount = allVenues.filter((v) => v.status === 'PAUSED').length;
+  const pausedCount = allVenues.filter(v => v.status === 'PAUSED').length;
 
   // Handlers
   const handleApprove = async () => {
@@ -160,7 +176,8 @@ export default function AdminVenuesModerationPage() {
             <span>Venues Queue & Moderation</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Review new sports facilities, inspect court configurations and photographs, and authorize live marketplace availability.
+            Review new sports facilities, inspect court configurations and photographs, and
+            authorize live marketplace availability.
           </p>
         </div>
       </div>
@@ -168,25 +185,39 @@ export default function AdminVenuesModerationPage() {
       {/* KPI Overview Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Total Venues</span>
-          <div className="text-xl font-mono font-black text-foreground mt-1">{allVenues.length}</div>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Total Venues
+          </span>
+          <div className="text-xl font-mono font-black text-foreground mt-1">
+            {allVenues.length}
+          </div>
           <span className="text-[11px] text-muted-foreground">Across All Tenants</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-amber-500/30 bg-amber-500/5 shadow-xs">
-          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">Pending Review Queue</span>
-          <div className="text-xl font-mono font-black text-amber-700 dark:text-amber-400 mt-1">{pendingCount}</div>
-          <span className="text-[11px] text-amber-600 dark:text-amber-300">Awaiting Listing Approval</span>
+          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">
+            Pending Review Queue
+          </span>
+          <div className="text-xl font-mono font-black text-amber-700 dark:text-amber-400 mt-1">
+            {pendingCount}
+          </div>
+          <span className="text-[11px] text-amber-600 dark:text-amber-300">
+            Awaiting Listing Approval
+          </span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Live on Marketplace</span>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Live on Marketplace
+          </span>
           <div className="text-xl font-mono font-black text-emerald-600 mt-1">{liveCount}</div>
           <span className="text-[11px] text-muted-foreground">Bookable by Players</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-          <span className="text-[11px] font-bold text-muted-foreground uppercase">Paused Listings</span>
+          <span className="text-[11px] font-bold text-muted-foreground uppercase">
+            Paused Listings
+          </span>
           <div className="text-xl font-mono font-black text-foreground mt-1">{pausedCount}</div>
           <span className="text-[11px] text-muted-foreground">Temporarily Offline</span>
         </div>
@@ -196,7 +227,7 @@ export default function AdminVenuesModerationPage() {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Status Tabs */}
         <div className="flex border-b sm:border-b-0 border-border gap-1 overflow-x-auto pb-2 sm:pb-0">
-          {(['ALL', 'PENDING_APPROVAL', 'ACTIVE', 'PAUSED', 'REJECTED'] as const).map((st) => (
+          {(['ALL', 'PENDING_APPROVAL', 'ACTIVE', 'PAUSED', 'REJECTED'] as const).map(st => (
             <button
               key={st}
               type="button"
@@ -222,7 +253,7 @@ export default function AdminVenuesModerationPage() {
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={e => setSearch(e.target.value)}
             placeholder="Search venue, locality, tenant..."
             className="pl-8 text-xs h-9"
           />
@@ -245,7 +276,7 @@ export default function AdminVenuesModerationPage() {
         />
       ) : (
         <div className="space-y-4">
-          {filteredVenues.map((v) => (
+          {filteredVenues.map(v => (
             <div
               key={v.id}
               className="bg-card rounded-2xl border border-border p-5 shadow-xs hover:border-border/80 transition-all space-y-4"
@@ -289,17 +320,25 @@ export default function AdminVenuesModerationPage() {
               {/* Venue Attributes */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-2.5 rounded-xl bg-muted/20 border border-border">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">Grounds & Courts</span>
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">
+                    Grounds & Courts
+                  </span>
                   <span className="font-mono font-bold text-foreground text-sm mt-0.5 block">
                     {v.groundsCount} Court{v.groundsCount !== 1 ? 's' : ''}
                   </span>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-muted/20 border border-border">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">Supported Sports</span>
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">
+                    Supported Sports
+                  </span>
                   <div className="flex flex-wrap gap-1 mt-1">
-                    {(v.sports || []).map((sp) => (
-                      <Badge key={sp} variant="outline" className="text-[10px] font-semibold py-0 px-1.5">
+                    {(v.sports || []).map(sp => (
+                      <Badge
+                        key={sp}
+                        variant="outline"
+                        className="text-[10px] font-semibold py-0 px-1.5"
+                      >
                         {sp}
                       </Badge>
                     ))}
@@ -307,20 +346,26 @@ export default function AdminVenuesModerationPage() {
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-muted/20 border border-border">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">Listing Photos</span>
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">
+                    Listing Photos
+                  </span>
                   <span className="font-mono font-bold text-foreground text-sm mt-0.5 block">
                     {v.photosCount || 0} Uploaded
                   </span>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-muted/20 border border-border">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">Submission Date</span>
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase block">
+                    Submission Date
+                  </span>
                   <span className="font-mono text-muted-foreground text-xs mt-0.5 block">
-                    {v.submittedAt ? new Date(v.submittedAt).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    }) : 'Recent'}
+                    {v.submittedAt
+                      ? new Date(v.submittedAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : 'Recent'}
                   </span>
                 </div>
               </div>

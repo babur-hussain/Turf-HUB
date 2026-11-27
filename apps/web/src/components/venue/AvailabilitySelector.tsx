@@ -386,7 +386,7 @@ export function AvailabilitySelector({
 
     return rawSlots.map(s => {
       const sId = s.slotId || s._id || s.id || '';
-      const state = s.state || s.status || 'AVAILABLE';
+      const state = (s.state || s.status || 'AVAILABLE') as SlotItem['status'];
       return {
         _id: sId,
         id: sId,
