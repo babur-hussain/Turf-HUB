@@ -66,6 +66,18 @@ jobs:
       - name: Validate i18n translation parity
         run: pnpm --filter @turfhub/web i18n:check
 
+      - name: Setup test environment files
+        run: |
+          mkdir -p apps/api
+          cat << 'EOF' > apps/api/.env.test
+          NODE_ENV=test
+          MONGO_URI=mongodb://localhost:27017/turfhub_test?replicaSet=rs0&directConnection=true
+          MONGO_DB_NAME=turfhub_test
+          REDIS_URL=redis://localhost:6379
+          CHECKIN_SECRET=test_ci_checkin_secret_must_be_32_characters_long
+          ALLOW_MOCKS_IN_PROD=true
+          EOF
+
       - name: Run test suite (Security, Resilience, Payments, Bookings)
         run: pnpm test
         env:

@@ -7,9 +7,9 @@ import { RedisService } from './redis.service';
 const logger = new Logger('MongoTransactions');
 
 export interface TransactionRetryOptions {
-  maxRetries?: number;        // Default: 5 attempts
-  initialDelayMs?: number;    // Default: 100ms
-  maxDelayMs?: number;        // Default: 2000ms
+  maxRetries?: number; // Default: 5 attempts
+  initialDelayMs?: number; // Default: 100ms
+  maxDelayMs?: number; // Default: 2000ms
 }
 
 /**
@@ -50,7 +50,7 @@ export async function withTransactionRetry<T>(
         err?.name === 'MongoTransactionError' ||
         err?.message?.includes('WriteConflict') ||
         err?.code === 112 || // WriteConflict
-        err?.code === 251;   // NoSuchTransaction
+        err?.code === 251; // NoSuchTransaction
 
       if (isTransient && attempt <= maxRetries) {
         // Exponential backoff with full jitter
@@ -91,8 +91,11 @@ export const TRANSACTION_HELPER = 'TRANSACTION_HELPER';
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({
-        uri: config.get<string>('MONGO_URI'),
-        dbName: config.get<string>('MONGO_DB_NAME') || 'turfhub',
+        uri:
+          config.get<string>('MONGO_URI') ||
+          process.env.MONGO_URI ||
+          'mongodb://localhost:27017/turfhub_test?replicaSet=rs0&directConnection=true',
+        dbName: config.get<string>('MONGO_DB_NAME') || process.env.MONGO_DB_NAME || 'turfhub',
         retryWrites: true,
         retryReads: true,
         w: 'majority',

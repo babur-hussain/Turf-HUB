@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import { validateEnv } from '../../src/config/env.config';
 import { DatabaseModule } from '../../src/database/database.module';
 import { IdempotencyModule } from '../../src/modules/idempotency/idempotency.module';
 import { IdempotencyService } from '../../src/modules/idempotency/services/idempotency.service';
@@ -22,6 +23,7 @@ describe('Idempotency Infrastructure Tests', () => {
       imports: [
         ConfigModule.forRoot({
           isGlobal: true,
+          validate: validateEnv,
           envFilePath: ['.env.test', '.env'],
         }),
         DatabaseModule,
