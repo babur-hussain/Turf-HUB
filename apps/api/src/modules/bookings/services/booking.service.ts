@@ -236,7 +236,7 @@ export class BookingService {
       } else if (code === 'FIRSTMATCH' || code === 'WELCOME150') {
         discountPaise = Math.min(15000, grossPaise);
       } else if (code === 'TURFHUB20' || code === 'SAVE20') {
-        discountPaise = Math.min(20000, Math.round(grossPaise * 0.20));
+        discountPaise = Math.min(20000, Math.round(grossPaise * 0.2));
       }
     }
 
@@ -588,77 +588,93 @@ export class BookingService {
       });
     }
 
-    return withTransaction(this.connection, async session => {
-      // 1. Transition booking state
-      this.stateMachine.transition(
-        booking,
-        BookingStatus.CANCELLED,
-        { userId, role: 'PLAYER' },
-        dto.reason || 'Cancelled by player',
-      );
+    const updatedBooking = await withTransaction(this.connection, async session => {
+      const currentBooking = await this.bookingModel
+        .findById(bookingId, null, { bypassTenantGuard: true })
+        .session(session);
+      if (!currentBooking) {
+        throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+      }
+
+      // 1. Transition booking state (idempotent across transaction retries)
+      if (currentBooking.status !== BookingStatus.CANCELLED) {
+        this.stateMachine.transition(
+          currentBooking,
+          BookingStatus.CANCELLED,
+          { userId, role: 'PLAYER' },
+          dto.reason || 'Cancelled by player',
+        );
+      }
 
       // 2. Recalculate platform fee on retained amount only
       // Refunded amount carries zero platform fee
       const retainedPaise = calculation.retainedPaise;
-      const commissionBps = booking.pricing.commissionBpsApplied || 250;
+      const commissionBps = currentBooking.pricing.commissionBpsApplied || 250;
       const newPlatformFeePaise =
         retainedPaise > 0 ? calcPlatformFee(retainedPaise, commissionBps) : 0;
       const newOwnerAmountPaise = retainedPaise - newPlatformFeePaise;
 
-      booking.pricing.platformFeePaise = newPlatformFeePaise;
-      booking.pricing.ownerAmountPaise = newOwnerAmountPaise;
+      currentBooking.pricing.platformFeePaise = newPlatformFeePaise;
+      currentBooking.pricing.ownerAmountPaise = newOwnerAmountPaise;
 
-      booking.cancellation = {
+      currentBooking.cancellation = {
         by: 'CUSTOMER',
         reason: dto.reason || 'Cancelled by player',
         refundPaise: calculation.refundPaise,
         at: now,
       };
 
-      // 3. Process gateway refund if online payment was made & refund > 0
-      if (calculation.refundPaise > 0 && booking.paymentId) {
-        if (this.refundSagaService) {
-          const sagaResult = await this.refundSagaService.executeRefundSaga({
-            bookingId: booking._id.toString(),
-            refundPaise: calculation.refundPaise,
-            retainedPaise,
-            reason: dto.reason || 'Player cancellation',
-            initiatedBy: 'PLAYER',
-          });
-          booking.refundId = sagaResult.refund._id as Types.ObjectId;
-        } else {
-          const payment = await this.paymentModel.findById(booking.paymentId, null, {
-            bypassTenantGuard: true,
-          });
-          if (payment && payment.gatewayPaymentId) {
-            const refundRes = await this.refundGateway.createRefund({
-              paymentId: payment.gatewayPaymentId,
-              amountPaise: calculation.refundPaise,
-              notes: { bookingId: booking._id.toString() },
-            });
+      // 3. Release slots back to AVAILABLE
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await currentBooking.save({ session });
 
-            const refundDoc = new this.refundModel({
-              tenantId: booking.tenantId,
-              bookingId: booking._id,
-              paymentId: payment._id,
-              gatewayRefundId: refundRes.refundId,
-              amountPaise: calculation.refundPaise,
-              status: 'PROCESSED',
-              reason: dto.reason || 'Player cancellation',
-            });
-            await refundDoc.save({ session });
-            booking.refundId = refundDoc._id as Types.ObjectId;
-          }
+      this.stateMachine.emitTransitionEvent(currentBooking);
+      return currentBooking;
+    });
+
+    // 4. Process gateway refund saga after transaction commits successfully
+    if (calculation.refundPaise > 0 && updatedBooking.paymentId) {
+      if (this.refundSagaService) {
+        const sagaResult = await this.refundSagaService.executeRefundSaga({
+          bookingId: updatedBooking._id.toString(),
+          refundPaise: calculation.refundPaise,
+          retainedPaise: calculation.retainedPaise,
+          reason: dto.reason || 'Player cancellation',
+          initiatedBy: 'PLAYER',
+        });
+        updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+      } else {
+        const payment = await this.paymentModel.findById(updatedBooking.paymentId, null, {
+          bypassTenantGuard: true,
+        });
+        if (payment && payment.gatewayPaymentId) {
+          const refundRes = await this.refundGateway.createRefund({
+            paymentId: payment.gatewayPaymentId,
+            amountPaise: calculation.refundPaise,
+            notes: { bookingId: updatedBooking._id.toString() },
+          });
+
+          const refundDoc = new this.refundModel({
+            tenantId: updatedBooking.tenantId,
+            bookingId: updatedBooking._id,
+            paymentId: payment._id,
+            gatewayRefundId: refundRes.refundId,
+            amountPaise: calculation.refundPaise,
+            status: 'PROCESSED',
+            reason: dto.reason || 'Player cancellation',
+          });
+          await refundDoc.save();
+          updatedBooking.refundId = refundDoc._id as Types.ObjectId;
+          await this.bookingModel.updateOne(
+            { _id: updatedBooking._id },
+            { $set: { refundId: refundDoc._id } },
+            { bypassTenantGuard: true } as any,
+          );
         }
       }
+    }
 
-      // 4. Release slots back to AVAILABLE
-      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
-      await booking.save({ session });
-
-      this.stateMachine.emitTransitionEvent(booking);
-      return booking;
-    });
+    return updatedBooking;
   }
 
   /**
@@ -814,65 +830,88 @@ export class BookingService {
       });
     }
 
-    return withTransaction(this.connection, async session => {
-      this.stateMachine.transition(booking, BookingStatus.CANCELLED, actor as any, dto.reason);
+    const updatedBooking = await withTransaction(this.connection, async session => {
+      const currentBooking = await this.bookingModel
+        .findById(bookingId, null, { bypassTenantGuard: true })
+        .session(session);
+      if (!currentBooking) {
+        throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+      }
 
-      const refundPaise = booking.source === BookingSource.ONLINE ? booking.pricing.totalPaise : 0;
+      if (currentBooking.status !== BookingStatus.CANCELLED) {
+        this.stateMachine.transition(
+          currentBooking,
+          BookingStatus.CANCELLED,
+          actor as any,
+          dto.reason,
+        );
+      }
+
+      const refundPaise =
+        currentBooking.source === BookingSource.ONLINE ? currentBooking.pricing.totalPaise : 0;
 
       // Platform fee becomes 0 on owner-initiated cancellation
-      booking.pricing.platformFeePaise = 0;
-      booking.pricing.ownerAmountPaise = 0;
+      currentBooking.pricing.platformFeePaise = 0;
+      currentBooking.pricing.ownerAmountPaise = 0;
 
-      booking.cancellation = {
+      currentBooking.cancellation = {
         by: 'TURF_OWNER',
         reason: dto.reason,
         refundPaise,
         at: new Date(),
       };
 
-      // Process refund via port if online
-      if (refundPaise > 0 && booking.paymentId) {
-        if (this.refundSagaService) {
-          const sagaResult = await this.refundSagaService.executeRefundSaga({
-            bookingId: booking._id.toString(),
-            refundPaise,
-            retainedPaise: 0,
-            reason: dto.reason,
-            initiatedBy: 'OWNER',
-          });
-          booking.refundId = sagaResult.refund._id as Types.ObjectId;
-        } else {
-          const payment = await this.paymentModel.findById(booking.paymentId, null, {
-            bypassTenantGuard: true,
-          });
-          if (payment && payment.gatewayPaymentId) {
-            const refundRes = await this.refundGateway.createRefund({
-              paymentId: payment.gatewayPaymentId,
-              amountPaise: refundPaise,
-              notes: { reason: dto.reason },
-            });
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await currentBooking.save({ session });
 
-            const refundDoc = new this.refundModel({
-              tenantId: booking.tenantId,
-              bookingId: booking._id,
-              paymentId: payment._id,
-              gatewayRefundId: refundRes.refundId,
-              amountPaise: refundPaise,
-              status: 'PROCESSED',
-              reason: dto.reason,
-            });
-            await refundDoc.save({ session });
-            booking.refundId = refundDoc._id as Types.ObjectId;
-          }
+      this.stateMachine.emitTransitionEvent(currentBooking);
+      return currentBooking;
+    });
+
+    const refundPaise =
+      updatedBooking.source === BookingSource.ONLINE ? updatedBooking.pricing.totalPaise : 0;
+    if (refundPaise > 0 && updatedBooking.paymentId) {
+      if (this.refundSagaService) {
+        const sagaResult = await this.refundSagaService.executeRefundSaga({
+          bookingId: updatedBooking._id.toString(),
+          refundPaise,
+          retainedPaise: 0,
+          reason: dto.reason,
+          initiatedBy: 'OWNER',
+        });
+        updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+      } else {
+        const payment = await this.paymentModel.findById(updatedBooking.paymentId, null, {
+          bypassTenantGuard: true,
+        });
+        if (payment && payment.gatewayPaymentId) {
+          const refundRes = await this.refundGateway.createRefund({
+            paymentId: payment.gatewayPaymentId,
+            amountPaise: refundPaise,
+            notes: { reason: dto.reason },
+          });
+
+          const refundDoc = new this.refundModel({
+            tenantId: updatedBooking.tenantId,
+            bookingId: updatedBooking._id,
+            paymentId: payment._id,
+            gatewayRefundId: refundRes.refundId,
+            amountPaise: refundPaise,
+            status: 'PROCESSED',
+            reason: dto.reason,
+          });
+          await refundDoc.save();
+          updatedBooking.refundId = refundDoc._id as Types.ObjectId;
+          await this.bookingModel.updateOne(
+            { _id: updatedBooking._id },
+            { $set: { refundId: refundDoc._id } },
+            { bypassTenantGuard: true } as any,
+          );
         }
       }
+    }
 
-      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
-      await booking.save({ session });
-
-      this.stateMachine.emitTransitionEvent(booking);
-      return booking;
-    });
+    return updatedBooking;
   }
 
   /**
@@ -1302,7 +1341,10 @@ export class BookingService {
     const orderId = dto.razorpayOrderId || dto.orderId || payment.gatewayOrderId;
 
     if (paymentId && (this.paymentGateway as any).setMockPayment) {
-      if (paymentId.startsWith('pay_mock_') || (this.paymentGateway as any).getMode?.() === 'mock') {
+      if (
+        paymentId.startsWith('pay_mock_') ||
+        (this.paymentGateway as any).getMode?.() === 'mock'
+      ) {
         (this.paymentGateway as any).setMockPayment(paymentId, {
           paymentId,
           orderId,
@@ -1385,7 +1427,10 @@ export class BookingService {
     }
 
     if ((this.paymentGateway as any).setMockPayment) {
-      if (paymentId.startsWith('pay_mock_') || (this.paymentGateway as any).getMode?.() === 'mock') {
+      if (
+        paymentId.startsWith('pay_mock_') ||
+        (this.paymentGateway as any).getMode?.() === 'mock'
+      ) {
         (this.paymentGateway as any).setMockPayment(paymentId, {
           paymentId,
           orderId,
@@ -1483,7 +1528,9 @@ export class BookingService {
     const isExpired = !isConfirmed && holdRemainingSec <= 0 && holdExpiresAtMs > 0;
 
     const targetRedirect = redirectUrl || `turfhub-player://bookings/${bookingId}`;
-    const targetUrlWithSep = targetRedirect.includes('?') ? `${targetRedirect}&` : `${targetRedirect}?`;
+    const targetUrlWithSep = targetRedirect.includes('?')
+      ? `${targetRedirect}&`
+      : `${targetRedirect}?`;
 
     if (isConfirmed) {
       return this.renderHtmlMessage(
