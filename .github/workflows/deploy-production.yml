@@ -23,7 +23,7 @@ jobs:
   deploy-production:
     name: Promote Immutable Image & Rolling Deploy to Production
     runs-on: ubuntu-latest
-    if: ${{ secrets.AWS_ROLE_PRODUCTION != '' || secrets.AWS_ROLE_TO_ASSUME != '' }}
+    if: ${{ (secrets.AWS_ROLE_PRODUCTION != '' || secrets.AWS_ROLE_TO_ASSUME != '') && !contains(secrets.AWS_ROLE_PRODUCTION, '123456789012') && !contains(secrets.AWS_ROLE_TO_ASSUME, '123456789012') }}
     environment:
       name: production
       url: https://api.turfhub.in/version

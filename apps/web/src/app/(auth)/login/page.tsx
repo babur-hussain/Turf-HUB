@@ -5,8 +5,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Trophy, ShieldCheck } from 'lucide-react';
 
 export const metadata = {
-  title: 'Sign In | TurfHub',
-  description: 'Sign in to TurfHub to book sports grounds, view matches, and manage turfs.',
+  title: 'Sign In | Turf Host',
+  description: 'Sign in to Turf Host to book sports grounds, view matches, and manage turfs.',
   robots: { index: false, follow: false },
 };
 
@@ -16,11 +16,14 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-8 bg-card p-8 rounded-2xl border border-border shadow-md">
         {/* Logo and Brand */}
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 text-primary font-bold text-2xl tracking-tight">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-primary font-bold text-2xl tracking-tight"
+          >
             <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow">
               <Trophy className="h-6 w-6" />
             </div>
-            <span>TurfHub</span>
+            <span>Turf Host</span>
           </Link>
           <h2 className="text-xl font-bold tracking-tight text-foreground">
             Sign In or Create Account
@@ -31,7 +34,13 @@ export default function LoginPage() {
         </div>
 
         {/* Auth Form with Suspense for useSearchParams */}
-        <Suspense fallback={<div className="flex justify-center p-8"><Spinner size="lg" /></div>}>
+        <Suspense
+          fallback={
+            <div className="flex justify-center p-8">
+              <Spinner size="lg" />
+            </div>
+          }
+        >
           <LoginForm />
         </Suspense>
 
@@ -42,14 +51,15 @@ export default function LoginPage() {
             <span>Secure 256-bit encrypted authentication</span>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            By continuing, you agree to TurfHub&apos;s{' '}
+            By continuing, you agree to Turf Host&apos;s{' '}
             <Link href="/terms" className="underline hover:text-foreground">
               Terms of Service
             </Link>{' '}
             and{' '}
             <Link href="/privacy" className="underline hover:text-foreground">
               Privacy Policy
-            </Link>.
+            </Link>
+            .
           </p>
         </div>
       </div>

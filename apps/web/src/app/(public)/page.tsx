@@ -11,7 +11,7 @@ import { getServerApiClient } from '@/lib/api/server';
 export const revalidate = 300; // 5 minutes cache
 
 export const metadata = {
-  title: 'TurfHub - Book Football, Cricket & Badminton Turfs in India',
+  title: 'Turf Host - Book Football, Cricket & Badminton Turfs in India',
   description:
     'Discover and instantly book verified sports grounds, box cricket pitches, and badminton courts with real-time slot locks and zero hidden fees.',
   alternates: {
@@ -36,7 +36,7 @@ export default async function HomePage() {
   const jsonLdData = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'TurfHub',
+    name: 'Turf Host',
     url: 'https://turfhub.in',
     description: 'Instant sports turf and arena slot booking platform across India.',
     potentialAction: {

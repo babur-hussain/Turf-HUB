@@ -102,7 +102,9 @@ export function RazorpayCheckout({
     // Detect in-app browsers (Instagram, WhatsApp, etc.)
     const isInAppBrowser =
       typeof navigator !== 'undefined' &&
-      /FBAN|FBAV|Instagram|WhatsApp|Line|Twitter|Snapchat|MicroMessenger/i.test(navigator.userAgent);
+      /FBAN|FBAV|Instagram|WhatsApp|Line|Twitter|Snapchat|MicroMessenger/i.test(
+        navigator.userAgent,
+      );
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
 
@@ -110,11 +112,11 @@ export function RazorpayCheckout({
       key: razorpayKeyId,
       amount: totalPaise,
       currency: 'INR',
-      name: 'TurfHub',
+      name: 'Turf Host',
       description: `Slot Booking #${bookingCode}`,
       order_id: gatewayOrderId,
       prefill: {
-        name: customer?.name || 'TurfHub Player',
+        name: customer?.name || 'Turf Host Player',
         contact: customer?.phone || '',
         email: userEmail || '',
       },
@@ -148,7 +150,9 @@ export function RazorpayCheckout({
     }
 
     try {
-      const rzpConstructor = (window as unknown as { Razorpay: new (opts: RazorpayOptions) => RazorpayInstance }).Razorpay;
+      const rzpConstructor = (
+        window as unknown as { Razorpay: new (opts: RazorpayOptions) => RazorpayInstance }
+      ).Razorpay;
       const rzp = new rzpConstructor(options);
       rzp.on('payment.failed', (response: { error: { description?: string } }) => {
         onPaymentFailed(response.error);

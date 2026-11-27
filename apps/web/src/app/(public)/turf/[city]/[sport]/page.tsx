@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city, sport } = await params;
   const cityName = CITY_NAME_MAP[city.toLowerCase()];
   const sportMeta = SPORT_SLUG_MAP[sport.toLowerCase()];
-  if (!cityName || !sportMeta) return { title: 'Turfs | TurfHub' };
+  if (!cityName || !sportMeta) return { title: 'Turfs | Turf Host' };
 
   const client = getServerApiClient();
   let count = 0;
@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const isIndexable = count >= MIN_INDEXABLE_VENUES;
 
   return {
-    title: `Best ${sportMeta.label} Turfs in ${cityName} - Real-time Slots | TurfHub`,
+    title: `Best ${sportMeta.label} Turfs in ${cityName} - Real-time Slots | Turf Host`,
     description: `Book top-rated ${sportMeta.label} turfs in ${cityName}. Instant slot confirmation, verified surfaces, floodlights, and zero hidden fees.`,
     alternates: {
       canonical: `https://turfhub.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
@@ -110,8 +110,18 @@ export default async function CitySportTurfPage({ params }: Props) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhub.in' },
-      { '@type': 'ListItem', position: 2, name: `Turf in ${cityName}`, item: `https://turfhub.in/turf/${city.toLowerCase()}` },
-      { '@type': 'ListItem', position: 3, name: sportMeta.label, item: `https://turfhub.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: `Turf in ${cityName}`,
+        item: `https://turfhub.in/turf/${city.toLowerCase()}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: sportMeta.label,
+        item: `https://turfhub.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
+      },
     ],
   };
 
@@ -122,7 +132,9 @@ export default async function CitySportTurfPage({ params }: Props) {
 
       {/* Breadcrumbs */}
       <nav className="text-xs text-muted-foreground mb-4 flex items-center gap-2">
-        <Link href="/" className="hover:text-foreground">Home</Link>
+        <Link href="/" className="hover:text-foreground">
+          Home
+        </Link>
         <span>/</span>
         <Link href={`/turf/${city.toLowerCase()}`} className="hover:text-foreground">
           Turf in {cityName}
@@ -135,13 +147,16 @@ export default async function CitySportTurfPage({ params }: Props) {
       <div className="bg-card rounded-3xl border border-border p-6 sm:p-10 mb-8 space-y-4">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
           <SportIcon sport={sportMeta.id} className="w-3.5 h-3.5" />
-          <span>{sportMeta.label} in {cityName}</span>
+          <span>
+            {sportMeta.label} in {cityName}
+          </span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
           {sportMeta.label} Turfs & Grounds in {cityName}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground max-w-2xl">
-          Discover verified {sportMeta.label.toLowerCase()} facilities in {cityName}. Filter by price, floodlighting, and pitch quality.
+          Discover verified {sportMeta.label.toLowerCase()} facilities in {cityName}. Filter by
+          price, floodlighting, and pitch quality.
         </p>
       </div>
 
@@ -178,7 +193,10 @@ export default async function CitySportTurfPage({ params }: Props) {
               slug={v.slug as string}
               name={v.name as string}
               city={v.city as string}
-              locality={(v.locality || (v.address as Record<string, unknown>)?.locality) as string | undefined}
+              locality={
+                (v.locality || (v.address as Record<string, unknown>)?.locality) as
+                  string | undefined
+              }
               coverImageUrl={((v.images as string[])?.[0] || v.coverImageUrl) as string | undefined}
               sports={(v.sports as string[]) || [sportMeta.id]}
               averageRating={(v.averageRating as number) || 4.8}

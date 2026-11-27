@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "टर्फहब (TurfHub)",
+    "appName": "टर्फ होस्ट (Turf Host)",
     "tagline": "भारत में खेल के मैदान और टर्फ बुक करें",
     "search": "खोजें",
     "filter": "फ़िल्टर",
@@ -53,7 +53,7 @@
     "resendIn": "{seconds} सेकंड में पुनः भेजें",
     "changeNumber": "नंबर बदलें ({number})",
     "google": "गूगल (Google)",
-    "termsAgreement": "जारी रखकर, आप टर्फहब की शर्तों और गोपनीयता नीति से सहमत होते हैं।"
+    "termsAgreement": "जारी रखकर, आप टर्फ होस्ट की शर्तों और गोपनीयता नीति से सहमत होते हैं।"
   },
   "sports": {
     "football": "फ़ुटबॉल",

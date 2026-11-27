@@ -1,7 +1,7 @@
 import { PageShell } from '@/components/common/PageShell';
 
 export const metadata = {
-  title: 'Manage Venue | TurfHub',
+  title: 'Manage Venue | Turf Host',
   robots: { index: false, follow: false },
 };
 

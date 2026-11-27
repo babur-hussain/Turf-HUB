@@ -2,8 +2,9 @@ import React from 'react';
 import { Mail, Phone, MapPin } from 'lucide-react';
 
 export const metadata = {
-  title: 'Contact Us | TurfHub',
-  description: 'Get in touch with the TurfHub team for player support, venue partnerships, or technical inquiries.',
+  title: 'Contact Us | Turf Host',
+  description:
+    'Get in touch with the Turf Host team for player support, venue partnerships, or technical inquiries.',
 };
 
 export default function ContactPage() {
@@ -14,7 +15,8 @@ export default function ContactPage() {
           We&apos;re Here to Help
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground max-w-lg mx-auto">
-          Have questions about a match booking, cancellation refund, or listing your venue? Reach out to our team.
+          Have questions about a match booking, cancellation refund, or listing your venue? Reach
+          out to our team.
         </p>
       </div>
 
@@ -28,7 +30,9 @@ export default function ContactPage() {
               <div>
                 <span className="font-bold text-foreground block">Email Support</span>
                 <span className="text-muted-foreground">support@turfhub.in</span>
-                <p className="text-[11px] text-muted-foreground/70">Typical response time: under 2 hours</p>
+                <p className="text-[11px] text-muted-foreground/70">
+                  Typical response time: under 2 hours
+                </p>
               </div>
             </div>
 
@@ -37,7 +41,9 @@ export default function ContactPage() {
               <div>
                 <span className="font-bold text-foreground block">Phone Support</span>
                 <span className="text-muted-foreground">+91-80-45678900</span>
-                <p className="text-[11px] text-muted-foreground/70">Mon - Sun: 7:00 AM - 11:00 PM IST</p>
+                <p className="text-[11px] text-muted-foreground/70">
+                  Mon - Sun: 7:00 AM - 11:00 PM IST
+                </p>
               </div>
             </div>
 
@@ -46,7 +52,8 @@ export default function ContactPage() {
               <div>
                 <span className="font-bold text-foreground block">Headquarters</span>
                 <span className="text-muted-foreground">
-                  TurfHub Technologies Pvt. Ltd.<br />
+                  Turf Host Technologies Pvt. Ltd.
+                  <br />
                   Indiranagar, Bangalore, Karnataka - 560038
                 </span>
               </div>
@@ -57,7 +64,8 @@ export default function ContactPage() {
         <div className="p-6 rounded-3xl bg-card border border-border space-y-4">
           <h2 className="text-lg font-bold text-foreground">Turf Partnerships</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Are you a turf venue owner or tournament organizer looking to partner with TurfHub? Send us an inquiry and our regional account manager will visit your facility.
+            Are you a turf venue owner or tournament organizer looking to partner with Turf Host?
+            Send us an inquiry and our regional account manager will visit your facility.
           </p>
           <div className="pt-2">
             <a

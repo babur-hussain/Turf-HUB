@@ -15,7 +15,7 @@ export const ROUTES = {
   HOME: { title: 'Book Sports Grounds & Turfs', href: '/' },
   VENUES: { title: 'Find Grounds', href: '/venues' },
   VENUE_DETAILS: (slug: string) => ({ title: 'Ground Details', href: `/venues/${slug}` }),
-  FOR_OWNERS: { title: 'List Your Turf on TurfHub', href: '/for-owners' },
+  FOR_OWNERS: { title: 'List Your Turf on Turf Host', href: '/for-owners' },
   ABOUT: { title: 'About Us', href: '/about' },
   CONTACT: { title: 'Contact Us', href: '/contact' },
   TERMS: { title: 'Terms of Service', href: '/terms' },
@@ -109,15 +109,59 @@ export const ROUTES = {
   },
 
   // Admin Area
-  ADMIN_DASHBOARD: { title: 'Admin Overview', href: '/admin', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_TENANTS: { title: 'Tenants & KYC Approvals', href: '/admin/tenants', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_VENUES: { title: 'Venues Moderation', href: '/admin/venues', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_BOOKINGS: { title: 'All Bookings', href: '/admin/bookings', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_PAYMENTS: { title: 'Payments & Reconciliation', href: '/admin/payments', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_TRANSFERS: { title: 'Split Transfers & Holds', href: '/admin/transfers', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_REVIEWS: { title: 'Reviews Moderation', href: '/admin/reviews', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_NOTIFICATIONS: { title: 'Notification Deliveries', href: '/admin/notifications', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_SETTINGS: { title: 'Global Platform Config', href: '/admin/settings', requiredRoles: ['SUPER_ADMIN'] },
-  ADMIN_HEALTH: { title: 'System Health & Metrics', href: '/admin/health', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
-  ADMIN_AUDIT: { title: 'Audit Logs', href: '/admin/audit', requiredRoles: ['ADMIN', 'SUPER_ADMIN'] },
+  ADMIN_DASHBOARD: {
+    title: 'Admin Overview',
+    href: '/admin',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_TENANTS: {
+    title: 'Tenants & KYC Approvals',
+    href: '/admin/tenants',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_VENUES: {
+    title: 'Venues Moderation',
+    href: '/admin/venues',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_BOOKINGS: {
+    title: 'All Bookings',
+    href: '/admin/bookings',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_PAYMENTS: {
+    title: 'Payments & Reconciliation',
+    href: '/admin/payments',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_TRANSFERS: {
+    title: 'Split Transfers & Holds',
+    href: '/admin/transfers',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_REVIEWS: {
+    title: 'Reviews Moderation',
+    href: '/admin/reviews',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_NOTIFICATIONS: {
+    title: 'Notification Deliveries',
+    href: '/admin/notifications',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_SETTINGS: {
+    title: 'Global Platform Config',
+    href: '/admin/settings',
+    requiredRoles: ['SUPER_ADMIN'],
+  },
+  ADMIN_HEALTH: {
+    title: 'System Health & Metrics',
+    href: '/admin/health',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
+  ADMIN_AUDIT: {
+    title: 'Audit Logs',
+    href: '/admin/audit',
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
+  },
 } as const;

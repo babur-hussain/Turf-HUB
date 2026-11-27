@@ -23,7 +23,7 @@ export default function RootGlobalError({
             onClick={() => reset()}
             className="px-4 py-2 bg-primary text-primary-foreground font-semibold rounded-md shadow"
           >
-            Reload TurfHub
+            Reload Turf Host
           </button>
         </div>
       </body>

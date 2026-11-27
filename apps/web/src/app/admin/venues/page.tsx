@@ -439,7 +439,7 @@ export default function AdminVenuesModerationPage() {
           open={approveDialogOpen}
           onOpenChange={setApproveDialogOpen}
           title={`Approve ${selectedVenue.name}`}
-          description={`This venue will immediately become live and searchable by players on TurfHub. Court schedules will be published.`}
+          description={`This venue will immediately become live and searchable by players on Turf Host. Court schedules will be published.`}
           actionLabel="Approve & Publish"
           variant="default"
           requireReason={false}

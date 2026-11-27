@@ -680,7 +680,7 @@ export function AvailabilitySelector({
           : undefined;
 
       const customerInfo = {
-        name: profile?.displayName || user.displayName || 'TurfHub Player',
+        name: profile?.displayName || user.displayName || 'Turf Host Player',
         phone: profile?.phone || user.phoneNumber || '+919876543210',
         email: user.email || undefined,
       };

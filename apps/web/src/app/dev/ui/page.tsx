@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 
 export const metadata = {
-  title: 'TurfHub UI Component Showcase',
+  title: 'Turf Host UI Component Showcase',
   robots: { index: false, follow: false },
 };
 
@@ -36,7 +36,8 @@ export default function DevUiGalleryPage() {
         />
         <h1 className="text-3xl font-extrabold tracking-tight mt-2">Design System Gallery</h1>
         <p className="text-muted-foreground text-sm">
-          Living documentation of all TurfHub primitives, composite components, tokens and accessibility standards.
+          Living documentation of all Turf Host primitives, composite components, tokens and
+          accessibility standards.
         </p>
       </div>
 
@@ -151,14 +152,18 @@ export default function DevUiGalleryPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-bold">Sport Icons</h2>
         <div className="flex flex-wrap gap-4 p-4 border rounded-lg bg-card">
-          {(['FOOTBALL', 'CRICKET', 'BADMINTON', 'TENNIS', 'BASKETBALL', 'SWIMMING'] as const).map((sport) => (
-            <div key={sport} className="flex flex-col items-center gap-1">
-              <div className="p-3 rounded-full bg-primary/10 text-primary">
-                <SportIcon sport={sport} className="h-6 w-6" />
+          {(['FOOTBALL', 'CRICKET', 'BADMINTON', 'TENNIS', 'BASKETBALL', 'SWIMMING'] as const).map(
+            sport => (
+              <div key={sport} className="flex flex-col items-center gap-1">
+                <div className="p-3 rounded-full bg-primary/10 text-primary">
+                  <SportIcon sport={sport} className="h-6 w-6" />
+                </div>
+                <span className="text-xs font-medium text-muted-foreground capitalize">
+                  {sport.toLowerCase()}
+                </span>
               </div>
-              <span className="text-xs font-medium text-muted-foreground capitalize">{sport.toLowerCase()}</span>
-            </div>
-          ))}
+            ),
+          )}
         </div>
       </section>
 

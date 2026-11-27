@@ -1,7 +1,7 @@
 import { PageShell } from '@/components/common/PageShell';
 
 export const metadata = {
-  title: 'Slot Calendar & Grid | TurfHub',
+  title: 'Slot Calendar & Grid | Turf Host',
   robots: { index: false, follow: false },
 };
 

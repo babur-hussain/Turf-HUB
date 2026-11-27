@@ -8,14 +8,14 @@ import {
 } from '@/components/ui/Accordion';
 
 export const metadata = {
-  title: 'Help Center & FAQs | TurfHub',
+  title: 'Help Center & FAQs | Turf Host',
   description:
-    'Frequently asked questions about slot booking, Razorpay payments, cancellation refunds, and QR code check-in on TurfHub.',
+    'Frequently asked questions about slot booking, Razorpay payments, cancellation refunds, and QR code check-in on Turf Host.',
 };
 
 const FAQS = [
   {
-    question: 'How do I book a slot on TurfHub?',
+    question: 'How do I book a slot on Turf Host?',
     answer:
       'Search for your city and sport, browse verified grounds, choose your preferred date and contiguous time slots, and click "Proceed to Checkout". You have a guaranteed 10-minute hold while you complete payment via UPI, Debit/Credit Card, or Netbanking.',
   },
@@ -37,7 +37,7 @@ const FAQS = [
   {
     question: 'Are there any hidden convenience fees on player bookings?',
     answer:
-      'No. TurfHub charges zero convenience fees or payment surcharges to players. The price you see on the slot is the exact price you pay.',
+      'No. Turf Host charges zero convenience fees or payment surcharges to players. The price you see on the slot is the exact price you pay.',
   },
   {
     question: 'What footwear is permitted on artificial grass turfs?',

@@ -1293,7 +1293,7 @@ export default function NewTurfRegistrationPage() {
                 Zero Monthly Subscription · Transparent 2.5% Platform Fee
               </span>
               <p className="text-muted-foreground leading-relaxed text-[11px]">
-                In accordance with TurfHub operating terms, you pay a flat 2.5% platform fee (250
+                In accordance with Turf Host operating terms, you pay a flat 2.5% platform fee (250
                 bps) only on completed online player bookings. Direct payouts are automatically
                 disbursed via Razorpay Route.
               </p>

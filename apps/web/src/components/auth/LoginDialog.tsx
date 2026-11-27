@@ -22,7 +22,7 @@ export interface LoginDialogProps {
 export function LoginDialog({
   open,
   onOpenChange,
-  title = 'Sign In to TurfHub',
+  title = 'Sign In to Turf Host',
   description = 'Sign in with your mobile number to complete your booking.',
   onSuccess,
   redirectTo,

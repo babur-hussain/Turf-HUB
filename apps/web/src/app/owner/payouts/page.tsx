@@ -1,7 +1,7 @@
 import { PageShell } from '@/components/common/PageShell';
 
 export const metadata = {
-  title: 'Payouts & Ledger Statements | TurfHub',
+  title: 'Payouts & Ledger Statements | Turf Host',
   robots: { index: false, follow: false },
 };
 

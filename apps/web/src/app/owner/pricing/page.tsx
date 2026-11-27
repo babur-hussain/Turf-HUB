@@ -2,7 +2,7 @@ import { PageShell } from '@/components/common/PageShell';
 import { Button } from '@/components/ui/Button';
 
 export const metadata = {
-  title: 'Pricing & Slot Rates | TurfHub',
+  title: 'Pricing & Slot Rates | Turf Host',
   robots: { index: false, follow: false },
 };
 

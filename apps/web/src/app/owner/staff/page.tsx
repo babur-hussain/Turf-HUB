@@ -2,7 +2,7 @@ import { PageShell } from '@/components/common/PageShell';
 import { Button } from '@/components/ui/Button';
 
 export const metadata = {
-  title: 'Staff & Team Roles | TurfHub',
+  title: 'Staff & Team Roles | Turf Host',
   robots: { index: false, follow: false },
 };
 

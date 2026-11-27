@@ -23,7 +23,7 @@ jobs:
   deploy-staging:
     name: Build Image, Migrate DB & Deploy Staging
     runs-on: ubuntu-latest
-    if: ${{ secrets.AWS_ROLE_STAGING != '' || secrets.AWS_ROLE_TO_ASSUME != '' }}
+    if: ${{ (secrets.AWS_ROLE_STAGING != '' || secrets.AWS_ROLE_TO_ASSUME != '') && !contains(secrets.AWS_ROLE_STAGING, '123456789012') && !contains(secrets.AWS_ROLE_TO_ASSUME, '123456789012') }}
 
     steps:
       - name: Checkout repository

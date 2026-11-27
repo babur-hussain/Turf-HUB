@@ -23,7 +23,7 @@ export function PublicHeader() {
             <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
               <Trophy className="h-5 w-5" />
             </div>
-            <span>TurfHub</span>
+            <span>Turf Host</span>
           </Link>
 
           {/* Live City Selector Button */}

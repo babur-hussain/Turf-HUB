@@ -39,7 +39,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city } = await params;
   const cityName = CITY_NAME_MAP[city.toLowerCase()];
-  if (!cityName) return { title: 'Turfs in India | TurfHub' };
+  if (!cityName) return { title: 'Turfs in India | Turf Host' };
 
   const client = getServerApiClient();
   let count = 0;
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const isIndexable = count >= MIN_INDEXABLE_VENUES;
 
   return {
-    title: `Best Turfs in ${cityName} - Book Box Cricket, Football & Courts | TurfHub`,
+    title: `Best Turfs in ${cityName} - Book Box Cricket, Football & Courts | Turf Host`,
     description: `Discover and instantly book verified sports turfs in ${cityName}. 10-minute slot locks, floodlit grounds, and zero hidden fees.`,
     alternates: {
       canonical: `https://turfhub.in/turf/${city.toLowerCase()}`,
@@ -97,7 +97,12 @@ export default async function CityTurfPage({ params }: Props) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhub.in' },
-      { '@type': 'ListItem', position: 2, name: `Turf in ${cityName}`, item: `https://turfhub.in/turf/${city.toLowerCase()}` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: `Turf in ${cityName}`,
+        item: `https://turfhub.in/turf/${city.toLowerCase()}`,
+      },
     ],
   };
 
@@ -108,7 +113,9 @@ export default async function CityTurfPage({ params }: Props) {
 
       {/* Breadcrumbs */}
       <nav className="text-xs text-muted-foreground mb-4 flex items-center gap-2">
-        <Link href="/" className="hover:text-foreground">Home</Link>
+        <Link href="/" className="hover:text-foreground">
+          Home
+        </Link>
         <span>/</span>
         <span className="text-foreground font-medium">Turf in {cityName}</span>
       </nav>
@@ -123,7 +130,8 @@ export default async function CityTurfPage({ params }: Props) {
           Top Sports Grounds & Turfs in {cityName}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground max-w-2xl">
-          Compare player ratings, pricing, and amenities across verified cricket pitches, football turfs, and badminton courts in {cityName}.
+          Compare player ratings, pricing, and amenities across verified cricket pitches, football
+          turfs, and badminton courts in {cityName}.
         </p>
 
         {/* Sport Sub-links */}
@@ -135,7 +143,9 @@ export default async function CityTurfPage({ params }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted/60 hover:bg-muted text-xs font-semibold text-foreground transition-all"
             >
               <SportIcon sport={s.id} className="w-3.5 h-3.5" />
-              <span>{s.label} in {cityName}</span>
+              <span>
+                {s.label} in {cityName}
+              </span>
             </Link>
           ))}
         </div>
@@ -161,7 +171,10 @@ export default async function CityTurfPage({ params }: Props) {
               slug={v.slug as string}
               name={v.name as string}
               city={v.city as string}
-              locality={(v.locality || (v.address as Record<string, unknown>)?.locality) as string | undefined}
+              locality={
+                (v.locality || (v.address as Record<string, unknown>)?.locality) as
+                  string | undefined
+              }
               coverImageUrl={((v.images as string[])?.[0] || v.coverImageUrl) as string | undefined}
               sports={(v.sports as string[]) || ['CRICKET', 'FOOTBALL']}
               averageRating={(v.averageRating as number) || 4.8}

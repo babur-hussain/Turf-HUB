@@ -27,7 +27,7 @@ export function HowItWorks() {
     <section className="py-16 border-t border-b border-border/50 bg-muted/20 -mx-4 sm:-mx-6 px-4 sm:px-6 my-12">
       <div className="max-w-5xl mx-auto text-center mb-12">
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          How TurfHub Works
+          How Turf Host Works
         </h2>
         <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-xl mx-auto">
           Book sports turfs across India in three simple steps. No phone calls, zero hidden charges.

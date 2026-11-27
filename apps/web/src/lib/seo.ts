@@ -39,7 +39,7 @@ export function generateSeoMetadata({
       title,
       description,
       url: canonicalUrl,
-      siteName: 'TurfHub',
+      siteName: 'Turf Host',
       locale: 'en_IN',
       type: 'website',
       images: [

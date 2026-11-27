@@ -21,10 +21,11 @@ export function JsonLd({ data }: JsonLdProps = {}) {
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'TurfHub',
+    name: 'Turf Host',
     url: APP_URL,
     logo: `${APP_URL}/logo.png`,
-    description: 'India premier multi-tenant platform for sports ground discovery and slot booking.',
+    description:
+      'India premier multi-tenant platform for sports ground discovery and slot booking.',
     sameAs: [
       'https://twitter.com/turfhub',
       'https://instagram.com/turfhub.in',
@@ -42,7 +43,7 @@ export function JsonLd({ data }: JsonLdProps = {}) {
   const webSiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'TurfHub',
+    name: 'Turf Host',
     url: APP_URL,
     potentialAction: {
       '@type': 'SearchAction',

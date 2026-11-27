@@ -29,8 +29,8 @@ export interface BrandConfig {
 }
 
 export const brandConfig: BrandConfig = {
-  name: 'TurfHub',
-  legalName: 'TurfHub Sports Technologies Pvt. Ltd.',
+  name: 'Turf Host',
+  legalName: 'Turf Host Sports Technologies Pvt. Ltd.',
   tagline: 'Instant sports turf and box cricket bookings across India',
   taglineHi: 'भारत भर में स्पोर्ट्स टर्फ और बॉक्स क्रिकेट की आसान ऑनलाइन बुकिंग',
   logo: {
@@ -39,9 +39,9 @@ export const brandConfig: BrandConfig = {
     icon: '/brand/icon.svg',
   },
   colors: {
-    primary: '#15803d',     // Forest Green (WCAG AA Compliant)
+    primary: '#15803d', // Forest Green (WCAG AA Compliant)
     primaryDark: '#22c55e', // Emerald Green for dark backgrounds
-    accent: '#d97706',      // Warm Amber
+    accent: '#d97706', // Warm Amber
     accentDark: '#f59e0b',
   },
   support: {

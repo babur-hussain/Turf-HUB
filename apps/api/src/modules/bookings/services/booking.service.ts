@@ -402,21 +402,37 @@ export class BookingService {
     }
 
     return withTransaction(this.connection, async session => {
+      const currentBooking = await this.bookingModel
+        .findById(bookingId, null, { bypassTenantGuard: true })
+        .session(session);
+      if (!currentBooking) {
+        throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+      }
+
+      if (currentBooking.status === BookingStatus.CONFIRMED) {
+        return currentBooking; // Idempotent return across retries
+      }
+
       // Transition state
       this.stateMachine.transition(
-        booking,
+        currentBooking,
         BookingStatus.CONFIRMED,
-        { userId: booking.userId, role: 'SYSTEM' },
+        { userId: currentBooking.userId, role: 'SYSTEM' },
         'Payment captured successfully',
       );
 
       // Confirm slots
-      await this.slotRepo.confirmSlots(booking.slotIds, booking._id, session, booking.tenantId);
+      await this.slotRepo.confirmSlots(
+        currentBooking.slotIds,
+        currentBooking._id,
+        session,
+        currentBooking.tenantId,
+      );
 
       // Update payment record
-      if (booking.paymentId) {
+      if (currentBooking.paymentId) {
         await this.paymentModel.updateOne(
-          { _id: booking.paymentId, tenantId: booking.tenantId },
+          { _id: currentBooking.paymentId, tenantId: currentBooking.tenantId },
           {
             $set: {
               status: 'CAPTURED',
@@ -429,11 +445,11 @@ export class BookingService {
         );
       }
 
-      booking.holdExpiresAt = undefined;
-      await booking.save({ session });
+      currentBooking.holdExpiresAt = undefined;
+      await currentBooking.save({ session });
 
-      this.stateMachine.emitTransitionEvent(booking);
-      return booking;
+      this.stateMachine.emitTransitionEvent(currentBooking);
+      return currentBooking;
     });
   }
 
@@ -453,25 +469,36 @@ export class BookingService {
     }
 
     return withTransaction(this.connection, async session => {
+      const currentBooking = await this.bookingModel
+        .findById(bookingId, null, { bypassTenantGuard: true })
+        .session(session);
+      if (!currentBooking) {
+        throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+      }
+
+      if (currentBooking.status === BookingStatus.CANCELLED) {
+        return currentBooking;
+      }
+
       this.stateMachine.transition(
-        booking,
+        currentBooking,
         BookingStatus.CANCELLED,
-        { userId: booking.userId, role: 'SYSTEM' },
+        { userId: currentBooking.userId, role: 'SYSTEM' },
         reason,
       );
 
-      booking.cancellation = {
+      currentBooking.cancellation = {
         by: 'SYSTEM',
         reason,
         refundPaise: 0,
         at: new Date(),
       };
 
-      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
-      await booking.save({ session });
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await currentBooking.save({ session });
 
-      this.stateMachine.emitTransitionEvent(booking);
-      return booking;
+      this.stateMachine.emitTransitionEvent(currentBooking);
+      return currentBooking;
     });
   }
 
@@ -491,18 +518,29 @@ export class BookingService {
     }
 
     return withTransaction(this.connection, async session => {
+      const currentBooking = await this.bookingModel
+        .findById(bookingId, null, { bypassTenantGuard: true })
+        .session(session);
+      if (!currentBooking) {
+        throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+      }
+
+      if (currentBooking.status === BookingStatus.EXPIRED) {
+        return currentBooking;
+      }
+
       this.stateMachine.transition(
-        booking,
+        currentBooking,
         BookingStatus.EXPIRED,
         { role: 'SYSTEM' },
         'Payment hold expired',
       );
 
-      await this.slotRepo.releaseSlots(booking.slotIds, session, booking.tenantId);
-      await booking.save({ session });
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await currentBooking.save({ session });
 
-      this.stateMachine.emitTransitionEvent(booking);
-      return booking;
+      this.stateMachine.emitTransitionEvent(currentBooking);
+      return currentBooking;
     });
   }
 

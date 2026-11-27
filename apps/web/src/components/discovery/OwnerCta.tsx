@@ -12,18 +12,28 @@ export function OwnerCta() {
           <span>For Turf & Arena Owners</span>
         </div>
         <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-          Supercharge Your Turf Bookings with TurfHub
+          Supercharge Your Turf Bookings with Turf Host
         </h2>
         <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed">
-          List your venue on India&apos;s premier sports platform. Enjoy automated calendar sync, walk-in management, real-time payouts, and a transparent flat 2.5% platform fee.
+          List your venue on India&apos;s premier sports platform. Enjoy automated calendar sync,
+          walk-in management, real-time payouts, and a transparent flat 2.5% platform fee.
         </p>
         <div className="pt-2 flex flex-wrap gap-4">
-          <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold">
+          <Button
+            asChild
+            size="lg"
+            className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold"
+          >
             <Link href="/for-owners">
               List Your Venue <ArrowRight className="w-4 h-4 ml-2" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="lg" className="border-white/20 text-white hover:bg-white/10">
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className="border-white/20 text-white hover:bg-white/10"
+          >
             <Link href="/contact">Speak to Our Team</Link>
           </Button>
         </div>

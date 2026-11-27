@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     const photonRes = await fetch(photonUrl, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'TurfHub-LocationService/1.0 (production-osm-in)',
+        'User-Agent': 'TurfHost-LocationService/1.0 (production-osm-in)',
         Accept: 'application/json',
       },
       next: { revalidate: 3600 },

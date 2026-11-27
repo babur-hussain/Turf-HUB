@@ -45,21 +45,16 @@ const ownerNavItems = [
   { label: 'Settings', href: '/owner/settings', icon: Settings },
 ];
 
-export default function OwnerLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function OwnerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { currentTenantId } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   const navLinks = (
     <div className="space-y-1">
-      {ownerNavItems.map((item) => {
+      {ownerNavItems.map(item => {
         const isActive =
-          pathname === item.href ||
-          (item.href !== '/owner' && pathname.startsWith(item.href));
+          pathname === item.href || (item.href !== '/owner' && pathname.startsWith(item.href));
         const Icon = item.icon;
 
         return (
@@ -71,7 +66,7 @@ export default function OwnerLayout({
               'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors min-h-[44px]',
               isActive
                 ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
             aria-current={isActive ? 'page' : undefined}
           >
@@ -94,7 +89,7 @@ export default function OwnerLayout({
                 <Trophy className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="leading-tight">TurfHub</span>
+                <span className="leading-tight">Turf Host</span>
                 <span className="text-[10px] text-muted-foreground font-normal">Owner Portal</span>
               </div>
             </Link>
@@ -102,7 +97,10 @@ export default function OwnerLayout({
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <Link href="/owner/venues/new">
-              <Button size="sm" className="w-full gap-2 font-bold bg-primary text-primary-foreground shadow-xs">
+              <Button
+                size="sm"
+                className="w-full gap-2 font-bold bg-primary text-primary-foreground shadow-xs"
+              >
                 <Plus className="w-4 h-4" />
                 <span>Register New Turf</span>
               </Button>
@@ -112,7 +110,8 @@ export default function OwnerLayout({
 
           <div className="p-4 border-t border-border">
             <div className="text-xs text-muted-foreground truncate">
-              Tenant ID: <span className="font-mono text-foreground">{currentTenantId || 'None'}</span>
+              Tenant ID:{' '}
+              <span className="font-mono text-foreground">{currentTenantId || 'None'}</span>
             </div>
           </div>
         </aside>
@@ -125,7 +124,12 @@ export default function OwnerLayout({
               {/* Mobile Drawer Trigger */}
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="sm" className="lg:hidden h-10 w-10 p-0" aria-label="Open menu">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="lg:hidden h-10 w-10 p-0"
+                    aria-label="Open menu"
+                  >
                     <Menu className="h-5 w-5" />
                   </Button>
                 </SheetTrigger>

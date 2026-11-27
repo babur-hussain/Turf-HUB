@@ -338,7 +338,7 @@ export default function OwnerOnboardingPage() {
                   className="text-xs text-foreground cursor-pointer leading-relaxed"
                 >
                   <span className="font-bold">
-                    I accept TurfHub terms and standard commission agreement.
+                    I accept Turf Host terms and standard commission agreement.
                   </span>
                   <span className="text-muted-foreground block text-[11px] mt-0.5">
                     A flat 2.5% platform fee (250 basis points) applies exclusively on completed

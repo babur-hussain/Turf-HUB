@@ -35,8 +35,8 @@ export function VenueHeader({
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: `${name} | TurfHub`,
-          text: `Book slots at ${name} on TurfHub with instant confirmation!`,
+          title: `${name} | Turf Host`,
+          text: `Book slots at ${name} on Turf Host with instant confirmation!`,
           url: window.location.href,
         });
       } catch {

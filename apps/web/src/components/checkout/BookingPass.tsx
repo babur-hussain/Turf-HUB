@@ -96,7 +96,7 @@ export function BookingPass({ booking }: BookingPassProps) {
     const icsContent = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//TurfHub//Sports Booking//EN',
+      'PRODID:-//TurfHost//Sports Booking//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
@@ -171,7 +171,7 @@ export function BookingPass({ booking }: BookingPassProps) {
         <div className="p-6 bg-primary/10 border-b border-border/80 flex items-center justify-between">
           <div className="space-y-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
-              TurfHub Digital Entry Pass
+              Turf Host Digital Entry Pass
             </span>
             <h2 className="text-xl font-black">{booking.venueName}</h2>
             <p className="text-xs text-muted-foreground font-medium">

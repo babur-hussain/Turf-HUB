@@ -7,7 +7,10 @@ import { VenueGallery } from '@/components/venue/VenueGallery';
 import { VenueHeader } from '@/components/venue/VenueHeader';
 import { VenueGrounds } from '@/components/venue/VenueGrounds';
 import { VenueAmenities } from '@/components/venue/VenueAmenities';
-import { CancellationPolicyView, type CancellationPolicy } from '@/components/venue/CancellationPolicyView';
+import {
+  CancellationPolicyView,
+  type CancellationPolicy,
+} from '@/components/venue/CancellationPolicyView';
 import { VenueReviews } from '@/components/venue/VenueReviews';
 import { AvailabilitySelector } from '@/components/venue/AvailabilitySelector';
 import { StickyMobileBookingBar } from '@/components/venue/StickyMobileBookingBar';
@@ -27,11 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const venue = await client.venues.getBySlug(slug);
     if (!venue || (venue.status && venue.status !== 'LIVE')) {
-      return { title: 'Venue Not Found | TurfHub' };
+      return { title: 'Venue Not Found | Turf Host' };
     }
 
     const city = (venue.city as string) || (venue.address as { city?: string })?.city || 'India';
-    const title = `${venue.name} - Book Turf in ${city} | TurfHub`;
+    const title = `${venue.name} - Book Turf in ${city} | Turf Host`;
     const description = `Book slots at ${venue.name} in ${city}. Real-time availability, floodlights, transparent cancellation, and instant confirmation.`;
     const image =
       (venue.images as string[])?.[0] ||
@@ -48,12 +51,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title,
         description,
         url: `https://turfhub.in/venues/${slug}`,
-        siteName: 'TurfHub',
+        siteName: 'Turf Host',
         images: [{ url: image, width: 1200, height: 630, alt: (venue.name as string) || 'Venue' }],
       },
     };
   } catch {
-    return { title: 'Venue | TurfHub' };
+    return { title: 'Venue | Turf Host' };
   }
 }
 
@@ -91,12 +94,14 @@ export default async function VenueDetailsPage({ params }: Props) {
     description: g.description as string | undefined,
   }));
 
-  const venueImages =
-    (venue.images as string[]) || (venue.photos as string[]) || [];
+  const venueImages = (venue.images as string[]) || (venue.photos as string[]) || [];
   const venueLocation = venue.location as { coordinates?: [number, number] } | undefined;
-  const venueAddress = venue.address as { line1?: string; locality?: string; city?: string; state?: string; pincode?: string } | undefined;
+  const venueAddress = venue.address as
+    | { line1?: string; locality?: string; city?: string; state?: string; pincode?: string }
+    | undefined;
   const city = (venue.city as string) || venueAddress?.city || 'India';
-  const locality = (venue.locality as string) || venueAddress?.locality || venueAddress?.line1 || '';
+  const locality =
+    (venue.locality as string) || venueAddress?.locality || venueAddress?.line1 || '';
   const state = (venue.state as string) || venueAddress?.state || 'India';
 
   const ratingObj = venue.rating as { avg?: number; count?: number } | undefined;
@@ -143,9 +148,13 @@ export default async function VenueDetailsPage({ params }: Props) {
 
       {/* Breadcrumbs */}
       <nav className="text-xs text-muted-foreground flex items-center gap-2">
-        <Link href="/" className="hover:text-foreground">Home</Link>
+        <Link href="/" className="hover:text-foreground">
+          Home
+        </Link>
         <span>/</span>
-        <Link href="/venues" className="hover:text-foreground">Venues</Link>
+        <Link href="/venues" className="hover:text-foreground">
+          Venues
+        </Link>
         <span>/</span>
         <Link href={`/turf/${city.toLowerCase()}`} className="hover:text-foreground">
           {city}
@@ -187,19 +196,31 @@ export default async function VenueDetailsPage({ params }: Props) {
           <VenueGrounds grounds={grounds} />
 
           {/* Amenities */}
-          <VenueAmenities amenities={venue.amenities as string[] | Record<string, boolean> | undefined} />
+          <VenueAmenities
+            amenities={venue.amenities as string[] | Record<string, boolean> | undefined}
+          />
 
           {/* Cancellation Policy */}
-          <CancellationPolicyView policy={venue.cancellationPolicy as CancellationPolicy | undefined} />
+          <CancellationPolicyView
+            policy={venue.cancellationPolicy as CancellationPolicy | undefined}
+          />
 
           {/* Venue Rules & Etiquette */}
           <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
             <h3 className="text-base font-bold text-foreground">Venue Rules & Guidelines</h3>
             <ul className="text-xs text-muted-foreground space-y-1.5 list-disc list-inside">
-              <li>Flat studs or turf shoes only. Metal spikes are strictly prohibited on artificial turf.</li>
+              <li>
+                Flat studs or turf shoes only. Metal spikes are strictly prohibited on artificial
+                turf.
+              </li>
               <li>Please arrive 10-15 minutes prior to your booked slot to complete check-in.</li>
-              <li>Smoking, alcohol, and consumption of food on the playing surface is not allowed.</li>
-              <li>Booking slots cannot be extended beyond the paid duration if subsequent slots are reserved.</li>
+              <li>
+                Smoking, alcohol, and consumption of food on the playing surface is not allowed.
+              </li>
+              <li>
+                Booking slots cannot be extended beyond the paid duration if subsequent slots are
+                reserved.
+              </li>
             </ul>
           </div>
 

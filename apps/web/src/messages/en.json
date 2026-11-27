@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "TurfHub",
+    "appName": "Turf Host",
     "tagline": "Book Sports Grounds & Turfs in India",
     "search": "Search",
     "filter": "Filter",
@@ -53,7 +53,7 @@
     "resendIn": "Resend in {seconds}s",
     "changeNumber": "Change number ({number})",
     "google": "Google",
-    "termsAgreement": "By continuing, you agree to TurfHub's Terms and Privacy Policy."
+    "termsAgreement": "By continuing, you agree to Turf Host's Terms and Privacy Policy."
   },
   "sports": {
     "football": "Football",

@@ -1,17 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
-import {
-  Calendar,
-  CreditCard,
-  Smartphone,
-  TrendingUp,
-  ArrowRight,
-  Zap,
-} from 'lucide-react';
+import { Calendar, CreditCard, Smartphone, TrendingUp, ArrowRight, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export const metadata = {
-  title: 'Partner with TurfHub | List Your Sports Ground & Arena',
+  title: 'Partner with Turf Host | List Your Sports Ground & Arena',
   description:
     'List your turf on India premier sports platform. Real-time calendar sync, automated payouts, transparent 2.5% platform fee, and zero monthly software charges.',
 };
@@ -31,11 +24,16 @@ export default function ForOwnersPage() {
         </h1>
 
         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-          TurfHub connects your sports facility to thousands of active football, cricket, and badminton players in your city.
+          Turf Host connects your sports facility to thousands of active football, cricket, and
+          badminton players in your city.
         </p>
 
         <div className="pt-2 flex justify-center gap-3">
-          <Button asChild size="lg" className="text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl shadow-lg">
+          <Button
+            asChild
+            size="lg"
+            className="text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl shadow-lg"
+          >
             <Link href="/login?role=owner">
               Register Your Venue <ArrowRight className="w-4 h-4 ml-1.5" />
             </Link>
@@ -56,7 +54,9 @@ export default function ForOwnersPage() {
             Flat 2.5% Platform Fee. No Surprises.
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            We believe in complete financial transparency. We charge a simple, flat 2.5% commission (250 basis points) on online bookings. There are zero upfront setup fees, zero monthly SaaS subscriptions, and zero hidden maintenance charges.
+            We believe in complete financial transparency. We charge a simple, flat 2.5% commission
+            (250 basis points) on online bookings. There are zero upfront setup fees, zero monthly
+            SaaS subscriptions, and zero hidden maintenance charges.
           </p>
         </div>
 
@@ -73,7 +73,7 @@ export default function ForOwnersPage() {
               <span className="font-bold text-foreground">₹2,000</span>
             </div>
             <div className="flex justify-between py-1 border-b border-border/80 text-primary">
-              <span>TurfHub Platform Fee (Flat 2.5% / 250 bps)</span>
+              <span>Turf Host Platform Fee (Flat 2.5% / 250 bps)</span>
               <span className="font-bold">- ₹50</span>
             </div>
             <div className="flex justify-between py-2 text-sm font-black text-foreground pt-2">
@@ -83,7 +83,8 @@ export default function ForOwnersPage() {
           </div>
 
           <p className="text-[11px] text-muted-foreground/80 leading-relaxed italic">
-            * Payouts are automatically transferred via Razorpay Route directly to your linked verified business bank account. You retain 97.5% of every rupee earned.
+            * Payouts are automatically transferred via Razorpay Route directly to your linked
+            verified business bank account. You retain 97.5% of every rupee earned.
           </p>
         </div>
       </section>
@@ -106,7 +107,8 @@ export default function ForOwnersPage() {
             </div>
             <h3 className="font-bold text-base text-foreground">Real-time Slot Locking</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Guaranteed 10-minute slot locks eliminate double bookings instantly across both web bookings and walk-in players.
+              Guaranteed 10-minute slot locks eliminate double bookings instantly across both web
+              bookings and walk-in players.
             </p>
           </div>
 
@@ -116,7 +118,8 @@ export default function ForOwnersPage() {
             </div>
             <h3 className="font-bold text-base text-foreground">Staff Walk-in Point of Sale</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Your ground staff can record offline walk-ins, scan digital player QR check-in passes, and block slots for turf maintenance in seconds.
+              Your ground staff can record offline walk-ins, scan digital player QR check-in passes,
+              and block slots for turf maintenance in seconds.
             </p>
           </div>
 
@@ -126,7 +129,8 @@ export default function ForOwnersPage() {
             </div>
             <h3 className="font-bold text-base text-foreground">Dynamic Pricing Engine</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Configure peak vs off-peak rates, weekend pricing rules, and coupon codes to keep your pitches occupied all week.
+              Configure peak vs off-peak rates, weekend pricing rules, and coupon codes to keep your
+              pitches occupied all week.
             </p>
           </div>
         </div>
@@ -138,9 +142,14 @@ export default function ForOwnersPage() {
           Ready to Grow Your Sports Business?
         </h2>
         <p className="text-sm sm:text-base text-emerald-100/90 max-w-xl mx-auto">
-          Join leading turf facilities across Bangalore, Mumbai, and Delhi. Onboarding takes less than 15 minutes.
+          Join leading turf facilities across Bangalore, Mumbai, and Delhi. Onboarding takes less
+          than 15 minutes.
         </p>
-        <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl px-8 shadow-lg">
+        <Button
+          asChild
+          size="lg"
+          className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl px-8 shadow-lg"
+        >
           <Link href="/login?role=owner">Get Started Today</Link>
         </Button>
       </section>
