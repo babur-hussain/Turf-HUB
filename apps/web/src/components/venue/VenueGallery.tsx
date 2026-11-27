@@ -16,6 +16,12 @@ export function VenueGallery({ images, venueName }: VenueGalleryProps) {
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
+
+  const getImageSrc = (index: number) => {
+    if (failedImages[index]) return fallbackImage;
+    return displayImages[index] || fallbackImage;
+  };
 
   // Keyboard navigation for lightbox
   useEffect(() => {
@@ -41,12 +47,13 @@ export function VenueGallery({ images, venueName }: VenueGalleryProps) {
         className="relative aspect-[16/9] md:aspect-[21/9] w-full bg-muted rounded-2xl overflow-hidden cursor-pointer group shadow-sm"
       >
         <Image
-          src={displayImages[activeIdx] || fallbackImage}
+          src={getImageSrc(activeIdx)}
           alt={`${venueName} - Photo ${activeIdx + 1}`}
           fill
           priority
           sizes="(max-width: 1200px) 100vw, 1200px"
           className="object-cover group-hover:scale-102 transition-transform duration-500"
+          onError={() => setFailedImages(prev => ({ ...prev, [activeIdx]: true }))}
         />
         <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
 
@@ -66,7 +73,7 @@ export function VenueGallery({ images, venueName }: VenueGalleryProps) {
       {/* Thumbnails Row */}
       {displayImages.length > 1 && (
         <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
-          {displayImages.map((img, i) => (
+          {displayImages.map((_, i) => (
             <button
               key={i}
               type="button"
@@ -77,7 +84,13 @@ export function VenueGallery({ images, venueName }: VenueGalleryProps) {
                   : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
-              <Image src={img} alt={`Thumbnail ${i + 1}`} fill className="object-cover" />
+              <Image
+                src={getImageSrc(i)}
+                alt={`Thumbnail ${i + 1}`}
+                fill
+                className="object-cover"
+                onError={() => setFailedImages(prev => ({ ...prev, [i]: true }))}
+              />
             </button>
           ))}
         </div>
@@ -107,10 +120,11 @@ export function VenueGallery({ images, venueName }: VenueGalleryProps) {
             className="relative max-w-5xl w-full h-[80vh] flex items-center justify-center"
           >
             <Image
-              src={displayImages[activeIdx] || fallbackImage}
+              src={getImageSrc(activeIdx)}
               alt={`${venueName} preview`}
               fill
               className="object-contain"
+              onError={() => setFailedImages(prev => ({ ...prev, [activeIdx]: true }))}
             />
           </div>
 

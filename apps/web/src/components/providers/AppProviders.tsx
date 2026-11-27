@@ -4,6 +4,8 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import { AuthProvider } from '@/lib/auth/auth-context';
+import { CityProvider } from '@/lib/location/city-context';
+import { CitySelectModal } from '@/components/location/CitySelectModal';
 import { Toaster } from 'sonner';
 
 function makeQueryClient() {
@@ -13,7 +15,8 @@ function makeQueryClient() {
         staleTime: 60 * 1000, // 1 minute
         retry: (failureCount, error: unknown) => {
           // Never retry on 401, 403, 404
-          const status = (error as { status?: number; statusCode?: number })?.status ||
+          const status =
+            (error as { status?: number; statusCode?: number })?.status ||
             (error as { status?: number; statusCode?: number })?.statusCode;
           if (status === 401 || status === 403 || status === 404) {
             return false;
@@ -50,8 +53,11 @@ export function AppProviders({ children }: { children?: any }) {
     >
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          {children as React.ReactNode}
-          <Toaster richColors closeButton position="top-right" />
+          <CityProvider>
+            {children as React.ReactNode}
+            <CitySelectModal />
+            <Toaster richColors closeButton position="top-right" />
+          </CityProvider>
         </AuthProvider>
       </QueryClientProvider>
     </NextThemesProvider>

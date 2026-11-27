@@ -3,12 +3,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Search,
-  SlidersHorizontal,
-  Navigation,
-  RotateCcw,
-} from 'lucide-react';
+import { Search, SlidersHorizontal, Navigation, RotateCcw, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/Sheet';
@@ -18,17 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { queryKeys } from '@/lib/api/query-keys';
 import { toast } from 'sonner';
-
-const CITIES = [
-  'All Cities',
-  'Bangalore',
-  'Mumbai',
-  'Delhi NCR',
-  'Hyderabad',
-  'Chennai',
-  'Pune',
-  'Kolkata',
-];
+import { useCity } from '@/lib/location/city-context';
 
 const SPORTS = [
   { id: 'CRICKET', label: 'Cricket' },
@@ -67,6 +52,7 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
 function VenuesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { selectedCity, openCityPicker, liveCities } = useCity();
 
   // Search and filter state from URL
   const initialCity = searchParams.get('city') || 'All Cities';
@@ -86,6 +72,18 @@ function VenuesContent() {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+
+  // Sync city selection from CityPicker modal
+  const prevSelectedCityRef = React.useRef(selectedCity);
+  useEffect(() => {
+    if (selectedCity && selectedCity !== prevSelectedCityRef.current) {
+      prevSelectedCityRef.current = selectedCity;
+      setCity(selectedCity);
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('city', selectedCity);
+      router.replace(`/venues?${params.toString()}`);
+    }
+  }, [selectedCity, router, searchParams]);
 
   // Sync debounced search
   useEffect(() => {
@@ -158,7 +156,11 @@ function VenuesContent() {
 
   // Fetch live venues
   const client = getBrowserApiClient();
-  const { data: venuesData, isLoading, error } = useQuery({
+  const {
+    data: venuesData,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: queryKeys.venues.list({
       city: city !== 'All Cities' ? city : undefined,
       sport: sport || undefined,
@@ -234,9 +236,7 @@ function VenuesContent() {
 
     // Amenities filter
     if (selectedAmenities.length > 0) {
-      list = list.filter(v =>
-        selectedAmenities.every(a => v.amenities && v.amenities[a]),
-      );
+      list = list.filter(v => selectedAmenities.every(a => v.amenities && v.amenities[a]));
     }
 
     // Sort
@@ -275,20 +275,68 @@ function VenuesContent() {
 
       {/* City */}
       <div>
-        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">
-          City
-        </label>
-        <select
-          value={city}
-          onChange={e => setCity(e.target.value)}
-          className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm font-medium focus:ring-2 focus:ring-primary focus:outline-none"
-        >
-          {CITIES.map(c => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+            City
+          </label>
+          <button
+            type="button"
+            onClick={openCityPicker}
+            className="text-xs text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+          >
+            Change / Search
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openCityPicker}
+            className="flex-1 px-3 py-2 bg-background border border-input rounded-xl text-sm font-medium text-left flex items-center justify-between hover:border-primary/50 transition-colors cursor-pointer group"
+          >
+            <div className="flex items-center gap-2 truncate">
+              <MapPin className="w-3.5 h-3.5 text-primary group-hover:scale-110 transition-transform shrink-0" />
+              <span className="truncate">{city}</span>
+            </div>
+          </button>
+          {city !== 'All Cities' && (
+            <button
+              type="button"
+              onClick={() => {
+                setCity('All Cities');
+                const params = new URLSearchParams(searchParams.toString());
+                params.delete('city');
+                router.replace(`/venues?${params.toString()}`);
+              }}
+              className="px-2.5 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground border border-input rounded-xl hover:bg-muted transition-colors cursor-pointer"
+              title="Show All Cities"
+            >
+              All
+            </button>
+          )}
+        </div>
+        {liveCities.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {liveCities.map(c => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  setCity(c);
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.set('city', c);
+                  router.replace(`/venues?${params.toString()}`);
+                }}
+                className={`text-[11px] px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
+                  city.toLowerCase() === c.toLowerCase()
+                    ? 'bg-primary text-primary-foreground font-bold'
+                    : 'bg-muted/70 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sport Selector */}
@@ -425,7 +473,9 @@ function VenuesContent() {
           {/* Sort Dropdown */}
           <select
             value={sortBy}
-            onChange={e => setSortBy(e.target.value as 'rating' | 'price_asc' | 'price_desc' | 'distance')}
+            onChange={e =>
+              setSortBy(e.target.value as 'rating' | 'price_asc' | 'price_desc' | 'distance')
+            }
             className="px-3 py-1.5 bg-card border border-input rounded-lg text-xs font-semibold text-foreground focus:ring-2 focus:ring-primary focus:outline-none cursor-pointer"
           >
             <option value="rating">Top Rated</option>

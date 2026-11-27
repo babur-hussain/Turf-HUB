@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TurfHub",
+    "name": "Turf Hub",
     "slug": "turfhub-player",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.turfhub.com",
+      "bundleIdentifier": "com.turfhost.app",
       "associatedDomains": ["applinks:turfhub.in"],
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
@@ -22,7 +22,7 @@
           {
             "CFBundleURLSchemes": [
               "turfhub-player",
-              "com.turfhub.com",
+              "com.turfhost.app",
               "com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe"
             ]
           }
@@ -34,7 +34,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#00180a"
       },
-      "package": "com.turfhub.com",
+      "package": "com.turfhost.app",
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {

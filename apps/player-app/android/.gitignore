@@ -18,3 +18,10 @@ app/src/main/java/inline/
 
 # Bundle artifacts
 *.jsbundle
+
+# Keystores & Signing Secrets
+*.keystore
+!app/debug.keystore
+*.jks
+keystore.properties
+

@@ -2,20 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, MapPin, Clock } from 'lucide-react';
+import { Search, MapPin, Clock, Navigation, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SportIcon } from '@/components/common/SportIcon';
-
-const CITIES = [
-  'Bangalore',
-  'Mumbai',
-  'Delhi NCR',
-  'Hyderabad',
-  'Chennai',
-  'Pune',
-  'Kolkata',
-  'Ahmedabad',
-];
+import { useCity } from '@/lib/location/city-context';
 
 const SPORTS = [
   { id: 'CRICKET', label: 'Cricket' },
@@ -37,9 +27,11 @@ const TIME_WINDOWS = [
 
 export function HeroSearch() {
   const router = useRouter();
-  const [city, setCity] = useState('Bangalore');
+  const { selectedCity, openCityPicker, autoDetectCity, isDetecting } = useCity();
   const [sport, setSport] = useState('');
-  const [dateOption, setDateOption] = useState<'today' | 'tomorrow' | 'weekend' | 'custom'>('today');
+  const [dateOption, setDateOption] = useState<'today' | 'tomorrow' | 'weekend' | 'custom'>(
+    'today',
+  );
   const [timeWindow, setTimeWindow] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -64,7 +56,7 @@ export function HeroSearch() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (city) params.set('city', city);
+    if (selectedCity) params.set('city', selectedCity);
     if (sport) params.set('sport', sport);
     const dateVal = getDateValue();
     if (dateVal) params.set('date', dateVal);
@@ -80,22 +72,39 @@ export function HeroSearch() {
         {/* City and Sport Selection */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
           <div className="relative">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">
-              City
-            </label>
-            <div className="relative flex items-center">
-              <MapPin className="absolute left-3 w-4 h-4 text-primary pointer-events-none" />
-              <select
-                value={city}
-                onChange={e => setCity(e.target.value)}
-                className="w-full pl-9 pr-8 py-2.5 bg-muted/40 rounded-xl border border-input text-sm font-medium focus:ring-2 focus:ring-primary focus:outline-none appearance-none cursor-pointer"
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
+                City
+              </label>
+              <button
+                type="button"
+                onClick={() => autoDetectCity(true, true)}
+                disabled={isDetecting}
+                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                title="Auto-detect location using GPS or IP"
               >
-                {CITIES.map(c => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                {isDetecting ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Navigation className="w-3 h-3" />
+                )}
+                <span>Auto-Detect</span>
+              </button>
+            </div>
+            <div className="relative flex items-center">
+              <button
+                type="button"
+                onClick={openCityPicker}
+                className="w-full pl-9 pr-4 py-2.5 bg-muted/40 hover:bg-muted/60 rounded-xl border border-input text-sm font-semibold text-left text-foreground flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate">{selectedCity}</span>
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                  Change
+                </span>
+              </button>
             </div>
           </div>
 

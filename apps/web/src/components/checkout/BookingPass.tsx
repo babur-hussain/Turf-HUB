@@ -33,6 +33,10 @@ export interface BookingPassProps {
     customer: { name: string; phone: string };
     totalPaise: number;
     qrPayload?: string;
+    addOns?: Array<{ name: string; quantity: number; pricePaise: number }>;
+    players?: Array<{ name: string; phone?: string; role?: string }>;
+    teamName?: string;
+    notes?: string;
   };
 }
 
@@ -149,9 +153,7 @@ export function BookingPass({ booking }: BookingPassProps) {
         <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-sm">
           <CheckCircle2 className="w-10 h-10" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-foreground">
-          Booking Confirmed!
-        </h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-foreground">Booking Confirmed!</h1>
         <p className="text-xs sm:text-sm text-muted-foreground">
           Your slot is officially locked. Show this digital QR pass at the turf counter to check in.
         </p>
@@ -251,6 +253,11 @@ export function BookingPass({ booking }: BookingPassProps) {
               <span className="text-muted-foreground font-semibold">Booked Under</span>
               <p className="font-bold text-foreground">{booking.customer.name}</p>
               <p className="text-muted-foreground text-[11px]">{booking.customer.phone}</p>
+              {booking.teamName && (
+                <p className="text-primary font-bold text-[11px] mt-0.5">
+                  Team: {booking.teamName}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -263,6 +270,44 @@ export function BookingPass({ booking }: BookingPassProps) {
               </span>
             </div>
           </div>
+
+          {/* Add-ons & Equipment Rented */}
+          {booking.addOns && booking.addOns.length > 0 && (
+            <div className="pt-3 border-t border-border/80 space-y-1.5 text-xs">
+              <span className="text-muted-foreground font-semibold uppercase tracking-wider text-[10px] block">
+                Equipment & Add-ons Rented
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {booking.addOns.map((addon, i) => (
+                  <span
+                    key={i}
+                    className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-semibold text-[11px]"
+                  >
+                    {addon.name} (x{addon.quantity})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Squad / Player Roster */}
+          {booking.players && booking.players.length > 0 && (
+            <div className="pt-3 border-t border-border/80 space-y-1.5 text-xs">
+              <span className="text-muted-foreground font-semibold uppercase tracking-wider text-[10px] block">
+                Squad Lineup
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {booking.players.map((p, i) => (
+                  <span
+                    key={i}
+                    className="px-2 py-0.5 rounded-md bg-muted text-foreground text-[11px] font-medium border border-border"
+                  >
+                    {p.name} {p.role ? `(${p.role})` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Directions Strip */}

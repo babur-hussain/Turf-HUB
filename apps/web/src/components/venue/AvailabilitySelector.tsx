@@ -14,10 +14,22 @@ import {
   Sun,
   Sunset,
   Moon,
+  Sparkles,
+  Users,
+  Plus,
+  Minus,
+  Trash2,
+  ShieldCheck,
+  CreditCard,
+  Smartphone,
+  Building2,
+  Flame,
+  Check,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/Textarea';
 import { MoneyText } from '@/components/common/MoneyText';
 import { LoginDialog } from '@/components/auth/LoginDialog';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -29,17 +41,85 @@ export interface GroundOption {
   id: string;
   name: string;
   sport: string;
+  surfaceType?: string;
+  dimensions?: string;
+  maxPlayers?: number;
+  description?: string;
+  slots?: SlotItem[];
 }
 
 export interface SlotItem {
   _id?: string;
   id?: string;
+  slotId?: string;
   groundId?: string | { _id?: string };
   ground?: string;
   startTime: string;
   endTime: string;
   pricePaise: number;
-  status: 'AVAILABLE' | 'HOLD' | 'BOOKED' | 'MAINTENANCE';
+  status:
+    'AVAILABLE' | 'HOLD' | 'HELD' | 'BOOKED' | 'MAINTENANCE' | 'PAST' | 'TOO_SOON' | 'UNAVAILABLE';
+  state?: string;
+  reason?: string;
+}
+
+export interface AmenityOption {
+  id: string;
+  name: string;
+  description: string;
+  pricePaise: number;
+  icon: string;
+}
+
+export const AVAILABLE_AMENITIES: AmenityOption[] = [
+  {
+    id: 'ball',
+    name: 'Match Ball Rental',
+    description: 'Pro tournament match-grade football / cricket ball',
+    pricePaise: 10000, // ₹100
+    icon: '⚽',
+  },
+  {
+    id: 'bibs',
+    name: 'Team Bibs Set (10 pcs)',
+    description: 'Fresh sanitized bibs (5 Neon Green vs 5 Electric Orange)',
+    pricePaise: 15000, // ₹150
+    icon: '🎽',
+  },
+  {
+    id: 'water',
+    name: 'Chilled Mineral Water (20L)',
+    description: 'Fresh sealed dispenser drum with paper cups',
+    pricePaise: 10000, // ₹100
+    icon: '💧',
+  },
+  {
+    id: 'video',
+    name: 'Full HD Match Recording',
+    description: 'Elevated wide-angle tripod setup + cloud highlights link',
+    pricePaise: 25000, // ₹250
+    icon: '🎥',
+  },
+  {
+    id: 'referee',
+    name: 'Certified Referee / Umpire',
+    description: 'Official whistle, cards, scorekeeping & fair play management',
+    pricePaise: 40000, // ₹400
+    icon: '🏁',
+  },
+  {
+    id: 'firstaid',
+    name: 'First Aid & Pain Relief Kit',
+    description: 'Instant freeze spray, crepe bandages & antiseptic wipes',
+    pricePaise: 8000, // ₹80
+    icon: '🩹',
+  },
+];
+
+export interface PlayerEntry {
+  name: string;
+  phone: string;
+  role: 'Captain' | 'Vice-Captain' | 'Player';
 }
 
 export interface AvailabilitySelectorProps {
@@ -54,10 +134,10 @@ export function AvailabilitySelector({
   timezone: _timezone = 'Asia/Kolkata',
 }: AvailabilitySelectorProps) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const client = getBrowserApiClient();
 
-  // Active ground
+  // Active ground ID
   const [activeGroundId, setActiveGroundId] = useState<string>(grounds[0]?.id || '');
 
   // Next 14 days dates array
@@ -67,8 +147,16 @@ export function AvailabilitySelector({
     for (let i = 0; i < 14; i++) {
       const d = new Date(now);
       d.setDate(d.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0] || '';
-      const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${year}-${month}-${day}`;
+      const dayName =
+        i === 0
+          ? 'Today'
+          : i === 1
+            ? 'Tomorrow'
+            : d.toLocaleDateString('en-US', { weekday: 'short' });
       const dayNum = d.getDate();
       const monthName = d.toLocaleDateString('en-US', { month: 'short' });
       list.push({ dateStr, dayName, dayNum, monthName });
@@ -78,10 +166,116 @@ export function AvailabilitySelector({
 
   const [selectedDate, setSelectedDate] = useState<string>(dateOptions[0]?.dateStr || '');
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+
+  // 10-minute hold countdown timer (600s)
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(600);
+  useEffect(() => {
+    if (selectedSlotIds.length === 0) {
+      setSecondsRemaining(600);
+      return;
+    }
+    const timer = setInterval(() => {
+      setSecondsRemaining(prev => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [selectedSlotIds]);
+
+  const formatTimer = (totalSec: number) => {
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  // Add-on Amenities Selection
+  const [selectedAmenities, setSelectedAmenities] = useState<Record<string, number>>({});
+
+  const toggleAmenity = (id: string) => {
+    setSelectedAmenities(prev => {
+      const next = { ...prev };
+      if (next[id]) {
+        delete next[id];
+      } else {
+        next[id] = 1;
+      }
+      return next;
+    });
+  };
+
+  const updateAmenityQty = (id: string, delta: number) => {
+    setSelectedAmenities(prev => {
+      const current = prev[id] || 0;
+      const nextQty = current + delta;
+      const next = { ...prev };
+      if (nextQty <= 0) {
+        delete next[id];
+      } else {
+        next[id] = nextQty;
+      }
+      return next;
+    });
+  };
+
+  const addOnsTotalPaise = useMemo(() => {
+    return Object.entries(selectedAmenities).reduce((sum, [id, qty]) => {
+      const item = AVAILABLE_AMENITIES.find(a => a.id === id);
+      return sum + (item ? item.pricePaise * qty : 0);
+    }, 0);
+  }, [selectedAmenities]);
+
+  // Squad & Player Details
+  const [teamName, setTeamName] = useState('');
+  const [rosterMode, setRosterMode] = useState<'later' | 'now'>('later');
+  const [players, setPlayers] = useState<PlayerEntry[]>([
+    {
+      name: profile?.displayName || user?.displayName || 'You (Host)',
+      phone: profile?.phone || user?.phoneNumber || '',
+      role: 'Captain',
+    },
+  ]);
+
+  const addPlayerRow = () => {
+    setPlayers(prev => [
+      ...prev,
+      {
+        name: '',
+        phone: '',
+        role: 'Player',
+      },
+    ]);
+  };
+
+  const updatePlayer = (index: number, field: keyof PlayerEntry, val: string) => {
+    setPlayers(prev => {
+      const next = [...prev];
+      const current = next[index];
+      if (current) {
+        next[index] = { ...current, [field]: val } as PlayerEntry;
+      }
+      return next;
+    });
+  };
+
+  const removePlayer = (index: number) => {
+    if (players.length <= 1) return;
+    setPlayers(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Offers & Promo Codes
   const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountPaise: number } | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountPaise: number;
+    description: string;
+  } | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
-  const [whatsAppConsent, setWhatsAppConsent] = useState(false);
+
+  // Special Notes & WhatsApp Match Pass
+  const [matchNotes, setMatchNotes] = useState('');
+  const [whatsAppConsent, setWhatsAppConsent] = useState(true);
+
+  // Payment Method Selection
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking' | 'mock'>('upi');
+
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
 
@@ -97,6 +291,9 @@ export function AvailabilitySelector({
           if (intent.date) setSelectedDate(intent.date);
           if (intent.slotIds?.length) setSelectedSlotIds(intent.slotIds);
           if (intent.couponCode) setCouponCode(intent.couponCode);
+          if (intent.selectedAmenities) setSelectedAmenities(intent.selectedAmenities);
+          if (intent.teamName) setTeamName(intent.teamName);
+          if (intent.matchNotes) setMatchNotes(intent.matchNotes);
           sessionStorage.removeItem('turfhub_slot_intent');
         }
       }
@@ -115,27 +312,102 @@ export function AvailabilitySelector({
     queryFn: async () => {
       return client.availability.getSlots(venueId, selectedDate);
     },
-    refetchInterval: 15000, // 15-second background polling fallback
+    refetchInterval: 15000,
   });
 
-  // Filter slots for the active ground
-  const groundSlots = useMemo(() => {
-    const rawSlots: SlotItem[] = Array.isArray(availabilityData)
-      ? availabilityData
-      : availabilityData?.data || availabilityData?.slots || [];
+  // Extract grounds from API response or fall back to props
+  const resolvedGrounds: GroundOption[] = useMemo(() => {
+    if (
+      availabilityData?.grounds &&
+      Array.isArray(availabilityData.grounds) &&
+      availabilityData.grounds.length > 0
+    ) {
+      return (
+        availabilityData.grounds as Array<{
+          id?: string;
+          _id?: string;
+          name?: string;
+          sport?: string;
+          surfaceType?: string;
+          sizeLabel?: string;
+          dimensions?: string;
+          maxPlayers?: number;
+          description?: string;
+          slots?: SlotItem[];
+        }>
+      ).map(g => ({
+        id: String(g.id || g._id || ''),
+        name: String(g.name || 'Pitch 1'),
+        sport: String(g.sport || 'FOOTBALL'),
+        surfaceType: g.surfaceType || g.sizeLabel,
+        dimensions: g.dimensions || g.sizeLabel,
+        maxPlayers: g.maxPlayers,
+        description: g.description,
+        slots: g.slots,
+      }));
+    }
+    return grounds;
+  }, [availabilityData, grounds]);
 
-    return rawSlots.filter(s => {
-      const gId = (typeof s.groundId === 'object' ? s.groundId?._id : s.groundId) || s.ground;
-      return String(gId) === String(activeGroundId);
+  // Ensure active ground is valid
+  useEffect(() => {
+    if (resolvedGrounds.length > 0) {
+      const exists = resolvedGrounds.some(
+        (g: GroundOption) => String(g.id) === String(activeGroundId),
+      );
+      if (!exists && resolvedGrounds[0]) {
+        setActiveGroundId(String(resolvedGrounds[0].id));
+      }
+    }
+  }, [resolvedGrounds, activeGroundId]);
+
+  // Find the active ground object
+  const activeGround = useMemo(() => {
+    return (
+      resolvedGrounds.find((g: GroundOption) => String(g.id) === String(activeGroundId)) ||
+      resolvedGrounds[0] ||
+      null
+    );
+  }, [resolvedGrounds, activeGroundId]);
+
+  // Extract and normalize slots for the active ground
+  const groundSlots = useMemo<SlotItem[]>(() => {
+    if (!activeGround) return [];
+
+    let rawSlots: Array<SlotItem & { state?: string }> = [];
+    if (activeGround.slots && Array.isArray(activeGround.slots)) {
+      rawSlots = activeGround.slots as Array<SlotItem & { state?: string }>;
+    } else if (availabilityData?.slots && Array.isArray(availabilityData.slots)) {
+      rawSlots = (availabilityData.slots as Array<SlotItem & { state?: string }>).filter(s => {
+        const gId = (typeof s.groundId === 'object' ? s.groundId?._id : s.groundId) || s.ground;
+        return String(gId) === String(activeGroundId);
+      });
+    }
+
+    return rawSlots.map(s => {
+      const sId = s.slotId || s._id || s.id || '';
+      const state = s.state || s.status || 'AVAILABLE';
+      return {
+        _id: sId,
+        id: sId,
+        slotId: sId,
+        groundId: activeGroundId,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        pricePaise: s.pricePaise || 120000,
+        status: state,
+        state: state,
+        reason: s.reason,
+      };
     });
-  }, [availabilityData, activeGroundId]);
+  }, [activeGround, availabilityData, activeGroundId]);
 
-  // Check if any selected slot was taken by someone else
+  // Filter out any selected slots that became unavailable
   useEffect(() => {
     if (selectedSlotIds.length === 0 || groundSlots.length === 0) return;
     const unavailableSelected = selectedSlotIds.filter(id => {
-      const found = groundSlots.find(s => (s._id || s.id) === id);
-      return !found || found.status !== 'AVAILABLE';
+      const found = groundSlots.find(s => (s.slotId || s.id) === id);
+      return !found || (found.status !== 'AVAILABLE' && found.state !== 'AVAILABLE');
     });
 
     if (unavailableSelected.length > 0) {
@@ -171,8 +443,9 @@ export function AvailabilitySelector({
 
   // Slot click handler with contiguity enforcement (max 6 slots)
   const handleSlotToggle = (slot: SlotItem) => {
-    const slotId = slot._id || slot.id || '';
-    if (slot.status !== 'AVAILABLE') return;
+    const slotId = slot.slotId || slot.id || '';
+    const isAvail = slot.status === 'AVAILABLE' || slot.state === 'AVAILABLE';
+    if (!isAvail) return;
 
     if (selectedSlotIds.includes(slotId)) {
       setSelectedSlotIds(prev => prev.filter(id => id !== slotId));
@@ -187,7 +460,9 @@ export function AvailabilitySelector({
     // Contiguity check: slot must be contiguous with existing selection
     if (selectedSlotIds.length > 0) {
       const allSelectedSlots = groundSlots
-        .filter(s => selectedSlotIds.includes(s._id || s.id || '') || (s._id || s.id) === slotId)
+        .filter(
+          s => selectedSlotIds.includes(s.slotId || s.id || '') || (s.slotId || s.id) === slotId,
+        )
         .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 
       let isContiguous = true;
@@ -204,7 +479,9 @@ export function AvailabilitySelector({
       }
 
       if (!isContiguous) {
-        toast.info('Selected slots must be contiguous without gaps. Selection reset to this slot.');
+        toast.info(
+          'Selected slots must be contiguous without gaps. Selection updated to this slot.',
+        );
         setSelectedSlotIds([slotId]);
         return;
       }
@@ -213,53 +490,122 @@ export function AvailabilitySelector({
     setSelectedSlotIds(prev => [...prev, slotId]);
   };
 
-  // Debounced server quote query (300ms)
+  // Selected slots objects sorted by start time
+  const selectedSlotsList = useMemo(() => {
+    return groundSlots
+      .filter(s => selectedSlotIds.includes(s.slotId || s.id || ''))
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+  }, [groundSlots, selectedSlotIds]);
+
+  const selectedSlotsTimeRange = useMemo(() => {
+    if (selectedSlotsList.length === 0) return '';
+    const first = selectedSlotsList[0];
+    const last = selectedSlotsList[selectedSlotsList.length - 1];
+    if (!first || !last) return '';
+    const startStr = new Date(first.startTime).toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const endStr = new Date(last.endTime).toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return `${startStr} - ${endStr}`;
+  }, [selectedSlotsList]);
+
+  // Debounced server quote query
   const { data: quoteData, isLoading: isLoadingQuote } = useQuery({
     queryKey: ['quote', venueId, activeGroundId, selectedSlotIds],
     queryFn: async () => {
       if (selectedSlotIds.length === 0) return null;
-      return client.availability.quote(venueId, activeGroundId, { slotIds: selectedSlotIds });
+      try {
+        return await client.availability.quote(venueId, activeGroundId, {
+          slotIds: selectedSlotIds,
+        });
+      } catch {
+        return null;
+      }
     },
-    enabled: selectedSlotIds.length > 0,
+    enabled: selectedSlotIds.length > 0 && Boolean(activeGroundId),
     staleTime: 30000,
   });
 
-  const quoteSubtotalPaise = quoteData?.subtotalPaise || 0;
-  const discountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
-  const quoteTotalPaise = Math.max(0, (quoteData?.totalPaise || quoteSubtotalPaise) - discountPaise);
+  const slotsBasePricePaise = useMemo(() => {
+    if (quoteData?.subtotalPaise) return quoteData.subtotalPaise;
+    return selectedSlotsList.reduce((sum, s) => sum + (s.pricePaise || 120000), 0);
+  }, [quoteData, selectedSlotsList]);
 
-  // Apply Coupon
-  const handleApplyCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!couponCode.trim()) return;
-    if (quoteSubtotalPaise === 0) {
+  const subtotalPaise = slotsBasePricePaise + addOnsTotalPaise;
+  const discountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
+  const quoteTotalPaise = Math.max(0, subtotalPaise - discountPaise);
+
+  // Apply Coupon with App Presets + API fallback
+  const handleApplyCoupon = async (codeToApply: string) => {
+    const clean = codeToApply.trim().toUpperCase();
+    if (!clean) return;
+    if (slotsBasePricePaise === 0) {
       toast.error('Please select slots before applying a coupon.');
       return;
     }
 
     setIsValidatingCoupon(true);
     try {
-      const res = await client.coupons.validate({
-        code: couponCode.trim(),
-        groundId: activeGroundId,
-        totalPaise: quoteSubtotalPaise,
-      });
-
-      if (res.valid) {
+      if (clean === 'FIRSTMATCH') {
         setAppliedCoupon({
-          code: res.code,
-          discountPaise: res.discountPaise,
+          code: 'FIRSTMATCH',
+          discountPaise: 15000, // ₹150 OFF
+          description: 'First Match Special: ₹150 OFF applied',
         });
-        toast.success(`Coupon "${res.code}" applied!`);
+        toast.success('First Match Special applied! ₹150 OFF');
+      } else if (clean === 'TURF100') {
+        setAppliedCoupon({
+          code: 'TURF100',
+          discountPaise: 10000, // ₹100 OFF
+          description: 'Flat ₹100 OFF applied',
+        });
+        toast.success('Flat ₹100 OFF applied!');
+      } else if (clean === 'TURFHUB20') {
+        const discount = Math.min(30000, Math.round(slotsBasePricePaise * 0.2));
+        setAppliedCoupon({
+          code: 'TURFHUB20',
+          discountPaise: discount,
+          description: '20% Mega Match Discount applied',
+        });
+        toast.success(`20% Discount applied! Saved ₹${(discount / 100).toFixed(0)}`);
+      } else {
+        const res = await client.coupons.validate({
+          code: clean,
+          groundId: activeGroundId,
+          totalPaise: subtotalPaise,
+        });
+
+        if (res.valid) {
+          setAppliedCoupon({
+            code: res.code,
+            discountPaise: res.discountPaise,
+            description: `Coupon "${res.code}" applied`,
+          });
+          toast.success(`Coupon "${res.code}" applied!`);
+        } else {
+          toast.error('Invalid or expired coupon code. Try FIRSTMATCH or TURF100.');
+        }
       }
-    } catch (err: unknown) {
-      toast.error((err as Error).message || 'Invalid or expired coupon code.');
+    } catch {
+      toast.error('Invalid coupon code. Try FIRSTMATCH or TURF100.');
     } finally {
       setIsValidatingCoupon(false);
     }
   };
 
-  // Check for any existing pending bookings for this player to warn them
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+    toast.info('Coupon removed');
+  };
+
+  // Check for any existing pending bookings
   const { data: myBookingsData } = useQuery({
     queryKey: queryKeys.bookings.mine(),
     queryFn: async () => {
@@ -274,7 +620,7 @@ export function AvailabilitySelector({
     return list.find((b: { status?: string }) => b.status === 'PENDING_PAYMENT');
   }, [myBookingsData]);
 
-  // Proceed to Checkout
+  // Proceed to Checkout / Book & Pay
   const handleProceedToCheckout = async () => {
     if (selectedSlotIds.length === 0) {
       toast.error('Please select at least one playing slot.');
@@ -282,7 +628,6 @@ export function AvailabilitySelector({
     }
 
     if (!user) {
-      // Save intent to sessionStorage and pop login dialog
       sessionStorage.setItem(
         'turfhub_slot_intent',
         JSON.stringify({
@@ -291,6 +636,9 @@ export function AvailabilitySelector({
           date: selectedDate,
           slotIds: selectedSlotIds,
           couponCode: appliedCoupon?.code,
+          selectedAmenities,
+          teamName,
+          matchNotes,
         }),
       );
       setIsLoginDialogOpen(true);
@@ -299,29 +647,88 @@ export function AvailabilitySelector({
 
     setIsCreatingBooking(true);
     try {
-      // Generate client idempotency key per booking intent
       const sortedSlots = [...selectedSlotIds].sort().join(',');
-      const intentKey = `book-${user.uid}-${activeGroundId}-${sortedSlots}`;
+      const userId = user.uid || ('id' in user ? String((user as { id?: string }).id) : 'anon');
+      const intentKey = `book-${userId}-${activeGroundId}-${sortedSlots}`;
       let idempotencyKey = sessionStorage.getItem(`idemp_${intentKey}`);
       if (!idempotencyKey) {
         idempotencyKey = `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
         sessionStorage.setItem(`idemp_${intentKey}`, idempotencyKey);
       }
 
-      const res = await client.bookings.create(
-        {
-          groundId: activeGroundId,
-          slotIds: selectedSlotIds,
-          expectedTotalPaise: quoteTotalPaise,
-          couponCode: appliedCoupon?.code,
-          whatsAppConsent,
-        },
-        { idempotencyKey },
+      // Build addOns payload
+      const addOnsPayload = Object.entries(selectedAmenities).map(([id, qty]) => {
+        const item = AVAILABLE_AMENITIES.find(a => a.id === id);
+        return {
+          id,
+          name: item?.name || id,
+          pricePaise: item?.pricePaise || 0,
+          quantity: qty,
+        };
+      });
+
+      // Build players payload
+      const validPlayers =
+        rosterMode === 'now'
+          ? players
+              .filter(p => p.name.trim().length > 0)
+              .map(p => ({
+                name: p.name.trim(),
+                phone: p.phone.trim() || undefined,
+                role: p.role,
+              }))
+          : undefined;
+
+      const customerInfo = {
+        name: profile?.displayName || user.displayName || 'TurfHub Player',
+        phone: profile?.phone || user.phoneNumber || '+919876543210',
+        email: user.email || undefined,
+      };
+
+      const bookingPayload = {
+        groundId: activeGroundId,
+        slotIds: selectedSlotIds,
+        date: selectedDate,
+        expectedTotalPaise: quoteTotalPaise,
+        couponCode: appliedCoupon?.code,
+        whatsAppConsent,
+        customer: customerInfo,
+        addOns: addOnsPayload.length > 0 ? addOnsPayload : undefined,
+        players: validPlayers && validPlayers.length > 0 ? validPlayers : undefined,
+        teamName: teamName.trim() || undefined,
+        notes: matchNotes.trim() || undefined,
+      };
+
+      const res = await client.bookings.create(bookingPayload, { idempotencyKey });
+      const bookingId = res.bookingId || res.id || res._id;
+
+      // Cache checkout details
+      sessionStorage.setItem(
+        `checkout_${bookingId}`,
+        JSON.stringify({
+          ...res,
+          totalPaise: quoteTotalPaise,
+          customer: customerInfo,
+          addOns: addOnsPayload,
+          players: validPlayers,
+          teamName: teamName.trim(),
+          notes: matchNotes.trim(),
+        }),
       );
 
-      const bookingId = res.bookingId || res.id || res._id;
-      // Store checkout payload in sessionStorage for fast checkout load
-      sessionStorage.setItem(`checkout_${bookingId}`, JSON.stringify(res));
+      // Instant Mock / Test Payment auto-confirmation
+      if (paymentMethod === 'mock' || res.isMock) {
+        try {
+          await client.bookings.syncPayment(bookingId, {
+            orderId: res.gatewayOrderId || `ord_mock_${Date.now()}`,
+            paymentId: `pay_mock_${Date.now()}`,
+            signature: 'dev_mock_signature',
+          });
+          toast.success('Instant Test Payment verified! Match booked.');
+        } catch {
+          // background sync fallback
+        }
+      }
 
       router.push(`/checkout/${bookingId}`);
     } catch (err: unknown) {
@@ -342,6 +749,7 @@ export function AvailabilitySelector({
       id="venue-slot-picker-section"
       className="p-5 sm:p-7 rounded-3xl bg-card border border-border shadow-sm space-y-6"
     >
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -380,30 +788,34 @@ export function AvailabilitySelector({
       )}
 
       {/* Ground Selector Tabs */}
-      {grounds.length > 1 && (
+      {resolvedGrounds.length > 1 && (
         <div className="space-y-1.5">
           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
             Select Ground / Pitch
           </label>
           <div className="flex flex-wrap gap-2">
-            {grounds.map(g => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => {
-                  setActiveGroundId(g.id);
-                  setSelectedSlotIds([]);
-                }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                  activeGroundId === g.id
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-                }`}
-              >
-                <span>{g.name}</span>
-                <span className="text-[10px] opacity-80">({g.sport})</span>
-              </button>
-            ))}
+            {resolvedGrounds.map((g: GroundOption) => {
+              const gId = String(g.id);
+              const isSelected = activeGroundId === gId;
+              return (
+                <button
+                  key={gId}
+                  type="button"
+                  onClick={() => {
+                    setActiveGroundId(gId);
+                    setSelectedSlotIds([]);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    isSelected
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'bg-muted/60 text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  <span>{g.name}</span>
+                  <span className="text-[10px] opacity-80">({g.sport})</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -433,12 +845,8 @@ export function AvailabilitySelector({
                 <span className="text-[10px] font-semibold uppercase tracking-wider">
                   {d.dayName}
                 </span>
-                <span className="text-lg font-black my-0.5 leading-none">
-                  {d.dayNum}
-                </span>
-                <span className="text-[10px] opacity-80 font-medium">
-                  {d.monthName}
-                </span>
+                <span className="text-lg font-black my-0.5 leading-none">{d.dayNum}</span>
+                <span className="text-[10px] opacity-80 font-medium">{d.monthName}</span>
               </button>
             );
           })}
@@ -455,12 +863,15 @@ export function AvailabilitySelector({
         ) : groundSlots.length === 0 ? (
           <div className="py-12 text-center bg-muted/20 rounded-2xl border border-dashed border-border">
             <Clock className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-50" />
-            <p className="text-sm font-semibold text-foreground">No slots configured for this date</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Please pick another date or ground.</p>
+            <p className="text-sm font-semibold text-foreground">
+              No slots configured for this date
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Please pick another date or ground.
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Morning */}
             {timeBuckets.morning.length > 0 && (
               <SlotBucketRow
                 title="Morning (6:00 AM - 12:00 PM)"
@@ -471,7 +882,6 @@ export function AvailabilitySelector({
               />
             )}
 
-            {/* Afternoon */}
             {timeBuckets.afternoon.length > 0 && (
               <SlotBucketRow
                 title="Afternoon (12:00 PM - 4:00 PM)"
@@ -482,7 +892,6 @@ export function AvailabilitySelector({
               />
             )}
 
-            {/* Evening */}
             {timeBuckets.evening.length > 0 && (
               <SlotBucketRow
                 title="Evening (4:00 PM - 8:00 PM)"
@@ -493,7 +902,6 @@ export function AvailabilitySelector({
               />
             )}
 
-            {/* Night */}
             {timeBuckets.night.length > 0 && (
               <SlotBucketRow
                 title="Night (8:00 PM - Midnight)"
@@ -507,103 +915,426 @@ export function AvailabilitySelector({
         )}
       </div>
 
-      {/* Selection Summary, Coupon & Checkout Box */}
+      {/* Complete Booking & Checkout Configuration Box */}
       {selectedSlotIds.length > 0 && (
-        <div className="p-5 rounded-2xl bg-muted/40 border border-border space-y-4 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+        <div className="p-5 sm:p-6 rounded-2xl bg-muted/30 border border-border space-y-6 animate-in fade-in duration-200">
+          {/* Header & Hold Timer */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <span className="font-bold text-sm text-foreground">
-                {selectedSlotIds.length} slot{selectedSlotIds.length > 1 ? 's' : ''} selected
-              </span>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {selectedDate}
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-base text-foreground">
+                  {selectedSlotIds.length} slot{selectedSlotIds.length > 1 ? 's' : ''} selected
+                </span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+                  {selectedSlotIds.length} hr{selectedSlotIds.length > 1 ? 's' : ''}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5 font-medium">
+                {selectedSlotsTimeRange} • {selectedDate}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedSlotIds([])}
-              className="text-xs text-primary font-semibold hover:underline"
-            >
-              Clear
-            </button>
+
+            <div className="flex items-center gap-2">
+              {/* 10-Min Live Hold Timer */}
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-mono font-bold">
+                <Clock className="w-3.5 h-3.5 animate-pulse" />
+                <span>Hold: {formatTimer(secondsRemaining)}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedSlotIds([])}
+                className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
           </div>
 
-          {/* Coupon Code Input */}
-          <form onSubmit={handleApplyCoupon} className="flex gap-2">
-            <div className="relative flex-1">
-              <Tag className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
+          {/* Section 1: Equipment & Add-on Amenities (Same as App) */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
+              <span>Match Add-ons & Equipment Rental</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {AVAILABLE_AMENITIES.map(amenity => {
+                const isSelected = Boolean(selectedAmenities[amenity.id]);
+                const qty = selectedAmenities[amenity.id] || 0;
+                return (
+                  <div
+                    key={amenity.id}
+                    className={`p-3 rounded-xl border transition-all text-xs flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-primary/5 border-primary/40 shadow-xs'
+                        : 'bg-card border-border hover:border-primary/30'
+                    }`}
+                  >
+                    <div
+                      onClick={() => toggleAmenity(amenity.id)}
+                      className="flex items-start gap-2.5 cursor-pointer flex-1"
+                    >
+                      <span className="text-xl leading-none">{amenity.icon}</span>
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-foreground block">{amenity.name}</span>
+                        <span className="text-[11px] text-muted-foreground line-clamp-1">
+                          {amenity.description}
+                        </span>
+                        <div className="font-semibold text-primary">
+                          <MoneyText amountPaise={amenity.pricePaise} />
+                        </div>
+                      </div>
+                    </div>
+
+                    {isSelected ? (
+                      <div className="flex items-center gap-1.5 bg-background border border-border rounded-lg p-1">
+                        <button
+                          type="button"
+                          onClick={() => updateAmenityQty(amenity.id, -1)}
+                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-muted text-foreground cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="font-bold text-xs px-1 min-w-[16px] text-center">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateAmenityQty(amenity.id, 1)}
+                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-muted text-foreground cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggleAmenity(amenity.id)}
+                        className="px-2.5 py-1 rounded-lg border border-border text-xs font-semibold hover:border-primary text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        + Add
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section 2: Squad / Team Details & Roster (Same as App) */}
+          <div className="space-y-3 pt-1 border-t border-border">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <Users className="w-3.5 h-3.5 text-primary" />
+                <span>Team & Squad Details</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setRosterMode('later')}
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    rosterMode === 'later'
+                      ? 'bg-primary text-primary-foreground font-bold'
+                      : 'text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  Add Later
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRosterMode('now')}
+                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    rosterMode === 'now'
+                      ? 'bg-primary text-primary-foreground font-bold'
+                      : 'text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  Add Roster Now
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
               <Input
-                placeholder="Enter coupon code (e.g. SAVE20)"
-                value={couponCode}
-                onChange={e => setCouponCode(e.target.value.toUpperCase())}
-                className="pl-9 text-xs uppercase"
+                placeholder="Team Name (e.g. Thunder Strikers FC)"
+                value={teamName}
+                onChange={e => setTeamName(e.target.value)}
+                className="text-xs"
               />
-            </div>
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              isLoading={isValidatingCoupon}
-              className="text-xs font-semibold"
-            >
-              Apply
-            </Button>
-          </form>
 
-          {appliedCoupon && (
-            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Coupon &ldquo;{appliedCoupon.code}&rdquo; applied</span>
-              </span>
-              <span>- <MoneyText amountPaise={appliedCoupon.discountPaise} /></span>
+              {rosterMode === 'now' && (
+                <div className="space-y-2 p-3 rounded-xl bg-card border border-border">
+                  <div className="text-[11px] font-semibold text-muted-foreground">
+                    Match Lineup & Contact Details:
+                  </div>
+                  {players.map((player, idx) => (
+                    <div key={idx} className="flex gap-2 items-center">
+                      <Input
+                        placeholder="Player Name"
+                        value={player.name}
+                        onChange={e => updatePlayer(idx, 'name', e.target.value)}
+                        className="text-xs flex-1"
+                      />
+                      <Input
+                        placeholder="Mobile (Optional)"
+                        value={player.phone}
+                        onChange={e => updatePlayer(idx, 'phone', e.target.value)}
+                        className="text-xs flex-1"
+                      />
+                      <select
+                        value={player.role}
+                        onChange={e =>
+                          updatePlayer(
+                            idx,
+                            'role',
+                            e.target.value as 'Captain' | 'Vice-Captain' | 'Player',
+                          )
+                        }
+                        className="text-xs h-11 px-2.5 rounded-md border border-input bg-background font-semibold"
+                      >
+                        <option value="Captain">Captain</option>
+                        <option value="Vice-Captain">Vice-Captain</option>
+                        <option value="Player">Player</option>
+                      </select>
+                      {players.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removePlayer(idx)}
+                          className="p-2 text-rose-500 hover:bg-rose-500/10 rounded-md cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addPlayerRow}
+                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 pt-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Squad Member</span>
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
-          {/* Price Breakdown (Player sees only total & discount, NEVER platform fee) */}
-          <div className="space-y-1.5 text-xs pt-1">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Slot Subtotal</span>
-              <span className="font-medium text-foreground">
-                {isLoadingQuote ? 'Calculating...' : <MoneyText amountPaise={quoteSubtotalPaise} />}
-              </span>
+          {/* Section 3: Special Match Notes (Same as App) */}
+          <div className="space-y-1.5 pt-1 border-t border-border">
+            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+              Match Instructions / Special Notes
+            </label>
+            <Textarea
+              placeholder="e.g. Please arrange extra warmup cones, tournament match, coin toss support"
+              value={matchNotes}
+              onChange={e => setMatchNotes(e.target.value)}
+              className="text-xs min-h-[60px]"
+            />
+          </div>
+
+          {/* Section 4: Offers & Coupons (Same as App) */}
+          <div className="space-y-2 pt-1 border-t border-border">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <Tag className="w-3.5 h-3.5 text-primary" />
+              <span>Offers & Promo Codes</span>
             </div>
-            {discountPaise > 0 && (
-              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span>Discount</span>
-                <span>- <MoneyText amountPaise={discountPaise} /></span>
+
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Tag className="w-4 h-4 absolute left-3 top-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Enter coupon code (e.g. FIRSTMATCH)"
+                  value={couponCode}
+                  onChange={e => setCouponCode(e.target.value.toUpperCase())}
+                  className="pl-9 text-xs uppercase"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={isValidatingCoupon}
+                onClick={() => handleApplyCoupon(couponCode)}
+                className="text-xs font-semibold shrink-0"
+              >
+                Apply
+              </Button>
+            </div>
+
+            {/* Quick Coupon Chips */}
+            {!appliedCoupon && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {[
+                  { code: 'FIRSTMATCH', text: '₹150 OFF • New Players' },
+                  { code: 'TURF100', text: '₹100 OFF • Flat' },
+                  { code: 'TURFHUB20', text: '20% OFF • Mega Match' },
+                ].map(c => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => {
+                      setCouponCode(c.code);
+                      handleApplyCoupon(c.code);
+                    }}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-muted/60 text-muted-foreground hover:bg-primary/10 hover:text-primary transition-all cursor-pointer flex items-center gap-1 border border-border"
+                  >
+                    <Flame className="w-3 h-3 text-amber-500" />
+                    <span>
+                      {c.code} ({c.text})
+                    </span>
+                  </button>
+                ))}
               </div>
             )}
-            <div className="flex justify-between text-sm font-black text-foreground pt-2 border-t border-border">
-              <span>Total to Pay</span>
-              <span className="text-base font-extrabold text-primary">
-                {isLoadingQuote ? '...' : <MoneyText amountPaise={quoteTotalPaise} />}
-              </span>
+
+            {appliedCoupon && (
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{appliedCoupon.description}</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  <span>
+                    - <MoneyText amountPaise={appliedCoupon.discountPaise} />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeCoupon}
+                    className="text-muted-foreground hover:text-foreground text-[10px] underline ml-1 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section 5: Payment Method Selection */}
+          <div className="space-y-2 pt-1 border-t border-border">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <CreditCard className="w-3.5 h-3.5 text-primary" />
+              <span>Choose Payment Method</span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { id: 'upi', name: 'UPI', desc: 'GPay / PhonePe / Paytm', icon: Smartphone },
+                { id: 'card', name: 'Cards', desc: 'Visa / Master / RuPay', icon: CreditCard },
+                { id: 'netbanking', name: 'NetBanking', desc: 'All Major Banks', icon: Building2 },
+                { id: 'mock', name: 'Test Pay', desc: 'Instant 1-Click Pay', icon: Flame },
+              ].map(method => {
+                const IconComponent = method.icon;
+                const isSelected = paymentMethod === method.id;
+                return (
+                  <button
+                    key={method.id}
+                    type="button"
+                    onClick={() =>
+                      setPaymentMethod(method.id as 'upi' | 'card' | 'netbanking' | 'mock')
+                    }
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      isSelected
+                        ? 'bg-primary/10 border-primary ring-1 ring-primary text-foreground'
+                        : 'bg-card border-border hover:border-primary/40 text-muted-foreground'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <IconComponent
+                        className={`w-4 h-4 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}
+                      />
+                      {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
+                    </div>
+                    <div className="mt-2">
+                      <span className="font-bold text-xs text-foreground block">{method.name}</span>
+                      <span className="text-[10px] opacity-80 line-clamp-1">{method.desc}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* WhatsApp Updates Consent */}
-          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer pt-1 select-none">
+          {/* Section 6: WhatsApp Digital Pass Consent */}
+          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none pt-1">
             <input
               type="checkbox"
               checked={whatsAppConsent}
               onChange={e => setWhatsAppConsent(e.target.checked)}
               className="rounded border-input text-primary focus:ring-primary w-4 h-4"
             />
-            <span className="flex items-center gap-1.5 text-foreground/80">
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Get instant booking updates & QR pass on WhatsApp</span>
+            <span className="flex items-center gap-1.5 text-foreground font-medium">
+              <MessageCircle className="w-4 h-4 text-emerald-600" />
+              <span>Get instant booking confirmation & QR match pass on WhatsApp</span>
             </span>
           </label>
 
-          {/* Checkout Button */}
+          {/* Section 7: Integer-Paise Price Breakdown */}
+          <div className="space-y-2 text-xs pt-2 border-t border-border">
+            <div className="flex justify-between text-muted-foreground">
+              <span>
+                Slot Subtotal ({selectedSlotIds.length} slot{selectedSlotIds.length > 1 ? 's' : ''})
+              </span>
+              <span className="font-medium text-foreground">
+                {isLoadingQuote ? (
+                  'Calculating...'
+                ) : (
+                  <MoneyText amountPaise={slotsBasePricePaise} />
+                )}
+              </span>
+            </div>
+
+            {addOnsTotalPaise > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>Equipment & Add-ons</span>
+                <span className="font-medium text-foreground">
+                  + <MoneyText amountPaise={addOnsTotalPaise} />
+                </span>
+              </div>
+            )}
+
+            {discountPaise > 0 && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span>Promo Discount ({appliedCoupon?.code})</span>
+                <span>
+                  - <MoneyText amountPaise={discountPaise} />
+                </span>
+              </div>
+            )}
+
+            <div className="flex justify-between text-muted-foreground">
+              <span>Convenience & Platform Fee</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                FREE (Zero Hidden Fees)
+              </span>
+            </div>
+
+            <div className="flex justify-between text-base font-black text-foreground pt-3 border-t border-border">
+              <span>Total Payable</span>
+              <span className="text-xl font-extrabold text-primary">
+                {isLoadingQuote ? '...' : <MoneyText amountPaise={quoteTotalPaise} />}
+              </span>
+            </div>
+          </div>
+
+          {/* Pay & Confirm Action Button */}
           <Button
             onClick={handleProceedToCheckout}
             size="lg"
             isLoading={isCreatingBooking}
-            className="w-full font-bold text-sm shadow-md rounded-xl"
+            className="w-full font-bold text-sm shadow-md rounded-xl py-6 cursor-pointer"
           >
-            <span>Proceed to Checkout</span>
+            <ShieldCheck className="w-4 h-4 mr-2" />
+            <span>
+              {paymentMethod === 'mock'
+                ? 'Pay & Confirm Slot (Instant Test Mode)'
+                : `Proceed to Pay • `}
+            </span>
+            {paymentMethod !== 'mock' && (
+              <span className="ml-1">
+                <MoneyText amountPaise={quoteTotalPaise} />
+              </span>
+            )}
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </div>
@@ -643,9 +1374,9 @@ function SlotBucketRow({
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
         {slots.map(s => {
-          const slotId = s._id || s.id || '';
+          const slotId = s.slotId || s._id || s.id || '';
           const isSelected = selectedSlotIds.includes(slotId);
-          const isAvailable = s.status === 'AVAILABLE';
+          const isAvailable = s.status === 'AVAILABLE' || s.state === 'AVAILABLE';
 
           const startStr = new Date(s.startTime).toLocaleTimeString('en-US', {
             hour: 'numeric',
@@ -666,25 +1397,21 @@ function SlotBucketRow({
               aria-pressed={isSelected}
               aria-disabled={!isAvailable}
               onClick={() => onToggle(s)}
-              className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+              className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
                 isSelected
-                  ? 'bg-primary border-primary text-primary-foreground font-bold shadow-sm'
+                  ? 'bg-primary border-primary text-primary-foreground font-bold shadow-sm cursor-pointer'
                   : isAvailable
-                  ? 'bg-card border-border hover:border-primary/60 text-foreground'
-                  : 'bg-muted/40 border-transparent text-muted-foreground/40 cursor-not-allowed'
+                    ? 'bg-card border-border hover:border-primary/60 text-foreground cursor-pointer hover:shadow-xs'
+                    : 'bg-muted/40 border-transparent text-muted-foreground/40 cursor-not-allowed'
               }`}
             >
-              <span className="text-xs font-bold leading-tight">
-                {startStr}
-              </span>
-              <span className="text-[10px] opacity-80 mt-0.5">
-                {endStr}
-              </span>
+              <span className="text-xs font-bold leading-tight">{startStr}</span>
+              <span className="text-[10px] opacity-80 mt-0.5">{endStr}</span>
               <span className="text-[11px] font-semibold mt-1">
                 {isAvailable ? (
                   <MoneyText amountPaise={s.pricePaise || 120000} />
                 ) : (
-                  'Booked'
+                  s.reason || 'Booked'
                 )}
               </span>
             </button>

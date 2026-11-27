@@ -6,7 +6,7 @@ import { MAJOR_INDIAN_CITIES } from './cities';
 import { haptic } from '../utils/haptics';
 
 const STORAGE_KEY = 'TURFHUB_SELECTED_CITY';
-const DEFAULT_CITY = 'Bengaluru';
+const DEFAULT_CITY = 'Betul';
 
 export interface CityContextValue {
   selectedCity: string;
@@ -57,23 +57,22 @@ export function CityProvider({ children }: CityProviderProps) {
           return;
         }
 
-        // If no stored city, check if location permission is already granted or detect
-        const hasPermission = await locationService.checkPermission();
-        if (hasPermission) {
-          setIsDetecting(true);
-          const res = await locationService.detectCurrentCity();
-          if (res.success && res.city) {
-            setSelectedCityState(res.city);
-            await AsyncStorage.setItem(STORAGE_KEY, res.city);
-          }
-          setIsDetecting(false);
+        // If no stored city, detect location quietly (via GPS if granted or IP fallback)
+        setIsDetecting(true);
+        const res = await locationService.detectCurrentCity(false);
+        if (res.success && res.city) {
+          setSelectedCityState(res.city);
+          await AsyncStorage.setItem(STORAGE_KEY, res.city);
+        } else if (liveCities.length > 0) {
+          setSelectedCityState(liveCities[0]!);
         }
+        setIsDetecting(false);
       } catch {
         // Retain default city
       }
     }
     initCity();
-  }, []);
+  }, [liveCities]);
 
   const setCity = useCallback(async (city: string) => {
     setSelectedCityState(city);

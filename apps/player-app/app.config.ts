@@ -5,17 +5,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProd = env === 'production';
   const isPreview = env === 'preview';
 
-  const name = isProd ? 'TurfHub' : isPreview ? 'TurfHub (Staging)' : 'TurfHub (Dev)';
-  const slug = isProd
-    ? 'turfhub-player'
-    : isPreview
-      ? 'turfhub-player-preview'
-      : 'turfhub-player-dev';
-  const bundleId = isProd
-    ? 'com.turfhub.com'
-    : isPreview
-      ? 'com.turfhub.com.preview'
-      : 'com.turfhub.com';
+  const name = 'Turf Hub';
+  const slug = 'turfhub-player';
+  const bundleId = 'com.turfhost.app';
 
   const apiUrl = isProd
     ? 'https://api.turfhub.in'

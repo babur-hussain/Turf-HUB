@@ -1,0 +1,36 @@
+version: '3.8'
+
+# Turnkey Production Setup for Self-Hosted Photon (OpenStreetMap Geocoder)
+# Run with: docker compose -f docker-compose.photon.yml up -d
+#
+# Once running, set in your .env:
+# PHOTON_API_URL=http://localhost:2322
+
+services:
+  photon:
+    image: ringo/photon:latest
+    container_name: turfhub-photon-osm
+    restart: unless-stopped
+    ports:
+      - '2322:2322'
+    volumes:
+      - photon_data:/photon/photon_data
+    environment:
+      # Automatically downloads latest OpenStreetMap search index for India or planet on first boot
+      - AUTOMATIC_UPDATE=true
+      - PHOTON_LANGUAGES=en
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:2322/api?q=nagpur']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '50m'
+        max-file: '3'
+
+volumes:
+  photon_data:
+    driver: local

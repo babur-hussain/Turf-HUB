@@ -3,14 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Clock,
-  RotateCcw,
-  XCircle,
-  HelpCircle,
-  ArrowLeft,
-  RefreshCw,
-} from 'lucide-react';
+import { Clock, RotateCcw, XCircle, HelpCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MoneyText } from '@/components/common/MoneyText';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
@@ -22,13 +15,7 @@ import { queryKeys } from '@/lib/api/query-keys';
 import { toast } from 'sonner';
 
 type CheckoutState =
-  | 'READY'
-  | 'PAYING'
-  | 'VERIFYING'
-  | 'CONFIRMED'
-  | 'FAILED'
-  | 'EXPIRED'
-  | 'NEEDS_REVIEW';
+  'READY' | 'PAYING' | 'VERIFYING' | 'CONFIRMED' | 'FAILED' | 'EXPIRED' | 'NEEDS_REVIEW';
 
 interface CachedCheckoutData {
   bookingId?: string;
@@ -39,6 +26,11 @@ interface CachedCheckoutData {
   gateway?: 'MOCK' | 'RAZORPAY';
   holdExpiresAt?: string | Date;
   status?: string;
+  customer?: { name: string; phone: string; email?: string };
+  addOns?: Array<{ name: string; quantity: number; pricePaise: number }>;
+  players?: Array<{ name: string; phone?: string; role?: string }>;
+  teamName?: string;
+  notes?: string;
 }
 
 export default function CheckoutPage() {
@@ -193,7 +185,10 @@ export default function CheckoutPage() {
   const totalPaise = booking?.totalPaise || cachedCheckout?.totalPaise || 0;
   const bookingCode = booking?.bookingCode || cachedCheckout?.bookingCode || 'TH-PENDING';
   const gatewayOrderId = booking?.gatewayOrderId || cachedCheckout?.gatewayOrderId || '';
-  const razorpayKeyId = cachedCheckout?.razorpayKeyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_placeholder';
+  const razorpayKeyId =
+    cachedCheckout?.razorpayKeyId ||
+    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
+    'rzp_test_placeholder';
   const gateway = booking?.gateway || cachedCheckout?.gateway || 'MOCK';
 
   if (isLoadingBooking && !cachedCheckout) {
@@ -220,9 +215,14 @@ export default function CheckoutPage() {
             sport: booking?.sport || 'FOOTBALL',
             startTime: booking?.startTime || new Date(),
             endTime: booking?.endTime || new Date(),
-            customer: booking?.customer || { name: 'Turf Player', phone: '' },
+            customer: booking?.customer ||
+              cachedCheckout?.customer || { name: 'Turf Player', phone: '' },
             totalPaise,
             qrPayload: qrData?.token || qrData?.payload,
+            addOns: booking?.addOns || cachedCheckout?.addOns,
+            players: booking?.players || cachedCheckout?.players,
+            teamName: booking?.teamName || cachedCheckout?.teamName,
+            notes: booking?.notes || cachedCheckout?.notes,
           }}
         />
       </div>
@@ -250,12 +250,8 @@ export default function CheckoutPage() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
               Checkout & Payment
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-foreground">
-              Review Your Booking
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Ref #{bookingCode}
-            </p>
+            <h1 className="text-xl sm:text-2xl font-black text-foreground">Review Your Booking</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">Ref #{bookingCode}</p>
           </div>
 
           {/* Hold Countdown Badge */}
@@ -281,7 +277,8 @@ export default function CheckoutPage() {
             <div className="w-10 h-10 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
             <h3 className="text-lg font-bold text-foreground">Verifying Payment...</h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Please do not refresh or close this page while we confirm your reservation with the payment gateway.
+              Please do not refresh or close this page while we confirm your reservation with the
+              payment gateway.
             </p>
           </div>
         )}
@@ -294,10 +291,13 @@ export default function CheckoutPage() {
             </div>
             <h3 className="text-lg font-bold text-foreground">10-Minute Hold Expired</h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Your reservation window has ended and the slots have been released back to other players.
+              Your reservation window has ended and the slots have been released back to other
+              players.
             </p>
             <Button
-              onClick={() => router.push(booking?.venueId ? `/venues/${booking.venueId}` : '/venues')}
+              onClick={() =>
+                router.push(booking?.venueId ? `/venues/${booking.venueId}` : '/venues')
+              }
               className="text-xs font-semibold"
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
@@ -314,12 +314,10 @@ export default function CheckoutPage() {
             </div>
             <h3 className="text-lg font-bold text-foreground">Payment Failed</h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              {errorMessage || 'Your transaction was not completed. Your slots remain held while time permits.'}
+              {errorMessage ||
+                'Your transaction was not completed. Your slots remain held while time permits.'}
             </p>
-            <Button
-              onClick={() => setCheckoutState('READY')}
-              className="text-xs font-semibold"
-            >
+            <Button onClick={() => setCheckoutState('READY')} className="text-xs font-semibold">
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
               Retry Payment
             </Button>
@@ -354,11 +352,15 @@ export default function CheckoutPage() {
             <div className="p-4 rounded-2xl bg-muted/30 border border-border space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Arena / Venue</span>
-                <span className="font-bold text-foreground">{booking?.venueName || 'Turf Arena'}</span>
+                <span className="font-bold text-foreground">
+                  {booking?.venueName || 'Turf Arena'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Pitch / Ground</span>
-                <span className="font-semibold text-foreground">{booking?.groundName || 'Ground Pitch'}</span>
+                <span className="font-semibold text-foreground">
+                  {booking?.groundName || 'Ground Pitch'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Player</span>

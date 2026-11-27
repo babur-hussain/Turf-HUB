@@ -25,14 +25,45 @@ export const locationService = {
   },
 
   /**
-   * Requests permission and detects the current city using GPS and reverse-geocoding.
+   * Fast IP geolocation fallback without requiring user permission dialog.
    */
-  async detectCurrentCity(): Promise<LocationDetectionResult> {
+  async detectCityByIp(): Promise<LocationDetectionResult> {
     try {
-      // 1. Request foreground permission
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== Location.PermissionStatus.GRANTED) {
-        return { success: false, reason: 'PERMISSION_DENIED' };
+      const res = await fetch('https://ipwho.is');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.city) {
+          const canonical = normalizeCityName(data.city) || data.city;
+          return {
+            success: true,
+            city: canonical,
+            coords: { latitude: data.latitude, longitude: data.longitude },
+          };
+        }
+      }
+    } catch {
+      // IP service unreachable
+    }
+    return { success: false, reason: 'UNRESOLVED' };
+  },
+
+  /**
+   * Requests permission and detects the current city using GPS and reverse-geocoding,
+   * with IP fallback.
+   */
+  async detectCurrentCity(requestPermission = true): Promise<LocationDetectionResult> {
+    try {
+      // 1. Request foreground permission if requestPermission is true
+      if (requestPermission) {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== Location.PermissionStatus.GRANTED) {
+          return await this.detectCityByIp();
+        }
+      } else {
+        const hasPermission = await this.checkPermission();
+        if (!hasPermission) {
+          return await this.detectCityByIp();
+        }
       }
 
       // 2. Fetch current GPS position (balanced battery/accuracy with 8s timeout)
@@ -79,7 +110,7 @@ export const locationService = {
             };
           }
         }
-      } catch (geocodeErr) {
+      } catch {
         // Reverse geocoding failed or offline, fallback to coordinate distance
       }
 
@@ -98,10 +129,15 @@ export const locationService = {
         reason: 'UNRESOLVED',
         coords: { latitude, longitude },
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const isLocationDisabled =
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: string }).code === 'E_LOCATION_SERVICES_DISABLED';
       return {
         success: false,
-        reason: err?.code === 'E_LOCATION_SERVICES_DISABLED' ? 'LOCATION_DISABLED' : 'TIMEOUT',
+        reason: isLocationDisabled ? 'LOCATION_DISABLED' : 'TIMEOUT',
       };
     }
   },

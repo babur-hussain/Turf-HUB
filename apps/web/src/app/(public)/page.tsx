@@ -64,7 +64,8 @@ export default async function HomePage() {
             <span className="text-primary">Play Your Game.</span>
           </h1>
           <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mx-auto">
-            Book verified box cricket pitches, FIFA-standard football turfs, and synthetic badminton courts in 30 seconds.
+            Book verified box cricket pitches, FIFA-standard football turfs, and synthetic badminton
+            courts in 30 seconds.
           </p>
         </div>
 
@@ -80,15 +81,24 @@ export default async function HomePage() {
         {/* Popular Venues Rail */}
         {popularVenues.length > 0 && (
           <VenueRail
-            title="Popular Venues in Bangalore"
+            title={
+              popularVenues[0]?.city
+                ? `Popular Venues in ${popularVenues[0].city}`
+                : 'Trending Sports Venues'
+            }
             subtitle="Most played turfs this week with instant slot booking"
-            viewAllHref="/venues?city=Bangalore"
+            viewAllHref={
+              popularVenues[0]?.city
+                ? `/venues?city=${encodeURIComponent(popularVenues[0].city as string)}`
+                : '/venues'
+            }
             venues={popularVenues.map((v: Record<string, unknown>) => ({
               id: (v._id || v.id) as string,
               slug: v.slug as string,
               name: v.name as string,
               city: v.city as string,
-              locality: (v.locality || (v.address as Record<string, unknown>)?.locality) as string | undefined,
+              locality: (v.locality || (v.address as Record<string, unknown>)?.locality) as
+                string | undefined,
               coverImageUrl: ((v.images as string[])?.[0] || v.coverImageUrl) as string | undefined,
               sports: (v.sports as string[]) || ['CRICKET', 'FOOTBALL'],
               averageRating: (v.averageRating as number) || 4.8,
@@ -109,7 +119,8 @@ export default async function HomePage() {
               slug: v.slug as string,
               name: v.name as string,
               city: v.city as string,
-              locality: (v.locality || (v.address as Record<string, unknown>)?.locality) as string | undefined,
+              locality: (v.locality || (v.address as Record<string, unknown>)?.locality) as
+                string | undefined,
               coverImageUrl: ((v.images as string[])?.[0] || v.coverImageUrl) as string | undefined,
               sports: (v.sports as string[]) || ['BADMINTON', 'FOOTBALL'],
               averageRating: (v.averageRating as number) || 4.9,

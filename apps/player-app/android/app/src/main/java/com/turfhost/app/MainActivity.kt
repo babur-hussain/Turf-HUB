@@ -1,4 +1,4 @@
-package com.turfhub.com
+package com.turfhost.app
 
 import android.os.Build
 import android.os.Bundle
@@ -52,7 +52,8 @@ class MainActivity : ReactActivity() {
       }
 
       // Use the default back button implementation on Android S
-      // because it's doing more than [Activity.moveTaskToBack] in fact.
+      // because it's doing more than [Activity.moveTaskToBack], for example,
+      //闭 [WorkManager] tasks, etc.
       super.invokeDefaultOnBackPressed()
   }
 }
