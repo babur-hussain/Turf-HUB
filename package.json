@@ -63,7 +63,8 @@
     "patchedDependencies": {
       "expo-modules-autolinking@58.1.0": "patches/expo-modules-autolinking@58.1.0.patch",
       "expo-constants@58.0.16": "patches/expo-constants@58.0.16.patch",
-      "react-native@0.89.0-rc.3": "patches/react-native@0.89.0-rc.3.patch"
+      "react-native@0.89.0-rc.3": "patches/react-native@0.89.0-rc.3.patch",
+      "react-native-worklets": "patches/react-native-worklets.patch"
     }
   }
 }

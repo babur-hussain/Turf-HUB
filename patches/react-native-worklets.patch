@@ -1,0 +1,24 @@
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index 5bf77b565bbb375d1370697409bbe3e6ef41e122..5239aebdb63c4dd0a1facb60835ccaa499a82a43 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts	
+@@ -56,7 +56,8 @@ fun resolveReactNativeDirectory(): File {
+     val reactNativePackage = file(
+         providers.exec {
+             workingDir(rootDir)
+-            commandLine("node", "--print", "require.resolve('react-native/package.json')")
++            val nodeExec = System.getProperty("NODE_BINARY") ?: "node"
++            commandLine(nodeExec, "--print", "require.resolve('react-native/package.json')")
+         }.standardOutput.asText.get().trim()
+     )
+     if (reactNativePackage.exists()) {
+@@ -302,7 +303,8 @@ androidComponents {
+ 
+ val validateReactNativeVersionResult = providers.exec {
+     workingDir(projectDir.path)
+-    commandLine("node", "./../scripts/validate-react-native-version.js", REACT_NATIVE_VERSION)
++    val nodeExec = System.getProperty("NODE_BINARY") ?: "node"
++    commandLine(nodeExec, "./../scripts/validate-react-native-version.js", REACT_NATIVE_VERSION)
+     isIgnoreExitValue = true
+ }
+ 
