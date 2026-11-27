@@ -23,7 +23,6 @@ jobs:
   deploy-production:
     name: Promote Immutable Image & Rolling Deploy to Production
     runs-on: ubuntu-latest
-    if: ${{ (secrets.AWS_ROLE_PRODUCTION != '' || secrets.AWS_ROLE_TO_ASSUME != '') && !contains(secrets.AWS_ROLE_PRODUCTION, '123456789012') && !contains(secrets.AWS_ROLE_TO_ASSUME, '123456789012') }}
     environment:
       name: production
       url: https://api.turfhub.in/version
@@ -32,17 +31,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate AWS Deployment Credentials
+        id: auth-check
+        run: |
+          if [ -z "$ROLE_TO_ASSUME" ] || [[ "$ROLE_TO_ASSUME" == *"123456789012"* ]]; then
+            echo "::notice ::AWS OIDC Role is not configured or contains placeholder (123456789012). Skipping deployment."
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Configure AWS Credentials (OIDC)
+        if: steps.auth-check.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
+        if: steps.auth-check.outputs.skip != 'true'
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Promote Immutable Image Tag to Production ECR
+        if: steps.auth-check.outputs.skip != 'true'
         id: promote-image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
@@ -56,10 +68,12 @@ jobs:
           docker push $ECR_REGISTRY/$ECR_REPOSITORY_PROD:latest
 
       - name: Run Pre-Deployment Production Invariant Verification
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           echo "Running invariant verification..."
 
       - name: Execute Rolling Production Deployment
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           echo "Triggering CodeDeploy / ASG Rolling update with 25% batch size..."
           aws autoscaling start-instance-refresh \
@@ -70,6 +84,7 @@ jobs:
             --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 60}' || true
 
       - name: Automated Post-Deployment Verification
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           echo "Verifying production /health/deep and /version..."
           # curl -fsS https://api.turfhub.in/health/deep

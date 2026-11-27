@@ -23,23 +23,35 @@ jobs:
   deploy-staging:
     name: Build Image, Migrate DB & Deploy Staging
     runs-on: ubuntu-latest
-    if: ${{ (secrets.AWS_ROLE_STAGING != '' || secrets.AWS_ROLE_TO_ASSUME != '') && !contains(secrets.AWS_ROLE_STAGING, '123456789012') && !contains(secrets.AWS_ROLE_TO_ASSUME, '123456789012') }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate AWS Deployment Credentials
+        id: auth-check
+        run: |
+          if [ -z "$ROLE_TO_ASSUME" ] || [[ "$ROLE_TO_ASSUME" == *"123456789012"* ]]; then
+            echo "::notice ::AWS OIDC Role is not configured or contains placeholder (123456789012). Skipping deployment."
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Configure AWS Credentials (OIDC)
+        if: steps.auth-check.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
+        if: steps.auth-check.outputs.skip != 'true'
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and Push Docker image
+        if: steps.auth-check.outputs.skip != 'true'
         id: build-image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
@@ -56,17 +68,20 @@ jobs:
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
 
       - name: Run Database Migrations on Staging
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           echo "Running versioned migrations via ECS Task / CodeDeploy Hook..."
           # In AWS, executed as an ECS one-off task or SSM command before instance refresh
 
       - name: Trigger Rolling ASG Instance Refresh
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           aws autoscaling start-instance-refresh \
             --auto-scaling-group-name turfhub-staging-asg \
             --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 60}' || true
 
       - name: Verify Staging Health
+        if: steps.auth-check.outputs.skip != 'true'
         run: |
           echo "Checking staging /health/ready endpoint..."
           # curl -fsS https://staging-api.turfhub.in/health/ready
