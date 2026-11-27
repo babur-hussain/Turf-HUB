@@ -30,7 +30,9 @@ describe('Date and Time Search (Exact & Window Modes) Spec', () => {
   let venue2Id: mongoose.Types.ObjectId;
   let ground1Id: mongoose.Types.ObjectId;
   let ground2Id: mongoose.Types.ObjectId;
-  const searchDate = '2026-11-26';
+  const futureDate = new Date();
+  futureDate.setDate(futureDate.getDate() + 14);
+  const searchDate = `${futureDate.getFullYear()}-${String(futureDate.getMonth() + 1).padStart(2, '0')}-${String(futureDate.getDate()).padStart(2, '0')}`;
 
   beforeAll(async () => {
     await setupTestDb();
@@ -101,7 +103,11 @@ describe('Date and Time Search (Exact & Window Modes) Spec', () => {
       status: GroundStatus.ACTIVE,
       slotDurationMinutes: 30,
       bookingCutoffMinutes: 0,
-      operatingHours: [{ dayOfWeek: 4, open: '06:00', close: '23:00' }],
+      operatingHours: [0, 1, 2, 3, 4, 5, 6].map(dayOfWeek => ({
+        dayOfWeek,
+        open: '06:00',
+        close: '23:00',
+      })),
     });
 
     // Venue 2: Farther (Whitefield: 77.7499, 12.9698)
@@ -131,7 +137,11 @@ describe('Date and Time Search (Exact & Window Modes) Spec', () => {
       status: GroundStatus.ACTIVE,
       slotDurationMinutes: 30,
       bookingCutoffMinutes: 0,
-      operatingHours: [{ dayOfWeek: 4, open: '06:00', close: '23:00' }],
+      operatingHours: [0, 1, 2, 3, 4, 5, 6].map(dayOfWeek => ({
+        dayOfWeek,
+        open: '06:00',
+        close: '23:00',
+      })),
     });
 
     // Create slots for Venue 1: 18:00 to 19:30 (3 consecutive 30-min slots all AVAILABLE)

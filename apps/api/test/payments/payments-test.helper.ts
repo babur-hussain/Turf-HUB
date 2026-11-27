@@ -87,6 +87,9 @@ export async function setupPaymentsTestContext(customConfig: Record<string, any>
   const pricingRuleModel: mongoose.Model<any> =
     mongoose.models[PricingRule.name] || mongoose.model(PricingRule.name, PricingRuleSchema);
 
+  process.env.RAZORPAY_MODE = customConfig.RAZORPAY_MODE || 'mock';
+  process.env.PAYMENTS_MODE = customConfig.PAYMENTS_MODE || 'mock';
+
   const configService = new ConfigService({
     RAZORPAY_MODE: 'mock',
     PAYMENTS_MODE: 'mock',

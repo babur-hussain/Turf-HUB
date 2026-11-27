@@ -76,6 +76,8 @@ jobs:
           REDIS_URL=redis://localhost:6379
           CHECKIN_SECRET=test_ci_checkin_secret_must_be_32_characters_long
           ALLOW_MOCKS_IN_PROD=true
+          RAZORPAY_MODE=mock
+          PAYMENTS_MODE=mock
           EOF
 
       - name: Run test suite (Security, Resilience, Payments, Bookings)
@@ -86,6 +88,8 @@ jobs:
           REDIS_URL: redis://localhost:6379
           CHECKIN_SECRET: test_ci_checkin_secret_must_be_32_characters_long
           ALLOW_MOCKS_IN_PROD: true
+          RAZORPAY_MODE: mock
+          PAYMENTS_MODE: mock
 
       - name: Verify daily invariant checker
         run: pnpm invariants:check

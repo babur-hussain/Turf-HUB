@@ -35,8 +35,12 @@ export class TenantReadinessService {
     const tenant = await this.tenantModel.findById(tenantId).exec();
     if (!tenant) return false;
 
-    // In non-production or development environments, allow active tenants to accept bookings / submit for review
-    if (process.env.NODE_ENV !== 'production' && tenant.status === TenantStatus.ACTIVE) {
+    // In development environment, allow active tenants to accept bookings if explicit dev flag is enabled
+    if (
+      process.env.NODE_ENV === 'development' &&
+      process.env.ALLOW_DEV_BOOKINGS === 'true' &&
+      tenant.status === TenantStatus.ACTIVE
+    ) {
       return true;
     }
 

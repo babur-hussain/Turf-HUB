@@ -12,7 +12,8 @@ export class RedisService implements OnModuleDestroy {
   private readonly redisUrl: string;
 
   constructor(@Optional() private readonly config?: ConfigService) {
-    this.redisUrl = this.config?.get<string>('REDIS_URL') || process.env.REDIS_URL || 'redis://localhost:6379';
+    this.redisUrl =
+      this.config?.get<string>('REDIS_URL') || process.env.REDIS_URL || 'redis://localhost:6379';
     try {
       this.client = new Redis(this.redisUrl, {
         lazyConnect: true,
@@ -104,6 +105,7 @@ export class RedisService implements OnModuleDestroy {
           await this.client.connect().catch(() => {});
         }
         await this.client.publish(channel, message);
+        return;
       } catch {
         // Fallback to localBus
       }
@@ -136,6 +138,7 @@ export class RedisService implements OnModuleDestroy {
 
     return {
       subscribe: async (channel: string, callback: (msg: string) => void) => {
+        let subscribedToRedis = false;
         if (subRedis) {
           try {
             if (subRedis.status !== 'ready' && subRedis.status !== 'connecting') {
@@ -147,26 +150,35 @@ export class RedisService implements OnModuleDestroy {
             };
             listeners.set(channel, handler);
             subRedis.on('message', handler);
+            subscribedToRedis = true;
           } catch {
             // fallback to localBus
           }
         }
-        const localHandler = (message: string) => callback(message);
-        localListeners.set(channel, localHandler);
-        this.localBus.on(channel, localHandler);
+        if (!subscribedToRedis) {
+          const localHandler = (message: string) => callback(message);
+          localListeners.set(channel, localHandler);
+          this.localBus.on(channel, localHandler);
+        }
       },
       unsubscribe: async (channel: string) => {
         if (subRedis) {
           try {
             await subRedis.unsubscribe(channel);
             const handler = listeners.get(channel);
-            if (handler) subRedis.removeListener('message', handler);
+            if (handler) {
+              subRedis.removeListener('message', handler);
+              listeners.delete(channel);
+            }
           } catch {
             // ignore
           }
         }
         const localHandler = localListeners.get(channel);
-        if (localHandler) this.localBus.removeListener(channel, localHandler);
+        if (localHandler) {
+          this.localBus.removeListener(channel, localHandler);
+          localListeners.delete(channel);
+        }
       },
       disconnect: async () => {
         if (subRedis) {
