@@ -10,19 +10,20 @@ on:
         required: true
 
 permissions:
-  id-token: write   # Required for AWS OIDC authentication
+  id-token: write # Required for AWS OIDC authentication
   contents: read
 
 env:
-  AWS_REGION: ap-south-1
-  ECR_REPOSITORY_STAGING: turfhub-api-staging
-  ECR_REPOSITORY_PROD: turfhub-api-production
-  ROLE_TO_ASSUME: arn:aws:iam::123456789012:role/TurfHubGitHubActionsProductionRole
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  ECR_REPOSITORY_STAGING: ${{ vars.ECR_REPOSITORY_STAGING || 'turfhub-api-staging' }}
+  ECR_REPOSITORY_PROD: ${{ vars.ECR_REPOSITORY_PROD || 'turfhub-api-production' }}
+  ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_PRODUCTION || secrets.AWS_ROLE_TO_ASSUME }}
 
 jobs:
   deploy-production:
     name: Promote Immutable Image & Rolling Deploy to Production
     runs-on: ubuntu-latest
+    if: ${{ secrets.AWS_ROLE_PRODUCTION != '' || secrets.AWS_ROLE_TO_ASSUME != '' }}
     environment:
       name: production
       url: https://api.turfhub.in/version

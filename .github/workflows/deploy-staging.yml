@@ -3,20 +3,27 @@ name: Deploy to Staging
 on:
   push:
     branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'docker/**'
+      - '.github/workflows/deploy-staging.yml'
+  workflow_dispatch:
 
 permissions:
-  id-token: write   # Required for AWS OIDC authentication
+  id-token: write # Required for AWS OIDC authentication
   contents: read
 
 env:
-  AWS_REGION: ap-south-1
-  ECR_REPOSITORY: turfhub-api-staging
-  ROLE_TO_ASSUME: arn:aws:iam::123456789012:role/TurfHubGitHubActionsStagingRole
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'turfhub-api-staging' }}
+  ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_STAGING || secrets.AWS_ROLE_TO_ASSUME }}
 
 jobs:
   deploy-staging:
     name: Build Image, Migrate DB & Deploy Staging
     runs-on: ubuntu-latest
+    if: ${{ secrets.AWS_ROLE_STAGING != '' || secrets.AWS_ROLE_TO_ASSUME != '' }}
 
     steps:
       - name: Checkout repository
