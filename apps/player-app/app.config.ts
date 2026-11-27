@@ -6,18 +6,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isPreview = env === 'preview';
 
   const name = isProd ? 'TurfHub' : isPreview ? 'TurfHub (Staging)' : 'TurfHub (Dev)';
-  const slug = isProd ? 'turfhub-player' : isPreview ? 'turfhub-player-preview' : 'turfhub-player-dev';
+  const slug = isProd
+    ? 'turfhub-player'
+    : isPreview
+      ? 'turfhub-player-preview'
+      : 'turfhub-player-dev';
   const bundleId = isProd
     ? 'com.turfhub.com'
     : isPreview
-    ? 'com.turfhub.com.preview'
-    : 'com.turfhub.com';
+      ? 'com.turfhub.com.preview'
+      : 'com.turfhub.com';
 
   const apiUrl = isProd
     ? 'https://api.turfhub.in'
     : isPreview
-    ? 'https://api.staging.turfhub.in'
-    : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+      ? 'https://api.staging.turfhub.in'
+      : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
 
   return {
     ...config,
@@ -42,7 +46,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       googleServicesFile: './google-services.json',
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#15803d',
+        backgroundColor: '#00180a',
       },
       package: bundleId,
       permissions: [
@@ -73,9 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
     },
-    plugins: [
-      'expo-router',
-    ],
+    plugins: ['expo-router'],
     experiments: {
       typedRoutes: true,
     },

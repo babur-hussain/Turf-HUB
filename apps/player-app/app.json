@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#15803d"
+      "backgroundColor": "#00180a"
     },
     "ios": {
       "supportsTablet": false,
@@ -32,7 +32,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#15803d"
+        "backgroundColor": "#00180a"
       },
       "package": "com.turfhub.com",
       "googleServicesFile": "./google-services.json",
