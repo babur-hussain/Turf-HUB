@@ -64,7 +64,7 @@ export class UserRepository {
     if (cleanPhone) orLookup.push({ phone: cleanPhone });
     if (cleanEmail) orLookup.push({ email: cleanEmail });
 
-    let existing = await this.userModel.findOne({ $or: orLookup }).exec();
+    const existing = await this.userModel.findOne({ $or: orLookup }).exec();
     if (existing) {
       if (existing.firebaseUid !== data.firebaseUid) {
         existing.firebaseUid = data.firebaseUid;
@@ -75,7 +75,10 @@ export class UserRepository {
       if (cleanEmail && !existing.email) {
         existing.email = cleanEmail;
       }
-      if (data.name && (!existing.name || existing.name === 'Player' || existing.name === 'TurfHub Player')) {
+      if (
+        data.name &&
+        (!existing.name || existing.name === 'Player' || existing.name === 'TurfHub Player')
+      ) {
         existing.name = data.name;
       }
       if (data.avatarUrl && !existing.avatarUrl) {

@@ -23,7 +23,9 @@ export async function isRedisAvailable(redisUrl?: string): Promise<boolean> {
     if (client) {
       try {
         client.disconnect();
-      } catch {}
+      } catch {
+        // ignore disconnect cleanup errors
+      }
     }
     return false;
   }
