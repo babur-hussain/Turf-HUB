@@ -12,18 +12,6 @@ jobs:
     runs-on: ubuntu-latest
 
     services:
-      mongo:
-        image: mongo:7.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'try { rs.status().ok } catch(e) { rs.initiate().ok }'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-        env:
-          MONGO_INITDB_DATABASE: turfhub_test
-
       redis:
         image: redis:7-alpine
         ports:
@@ -37,6 +25,23 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start MongoDB Replica Set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7.0 mongod --replSet rs0 --bind_ip_all
+          echo "Waiting for MongoDB container to accept connections..."
+          for i in {1..30}; do
+            docker exec mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' 2>/dev/null | grep -q 1 && break
+            sleep 1
+          done
+          echo "Initiating replica set rs0..."
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] })'
+          echo "Waiting for primary node election..."
+          for i in {1..30}; do
+            docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -q true && break
+            sleep 1
+          done
+          echo "MongoDB replica set rs0 is ready and primary elected!"
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
@@ -60,19 +65,6 @@ jobs:
 
       - name: Validate i18n translation parity
         run: pnpm --filter @turfhub/web i18n:check
-
-      - name: Initialize MongoDB replica set if needed
-        run: |
-          docker exec ${{ job.services.mongo.id }} mongosh --eval '
-            try {
-              rs.status();
-            } catch (e) {
-              rs.initiate({
-                _id: "rs0",
-                members: [{ _id: 0, host: "localhost:27017" }]
-              });
-            }
-          ' || true
 
       - name: Run test suite (Security, Resilience, Payments, Bookings)
         run: pnpm test
