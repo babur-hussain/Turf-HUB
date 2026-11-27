@@ -1091,6 +1091,24 @@
     "handler": "ApiOperation",
     "path": "/bookings/:id/payment/sync"
   },
+  "GET /bookings/:id/checkout-page": {
+    "policy": "PUBLIC",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/checkout-page"
+  },
+  "POST /bookings/:id/payment/sync-public": {
+    "policy": "PUBLIC",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/payment/sync-public"
+  },
+  "PATCH /bookings/:id/players": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/bookings/:id/players"
+  },
   "GET /admin/payments": {
     "policy": "ADMIN",
     "controller": "modules/payments/controllers/admin-finance.controller.ts",

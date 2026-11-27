@@ -117,7 +117,9 @@ export class PlayerBookingController {
 
   @Public()
   @Post(':id/payment/sync-public')
-  @ApiOperation({ summary: 'Public sync endpoint called by hosted checkout page on payment completion' })
+  @ApiOperation({
+    summary: 'Public sync endpoint called by hosted checkout page on payment completion',
+  })
   async syncPublicPayment(@Param('id') id: string, @Body() dto: SyncPaymentDto) {
     return this.bookingService.syncPublicBookingPayment(id, dto);
   }
@@ -149,13 +151,6 @@ export class PlayerBookingController {
       slotIds: (booking.slotIds || []).map((s: any) => s.toString()),
       customer: booking.customer,
       totalPaise: booking.pricing?.totalPaise || 0,
-      pricing: booking.pricing
-        ? {
-            subtotalPaise: booking.pricing.subtotalPaise,
-            discountPaise: booking.pricing.discountPaise || 0,
-            totalPaise: booking.pricing.totalPaise,
-          }
-        : undefined,
       payment: booking.payment,
       paymentMethod:
         booking.paymentMethod ||
