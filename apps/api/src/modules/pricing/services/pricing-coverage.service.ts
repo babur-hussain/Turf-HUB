@@ -6,6 +6,7 @@ import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { DEFAULT_TIMEZONE } from '@turfhub/shared';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import { PricingRule, PricingRuleDocument } from '../schemas/pricing-rule.schema';
 import { PricingHelper } from '../helpers/pricing.helper';
 
 export interface UncoveredWindow {
@@ -24,12 +25,12 @@ export class PricingCoverageService {
   constructor(
     @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
     @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
-    private readonly pricingHelper: PricingHelper,
+    @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
   ) {}
 
   /**
    * Verifies that every slot inside operating hours for the next `days` (default 60)
-   * resolves to a price.
+   * resolves to a price. Evaluates in memory in milliseconds.
    */
   async check(
     groundId: string | Types.ObjectId,
@@ -50,11 +51,39 @@ export class PricingCoverageService {
       .exec();
 
     const timezone = venue?.timezone || DEFAULT_TIMEZONE;
+    const weekendDays: number[] = (venue as any)?.weekendDays || [0, 6];
     const durationMinutes = ground.slotDurationMinutes || 60;
     const uncoveredWindows: UncoveredWindow[] = [];
 
     const now = new Date();
     const todayZoned = toZonedTime(now, timezone);
+
+    // Fetch all active rules once to avoid thousands of roundtrips
+    const ruleFilter: Record<string, any> = {
+      groundId: groundOid,
+      active: true,
+    };
+    if (tenantId) {
+      ruleFilter.tenantId = new Types.ObjectId(tenantId);
+    }
+    const rules = await this.pricingRuleModel
+      .find(ruleFilter)
+      .sort({ priority: -1, createdAt: -1 })
+      .lean()
+      .exec();
+
+    if (!rules || rules.length === 0) {
+      return {
+        covered: false,
+        uncoveredWindows: [
+          {
+            date: format(todayZoned, 'yyyy-MM-dd', { timeZone: timezone }),
+            startTime: ground.operatingHours?.[0]?.open || '06:00',
+            endTime: ground.operatingHours?.[0]?.close || '23:00',
+          },
+        ],
+      };
+    }
 
     for (let dayOffset = 0; dayOffset < days; dayOffset++) {
       const currentZoned = addDays(todayZoned, dayOffset);
@@ -97,7 +126,19 @@ export class PricingCoverageService {
           const utcStart = fromZonedTime(startStr, timezone);
 
           try {
-            await this.pricingHelper.resolvePrice(groundOid, utcStart, tenantId);
+            const price = PricingHelper.resolveSlotPriceInMemory(
+              utcStart,
+              rules as any,
+              timezone,
+              weekendDays,
+            );
+            if (price === undefined || price === null || isNaN(price)) {
+              uncoveredWindows.push({
+                date: dateStr,
+                startTime: localStartTimeStr,
+                endTime: localEndTimeStr,
+              });
+            }
           } catch {
             uncoveredWindows.push({
               date: dateStr,

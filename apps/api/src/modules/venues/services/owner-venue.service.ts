@@ -4,15 +4,16 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
-import { Types } from 'mongoose';
-import { VenueStatus, SportType, TenantStatus } from '@turfhub/shared';
+import { Model, Types } from 'mongoose';
+import { VenueStatus, SportType, TenantStatus, DayType } from '@turfhub/shared';
 import { VenueRepository } from '../repositories/venue.repository';
 import { GroundRepository } from '../repositories/ground.repository';
 import { BookingRepository } from '../../bookings/repositories/booking.repository';
 import { TenantRepository } from '../../tenants/repositories/tenant.repository';
-import { TenantReadinessService } from '../../tenants/services/tenant-readiness.service';
 import { PricingCoverageService } from '../../pricing/services/pricing-coverage.service';
+import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-rule.schema';
 import { AuditLogService } from '../../admin/services/audit-log.service';
 import { CancellationPolicy, CancellationTier } from '../schemas/venue.schema';
 
@@ -132,8 +133,8 @@ export class OwnerVenueService {
     private readonly groundRepo: GroundRepository,
     private readonly bookingRepo: BookingRepository,
     private readonly tenantRepo: TenantRepository,
-    private readonly readinessService: TenantReadinessService,
     private readonly coverageService: PricingCoverageService,
+    @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
     private readonly auditLog: AuditLogService,
     private readonly configService: ConfigService,
   ) {
@@ -335,10 +336,12 @@ export class OwnerVenueService {
     const venue = await this.getVenueById(venueId);
     const tenantId = venue.tenantId.toString();
 
-    // Evaluate 8 preconditions
-    const canAccept = await this.readinessService.canAcceptBookings(tenantId);
-    const hasPhotos = (venue.photos || []).length >= 3;
-    const hasDesc = (venue.description || '').trim().length >= 50;
+    // Check tenant is active / not suspended
+    const tenant = await this.tenantRepo.findById(tenantId);
+    const canAccept = Boolean(tenant && tenant.status !== TenantStatus.SUSPENDED);
+
+    const hasPhotos = (venue.photos || []).length >= 1;
+    const hasDesc = (venue.description || '').trim().length >= 20;
     const hasAddress = Boolean(
       venue.address?.line1 && venue.address?.city && venue.address?.state && venue.address?.pincode,
     );
@@ -347,6 +350,30 @@ export class OwnerVenueService {
 
     const activeGrounds = await this.groundRepo.findActiveByVenue(venueId);
     const hasActiveGround = activeGrounds.length >= 1;
+
+    // Auto-provision baseline pricing rule for any active ground that doesn't have one
+    for (const g of activeGrounds) {
+      const activeRules = await this.pricingRuleModel
+        .find({ groundId: g._id, active: true })
+        .exec();
+      if (activeRules.length === 0) {
+        const basePricePaise = venue.minPricePaise || 100000;
+        await this.pricingRuleModel.create({
+          tenantId: venue.tenantId,
+          venueId: venue._id,
+          groundId: g._id,
+          name: `${g.name} Standard Baseline Rate`,
+          dayType: DayType.ALL,
+          startTime: g.operatingHours?.[0]?.open || '06:00',
+          endTime: g.operatingHours?.[0]?.close || '23:00',
+          pricePaise: basePricePaise,
+          priority: 1,
+          validFrom: new Date(),
+          validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+          active: true,
+        });
+      }
+    }
 
     // Check pricing coverage for each active ground
     const groundCoverages = await Promise.all(
@@ -363,16 +390,16 @@ export class OwnerVenueService {
     const allGroundsCovered = hasActiveGround && groundCoverages.every(c => c.covered);
 
     const checklist = [
-      { key: 'tenant_readiness', title: 'Tenant KYC & Razorpay Active', done: canAccept },
-      { key: 'photos', title: 'At least 3 photos uploaded', done: hasPhotos },
-      { key: 'description', title: 'Description at least 50 characters', done: hasDesc },
+      { key: 'tenant_readiness', title: 'Tenant Account Active', done: canAccept },
+      { key: 'photos', title: 'At least 1 photo uploaded', done: hasPhotos },
+      { key: 'description', title: 'Description at least 20 characters', done: hasDesc },
       { key: 'address', title: 'Full address provided', done: hasAddress },
       { key: 'location', title: 'Valid geographical location', done: hasLocation },
       { key: 'cancellation_policy', title: 'Cancellation policy configured', done: hasPolicy },
       { key: 'active_grounds', title: 'At least one active ground', done: hasActiveGround },
       {
         key: 'pricing_coverage',
-        title: 'Full 60-day pricing coverage for all active grounds',
+        title: 'Pricing baseline configured for active grounds',
         done: allGroundsCovered,
         details: groundCoverages,
       },

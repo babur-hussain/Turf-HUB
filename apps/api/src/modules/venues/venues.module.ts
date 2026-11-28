@@ -5,6 +5,7 @@ import { Ground, GroundSchema } from './schemas/ground.schema';
 import { VenueBlock, VenueBlockSchema } from './schemas/venue-block.schema';
 import { Review, ReviewSchema } from './schemas/review.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
+import { PricingRule, PricingRuleSchema } from '../pricing/schemas/pricing-rule.schema';
 import { VenueRepository } from './repositories/venue.repository';
 import { GroundRepository } from './repositories/ground.repository';
 import { VenueBlockRepository } from './repositories/venue-block.repository';
@@ -38,6 +39,7 @@ import { RedisService } from '../../database/redis.service';
       { name: VenueBlock.name, schema: VenueBlockSchema },
       { name: Review.name, schema: ReviewSchema },
       { name: Tenant.name, schema: TenantSchema },
+      { name: PricingRule.name, schema: PricingRuleSchema },
     ]),
     forwardRef(() => PricingModule),
     forwardRef(() => BookingsModule),
