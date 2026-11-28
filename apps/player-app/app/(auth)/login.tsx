@@ -288,15 +288,18 @@ export default function LoginScreen() {
           }
         }
       } catch (nativeErr: any) {
-        if (nativeErr?.code === 'SIGN_IN_CANCELLED') {
+        if (
+          nativeErr?.code === 'SIGN_IN_CANCELLED' ||
+          nativeErr?.message?.toLowerCase().includes('cancel')
+        ) {
           setGoogleLoading(false);
           return;
         }
-        console.log('Native Google Sign-In note:', nativeErr?.message);
-        setError(nativeErr?.message || 'Native Google Sign-In failed.');
-        setGoogleLoading(false);
-        haptic.error();
-        return;
+        console.warn(
+          'Native Google Sign-In note, falling back to web OAuth session:',
+          nativeErr?.message,
+        );
+        // Fall through to web OAuth session or fallback prompt rather than blocking the user
       }
     }
 
