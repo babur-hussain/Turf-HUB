@@ -21,16 +21,10 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
   const opacity = useRef(new Animated.Value(1)).current;
   const isDismissing = useRef(false);
 
-  // expo-video's Fabric ShadowNode has a binary ABI layout mismatch with React Native 0.89-rc.3's Yoga on iOS.
-  // Using Image animation on iOS completely prevents the EXC_BAD_ACCESS crash while keeping video on Android.
-  const isVideoSupported = Platform.OS === 'android';
-
-  const player = useVideoPlayer(isVideoSupported ? SPLASH_VIDEO_SOURCE : null, p => {
-    if (isVideoSupported) {
-      p.loop = false;
-      p.muted = true;
-      p.play();
-    }
+  const player = useVideoPlayer(SPLASH_VIDEO_SOURCE, p => {
+    p.loop = false;
+    p.muted = true;
+    p.play();
   });
 
   const handleFinish = useCallback(() => {
@@ -58,13 +52,6 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
     };
     hideNativeSplash();
 
-    if (!isVideoSupported) {
-      const timer = setTimeout(() => {
-        handleFinish();
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-
     const fallbackTimer = setTimeout(() => {
       handleFinish();
     }, 4200);
@@ -81,7 +68,7 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
         subscription.remove();
       }
     };
-  }, [isVideoSupported, player, handleFinish]);
+  }, [player, handleFinish]);
 
   if (isFinished) {
     return <>{children}</>;
@@ -93,16 +80,12 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
       <Animated.View style={[StyleSheet.absoluteFill, styles.videoOverlay, { opacity }]}>
         <StatusBar hidden={Platform.OS === 'android'} barStyle="light-content" />
         <Pressable style={styles.pressable} onPress={handleFinish}>
-          {isVideoSupported ? (
-            <VideoView
-              player={player}
-              style={styles.media}
-              contentFit="cover"
-              nativeControls={false}
-            />
-          ) : (
-            <Image source={SPLASH_IMAGE_SOURCE} style={styles.media} resizeMode="cover" />
-          )}
+          <VideoView
+            player={player}
+            style={styles.media}
+            contentFit="cover"
+            nativeControls={false}
+          />
         </Pressable>
       </Animated.View>
     </View>
