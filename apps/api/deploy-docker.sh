@@ -66,10 +66,11 @@ echo -e "${YELLOW}📦 [2/5] Creating deployment bundle...${NC}"
 cd "$PROJECT_ROOT"
 TMP_ARCHIVE="/tmp/turfhub-docker-deploy-$(date +%s).tar.gz"
 
-tar -czf "$TMP_ARCHIVE" \
+tar --no-xattrs -czf "$TMP_ARCHIVE" \
   package.json \
   pnpm-workspace.yaml \
   pnpm-lock.yaml \
+  patches \
   packages/shared/package.json \
   packages/shared/dist \
   apps/api/package.json \

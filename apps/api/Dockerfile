@@ -8,8 +8,9 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat tini curl
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# 1. Copy workspace manifests
+# 1. Copy workspace manifests and patches
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY patches ./patches/
 
 # 2. Copy shared workspace package (pre-built)
 COPY packages/shared/package.json ./packages/shared/
