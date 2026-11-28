@@ -3,7 +3,6 @@ import {
   NestInterceptor,
   ExecutionContext,
   CallHandler,
-  BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -74,34 +73,43 @@ export class TenantContextInterceptor implements NestInterceptor {
       }
     } else if (memberships.length === 1) {
       const single = memberships[0]!;
-      // If header is provided, validate it matches
+      // If header is provided, validate it matches or user is admin
       if (headerTenantId && headerTenantId !== single.tenantId) {
-        throw new ForbiddenException({
-          code: 'INVALID_TENANT_ACCESS',
-          message: 'Specified X-Tenant-Id does not match your assigned tenant membership',
-        });
+        if (user.roles.includes(UserRole.ADMIN)) {
+          selectedTenantId = headerTenantId;
+          selectedTenantRole = TenantRole.OWNER;
+        } else {
+          throw new ForbiddenException({
+            code: 'INVALID_TENANT_ACCESS',
+            message: 'Specified X-Tenant-Id does not match your assigned tenant membership',
+          });
+        }
+      } else {
+        selectedTenantId = single.tenantId;
+        selectedTenantRole = single.role;
       }
-      selectedTenantId = single.tenantId;
-      selectedTenantRole = single.role;
     } else {
-      // Multiple memberships: header is mandatory
+      // Multiple memberships: fallback to primary membership if header omitted
       if (!headerTenantId) {
-        throw new BadRequestException({
-          code: 'TENANT_SELECTION_REQUIRED',
-          message: 'Multiple tenant memberships exist. Please provide X-Tenant-Id header to select a tenant.',
-        });
+        selectedTenantId = memberships[0]!.tenantId;
+        selectedTenantRole = memberships[0]!.role;
+      } else {
+        const match = memberships.find(m => m.tenantId === headerTenantId);
+        if (!match) {
+          if (user.roles.includes(UserRole.ADMIN)) {
+            selectedTenantId = headerTenantId;
+            selectedTenantRole = TenantRole.OWNER;
+          } else {
+            throw new ForbiddenException({
+              code: 'INVALID_TENANT_ACCESS',
+              message: 'You do not have membership in the specified tenant',
+            });
+          }
+        } else {
+          selectedTenantId = match.tenantId;
+          selectedTenantRole = match.role;
+        }
       }
-
-      const match = memberships.find(m => m.tenantId === headerTenantId);
-      if (!match) {
-        throw new ForbiddenException({
-          code: 'INVALID_TENANT_ACCESS',
-          message: 'You do not have membership in the specified tenant',
-        });
-      }
-
-      selectedTenantId = match.tenantId;
-      selectedTenantRole = match.role;
     }
 
     // Check @TenantRoles if specified
