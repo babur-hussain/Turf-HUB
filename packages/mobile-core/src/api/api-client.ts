@@ -1,4 +1,5 @@
 import { tokenStorage } from '../auth/auth-tokens';
+import { getFirebaseAuth } from '../auth/firebase';
 
 export interface MobileApiConfig {
   baseUrl: string;
@@ -7,7 +8,7 @@ export interface MobileApiConfig {
 
 function generateIdempotencyKey(): string {
   // Simple RFC4122 v4 UUID generator for mobile without crypto dependencies
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
     const r = (Math.random() * 16) | 0;
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
@@ -18,13 +19,11 @@ export class MobileApiClient {
   private baseUrl: string;
 
   constructor(config?: Partial<MobileApiConfig>) {
-    this.baseUrl = config?.baseUrl || process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+    this.baseUrl =
+      config?.baseUrl || process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
   }
 
-  async fetchWithAuth<T = unknown>(
-    endpoint: string,
-    options: RequestInit = {}
-  ): Promise<T> {
+  async fetchWithAuth<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await tokenStorage.getAccessToken();
     const activeTenantId = await tokenStorage.getActiveTenantId();
 
@@ -48,7 +47,7 @@ export class MobileApiClient {
       headers['Idempotency-Key'] = generateIdempotencyKey();
     }
 
-    let cleanBase = this.baseUrl.replace(/\/+$/, '');
+    const cleanBase = this.baseUrl.replace(/\/+$/, '');
     let cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
     // Prevent duplicate /v1 if baseUrl already ends with /v1 and endpoint starts with /v1/
@@ -69,6 +68,37 @@ export class MobileApiClient {
         errorBody = await response.json();
       } catch {
         // non-JSON error
+      }
+
+      // If token expired (401), attempt to refresh Firebase token and retry request once
+      if (
+        response.status === 401 &&
+        (errorBody.code === 'AUTH_TOKEN_EXPIRED' ||
+          errorBody.code === 'AUTH_TOKEN_INVALID' ||
+          errorBody.message?.toLowerCase().includes('token'))
+      ) {
+        try {
+          const fbAuth = getFirebaseAuth();
+          if (fbAuth?.currentUser) {
+            const freshToken = await fbAuth.currentUser.getIdToken(true);
+            if (freshToken) {
+              await tokenStorage.setAccessToken(freshToken);
+              headers.Authorization = `Bearer ${freshToken}`;
+              response = await fetch(url, {
+                ...options,
+                headers,
+              });
+              if (response.ok) {
+                if (response.status === 204) {
+                  return null as T;
+                }
+                return response.json() as Promise<T>;
+              }
+            }
+          }
+        } catch (refreshErr) {
+          console.warn('Silent token refresh failed in MobileApiClient:', refreshErr);
+        }
       }
 
       // Auto-heal USER_NOT_REGISTERED or missing profile by initializing session and retrying
@@ -105,7 +135,9 @@ export class MobileApiClient {
         }
       }
 
-      const err = new Error(errorBody.message || `API Error: ${response.status} ${response.statusText}`);
+      const err = new Error(
+        errorBody.message || `API Error: ${response.status} ${response.statusText}`,
+      );
       (err as any).status = response.status;
       (err as any).code = errorBody.code;
       throw err;

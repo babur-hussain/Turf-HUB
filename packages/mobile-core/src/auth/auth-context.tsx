@@ -220,22 +220,22 @@ export function AuthProvider({
         if (idToken) {
           const cred = GoogleAuthProvider.credential(idToken);
           const userCred = await signInWithCredential(a, cred);
-          const freshToken = await userCred.user.getIdToken();
+          const freshToken = await userCred.user.getIdToken(true);
           return await establishSession(freshToken);
         }
 
         if (devPlayerEmail) {
           // Dev player sign in with valid player role and phone number
           const devToken = 'mock_token_9876543210';
-          const name = devPlayerEmail.includes('babur') ? 'Babur Hussain' : 'TurfHub Player';
+          const name = devPlayerEmail.includes('babur') ? 'Babur Hussain' : 'Turf Host Player';
           return await establishSession(devToken, devPlayerEmail, name);
         }
 
         return false;
       } catch (err: any) {
-        console.error('Firebase signInWithGoogle error:', err);
+        console.error('Firebase signInWithGoogle error:', err?.code, err?.message);
         haptic.error();
-        return false;
+        throw err;
       }
     },
     [establishSession],
