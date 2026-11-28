@@ -24,7 +24,22 @@ export class MobileApiClient {
   }
 
   async fetchWithAuth<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const token = await tokenStorage.getAccessToken();
+    // 1. Proactively resolve fresh token from Firebase to avoid sending stale tokens
+    let token = await tokenStorage.getAccessToken();
+    try {
+      const fbAuth = getFirebaseAuth();
+      if (fbAuth?.currentUser) {
+        // getIdToken() returns cached token or refreshes automatically if within 5 min of expiry
+        const liveToken = await fbAuth.currentUser.getIdToken();
+        if (liveToken && liveToken !== token) {
+          token = liveToken;
+          await tokenStorage.setAccessToken(liveToken);
+        }
+      }
+    } catch {
+      // Use existing stored token if offline or in dev mock mode
+    }
+
     const activeTenantId = await tokenStorage.getActiveTenantId();
 
     const headers: Record<string, string> = {

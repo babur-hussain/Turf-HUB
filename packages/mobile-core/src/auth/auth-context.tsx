@@ -51,13 +51,37 @@ export function AuthProvider({
     async (idToken: string, overrideEmail?: string, overrideName?: string): Promise<boolean> => {
       try {
         const cleanApiUrl = apiUrl.replace(/\/+$/, '');
-        const res = await fetch(`${cleanApiUrl}/auth/session`, {
+        let currentToken = idToken;
+
+        let res = await fetch(`${cleanApiUrl}/auth/session`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
+            Authorization: `Bearer ${currentToken}`,
           },
         });
+
+        // If backend says token expired, attempt one immediate forced refresh from Firebase
+        if (res.status === 401) {
+          try {
+            const a = getFirebaseAuth();
+            if (a?.currentUser) {
+              const freshToken = await a.currentUser.getIdToken(true);
+              if (freshToken && freshToken !== currentToken) {
+                currentToken = freshToken;
+                res = await fetch(`${cleanApiUrl}/auth/session`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${currentToken}`,
+                  },
+                });
+              }
+            }
+          } catch (refreshErr) {
+            console.warn('Forced token refresh during establishSession failed:', refreshErr);
+          }
+        }
 
         let sessionUser: StoredSession;
         if (res.ok) {
@@ -66,7 +90,8 @@ export function AuthProvider({
             uid: data.id || data.userId || data.firebaseUid,
             phone: data.phone,
             email: overrideEmail || data.email,
-            name: overrideName || data.name || (auth.currentUser?.displayName ?? 'TurfHub Player'),
+            name:
+              overrideName || data.name || (auth.currentUser?.displayName ?? 'Turf Host Player'),
             role: (data.roles?.[0] as any) || 'PLAYER',
             tenantId: data.memberships?.[0]?.tenantId,
           };
@@ -75,12 +100,12 @@ export function AuthProvider({
             uid: auth.currentUser?.uid || `user_${Date.now()}`,
             phone: auth.currentUser?.phoneNumber || undefined,
             email: overrideEmail || auth.currentUser?.email || undefined,
-            name: overrideName || auth.currentUser?.displayName || 'TurfHub Player',
+            name: overrideName || auth.currentUser?.displayName || 'Turf Host Player',
             role: 'PLAYER',
           };
         }
 
-        await tokenStorage.setAccessToken(idToken);
+        await tokenStorage.setAccessToken(currentToken);
         await tokenStorage.setSession(sessionUser);
         if (sessionUser.tenantId) {
           await tokenStorage.setActiveTenantId(sessionUser.tenantId);
@@ -106,13 +131,33 @@ export function AuthProvider({
       try {
         const storedUser = await tokenStorage.getSession();
         const storedTenant = await tokenStorage.getActiveTenantId();
-        const token = await tokenStorage.getAccessToken();
 
-        if (storedUser && token && isMounted) {
+        if (storedUser && isMounted) {
           setUser(storedUser);
           setActiveTenantIdState(storedTenant || storedUser.tenantId || null);
-          // Proactively verify/sync user session with backend in background
-          establishSession(token).catch(() => {});
+
+          // Resolve fresh token proactively from Firebase currentUser if available
+          let tokenToUse: string | null = null;
+          try {
+            const fbAuth = getFirebaseAuth();
+            if (fbAuth?.currentUser) {
+              tokenToUse = await fbAuth.currentUser.getIdToken();
+              if (tokenToUse) {
+                await tokenStorage.setAccessToken(tokenToUse);
+              }
+            }
+          } catch {
+            // Fall back to stored token
+          }
+
+          if (!tokenToUse) {
+            tokenToUse = await tokenStorage.getAccessToken();
+          }
+
+          if (tokenToUse) {
+            // Proactively verify/sync user session with backend in background
+            establishSession(tokenToUse).catch(() => {});
+          }
         }
       } catch (err) {
         console.warn('Failed to restore auth session:', err);
