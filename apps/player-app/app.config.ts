@@ -5,7 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProd = env === 'production';
   const isPreview = env === 'preview';
 
-  const name = 'Turf Hub';
+  const name = 'Turf Host';
   const slug = 'turfhub-player';
   const bundleId = 'com.turfhost.app';
 
@@ -30,7 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       associatedDomains: ['applinks:turfhub.in'],
       infoPlist: {
         NSLocationWhenInUseUsageDescription:
-          'TurfHub uses your location to discover sports turfs near you and automatically select your city.',
+          'Turf Host uses your location to discover sports turfs near you and automatically select your city.',
         UIBackgroundModes: ['remote-notification'],
       },
     },
