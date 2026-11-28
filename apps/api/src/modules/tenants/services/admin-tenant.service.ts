@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TenantRepository } from '../repositories/tenant.repository';
@@ -128,7 +122,7 @@ export class AdminTenantService {
   }
 
   /**
-   * Approves tenant. Requires KYC documents to be present.
+   * Approves tenant. Admin can approve directly with or without uploaded KYC documents.
    */
   async approveTenant(tenantId: string, adminId: string, ip?: string, userAgent?: string) {
     const tenant = await this.tenantRepo.findById(tenantId);
@@ -139,14 +133,8 @@ export class AdminTenantService {
       });
     }
 
-    if (!tenant.kyc?.documents || tenant.kyc.documents.length === 0) {
-      throw new BadRequestException({
-        code: 'DOCUMENTS_MISSING_FOR_APPROVAL',
-        message: 'Cannot approve tenant without verified KYC documents',
-      });
-    }
-
     const previousStatus = tenant.status;
+    const hasDocs = Boolean(tenant.kyc?.documents && tenant.kyc.documents.length > 0);
     await this.tenantRepo.updateStatus(tenantId, TenantStatus.ACTIVE);
 
     this.eventEmitter.emit('tenant.approved', new TenantApprovedEvent(tenantId, adminId));
@@ -157,13 +145,17 @@ export class AdminTenantService {
       action: 'TENANT_APPROVED',
       entity: 'Tenant',
       entityId: tenantId,
-      before: { status: previousStatus, kycStatus: tenant.kyc.status },
-      after: { status: TenantStatus.ACTIVE, kycStatus: KycStatus.VERIFIED },
+      before: { status: previousStatus, kycStatus: tenant.kyc?.status },
+      after: {
+        status: TenantStatus.ACTIVE,
+        kycStatus: KycStatus.VERIFIED,
+        adminDiscretionaryKycApproval: !hasDocs,
+      },
       ip,
       userAgent,
     });
 
-    this.logger.log(`Tenant ${tenantId} approved by admin ${adminId}`);
+    this.logger.log(`Tenant ${tenantId} approved by admin ${adminId} (hasDocs=${hasDocs})`);
 
     return {
       success: true,

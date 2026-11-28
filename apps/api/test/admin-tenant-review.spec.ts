@@ -69,20 +69,7 @@ describe('Admin Tenant Review & Commission Governance', () => {
     await teardownTestDb();
   });
 
-  it('rejects approval when KYC documents are missing', async () => {
-    await expect(adminTenantService.approveTenant(testTenantId, adminId)).rejects.toThrow(
-      BadRequestException,
-    );
-  });
-
-  it('approves tenant when documents exist, setting ACTIVE and VERIFIED', async () => {
-    // Add dummy document
-    await tenantRepo.addKycDocument(testTenantId, {
-      type: 'PAN_CARD',
-      s3Key: `tenants/${testTenantId}/kyc/PAN_CARD/pan.pdf`,
-      uploadedAt: new Date(),
-    });
-
+  it('allows admin to approve tenant directly without KYC documents', async () => {
     const approveRes = await adminTenantService.approveTenant(testTenantId, adminId);
     expect(approveRes.success).toBe(true);
     expect(approveRes.status).toBe(TenantStatus.ACTIVE);
@@ -94,6 +81,13 @@ describe('Admin Tenant Review & Commission Governance', () => {
   });
 
   it('audits document view requests with presigned URLs', async () => {
+    // Add dummy document
+    await tenantRepo.addKycDocument(testTenantId, {
+      type: 'PAN_CARD',
+      s3Key: `tenants/${testTenantId}/kyc/PAN_CARD/pan.pdf`,
+      uploadedAt: new Date(),
+    });
+
     const details = await adminTenantService.getTenantDetails(testTenantId, adminId, '127.0.0.1');
     expect(details.kyc.documents).toHaveLength(1);
     expect(details.kyc.documents[0]?.downloadUrl).toBeDefined();
