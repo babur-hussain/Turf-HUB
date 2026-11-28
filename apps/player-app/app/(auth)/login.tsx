@@ -327,7 +327,7 @@ export default function LoginScreen() {
     setGoogleLoading(false);
     Alert.alert(
       'Sign in with Google',
-      'Continue to TurfHub using your Google Account (baburhussain660@gmail.com)?',
+      'Continue to Turf Host using your Google Account (baburhussain660@gmail.com)?',
       [
         {
           text: 'Cancel',
@@ -360,7 +360,7 @@ export default function LoginScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header
-        title="TurfHub"
+        title="Turf Host"
         rightAction={
           <View style={styles.headerControls}>
             <TouchableOpacity
@@ -396,7 +396,7 @@ export default function LoginScreen() {
                 : t('auth.otpTitle')
               : isEmailSignUp
                 ? 'Create Player Account'
-                : 'Sign In to TurfHub'}
+                : 'Sign In to Turf Host'}
           </Text>
           <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
             {authMode === 'phone'

@@ -123,7 +123,7 @@ export default function BookingCheckoutScreen() {
     pricePaise?: string;
   }>();
 
-  const venueName = params.venueName || 'TurfHub Sports Arena';
+  const venueName = params.venueName || 'Turf Host Sports Arena';
   const groundName = params.groundName || 'Main Pitch';
   const sport = params.sport || 'FOOTBALL';
   const dateStr = params.date || new Date().toISOString().split('T')[0];
@@ -329,7 +329,7 @@ export default function BookingCheckoutScreen() {
         slotIds: [params.slotId],
         date: dateStr,
         customer: {
-          name: user?.name || 'TurfHub Player',
+          name: user?.name || 'Turf Host Player',
           phone: user?.phone || '+919876543210',
           email: user?.email,
         },

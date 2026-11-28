@@ -7,7 +7,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>TurfHub (Dev)</string>
+    <string>Turf Host</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>$(PRODUCT_NAME)</string>
+    <string>Turf Host</string>
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
@@ -67,7 +67,7 @@
       <string>Allow $(PRODUCT_NAME) to access your precise location</string>
     </dict>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>TurfHub uses your location to discover sports turfs near you and automatically select your city.</string>
+    <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
     <key>NSMotionUsageDescription</key>
     <string>Allow $(PRODUCT_NAME) to detect your current motion activity</string>
     <key>NSUserActivityTypes</key>

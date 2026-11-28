@@ -118,7 +118,7 @@ export default function BookingPassScreen() {
     });
 
     const inviteText =
-      `⚽ Match Invite via TurfHub! 🏏\n\n` +
+      `⚽ Match Invite via Turf Host! 🏏\n\n` +
       `🏟️ Venue: ${booking.venueName}\n` +
       `⛳ Pitch: ${booking.groundName} (${booking.sport})\n` +
       `📅 Date: ${dateStr}\n` +

@@ -210,7 +210,7 @@ export default function VenueDetailScreen() {
 
           <View style={styles.verifiedTag}>
             <CheckCircle size={12} color="#10B981" />
-            <Text style={styles.verifiedText}>TurfHub Verified Arena</Text>
+            <Text style={styles.verifiedText}>Turf Host Verified Arena</Text>
           </View>
         </View>
 
