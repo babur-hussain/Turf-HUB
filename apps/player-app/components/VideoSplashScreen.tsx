@@ -19,11 +19,16 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
   const opacity = useRef(new Animated.Value(1)).current;
   const isDismissing = useRef(false);
 
-  const player = useVideoPlayer(SPLASH_VIDEO_SOURCE, p => {
-    p.loop = false;
-    p.muted = true;
-    p.play();
-  });
+  let player: any = null;
+  try {
+    player = useVideoPlayer(SPLASH_VIDEO_SOURCE, p => {
+      p.loop = false;
+      p.muted = true;
+      p.play();
+    });
+  } catch (e) {
+    console.warn('Video player failed to load, bypassing:', e);
+  }
 
   const handleFinish = useCallback(() => {
     if (isDismissing.current) return;
@@ -51,20 +56,33 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
     };
     hideNativeSplash();
 
+    if (!player) {
+      handleFinish();
+      return;
+    }
+
     // Fallback timer: The video is ~3.9s. If playback end event doesn't trigger, finish after 4.2s
     const fallbackTimer = setTimeout(() => {
       handleFinish();
     }, 4200);
 
-    const subscription = player.addListener('playToEnd', () => {
-      handleFinish();
-    });
+    const subscription = player?.addListener
+      ? player.addListener('playToEnd', () => {
+          handleFinish();
+        })
+      : null;
 
     return () => {
       clearTimeout(fallbackTimer);
-      subscription?.remove();
+      if (subscription?.remove) {
+        subscription.remove();
+      }
     };
   }, [player, handleFinish]);
+
+  if (!player || isVideoFinished) {
+    return <>{children}</>;
+  }
 
   return (
     <View style={styles.container}>
