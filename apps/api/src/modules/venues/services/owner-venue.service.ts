@@ -4,16 +4,15 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
-import { Model, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { VenueStatus, SportType, TenantStatus, DayType } from '@turfhub/shared';
 import { VenueRepository } from '../repositories/venue.repository';
 import { GroundRepository } from '../repositories/ground.repository';
 import { BookingRepository } from '../../bookings/repositories/booking.repository';
 import { TenantRepository } from '../../tenants/repositories/tenant.repository';
 import { PricingCoverageService } from '../../pricing/services/pricing-coverage.service';
-import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-rule.schema';
+import { PricingRuleRepository } from '../../pricing/repositories/pricing-rule.repository';
 import { AuditLogService } from '../../admin/services/audit-log.service';
 import { CancellationPolicy, CancellationTier } from '../schemas/venue.schema';
 
@@ -134,7 +133,7 @@ export class OwnerVenueService {
     private readonly bookingRepo: BookingRepository,
     private readonly tenantRepo: TenantRepository,
     private readonly coverageService: PricingCoverageService,
-    @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
+    private readonly pricingRuleRepo: PricingRuleRepository,
     private readonly auditLog: AuditLogService,
     private readonly configService: ConfigService,
   ) {
@@ -353,20 +352,17 @@ export class OwnerVenueService {
 
     // Auto-provision baseline pricing rule for any active ground that doesn't have one
     for (const g of activeGrounds) {
-      const activeRules = await this.pricingRuleModel
-        .find(
-          {
-            tenantId: venue.tenantId,
-            groundId: g._id,
-            active: true,
-          },
-          null,
-          { bypassTenantGuard: true },
-        )
-        .exec();
+      const activeRules = await this.pricingRuleRepo.find(
+        {
+          groundId: g._id,
+          active: true,
+        },
+        null,
+        { bypassTenantGuard: true },
+      );
       if (activeRules.length === 0) {
         const basePricePaise = venue.minPricePaise || 100000;
-        await this.pricingRuleModel.create({
+        await this.pricingRuleRepo.create({
           tenantId: venue.tenantId,
           venueId: venue._id,
           groundId: g._id,
@@ -379,7 +375,7 @@ export class OwnerVenueService {
           validFrom: new Date(Date.now() - 24 * 60 * 60 * 1000),
           validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
           active: true,
-        });
+        } as any);
       }
     }
 
@@ -389,7 +385,7 @@ export class OwnerVenueService {
         let cov = await this.coverageService.check(g.id, tenantId);
         if (!cov.covered) {
           const basePricePaise = venue.minPricePaise || 100000;
-          await this.pricingRuleModel.create({
+          await this.pricingRuleRepo.create({
             tenantId: venue.tenantId,
             venueId: venue._id,
             groundId: g._id,
@@ -402,7 +398,7 @@ export class OwnerVenueService {
             validFrom: new Date(Date.now() - 24 * 60 * 60 * 1000),
             validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
             active: true,
-          });
+          } as any);
           cov = await this.coverageService.check(g.id, tenantId);
         }
         return {

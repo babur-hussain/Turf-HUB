@@ -33,7 +33,8 @@ describe('Public DTO Privacy and Zero-Leakage Spec', () => {
   let tenantId: mongoose.Types.ObjectId;
   let venueId: mongoose.Types.ObjectId;
   let groundId: mongoose.Types.ObjectId;
-  const testDateStr = '2026-11-28';
+  // Use a guaranteed future date (1 year ahead) so slots do not evaluate to PAST
+  const testDateStr = '2027-11-28';
 
   beforeAll(async () => {
     await setupTestDb();
@@ -113,7 +114,11 @@ describe('Public DTO Privacy and Zero-Leakage Spec', () => {
       status: GroundStatus.ACTIVE,
       slotDurationMinutes: 60,
       bookingCutoffMinutes: 0,
-      operatingHours: [{ dayOfWeek: 6, open: '06:00', close: '23:00' }],
+      operatingHours: [0, 1, 2, 3, 4, 5, 6].map(dayOfWeek => ({
+        dayOfWeek,
+        open: '06:00',
+        close: '23:00',
+      })),
     });
 
     await pricingRuleModel.create({
