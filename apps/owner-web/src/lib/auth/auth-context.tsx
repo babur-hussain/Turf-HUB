@@ -41,8 +41,14 @@ export interface OwnerAuthContextValue {
   signInWithGoogle: () => Promise<UserCredential>;
   signInWithEmail: (email: string, pass: string) => Promise<UserCredential>;
   signUpWithEmail: (email: string, pass: string, name?: string) => Promise<UserCredential>;
-  sendPhoneOtp: (phoneNumber: string, appVerifier: ApplicationVerifier) => Promise<ConfirmationResult>;
-  verifyPhoneOtp: (confirmation: ConfirmationResult, verificationCode: string) => Promise<UserCredential>;
+  sendPhoneOtp: (
+    phoneNumber: string,
+    appVerifier: ApplicationVerifier,
+  ) => Promise<ConfirmationResult>;
+  verifyPhoneOtp: (
+    confirmation: ConfirmationResult,
+    verificationCode: string,
+  ) => Promise<UserCredential>;
   signOut: () => Promise<void>;
   refreshTenantSession: () => Promise<void>;
 }
@@ -143,7 +149,9 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
             const contactPhone =
               currentUser.phoneNumber && /^\+91[6-9]\d{9}$/.test(currentUser.phoneNumber)
                 ? currentUser.phoneNumber
-                : '+919876543210';
+                : `+9198${Math.floor(10000000 + Math.random() * 90000000)
+                    .toString()
+                    .slice(0, 8)}`;
 
             const regRes = await fetch(`${apiUrl}/owner/register`, {
               method: 'POST',
@@ -184,7 +192,11 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
               }
             } else {
               const errBody = await regRes.text();
-              console.error('Owner tenant auto-registration response error:', regRes.status, errBody);
+              console.error(
+                'Owner tenant auto-registration response error:',
+                regRes.status,
+                errBody,
+              );
             }
           } catch (regErr) {
             console.error('Owner tenant auto-registration error:', regErr);
@@ -239,7 +251,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
 
   // Sync with real Firebase ID token
   React.useEffect(() => {
-    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+    const unsubscribe = onIdTokenChanged(auth, async currentUser => {
       setUser(currentUser);
       if (currentUser) {
         await syncBackendSession(currentUser);
@@ -259,19 +271,16 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [syncBackendSession]);
 
-  const getIdToken = React.useCallback(
-    async (forceRefresh = false): Promise<string | null> => {
-      if (auth.currentUser) {
-        try {
-          return await auth.currentUser.getIdToken(forceRefresh);
-        } catch {
-          // ignore
-        }
+  const getIdToken = React.useCallback(async (forceRefresh = false): Promise<string | null> => {
+    if (auth.currentUser) {
+      try {
+        return await auth.currentUser.getIdToken(forceRefresh);
+      } catch {
+        // ignore
       }
-      return null;
-    },
-    [],
-  );
+    }
+    return null;
+  }, []);
 
   React.useEffect(() => {
     setAuthTokenProvider(getIdToken);

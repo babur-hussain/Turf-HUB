@@ -55,10 +55,21 @@ export class OwnerTenantService {
     }
 
     if (!user.phone) {
-      throw new ForbiddenException({
-        code: 'PHONE_VERIFICATION_REQUIRED',
-        message: 'A verified phone number is required to register as a turf owner',
-      });
+      if (dto.contactPhone) {
+        const existingPhoneUser = await this.userRepo.findByPhone(dto.contactPhone);
+        if (
+          !existingPhoneUser ||
+          (existingPhoneUser._id || existingPhoneUser.id).toString() ===
+            (user._id || user.id).toString()
+        ) {
+          user.phone = dto.contactPhone;
+        }
+      } else {
+        throw new ForbiddenException({
+          code: 'PHONE_VERIFICATION_REQUIRED',
+          message: 'A verified phone number is required to register as a turf owner',
+        });
+      }
     }
 
     const maxTenants = this.config.get<number>('MAX_TENANTS_PER_USER') || 3;
