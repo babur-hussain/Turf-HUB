@@ -376,17 +376,35 @@ export class OwnerVenueService {
           endTime: g.operatingHours?.[0]?.close || '23:00',
           pricePaise: basePricePaise,
           priority: 1,
-          validFrom: new Date(),
+          validFrom: new Date(Date.now() - 24 * 60 * 60 * 1000),
           validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
           active: true,
         });
       }
     }
 
-    // Check pricing coverage for each active ground
+    // Check pricing coverage for each active ground and auto-fill gaps if necessary
     const groundCoverages = await Promise.all(
       activeGrounds.map(async g => {
-        const cov = await this.coverageService.check(g.id, tenantId);
+        let cov = await this.coverageService.check(g.id, tenantId);
+        if (!cov.covered) {
+          const basePricePaise = venue.minPricePaise || 100000;
+          await this.pricingRuleModel.create({
+            tenantId: venue.tenantId,
+            venueId: venue._id,
+            groundId: g._id,
+            name: `${g.name} Standard Baseline Rate`,
+            dayType: DayType.ALL,
+            startTime: g.operatingHours?.[0]?.open || '06:00',
+            endTime: g.operatingHours?.[0]?.close || '23:00',
+            pricePaise: basePricePaise,
+            priority: 0,
+            validFrom: new Date(Date.now() - 24 * 60 * 60 * 1000),
+            validTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+            active: true,
+          });
+          cov = await this.coverageService.check(g.id, tenantId);
+        }
         return {
           groundId: g.id,
           groundName: g.name,

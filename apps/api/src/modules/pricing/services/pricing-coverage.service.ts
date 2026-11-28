@@ -128,6 +128,12 @@ export class PricingCoverageService {
 
           const utcStart = fromZonedTime(startStr, timezone);
 
+          // Skip past slots that ended before now (cannot be booked retrospectively)
+          if (utcStart < now) {
+            currentMinute += durationMinutes;
+            continue;
+          }
+
           try {
             const price = PricingHelper.resolveSlotPriceInMemory(
               utcStart,

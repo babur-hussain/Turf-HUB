@@ -474,7 +474,8 @@ export default function NewTurfRegistrationPage() {
         if (groundId) {
           toast.info(`Step 3/4: Generating 60-day slot pricing for ${court.name}...`);
           const today = new Date();
-          const futureDate = new Date(today.getTime() + 65 * 24 * 60 * 60 * 1000);
+          const pastDate = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+          const futureDate = new Date(today.getTime() + 365 * 24 * 60 * 60 * 1000);
 
           // Convert Rupees to Integer Paise (MANDATORY RULE 1)
           const basePricePaise = rupeesToPaise(court.hourlyPriceRupees);
@@ -487,7 +488,7 @@ export default function NewTurfRegistrationPage() {
               endTime: court.closeTime,
               pricePaise: basePricePaise,
               priority: 1,
-              validFrom: today.toISOString(),
+              validFrom: pastDate.toISOString(),
               validTo: futureDate.toISOString(),
               active: true,
             });

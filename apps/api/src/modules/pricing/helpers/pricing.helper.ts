@@ -107,7 +107,15 @@ export class PricingHelper {
     // Filter active validFrom/validTo for this slotStart
     const validRules = rules.filter(r => {
       if (!r.active) return false;
-      if (r.validFrom && r.validFrom > slotStart) return false;
+      if (r.validFrom && r.validFrom > slotStart) {
+        // If validFrom is on the same calendar date in venue timezone as the slot, it applies to the entire day
+        const ruleDateStr = format(toZonedTime(r.validFrom, timezone), 'yyyy-MM-dd', {
+          timeZone: timezone,
+        });
+        if (ruleDateStr !== dateStr) {
+          return false;
+        }
+      }
       if (r.validTo && r.validTo < slotStart) return false;
       return true;
     });

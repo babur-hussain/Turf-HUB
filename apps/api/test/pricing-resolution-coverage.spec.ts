@@ -43,7 +43,7 @@ describe('Pricing Resolution, Overlaps & Coverage Service Tests', () => {
     coverageService = new PricingCoverageService(
       groundModel as any,
       venueModel as any,
-      pricingHelper,
+      pricingRuleModel as any,
     );
 
     const configService = new ConfigService();
