@@ -153,7 +153,9 @@ export class BookingQuoteService {
     }
 
     // 3. Load Tenant & Verify ACTIVE and canAcceptBookings
-    const tenant = await this.tenantModel.findById(ground.tenantId).exec();
+    const tenant = await this.tenantModel
+      .findById(ground.tenantId, null, { bypassTenantGuard: true })
+      .exec();
     if (!tenant || tenant.deletedAt || tenant.status !== TenantStatus.ACTIVE) {
       throw new BookingQuoteException('VENUE_NOT_BOOKABLE', 'Tenant is suspended or not active.');
     }
@@ -162,7 +164,7 @@ export class BookingQuoteService {
     if (!canAccept) {
       throw new BookingQuoteException(
         'VENUE_NOT_BOOKABLE',
-        'Tenant is not ready to accept bookings (KYC or Razorpay onboarding incomplete).',
+        'Tenant is not currently ready to accept bookings.',
       );
     }
 

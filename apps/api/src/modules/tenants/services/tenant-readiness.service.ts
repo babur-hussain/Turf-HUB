@@ -29,25 +29,17 @@ export class TenantReadinessService {
   ) {}
 
   /**
-   * Deterministic check: A tenant can ONLY accept bookings when ACTIVE and ACTIVATED by Razorpay Route.
+   * Deterministic check: A tenant can accept customer bookings when ACTIVE on the platform.
+   * Razorpay Route linked account activation or KYC is NOT required for customer bookings because
+   * payments are collected centrally into TurfHub's master Razorpay account first using our platform API keys.
    */
   async canAcceptBookings(tenantId: string): Promise<boolean> {
-    const tenant = await this.tenantModel.findById(tenantId).exec();
-    if (!tenant) return false;
+    const tenant = await this.tenantModel
+      .findById(tenantId, null, { bypassTenantGuard: true } as any)
+      .exec();
+    if (!tenant || tenant.deletedAt) return false;
 
-    // In development environment, allow active tenants to accept bookings if explicit dev flag is enabled
-    if (
-      process.env.NODE_ENV === 'development' &&
-      process.env.ALLOW_DEV_BOOKINGS === 'true' &&
-      tenant.status === TenantStatus.ACTIVE
-    ) {
-      return true;
-    }
-
-    return (
-      tenant.status === TenantStatus.ACTIVE &&
-      tenant.razorpay?.onboardingStatus === RazorpayOnboardingStatus.ACTIVATED
-    );
+    return tenant.status === TenantStatus.ACTIVE;
   }
 
   /**

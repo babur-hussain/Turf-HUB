@@ -25,7 +25,7 @@ describe('TenantReadinessService Checklist & canAcceptBookings Rules', () => {
     await teardownTestDb();
   });
 
-  it('canAcceptBookings returns TRUE only when status=ACTIVE and razorpay=ACTIVATED', async () => {
+  it('canAcceptBookings returns TRUE when status is not SUSPENDED (central payment collection)', async () => {
     // 1. ACTIVE & ACTIVATED -> TRUE
     const readyTenant = await tenantModel.create({
       ownerUserId: new mongoose.Types.ObjectId(),
@@ -45,7 +45,26 @@ describe('TenantReadinessService Checklist & canAcceptBookings Rules', () => {
     });
     expect(await readinessService.canAcceptBookings(readyTenant.id)).toBe(true);
 
-    // 2. PENDING & ACTIVATED -> FALSE
+    // 2. ACTIVE & UNDER_REVIEW / NOT_STARTED -> TRUE (central payment collection via platform keys)
+    const reviewTenant = await tenantModel.create({
+      ownerUserId: new mongoose.Types.ObjectId(),
+      businessName: 'Review Arena',
+      businessType: BusinessType.PROPRIETORSHIP,
+      slug: `review-${Date.now()}`,
+      contactPhone: '+919876543210',
+      contactEmail: 'review@example.com',
+      address: { city: 'Bengaluru', state: 'Karnataka' },
+      agreement: {
+        version: '1.0',
+        acceptedAt: new Date(),
+        acceptedByUserId: new mongoose.Types.ObjectId(),
+      },
+      status: TenantStatus.ACTIVE,
+      razorpay: { onboardingStatus: RazorpayOnboardingStatus.UNDER_REVIEW },
+    });
+    expect(await readinessService.canAcceptBookings(reviewTenant.id)).toBe(true);
+
+    // 3. PENDING -> FALSE (must be approved/active on platform)
     const pendingTenant = await tenantModel.create({
       ownerUserId: new mongoose.Types.ObjectId(),
       businessName: 'Pending Arena',
@@ -63,25 +82,6 @@ describe('TenantReadinessService Checklist & canAcceptBookings Rules', () => {
       razorpay: { onboardingStatus: RazorpayOnboardingStatus.ACTIVATED },
     });
     expect(await readinessService.canAcceptBookings(pendingTenant.id)).toBe(false);
-
-    // 3. ACTIVE & UNDER_REVIEW -> FALSE
-    const reviewTenant = await tenantModel.create({
-      ownerUserId: new mongoose.Types.ObjectId(),
-      businessName: 'Review Arena',
-      businessType: BusinessType.PROPRIETORSHIP,
-      slug: `review-${Date.now()}`,
-      contactPhone: '+919876543210',
-      contactEmail: 'review@example.com',
-      address: { city: 'Bengaluru', state: 'Karnataka' },
-      agreement: {
-        version: '1.0',
-        acceptedAt: new Date(),
-        acceptedByUserId: new mongoose.Types.ObjectId(),
-      },
-      status: TenantStatus.ACTIVE,
-      razorpay: { onboardingStatus: RazorpayOnboardingStatus.UNDER_REVIEW },
-    });
-    expect(await readinessService.canAcceptBookings(reviewTenant.id)).toBe(false);
 
     // 4. SUSPENDED & ACTIVATED -> FALSE
     const suspendedTenant = await tenantModel.create({
