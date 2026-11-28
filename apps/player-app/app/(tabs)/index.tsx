@@ -121,7 +121,7 @@ export default function PlayerHomeScreen() {
               <Zap size={18} color={colors.primary} fill={colors.primary} />
             </View>
             <Text variant="title1" color={colors.primary} style={styles.brandTitle}>
-              TurfHub
+              Turf Host
             </Text>
           </View>
 

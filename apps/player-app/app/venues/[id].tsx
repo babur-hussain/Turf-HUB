@@ -15,6 +15,7 @@ import {
   Screen,
   Header,
   Text,
+  FormattedText,
   Card,
   Button,
   Badge,
@@ -229,9 +230,13 @@ export default function VenueDetailScreen() {
           </View>
 
           {venue.description ? (
-            <Text variant="body" color={colors.mutedForeground} style={styles.description}>
-              {venue.description}
-            </Text>
+            <FormattedText
+              text={venue.description}
+              variant="body"
+              color={colors.mutedForeground}
+              boldColor={colors.foreground}
+              style={styles.description}
+            />
           ) : null}
 
           {/* Sports Supported Badges */}

@@ -15,6 +15,7 @@ import { VenueReviews } from '@/components/venue/VenueReviews';
 import { AvailabilitySelector } from '@/components/venue/AvailabilitySelector';
 import { StickyMobileBookingBar } from '@/components/venue/StickyMobileBookingBar';
 import { JsonLd } from '@/components/common/JsonLd';
+import { FormattedText } from '@/components/common/FormattedText';
 
 export const revalidate = 60; // 60s ISR
 
@@ -187,7 +188,7 @@ export default async function VenueDetailsPage({ params }: Props) {
             <div className="space-y-2">
               <h3 className="text-lg font-bold text-foreground">About the Arena</h3>
               <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                {venue.description as string}
+                <FormattedText text={venue.description as string} />
               </p>
             </div>
           )}

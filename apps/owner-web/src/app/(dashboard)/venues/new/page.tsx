@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Stepper } from '@/components/ui/Stepper';
+import { FormattedText } from '@/components/ui/FormattedText';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { useOwnerAuth } from '@/lib/auth/auth-context';
 import { rupeesToPaise } from '@/lib/utils';
@@ -152,11 +153,11 @@ export default function NewTurfRegistrationPage() {
   ]);
 
   // Form State - Step 4: Policy & Photos
-  const [photoUrls, setPhotoUrls] = useState<string[]>([
-    PRESET_PHOTOS[0]?.url || '',
-    PRESET_PHOTOS[1]?.url || '',
-    PRESET_PHOTOS[2]?.url || '',
-  ].filter(Boolean));
+  const [photoUrls, setPhotoUrls] = useState<string[]>(
+    [PRESET_PHOTOS[0]?.url || '', PRESET_PHOTOS[1]?.url || '', PRESET_PHOTOS[2]?.url || ''].filter(
+      Boolean,
+    ),
+  );
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
 
   const steps = [
@@ -175,7 +176,7 @@ export default function NewTurfRegistrationPage() {
     }
     toast.info('Detecting current device GPS coordinates...');
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      pos => {
         const detectedLat = Number(pos.coords.latitude.toFixed(4));
         const detectedLng = Number(pos.coords.longitude.toFixed(4));
         // Boundary check for India: Lat 6 to 38, Lng 68 to 98
@@ -186,10 +187,12 @@ export default function NewTurfRegistrationPage() {
         } else {
           setLat(detectedLat);
           setLng(detectedLng);
-          toast.warning(`Detected coordinates [${detectedLat}, ${detectedLng}] may be outside India boundary.`);
+          toast.warning(
+            `Detected coordinates [${detectedLat}, ${detectedLng}] may be outside India boundary.`,
+          );
         }
       },
-      (err) => {
+      err => {
         toast.error(`Unable to retrieve location: ${err.message}`);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -211,7 +214,7 @@ export default function NewTurfRegistrationPage() {
         toast.error('At least one sport must be selected.');
         return;
       }
-      setSelectedSports(selectedSports.filter((s) => s !== sportId));
+      setSelectedSports(selectedSports.filter(s => s !== sportId));
     } else {
       setSelectedSports([...selectedSports, sportId]);
     }
@@ -220,7 +223,7 @@ export default function NewTurfRegistrationPage() {
   // Amenity selection toggle
   const toggleAmenity = (amenity: string) => {
     if (selectedAmenities.includes(amenity)) {
-      setSelectedAmenities(selectedAmenities.filter((a) => a !== amenity));
+      setSelectedAmenities(selectedAmenities.filter(a => a !== amenity));
     } else {
       setSelectedAmenities([...selectedAmenities, amenity]);
     }
@@ -292,7 +295,7 @@ export default function NewTurfRegistrationPage() {
       toast.error('Minimum 3 photos are strictly required for marketplace listing.');
       return;
     }
-    setPhotoUrls(photoUrls.filter((u) => u !== url));
+    setPhotoUrls(photoUrls.filter(u => u !== url));
   };
 
   // Validation before proceeding per step
@@ -303,7 +306,9 @@ export default function NewTurfRegistrationPage() {
         return false;
       }
       if (!description.trim() || description.length < 50) {
-        toast.error(`Description must be at least 50 characters for approval (currently ${description.length}).`);
+        toast.error(
+          `Description must be at least 50 characters for approval (currently ${description.length}).`,
+        );
         return false;
       }
       if (selectedSports.length === 0) {
@@ -372,13 +377,13 @@ export default function NewTurfRegistrationPage() {
 
   const handleNext = () => {
     if (validateStep(stepIndex)) {
-      setStepIndex((prev) => Math.min(prev + 1, steps.length - 1));
+      setStepIndex(prev => Math.min(prev + 1, steps.length - 1));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   const handlePrev = () => {
-    setStepIndex((prev) => Math.max(prev - 1, 0));
+    setStepIndex(prev => Math.max(prev - 1, 0));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -391,11 +396,14 @@ export default function NewTurfRegistrationPage() {
     setIsSubmitting(true);
     try {
       // Ensure tenant membership is active
-      let currentTenantId = activeTenantId || (typeof window !== 'undefined' ? sessionStorage.getItem('turfhub_active_tenant') : null);
+      let currentTenantId =
+        activeTenantId ||
+        (typeof window !== 'undefined' ? sessionStorage.getItem('turfhub_active_tenant') : null);
       if (!currentTenantId) {
         toast.info('Verifying facility account membership...');
         await refreshTenantSession();
-        currentTenantId = typeof window !== 'undefined' ? sessionStorage.getItem('turfhub_active_tenant') : null;
+        currentTenantId =
+          typeof window !== 'undefined' ? sessionStorage.getItem('turfhub_active_tenant') : null;
       }
 
       toast.info('Step 1/4: Registering facility profile in DRAFT status...');
@@ -442,7 +450,7 @@ export default function NewTurfRegistrationPage() {
       // 2. Create Courts (Grounds)
       for (const court of courts) {
         toast.info(`Step 2/4: Creating ${court.name}...`);
-        const operatingHours = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+        const operatingHours = [0, 1, 2, 3, 4, 5, 6].map(dayOfWeek => ({
           dayOfWeek,
           open: court.openTime,
           close: court.closeTime,
@@ -495,7 +503,9 @@ export default function NewTurfRegistrationPage() {
         await client.owner.submitVenueForReview(venueId);
         toast.success('Facility registered and submitted for approval successfully!');
       } catch (reviewErr: any) {
-        toast.success('Facility and courts registered successfully! Venue is saved in Draft status.');
+        toast.success(
+          'Facility and courts registered successfully! Venue is saved in Draft status.',
+        );
       }
 
       window.location.href = '/venues';
@@ -511,7 +521,10 @@ export default function NewTurfRegistrationPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <Link href="/venues" className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-1">
+          <Link
+            href="/venues"
+            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-1"
+          >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to My Turfs</span>
           </Link>
@@ -519,7 +532,8 @@ export default function NewTurfRegistrationPage() {
             Register New Sports Turf
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Follow the 5-step facility onboarding workflow to list your artificial turf or sports arena.
+            Follow the 5-step facility onboarding workflow to list your artificial turf or sports
+            arena.
           </p>
         </div>
       </div>
@@ -529,7 +543,7 @@ export default function NewTurfRegistrationPage() {
         <Stepper
           steps={steps}
           currentStepIndex={stepIndex}
-          onStepClick={(idx) => {
+          onStepClick={idx => {
             if (idx <= stepIndex) setStepIndex(idx);
           }}
         />
@@ -556,7 +570,7 @@ export default function NewTurfRegistrationPage() {
               <Input
                 placeholder="e.g. Apex Football Turf & Box Cricket"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={e => setName(e.target.value)}
                 className="h-11"
               />
             </div>
@@ -566,17 +580,29 @@ export default function NewTurfRegistrationPage() {
                 <label className="text-xs font-bold text-foreground">
                   Description <span className="text-destructive">*</span>
                 </label>
-                <span className={`text-[11px] font-mono ${description.length < 50 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                <span
+                  className={`text-[11px] font-mono ${description.length < 50 ? 'text-amber-600' : 'text-emerald-600'}`}
+                >
                   {description.length} / 50 min chars
                 </span>
               </div>
               <Textarea
                 placeholder="Describe your sports complex, turf surface specifications, lighting quality, parking, and match amenities in detail..."
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={e => setDescription(e.target.value)}
                 rows={4}
                 className="resize-none"
               />
+              {description.includes('**') && (
+                <div className="mt-2 p-2.5 rounded-lg bg-muted/40 border border-border text-xs">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                    Live Preview:
+                  </span>
+                  <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
+                    <FormattedText text={description} />
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Multi-sport Selection */}
@@ -585,7 +611,7 @@ export default function NewTurfRegistrationPage() {
                 Supported Sports <span className="text-destructive">*</span>
               </label>
               <div className="flex flex-wrap gap-2">
-                {AVAILABLE_SPORTS.map((sport) => {
+                {AVAILABLE_SPORTS.map(sport => {
                   const isSelected = selectedSports.includes(sport.id);
                   return (
                     <button
@@ -613,16 +639,18 @@ export default function NewTurfRegistrationPage() {
               <Input
                 placeholder="+919826011111"
                 value={contact}
-                onChange={(e) => setContact(e.target.value)}
+                onChange={e => setContact(e.target.value)}
                 className="h-11 font-mono text-xs max-w-sm"
               />
             </div>
 
             {/* Amenities Checklist */}
             <div>
-              <label className="text-xs font-bold text-foreground block mb-2">Facility Amenities</label>
+              <label className="text-xs font-bold text-foreground block mb-2">
+                Facility Amenities
+              </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {AVAILABLE_AMENITIES.map((amenity) => {
+                {AVAILABLE_AMENITIES.map(amenity => {
                   const isChecked = selectedAmenities.includes(amenity);
                   return (
                     <button
@@ -651,7 +679,9 @@ export default function NewTurfRegistrationPage() {
 
             {/* Arena Rules */}
             <div className="space-y-2 pt-2">
-              <label className="text-xs font-bold text-foreground block">Facility Rules & Guidelines</label>
+              <label className="text-xs font-bold text-foreground block">
+                Facility Rules & Guidelines
+              </label>
               <div className="space-y-1.5">
                 {rules.map((rule, idx) => (
                   <div
@@ -673,8 +703,8 @@ export default function NewTurfRegistrationPage() {
                 <Input
                   placeholder="e.g. No metal spikes allowed on turf..."
                   value={newRule}
-                  onChange={(e) => setNewRule(e.target.value)}
-                  onKeyDown={(e) => {
+                  onChange={e => setNewRule(e.target.value)}
+                  onKeyDown={e => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleAddRule();
@@ -682,7 +712,12 @@ export default function NewTurfRegistrationPage() {
                   }}
                   className="h-10 text-xs"
                 />
-                <Button type="button" variant="outline" onClick={handleAddRule} className="text-xs font-semibold">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddRule}
+                  className="text-xs font-semibold"
+                >
                   Add Rule
                 </Button>
               </div>
@@ -706,9 +741,11 @@ export default function NewTurfRegistrationPage() {
 
           {/* Quick Preset Cities */}
           <div className="p-4 rounded-2xl bg-muted/30 border border-border space-y-2">
-            <span className="text-xs font-bold text-muted-foreground block">Quick City Presets (India)</span>
+            <span className="text-xs font-bold text-muted-foreground block">
+              Quick City Presets (India)
+            </span>
             <div className="flex flex-wrap gap-1.5">
-              {POPULAR_CITIES.map((c) => (
+              {POPULAR_CITIES.map(c => (
                 <button
                   key={c.city}
                   type="button"
@@ -733,7 +770,7 @@ export default function NewTurfRegistrationPage() {
               <Input
                 placeholder="e.g. Plot 14, Sports Complex, Near City Mall"
                 value={line1}
-                onChange={(e) => setLine1(e.target.value)}
+                onChange={e => setLine1(e.target.value)}
                 className="h-11"
               />
             </div>
@@ -745,7 +782,7 @@ export default function NewTurfRegistrationPage() {
               <Input
                 placeholder="e.g. Arera Colony, E-Sector"
                 value={line2}
-                onChange={(e) => setLine2(e.target.value)}
+                onChange={e => setLine2(e.target.value)}
                 className="h-11"
               />
             </div>
@@ -755,13 +792,21 @@ export default function NewTurfRegistrationPage() {
                 <label className="text-xs font-bold text-foreground block mb-1">
                   City <span className="text-destructive">*</span>
                 </label>
-                <Input value={city} onChange={(e) => setCity(e.target.value)} className="h-11 text-xs" />
+                <Input
+                  value={city}
+                  onChange={e => setCity(e.target.value)}
+                  className="h-11 text-xs"
+                />
               </div>
               <div>
                 <label className="text-xs font-bold text-foreground block mb-1">
                   State <span className="text-destructive">*</span>
                 </label>
-                <Input value={state} onChange={(e) => setState(e.target.value)} className="h-11 text-xs" />
+                <Input
+                  value={state}
+                  onChange={e => setState(e.target.value)}
+                  className="h-11 text-xs"
+                />
               </div>
               <div>
                 <label className="text-xs font-bold text-foreground block mb-1">
@@ -770,7 +815,7 @@ export default function NewTurfRegistrationPage() {
                 <Input
                   maxLength={6}
                   value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
+                  onChange={e => setPincode(e.target.value)}
                   className="h-11 font-mono text-xs"
                 />
               </div>
@@ -802,22 +847,26 @@ export default function NewTurfRegistrationPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[11px] font-bold text-muted-foreground block mb-1">Latitude (°N)</label>
+                  <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                    Latitude (°N)
+                  </label>
                   <Input
                     type="number"
                     step="0.0001"
                     value={lat}
-                    onChange={(e) => setLat(parseFloat(e.target.value) || 0)}
+                    onChange={e => setLat(parseFloat(e.target.value) || 0)}
                     className="h-10 font-mono text-xs bg-background"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-muted-foreground block mb-1">Longitude (°E)</label>
+                  <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                    Longitude (°E)
+                  </label>
                   <Input
                     type="number"
                     step="0.0001"
                     value={lng}
-                    onChange={(e) => setLng(parseFloat(e.target.value) || 0)}
+                    onChange={e => setLng(parseFloat(e.target.value) || 0)}
                     className="h-10 font-mono text-xs bg-background"
                   />
                 </div>
@@ -837,10 +886,16 @@ export default function NewTurfRegistrationPage() {
                 <span>Step 3: Pitches & Courts Configuration</span>
               </h2>
               <p className="text-xs text-muted-foreground">
-                Configure every ground, playing surface, operating hours, and standard hourly slot price.
+                Configure every ground, playing surface, operating hours, and standard hourly slot
+                price.
               </p>
             </div>
-            <Button type="button" onClick={handleAddCourt} size="sm" className="gap-1.5 text-xs font-bold">
+            <Button
+              type="button"
+              onClick={handleAddCourt}
+              size="sm"
+              className="gap-1.5 text-xs font-bold"
+            >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Court</span>
             </Button>
@@ -848,7 +903,10 @@ export default function NewTurfRegistrationPage() {
 
           <div className="space-y-6">
             {courts.map((court, idx) => (
-              <div key={idx} className="p-5 rounded-2xl border border-border bg-card space-y-4 relative">
+              <div
+                key={idx}
+                className="p-5 rounded-2xl border border-border bg-card space-y-4 relative"
+              >
                 <div className="flex items-center justify-between pb-3 border-b border-border">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="font-bold text-xs bg-muted">
@@ -869,23 +927,27 @@ export default function NewTurfRegistrationPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-bold text-foreground block mb-1">Court / Pitch Name</label>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Court / Pitch Name
+                    </label>
                     <Input
                       value={court.name}
-                      onChange={(e) => handleUpdateCourt(idx, 'name', e.target.value)}
+                      onChange={e => handleUpdateCourt(idx, 'name', e.target.value)}
                       placeholder="e.g. Court 1 (Main Pitch)"
                       className="h-10 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-foreground block mb-1">Primary Sport</label>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Primary Sport
+                    </label>
                     <select
                       value={court.sport}
-                      onChange={(e) => handleUpdateCourt(idx, 'sport', e.target.value)}
+                      onChange={e => handleUpdateCourt(idx, 'sport', e.target.value)}
                       className="w-full h-10 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
                     >
-                      {AVAILABLE_SPORTS.map((s) => (
+                      {AVAILABLE_SPORTS.map(s => (
                         <option key={s.id} value={s.id}>
                           {s.label}
                         </option>
@@ -894,20 +956,24 @@ export default function NewTurfRegistrationPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-foreground block mb-1">Size / Format Label</label>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Size / Format Label
+                    </label>
                     <Input
                       value={court.sizeLabel}
-                      onChange={(e) => handleUpdateCourt(idx, 'sizeLabel', e.target.value)}
+                      onChange={e => handleUpdateCourt(idx, 'sizeLabel', e.target.value)}
                       placeholder="e.g. 5-a-side (80ft x 50ft)"
                       className="h-10 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-foreground block mb-1">Surface Type</label>
+                    <label className="text-xs font-bold text-foreground block mb-1">
+                      Surface Type
+                    </label>
                     <Input
                       value={court.surface}
-                      onChange={(e) => handleUpdateCourt(idx, 'surface', e.target.value)}
+                      onChange={e => handleUpdateCourt(idx, 'surface', e.target.value)}
                       placeholder="e.g. FIFA Pro Synthetic Turf"
                       className="h-10 text-xs"
                     />
@@ -915,20 +981,24 @@ export default function NewTurfRegistrationPage() {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-xs font-bold text-foreground block mb-1">Open Time</label>
+                      <label className="text-xs font-bold text-foreground block mb-1">
+                        Open Time
+                      </label>
                       <Input
                         type="time"
                         value={court.openTime}
-                        onChange={(e) => handleUpdateCourt(idx, 'openTime', e.target.value)}
+                        onChange={e => handleUpdateCourt(idx, 'openTime', e.target.value)}
                         className="h-10 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-foreground block mb-1">Close Time</label>
+                      <label className="text-xs font-bold text-foreground block mb-1">
+                        Close Time
+                      </label>
                       <Input
                         type="time"
                         value={court.closeTime}
-                        onChange={(e) => handleUpdateCourt(idx, 'closeTime', e.target.value)}
+                        onChange={e => handleUpdateCourt(idx, 'closeTime', e.target.value)}
                         className="h-10 text-xs"
                       />
                     </div>
@@ -947,7 +1017,9 @@ export default function NewTurfRegistrationPage() {
                         min={100}
                         step={50}
                         value={court.hourlyPriceRupees}
-                        onChange={(e) => handleUpdateCourt(idx, 'hourlyPriceRupees', parseInt(e.target.value) || 0)}
+                        onChange={e =>
+                          handleUpdateCourt(idx, 'hourlyPriceRupees', parseInt(e.target.value) || 0)
+                        }
                         className="h-10 pl-7 font-bold text-xs"
                       />
                     </div>
@@ -968,7 +1040,8 @@ export default function NewTurfRegistrationPage() {
               <span>Step 4: Photography Gallery & Cancellation Policy</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Marketplace rules strictly require at least 3 high-resolution photos and transparent cancellation tiers.
+              Marketplace rules strictly require at least 3 high-resolution photos and transparent
+              cancellation tiers.
             </p>
           </div>
 
@@ -985,7 +1058,10 @@ export default function NewTurfRegistrationPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {photoUrls.map((url, idx) => (
-                <div key={idx} className="relative aspect-video rounded-xl overflow-hidden border border-border group bg-muted">
+                <div
+                  key={idx}
+                  className="relative aspect-video rounded-xl overflow-hidden border border-border group bg-muted"
+                >
                   <img src={url} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
                   <button
                     type="button"
@@ -1003,17 +1079,24 @@ export default function NewTurfRegistrationPage() {
               <Input
                 placeholder="Paste HTTPS image URL (or use curated presets below)..."
                 value={newPhotoUrl}
-                onChange={(e) => setNewPhotoUrl(e.target.value)}
+                onChange={e => setNewPhotoUrl(e.target.value)}
                 className="h-10 text-xs"
               />
-              <Button type="button" variant="outline" onClick={handleAddPhoto} className="text-xs font-semibold shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleAddPhoto}
+                className="text-xs font-semibold shrink-0"
+              >
                 Add Photo
               </Button>
             </div>
 
             {/* Quick Pick Presets */}
             <div className="p-3 rounded-2xl bg-muted/30 border border-border space-y-2">
-              <span className="text-[11px] font-bold text-muted-foreground block">Curated High-Res Arena Presets:</span>
+              <span className="text-[11px] font-bold text-muted-foreground block">
+                Curated High-Res Arena Presets:
+              </span>
               <div className="flex flex-wrap gap-2">
                 {PRESET_PHOTOS.map((preset, idx) => {
                   const isAdded = photoUrls.includes(preset.url);
@@ -1041,16 +1124,21 @@ export default function NewTurfRegistrationPage() {
           <div className="p-5 rounded-2xl border border-border bg-muted/20 space-y-3">
             <h3 className="text-xs font-bold text-foreground">Standard Cancellation Policy</h3>
             <p className="text-xs text-muted-foreground">
-              Applied automatically for booking cancellations in accordance with consumer transparency guidelines:
+              Applied automatically for booking cancellations in accordance with consumer
+              transparency guidelines:
             </p>
             <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
               <div className="p-3 rounded-xl bg-card border border-border">
                 <span className="font-bold text-emerald-600 block">100% Refund</span>
-                <span className="text-muted-foreground">Cancelled &gt; 24 hours before slot start</span>
+                <span className="text-muted-foreground">
+                  Cancelled &gt; 24 hours before slot start
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-card border border-border">
                 <span className="font-bold text-amber-600 block">50% Partial Refund</span>
-                <span className="text-muted-foreground">Cancelled 6 to 24 hours before slot start</span>
+                <span className="text-muted-foreground">
+                  Cancelled 6 to 24 hours before slot start
+                </span>
               </div>
             </div>
           </div>
@@ -1066,13 +1154,16 @@ export default function NewTurfRegistrationPage() {
               <span>Step 5: Facility Verification & Review Submission</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Verify all details before submitting. Once submitted, your facility is queued for review by TurfHub Operations.
+              Verify all details before submitting. Once submitted, your facility is queued for
+              review by TurfHub Operations.
             </p>
           </div>
 
           {/* Summary Checklist */}
           <div className="space-y-3 p-5 rounded-2xl bg-muted/30 border border-border">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pre-Launch Verification</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Pre-Launch Verification
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2 text-emerald-600 font-semibold">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1080,7 +1171,9 @@ export default function NewTurfRegistrationPage() {
               </div>
               <div className="flex items-center gap-2 text-emerald-600 font-semibold">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>India Boundary GPS [{lat}, {lng}]</span>
+                <span>
+                  India Boundary GPS [{lat}, {lng}]
+                </span>
               </div>
               <div className="flex items-center gap-2 text-emerald-600 font-semibold">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1108,7 +1201,10 @@ export default function NewTurfRegistrationPage() {
               <span>What happens next?</span>
             </div>
             <p>
-              Your sports turf will be created, court dimensions saved, 60-day slot pricing generated, and the venue will transition into <strong className="text-foreground">PENDING_REVIEW</strong> status. The Admin Moderation team inspects ground specifications within 24 hours.
+              Your sports turf will be created, court dimensions saved, 60-day slot pricing
+              generated, and the venue will transition into{' '}
+              <strong className="text-foreground">PENDING_REVIEW</strong> status. The Admin
+              Moderation team inspects ground specifications within 24 hours.
             </p>
           </div>
 
@@ -1139,7 +1235,10 @@ export default function NewTurfRegistrationPage() {
         )}
 
         {stepIndex < steps.length - 1 && (
-          <Button onClick={handleNext} className="gap-2 text-xs font-bold bg-primary text-primary-foreground">
+          <Button
+            onClick={handleNext}
+            className="gap-2 text-xs font-bold bg-primary text-primary-foreground"
+          >
             <span>Continue</span>
             <ArrowRight className="w-4 h-4" />
           </Button>

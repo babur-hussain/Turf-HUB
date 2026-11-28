@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
+import { FormattedText } from '@/components/ui/FormattedText';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { formatPaise } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -123,14 +124,21 @@ export default function OwnerVenueDetailPage() {
       {/* Back button & Action Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <Link href="/venues" className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-1">
+          <Link
+            href="/venues"
+            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-1"
+          >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to My Turfs</span>
           </Link>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">{venue.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+              {venue.name}
+            </h1>
             <Badge
-              variant={isLive ? 'success' : isPending ? 'warning' : isPaused ? 'destructive' : 'secondary'}
+              variant={
+                isLive ? 'success' : isPending ? 'warning' : isPaused ? 'destructive' : 'secondary'
+              }
               className="text-xs uppercase font-bold"
             >
               {venue.status.replace('_', ' ')}
@@ -148,21 +156,31 @@ export default function OwnerVenueDetailPage() {
         {/* Operational State Actions */}
         <div className="flex items-center gap-2">
           {isDraft && (
-            <Button onClick={handleSubmitReview} className="gap-2 font-bold bg-primary text-primary-foreground h-10 text-xs">
+            <Button
+              onClick={handleSubmitReview}
+              className="gap-2 font-bold bg-primary text-primary-foreground h-10 text-xs"
+            >
               <Sparkles className="w-4 h-4" />
               <span>Submit for Admin Approval</span>
             </Button>
           )}
 
           {isLive && (
-            <Button variant="outline" onClick={handlePause} className="gap-2 text-xs font-semibold text-destructive hover:bg-destructive/10 h-10">
+            <Button
+              variant="outline"
+              onClick={handlePause}
+              className="gap-2 text-xs font-semibold text-destructive hover:bg-destructive/10 h-10"
+            >
               <Pause className="w-4 h-4" />
               <span>Pause Venue</span>
             </Button>
           )}
 
           {isPaused && (
-            <Button onClick={handleResume} className="gap-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white h-10">
+            <Button
+              onClick={handleResume}
+              className="gap-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white h-10"
+            >
               <Play className="w-4 h-4" />
               <span>Resume Live</span>
             </Button>
@@ -200,12 +218,17 @@ export default function OwnerVenueDetailPage() {
               </div>
             ) : grounds.length === 0 ? (
               <div className="p-8 text-center border-dashed border rounded-2xl space-y-2">
-                <p className="text-xs text-muted-foreground">No courts registered under this facility.</p>
+                <p className="text-xs text-muted-foreground">
+                  No courts registered under this facility.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {grounds.map((g: any, idx: number) => (
-                  <div key={g._id || g.id || idx} className="p-4 rounded-2xl bg-muted/30 border border-border flex items-center justify-between">
+                  <div
+                    key={g._id || g.id || idx}
+                    className="p-4 rounded-2xl bg-muted/30 border border-border flex items-center justify-between"
+                  >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-foreground">{g.name}</span>
@@ -237,12 +260,14 @@ export default function OwnerVenueDetailPage() {
           <Card className="p-6 rounded-3xl space-y-4">
             <h3 className="text-sm font-bold text-foreground">Facility Profile & Description</h3>
             <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
-              {venue.description}
+              <FormattedText text={venue.description} />
             </p>
 
             {venue.rules && venue.rules.length > 0 && (
               <div className="pt-2 border-t border-border space-y-2">
-                <span className="text-xs font-bold text-foreground block">Arena Guidelines & Rules</span>
+                <span className="text-xs font-bold text-foreground block">
+                  Arena Guidelines & Rules
+                </span>
                 <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1">
                   {venue.rules.map((r: string, idx: number) => (
                     <li key={idx}>{r}</li>
@@ -260,8 +285,15 @@ export default function OwnerVenueDetailPage() {
             <div className="space-y-2">
               {venue.photos && venue.photos.length > 0 ? (
                 venue.photos.map((p: string, idx: number) => (
-                  <div key={idx} className="aspect-video rounded-xl overflow-hidden bg-muted border border-border">
-                    <img src={p} alt={`Turf Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                  <div
+                    key={idx}
+                    className="aspect-video rounded-xl overflow-hidden bg-muted border border-border"
+                  >
+                    <img
+                      src={p}
+                      alt={`Turf Photo ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                 ))
               ) : (

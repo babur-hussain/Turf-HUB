@@ -1,4 +1,5 @@
 export * from './Text';
+export * from './FormattedText';
 export * from './Screen';
 export * from './Header';
 export * from './Button';

@@ -123,7 +123,7 @@ export default function ProfileScreen() {
             ]}
           >
             <Text variant="title2" style={{ fontWeight: '800' }}>
-              Welcome to TurfHub
+              Welcome to Turf Host
             </Text>
             <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
               Sign in with your mobile number to view and manage your confirmed match bookings.

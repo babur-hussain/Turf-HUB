@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Stepper } from '@/components/ui/Stepper';
+import { FormattedText } from '@/components/common/FormattedText';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
@@ -561,6 +562,16 @@ export default function NewTurfRegistrationPage() {
                 value={description}
                 onChange={e => setDescription(e.target.value)}
               />
+              {description.includes('**') && (
+                <div className="mt-2 p-2.5 rounded-lg bg-muted/40 border border-border text-xs">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">
+                    Live Preview:
+                  </span>
+                  <p className="text-foreground/90 leading-relaxed whitespace-pre-line">
+                    <FormattedText text={description} />
+                  </p>
+                </div>
+              )}
               <p className="text-[11px] text-muted-foreground mt-1">
                 Must be at least 50 characters for marketplace quality approval.
               </p>
@@ -1249,7 +1260,7 @@ export default function NewTurfRegistrationPage() {
             </div>
 
             <p className="text-xs text-foreground/80 leading-relaxed bg-muted/20 p-3 rounded-xl border border-border">
-              {description}
+              <FormattedText text={description} />
             </p>
 
             <div className="flex flex-wrap gap-1.5">
