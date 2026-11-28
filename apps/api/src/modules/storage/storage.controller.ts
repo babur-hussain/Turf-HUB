@@ -14,11 +14,13 @@ export class StorageController {
   ) {}
 
   @Post('presigned-upload')
-  @ApiOperation({ summary: 'Generate a short-lived presigned upload URL for direct client S3 upload' })
+  @ApiOperation({
+    summary: 'Generate a short-lived presigned upload URL for direct client S3 upload',
+  })
   @ApiResponse({ status: 201, description: 'Presigned upload URL generated' })
   async getPresignedUploadUrl(@Req() req: any, @Body() dto: PresignedUploadDto) {
     const userId = req.user.userId;
-    const bucket = dto.bucket || this.config.get<string>('S3_BUCKET_PUBLIC') || 'turfhub-public';
+    const bucket = dto.bucket || this.config.get<string>('S3_BUCKET_PUBLIC') || 'turfhub';
     const sanitizedName = dto.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
     const key = `user-uploads/${userId}/${Date.now()}-${sanitizedName}`;
 
@@ -29,8 +31,7 @@ export class StorageController {
       300,
     );
 
-    const endpoint = this.config.get<string>('S3_PUBLIC_ENDPOINT') || this.config.get<string>('S3_ENDPOINT') || 'https://s3.ap-south-1.amazonaws.com';
-    const publicUrl = `${endpoint}/${bucket}/${key}`;
+    const publicUrl = this.storageService.getPublicUrl(bucket, key);
 
     return {
       uploadUrl,

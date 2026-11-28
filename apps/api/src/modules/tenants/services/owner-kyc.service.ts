@@ -37,7 +37,7 @@ export class OwnerKycService {
       });
     }
 
-    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub-kyc';
+    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub';
     const extMap: Record<string, string> = {
       'application/pdf': 'pdf',
       'image/jpeg': 'jpg',
@@ -84,7 +84,7 @@ export class OwnerKycService {
       });
     }
 
-    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub-kyc';
+    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub';
     const headResult = await this.storageService.headObject(bucket, dto.key);
 
     if (!headResult.exists) {

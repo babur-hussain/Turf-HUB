@@ -105,7 +105,7 @@ describe('KYC Pipeline & Zero-PII Verification', () => {
   });
 
   it('submits KYC with mandatory documents, stores ONLY last-4, and verifies ZERO-PII in database', async () => {
-    const bucket = 'turfhub-kyc';
+    const bucket = 'turfhub';
 
     // Upload remaining mandatory docs
     const chequeKey = `tenants/${testTenantId}/kyc/${KycDocType.CANCELLED_CHEQUE}/cheque.pdf`;

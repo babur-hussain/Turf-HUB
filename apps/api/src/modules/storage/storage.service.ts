@@ -24,19 +24,19 @@ export class StorageService {
   private readonly mockObjects = new Map<string, { sizeBytes: number; contentType: string }>();
 
   constructor(private readonly config: ConfigService) {
-    const region = this.config.get<string>('AWS_REGION') || 'ap-south-1';
+    const region = this.config.get<string>('AWS_REGION') || 'ap-southeast-2';
     const endpoint = this.config.get<string>('S3_ENDPOINT');
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID') || 'minioadmin';
     const secretAccessKey = this.config.get<string>('AWS_SECRET_ACCESS_KEY') || 'minioadmin';
     const nodeEnv = this.config.get<string>('NODE_ENV');
 
-    // In test environment without MinIO running, allow mock fallback
+    // In test environment without an explicit S3_ENDPOINT, allow mock fallback
     this.isMock = nodeEnv === 'test' && !endpoint;
 
     if (!this.isMock) {
       this.s3Client = new S3Client({
         region,
-        endpoint,
+        endpoint: endpoint || undefined,
         forcePathStyle: Boolean(endpoint), // Required for MinIO
         credentials: {
           accessKeyId,
@@ -44,7 +44,7 @@ export class StorageService {
         },
       });
       this.logger.log(
-        `StorageService initialized with S3 / MinIO (endpoint: ${endpoint || 'AWS'})`,
+        `StorageService initialized with S3 (region: ${region}, endpoint: ${endpoint || 'AWS S3 standard'})`,
       );
     } else {
       this.logger.log('StorageService initialized in test mock mode');
@@ -83,6 +83,18 @@ export class StorageService {
     expiresIn = 300,
   ): Promise<string> {
     return this.getPresignedUploadUrl(bucket, key, contentType, expiresIn);
+  }
+
+  /**
+   * Generates public URL for an S3 object.
+   */
+  getPublicUrl(bucket: string, key: string): string {
+    const endpoint = this.config.get<string>('S3_ENDPOINT');
+    if (endpoint) {
+      return `${endpoint}/${bucket}/${key}`;
+    }
+    const region = this.config.get<string>('AWS_REGION') || 'ap-southeast-2';
+    return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
   }
 
   /**

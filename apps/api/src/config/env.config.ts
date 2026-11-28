@@ -46,11 +46,11 @@ export const envSchema = z.object({
     .default(false),
 
   // AWS S3 / MinIO Storage
-  AWS_REGION: z.string().default('ap-south-1'),
+  AWS_REGION: z.string().default('ap-southeast-2'),
   AWS_ACCESS_KEY_ID: z.string().optional().default('minioadmin'),
   AWS_SECRET_ACCESS_KEY: z.string().optional().default('minioadmin'),
-  S3_BUCKET_KYC: z.string().default('turfhub-kyc'),
-  S3_BUCKET_PUBLIC: z.string().default('turfhub-public'),
+  S3_BUCKET_KYC: z.string().default('turfhub'),
+  S3_BUCKET_PUBLIC: z.string().default('turfhub'),
   S3_ENDPOINT: z.string().optional(),
 
   // Razorpay Route
@@ -123,7 +123,11 @@ export const envSchema = z.object({
   // Rate Limiting & HTTP Hardening
   THROTTLE_TTL: z.coerce.number().default(60000),
   THROTTLE_LIMIT: z.coerce.number().default(100),
-  CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3001,http://localhost:4000,http://localhost:8081,https://server.turfhub.lfvs.in,https://turfhub.lfvs.in,https://owner.turfhub.lfvs.in'),
+  CORS_ALLOWED_ORIGINS: z
+    .string()
+    .default(
+      'http://localhost:3000,http://localhost:3001,http://localhost:4000,http://localhost:8081,https://server.turfhub.lfvs.in,https://turfhub.lfvs.in,https://owner.turfhub.lfvs.in',
+    ),
 
   // Admin Security
   ADMIN_ALLOWED_IPS: z.string().optional(),
@@ -277,10 +281,7 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
       if (!data.RAZORPAY_KEY_SECRET || data.RAZORPAY_KEY_SECRET.includes('placeholder')) {
         errors.push('Valid RAZORPAY_KEY_SECRET is required for production payments.');
       }
-      if (
-        !data.RAZORPAY_WEBHOOK_SECRET ||
-        data.RAZORPAY_WEBHOOK_SECRET.includes('placeholder')
-      ) {
+      if (!data.RAZORPAY_WEBHOOK_SECRET || data.RAZORPAY_WEBHOOK_SECRET.includes('placeholder')) {
         errors.push('Valid RAZORPAY_WEBHOOK_SECRET is required for production payments.');
       }
     }

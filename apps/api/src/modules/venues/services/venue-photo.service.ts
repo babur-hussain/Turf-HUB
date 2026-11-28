@@ -61,7 +61,7 @@ export class VenuePhotoService {
     const ext =
       dto.contentType === 'image/png' ? 'png' : dto.contentType === 'image/webp' ? 'webp' : 'jpg';
     const key = `tenants/${tenantId}/venues/${venueId}/raw/${new Types.ObjectId().toString()}.${ext}`;
-    const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub-public';
+    const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub';
 
     const uploadUrl = await this.storageService.createPresignedPutUrl(
       bucket,
@@ -93,7 +93,7 @@ export class VenuePhotoService {
       });
     }
 
-    const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub-public';
+    const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub';
     const metadata = await this.storageService.headObject(bucket, dto.key);
     if (!metadata.exists) {
       throw new BadRequestException({
@@ -103,9 +103,7 @@ export class VenuePhotoService {
     }
 
     // Public URL for the image
-    const publicEndpoint =
-      this.configService.get('S3_ENDPOINT') || 'https://s3.ap-south-1.amazonaws.com';
-    const photoUrl = `${publicEndpoint}/${bucket}/${dto.key}`;
+    const photoUrl = this.storageService.getPublicUrl(bucket, dto.key);
 
     const currentPhotos = venue.photos || [];
     currentPhotos.push(photoUrl);
@@ -164,7 +162,7 @@ export class VenuePhotoService {
 
     // Extract S3 key from URL and remove
     try {
-      const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub-public';
+      const bucket = this.configService.get('S3_BUCKET_PUBLIC') || 'turfhub';
       const parts = photoUrl.split(`${bucket}/`);
       if (parts[1]) {
         await this.storageService.deleteObject(bucket, parts[1]);

@@ -62,7 +62,7 @@ export class AdminTenantService {
       });
     }
 
-    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub-kyc';
+    const bucket = this.config.get<string>('S3_BUCKET_KYC') || 'turfhub';
     const documentsWithUrls = await Promise.all(
       (tenant.kyc?.documents || []).map(async doc => {
         const downloadUrl = await this.storageService.getPresignedDownloadUrl(
