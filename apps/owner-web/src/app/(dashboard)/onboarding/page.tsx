@@ -107,6 +107,20 @@ export default function OwnerOnboardingPage() {
 
     setIsSubmitting(true);
     try {
+      if (tenantProfile?._id || tenantProfile?.id) {
+        // Tenant is already registered. Update profile and advance to Bank & KYC step
+        await client.owner.updateTenantProfile({
+          businessName: businessName.trim(),
+          contactPhone: contactPhone.trim(),
+          contactEmail: contactEmail.trim().toLowerCase(),
+          city: city.trim(),
+          state: state.trim(),
+        });
+        toast.success('Business entity updated successfully!');
+        setStepIndex(1);
+        return;
+      }
+
       const payload = {
         businessName: businessName.trim(),
         businessType,
@@ -315,7 +329,7 @@ export default function OwnerOnboardingPage() {
           steps={steps}
           currentStepIndex={stepIndex}
           onStepClick={idx => {
-            if (idx <= stepIndex) setStepIndex(idx);
+            setStepIndex(idx);
           }}
         />
       </Card>

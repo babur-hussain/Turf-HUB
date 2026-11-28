@@ -72,7 +72,7 @@ export class OwnerTenantService {
       }
     }
 
-    const maxTenants = this.config.get<number>('MAX_TENANTS_PER_USER') || 3;
+    const maxTenants = this.config.get<number>('MAX_TENANTS_PER_USER') || 10;
     const existingCount = await this.tenantRepo.countByOwnerUserId(userId);
     if (existingCount >= maxTenants) {
       throw new ConflictException({
