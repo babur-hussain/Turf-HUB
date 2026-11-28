@@ -10,7 +10,7 @@ import { KycUploadUrlDto } from '../dto/kyc-upload-url.dto';
 import { ConfirmDocumentDto } from '../dto/confirm-document.dto';
 import { SubmitKycDto } from '../dto/submit-kyc.dto';
 import { TenantKycSubmittedEvent } from '../../../common/events/tenant.events';
-import { KycDocType, TenantStatus, RazorpayOnboardingStatus } from '@turfhub/shared';
+import { RazorpayOnboardingStatus } from '@turfhub/shared';
 
 @Injectable()
 export class OwnerKycService {
@@ -131,27 +131,10 @@ export class OwnerKycService {
       });
     }
 
-    // Verify mandatory documents exist (discretionary if tenant is already approved by admin)
-    const isTenantAlreadyActive = tenant.status === TenantStatus.ACTIVE;
-    const docs = tenant.kyc?.documents || [];
-    const hasPanDoc = docs.some(d => d.type === KycDocType.PAN_CARD);
-    const hasChequeDoc = docs.some(d => d.type === KycDocType.CANCELLED_CHEQUE);
-    const hasIdDoc = docs.some(
-      d => d.type === KycDocType.ID_PROOF || d.type === KycDocType.ADDRESS_PROOF,
+    // Documents are optional for initial onboarding and settlement setup
+    this.logger.log(
+      `Submitting KYC for tenant ${tenantId}. Attached documents: ${(tenant.kyc?.documents || []).length}`,
     );
-
-    if (!isTenantAlreadyActive && (!hasPanDoc || !hasChequeDoc || !hasIdDoc)) {
-      const missing = [
-        !hasPanDoc && 'PAN_CARD',
-        !hasChequeDoc && 'CANCELLED_CHEQUE',
-        !hasIdDoc && 'ID_PROOF / ADDRESS_PROOF',
-      ].filter(Boolean);
-
-      throw new BadRequestException({
-        code: 'MANDATORY_DOCUMENTS_MISSING',
-        message: `Cannot submit KYC. Mandatory documents missing: ${missing.join(', ')}`,
-      });
-    }
 
     // Call Razorpay Route v2 accounts API
     let rzpResult: any;

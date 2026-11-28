@@ -10,6 +10,7 @@ import {
   Sparkles,
   Landmark,
   FileCheck,
+  Upload,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -45,6 +46,11 @@ export default function OwnerOnboardingPage() {
   const [accountNumber, setAccountNumber] = useState('987654321000');
   const [ifsc, setIfsc] = useState('HDFC0001234');
   const [beneficiaryName, setBeneficiaryName] = useState('Central MP Sports Infra LLP');
+
+  // Optional Documents State
+  const [panFile, setPanFile] = useState<File | null>(null);
+  const [chequeFile, setChequeFile] = useState<File | null>(null);
+  const [idFile, setIdFile] = useState<File | null>(null);
 
   // Query: Existing Tenant Profile
   const {
@@ -207,6 +213,37 @@ export default function OwnerOnboardingPage() {
           pan: cleanPan,
         },
       };
+
+      // Optional document uploads (if attached)
+      const uploadDoc = async (
+        file: File,
+        docType: 'PAN_CARD' | 'CANCELLED_CHEQUE' | 'ID_PROOF',
+      ) => {
+        try {
+          const presigned = await client.owner.getKycUploadUrl({
+            docType,
+            contentType: file.type || 'image/jpeg',
+            sizeBytes: file.size,
+          });
+          if (presigned?.uploadUrl) {
+            await fetch(presigned.uploadUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': file.type || 'image/jpeg' },
+              body: file,
+            });
+            await client.owner.confirmKycDocument({
+              docType,
+              key: presigned.key,
+            });
+          }
+        } catch (uploadErr) {
+          console.warn(`Optional document upload for ${docType} skipped:`, uploadErr);
+        }
+      };
+
+      if (panFile) await uploadDoc(panFile, 'PAN_CARD');
+      if (chequeFile) await uploadDoc(chequeFile, 'CANCELLED_CHEQUE');
+      if (idFile) await uploadDoc(idFile, 'ID_PROOF');
 
       await client.owner.submitKyc(payload);
       toast.success('Bank account & KYC submitted for verification!');
@@ -504,6 +541,99 @@ export default function OwnerOnboardingPage() {
                   onChange={e => setIfsc(e.target.value.toUpperCase())}
                   className="h-11 font-mono uppercase text-xs"
                 />
+              </div>
+            </div>
+
+            {/* Optional KYC Documents Upload */}
+            <div className="pt-3 border-t border-border space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold text-foreground">KYC Documents (Optional)</h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Documents are optional for onboarding. You can attach them now or furnish them
+                    later.
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-semibold text-muted-foreground"
+                >
+                  Optional
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* PAN Card */}
+                <div className="p-3 rounded-xl border border-dashed border-border bg-muted/10 text-center hover:bg-muted/20 transition-colors">
+                  <span className="text-[11px] font-semibold text-foreground block mb-1.5">
+                    PAN Card Document
+                  </span>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-background border border-border text-[11px] font-medium hover:border-primary shadow-xs">
+                    <Upload className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate max-w-[100px]">
+                      {panFile ? panFile.name : 'Choose File'}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      className="hidden"
+                      onChange={e => setPanFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {panFile && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium block mt-1">
+                      ✓ Attached
+                    </span>
+                  )}
+                </div>
+
+                {/* Cancelled Cheque */}
+                <div className="p-3 rounded-xl border border-dashed border-border bg-muted/10 text-center hover:bg-muted/20 transition-colors">
+                  <span className="text-[11px] font-semibold text-foreground block mb-1.5">
+                    Cancelled Cheque
+                  </span>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-background border border-border text-[11px] font-medium hover:border-primary shadow-xs">
+                    <Upload className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate max-w-[100px]">
+                      {chequeFile ? chequeFile.name : 'Choose File'}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      className="hidden"
+                      onChange={e => setChequeFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {chequeFile && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium block mt-1">
+                      ✓ Attached
+                    </span>
+                  )}
+                </div>
+
+                {/* ID Proof */}
+                <div className="p-3 rounded-xl border border-dashed border-border bg-muted/10 text-center hover:bg-muted/20 transition-colors">
+                  <span className="text-[11px] font-semibold text-foreground block mb-1.5">
+                    ID / Address Proof
+                  </span>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-background border border-border text-[11px] font-medium hover:border-primary shadow-xs">
+                    <Upload className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate max-w-[100px]">
+                      {idFile ? idFile.name : 'Choose File'}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      className="hidden"
+                      onChange={e => setIdFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  {idFile && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium block mt-1">
+                      ✓ Attached
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
