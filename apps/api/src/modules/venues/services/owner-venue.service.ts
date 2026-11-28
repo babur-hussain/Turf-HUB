@@ -354,7 +354,15 @@ export class OwnerVenueService {
     // Auto-provision baseline pricing rule for any active ground that doesn't have one
     for (const g of activeGrounds) {
       const activeRules = await this.pricingRuleModel
-        .find({ groundId: g._id, active: true })
+        .find(
+          {
+            tenantId: venue.tenantId,
+            groundId: g._id,
+            active: true,
+          },
+          null,
+          { bypassTenantGuard: true },
+        )
         .exec();
       if (activeRules.length === 0) {
         const basePricePaise = venue.minPricePaise || 100000;

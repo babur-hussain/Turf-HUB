@@ -59,15 +59,18 @@ export class PricingCoverageService {
     const todayZoned = toZonedTime(now, timezone);
 
     // Fetch all active rules once to avoid thousands of roundtrips
+    const effectiveTenantId = tenantId
+      ? new Types.ObjectId(tenantId)
+      : ground.tenantId || venue?.tenantId;
     const ruleFilter: Record<string, any> = {
       groundId: groundOid,
       active: true,
     };
-    if (tenantId) {
-      ruleFilter.tenantId = new Types.ObjectId(tenantId);
+    if (effectiveTenantId) {
+      ruleFilter.tenantId = effectiveTenantId;
     }
     const rules = await this.pricingRuleModel
-      .find(ruleFilter)
+      .find(ruleFilter, null, { bypassTenantGuard: true })
       .sort({ priority: -1, createdAt: -1 })
       .lean()
       .exec();
