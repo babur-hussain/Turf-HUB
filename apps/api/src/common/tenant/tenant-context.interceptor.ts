@@ -3,6 +3,7 @@ import {
   NestInterceptor,
   ExecutionContext,
   CallHandler,
+  BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -89,26 +90,29 @@ export class TenantContextInterceptor implements NestInterceptor {
         selectedTenantRole = single.role;
       }
     } else {
-      // Multiple memberships: fallback to primary membership if header omitted
+      // Multiple memberships: header is mandatory
       if (!headerTenantId) {
-        selectedTenantId = memberships[0]!.tenantId;
-        selectedTenantRole = memberships[0]!.role;
-      } else {
-        const match = memberships.find(m => m.tenantId === headerTenantId);
-        if (!match) {
-          if (user.roles.includes(UserRole.ADMIN)) {
-            selectedTenantId = headerTenantId;
-            selectedTenantRole = TenantRole.OWNER;
-          } else {
-            throw new ForbiddenException({
-              code: 'INVALID_TENANT_ACCESS',
-              message: 'You do not have membership in the specified tenant',
-            });
-          }
+        throw new BadRequestException({
+          code: 'TENANT_SELECTION_REQUIRED',
+          message:
+            'Multiple tenant memberships exist. Please provide X-Tenant-Id header to select a tenant.',
+        });
+      }
+
+      const match = memberships.find(m => m.tenantId === headerTenantId);
+      if (!match) {
+        if (user.roles.includes(UserRole.ADMIN)) {
+          selectedTenantId = headerTenantId;
+          selectedTenantRole = TenantRole.OWNER;
         } else {
-          selectedTenantId = match.tenantId;
-          selectedTenantRole = match.role;
+          throw new ForbiddenException({
+            code: 'INVALID_TENANT_ACCESS',
+            message: 'You do not have membership in the specified tenant',
+          });
         }
+      } else {
+        selectedTenantId = match.tenantId;
+        selectedTenantRole = match.role;
       }
     }
 

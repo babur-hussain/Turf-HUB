@@ -33,7 +33,7 @@ export class AdminReviewsController {
     @Query('limit') limit = 50,
   ) {
     const reviews = await this.reviewModel
-      .find()
+      .find({}, null, { bypassTenantGuard: true } as any)
       .sort({ createdAt: -1 })
       .limit(Math.min(Number(limit) || 50, 100))
       .lean()
@@ -45,9 +45,21 @@ export class AdminReviewsController {
     const bookingIds = reviews.map(r => r.bookingId);
 
     const [venues, users, bookings] = await Promise.all([
-      this.venueModel.find({ _id: { $in: venueIds } }).select('name').lean().exec(),
-      this.userModel.find({ _id: { $in: userIds } }).select('name phone').lean().exec(),
-      this.bookingModel.find({ _id: { $in: bookingIds } }).select('bookingCode').lean().exec(),
+      this.venueModel
+        .find({ _id: { $in: venueIds } }, null, { bypassTenantGuard: true } as any)
+        .select('name')
+        .lean()
+        .exec(),
+      this.userModel
+        .find({ _id: { $in: userIds } })
+        .select('name phone')
+        .lean()
+        .exec(),
+      this.bookingModel
+        .find({ _id: { $in: bookingIds } }, null, { bypassTenantGuard: true } as any)
+        .select('bookingCode')
+        .lean()
+        .exec(),
     ]);
 
     const venueMap = new Map(venues.map(v => [v._id.toString(), v.name]));

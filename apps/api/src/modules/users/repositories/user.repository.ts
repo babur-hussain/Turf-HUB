@@ -70,7 +70,10 @@ export class UserRepository {
         existing.firebaseUid = data.firebaseUid;
       }
       if (cleanPhone && !existing.phone) {
-        existing.phone = cleanPhone;
+        const phoneOwner = await this.userModel.findOne({ phone: cleanPhone }).exec();
+        if (!phoneOwner) {
+          existing.phone = cleanPhone;
+        }
       }
       if (cleanEmail && !existing.email) {
         existing.email = cleanEmail;
@@ -107,9 +110,40 @@ export class UserRepository {
     } catch (err: any) {
       // Handle race condition or duplicate key
       if (err.code === 11000) {
-        this.logger.debug(
-          `Concurrent user creation detected for firebaseUid=${data.firebaseUid}, fetching existing`,
+        this.logger.warn(
+          `Duplicate key on user creation for firebaseUid=${data.firebaseUid} (error: ${err.message})`,
         );
+
+        // First check if user exists by firebaseUid
+        const existingByUid = await this.userModel
+          .findOne({ firebaseUid: data.firebaseUid })
+          .exec();
+        if (existingByUid) {
+          return { user: existingByUid, isNew: false };
+        }
+
+        // If duplicate was on phone, create user without the conflicting phone
+        if (err.message?.includes('phone_1')) {
+          try {
+            const createdWithoutPhone = await this.userModel.create({
+              firebaseUid: data.firebaseUid,
+              phone: undefined,
+              email: cleanEmail,
+              name: data.name || 'TurfHub User',
+              avatarUrl: data.avatarUrl || undefined,
+              roles: [UserRole.PLAYER],
+              memberships: [],
+              status: UserStatus.ACTIVE,
+              fcmTokens: [],
+              lastLoginAt: new Date(),
+              deletedAt: null,
+            });
+            return { user: createdWithoutPhone, isNew: true };
+          } catch (retryErr: any) {
+            this.logger.error(`Retry user creation without phone failed: ${retryErr.message}`);
+          }
+        }
+
         const queryFilter: any = { $or: orLookup };
 
         const updated = await this.userModel
@@ -121,7 +155,6 @@ export class UserRepository {
                 lastLoginAt: new Date(),
                 ...(data.name && { name: data.name }),
                 ...(cleanEmail && { email: cleanEmail }),
-                ...(cleanPhone && { phone: cleanPhone }),
               },
             },
             { new: true },

@@ -74,13 +74,14 @@ export class PricingHelper {
       ],
     };
 
-    if (tenantId) {
-      filter.tenantId = new Types.ObjectId(tenantId);
+    const effectiveTenantId = tenantId || (ground as any)?.tenantId || venue?.tenantId;
+    if (effectiveTenantId) {
+      filter.tenantId = new Types.ObjectId(effectiveTenantId);
     }
 
     // Sort by priority desc, createdAt desc
     const rules = await this.pricingRuleModel
-      .find(filter)
+      .find(filter, null, { bypassTenantGuard: true })
       .sort({ priority: -1, createdAt: -1 })
       .exec();
 

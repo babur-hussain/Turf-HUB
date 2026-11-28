@@ -147,7 +147,9 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
         if (!tenantId) {
           try {
             const contactPhone =
-              currentUser.phoneNumber && /^\+91[6-9]\d{9}$/.test(currentUser.phoneNumber)
+              currentUser.phoneNumber &&
+              /^\+91[6-9]\d{9}$/.test(currentUser.phoneNumber) &&
+              currentUser.phoneNumber !== '+919876543210'
                 ? currentUser.phoneNumber
                 : `+9198${Math.floor(10000000 + Math.random() * 90000000)
                     .toString()

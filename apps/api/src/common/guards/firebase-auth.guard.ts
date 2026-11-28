@@ -167,13 +167,26 @@ export class FirebaseAuthGuard implements CanActivate {
       }
 
       if (dbUser) {
-        // Ensure dev admin always has ADMIN role in development/mock
+        const adminEmails = [
+          'growbharatvyapaar@gmail.com',
+          'admin@turfhub.in',
+          'admin.ops@turfhub.in',
+          ...(this.config.get<string>('ADMIN_EMAILS') || '')
+            .toLowerCase()
+            .split(',')
+            .map(e => e.trim())
+            .filter(Boolean),
+        ];
+
+        const userEmail = (decoded.email || dbUser.email || '').toLowerCase();
+        const isAdminEmail = Boolean(userEmail && adminEmails.includes(userEmail));
+
+        // Ensure configured platform admins and dev admin always have ADMIN role
         if (
-          isDevOrMock &&
-          decoded.uid === 'usr_admin_mock_01' &&
+          (isAdminEmail || (isDevOrMock && decoded.uid === 'usr_admin_mock_01')) &&
           !dbUser.roles.includes(UserRole.ADMIN)
         ) {
-          dbUser.roles = [UserRole.PLAYER, UserRole.ADMIN];
+          dbUser.roles = Array.from(new Set([...(dbUser.roles || []), UserRole.ADMIN]));
           await this.userRepo.updateRoles((dbUser._id || dbUser.id).toString(), dbUser.roles);
         }
 

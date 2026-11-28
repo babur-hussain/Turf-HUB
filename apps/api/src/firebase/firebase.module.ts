@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 export interface VerifiedFirebaseUser {
   uid: string;
@@ -52,7 +53,9 @@ export class FirebaseAdminService implements OnModuleInit {
             projectId: serviceAccount.project_id || projectId,
           });
           this.isConfigured = true;
-          this.logger.log(`Firebase Admin SDK initialized with service account from ${serviceAccountPath}`);
+          this.logger.log(
+            `Firebase Admin SDK initialized with service account from ${serviceAccountPath}`,
+          );
           return;
         } else {
           this.logger.warn(`Service account file not found at ${resolvedPath}`);
@@ -138,7 +141,14 @@ export class FirebaseAdminService implements OnModuleInit {
       if (idToken.startsWith('mock_token_')) {
         const raw = idToken.replace('mock_token_', '');
         const digits = raw.replace(/\D/g, '');
-        const phone = digits.length === 10 ? `+91${digits}` : digits.startsWith('91') && digits.length === 12 ? `+${digits}` : '+919876543210';
+        const hash = crypto.createHash('md5').update(raw).digest('hex');
+        const numPart = ((parseInt(hash.slice(0, 8), 16) % 90000000) + 10000000).toString();
+        const phone =
+          digits.length === 10
+            ? `+91${digits}`
+            : digits.startsWith('91') && digits.length === 12
+              ? `+${digits}`
+              : `+9198${numPart}`;
         const uid = `user_${digits || raw}`;
         return {
           uid,
@@ -150,9 +160,12 @@ export class FirebaseAdminService implements OnModuleInit {
 
       if (idToken.startsWith('mock_')) {
         const uid = idToken.replace('mock_', 'user_');
+        const hash = crypto.createHash('md5').update(uid).digest('hex');
+        const numPart = ((parseInt(hash.slice(0, 8), 16) % 90000000) + 10000000).toString();
+        const derivedPhone = `+9198${numPart}`;
         return {
           uid,
-          phone_number: '+919876543210',
+          phone_number: derivedPhone,
           email: `${uid}@turfhub.in`,
           name: 'TurfHub Player',
         };

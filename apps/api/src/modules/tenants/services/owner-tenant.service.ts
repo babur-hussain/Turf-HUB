@@ -55,24 +55,13 @@ export class OwnerTenantService {
     }
 
     if (!user.phone) {
-      if (dto.contactPhone) {
-        const existingPhoneUser = await this.userRepo.findByPhone(dto.contactPhone);
-        if (
-          !existingPhoneUser ||
-          (existingPhoneUser._id || existingPhoneUser.id).toString() ===
-            (user._id || user.id).toString()
-        ) {
-          user.phone = dto.contactPhone;
-        }
-      } else {
-        throw new ForbiddenException({
-          code: 'PHONE_VERIFICATION_REQUIRED',
-          message: 'A verified phone number is required to register as a turf owner',
-        });
-      }
+      throw new ForbiddenException({
+        code: 'PHONE_VERIFICATION_REQUIRED',
+        message: 'A verified phone number is required to register as a turf owner',
+      });
     }
 
-    const maxTenants = this.config.get<number>('MAX_TENANTS_PER_USER') || 10;
+    const maxTenants = this.config.get<number>('MAX_TENANTS_PER_USER') ?? 3;
     const existingCount = await this.tenantRepo.countByOwnerUserId(userId);
     if (existingCount >= maxTenants) {
       throw new ConflictException({
@@ -142,7 +131,19 @@ export class OwnerTenantService {
         user.roles.push(UserRole.OWNER);
       }
 
-      await user.save({ session });
+      try {
+        await user.save({ session });
+      } catch (saveErr: any) {
+        if (saveErr.code === 11000 && saveErr.message?.includes('phone_1')) {
+          this.logger.warn(
+            `Phone collision on user.save during tenant registration; unsetting user.phone: ${saveErr.message}`,
+          );
+          user.phone = undefined;
+          await user.save({ session });
+        } else {
+          throw saveErr;
+        }
+      }
     });
 
     // Invalidate Redis user cache
