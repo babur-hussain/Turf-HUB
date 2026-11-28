@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { VideoSplashScreen } from '../components/VideoSplashScreen';
 import {
   ThemeProvider,
   useTheme,
@@ -40,18 +41,20 @@ function RootLayoutNav() {
 
 export default function RootLayout() {
   return (
-    <MobileQueryProvider>
-      <ThemeProvider>
-        <I18nProvider>
-          <AuthProvider>
-            <CityProvider>
-              <UpdateGateProvider>
-                <RootLayoutNav />
-              </UpdateGateProvider>
-            </CityProvider>
-          </AuthProvider>
-        </I18nProvider>
-      </ThemeProvider>
-    </MobileQueryProvider>
+    <VideoSplashScreen>
+      <MobileQueryProvider>
+        <ThemeProvider>
+          <I18nProvider>
+            <AuthProvider>
+              <CityProvider>
+                <UpdateGateProvider>
+                  <RootLayoutNav />
+                </UpdateGateProvider>
+              </CityProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </ThemeProvider>
+      </MobileQueryProvider>
+    </VideoSplashScreen>
   );
 }
