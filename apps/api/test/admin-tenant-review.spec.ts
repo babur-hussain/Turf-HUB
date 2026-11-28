@@ -10,7 +10,7 @@ import { StorageService } from '../src/modules/storage/storage.service';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { TenantStatus, KycStatus, BusinessType } from '@turfhub/shared';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 
 describe('Admin Tenant Review & Commission Governance', () => {
   let adminTenantService: AdminTenantService;
