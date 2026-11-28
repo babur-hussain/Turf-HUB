@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, Animated, StatusBar, Platform, Pressable } from 'react-native';
+import { StyleSheet, View, Animated, StatusBar, Platform, Pressable, Image } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as SplashScreen from 'expo-splash-screen';
 
-// Prevent native splash screen from hiding until video is mounted and ready to play
+// Prevent native splash screen from hiding until component mounts
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 interface VideoSplashScreenProps {
@@ -13,32 +13,35 @@ interface VideoSplashScreenProps {
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const SPLASH_VIDEO_SOURCE = require('../assets/splash.mp4');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const SPLASH_IMAGE_SOURCE = require('../assets/splash.png');
 
 export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps) {
-  const [isVideoFinished, setIsVideoFinished] = useState(false);
+  const [isFinished, setIsFinished] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
   const isDismissing = useRef(false);
 
-  let player: any = null;
-  try {
-    player = useVideoPlayer(SPLASH_VIDEO_SOURCE, p => {
+  // expo-video's Fabric ShadowNode has a binary ABI layout mismatch with React Native 0.89-rc.3's Yoga on iOS.
+  // Using Image animation on iOS completely prevents the EXC_BAD_ACCESS crash while keeping video on Android.
+  const isVideoSupported = Platform.OS === 'android';
+
+  const player = useVideoPlayer(isVideoSupported ? SPLASH_VIDEO_SOURCE : null, p => {
+    if (isVideoSupported) {
       p.loop = false;
       p.muted = true;
       p.play();
-    });
-  } catch (e) {
-    console.warn('Video player failed to load, bypassing:', e);
-  }
+    }
+  });
 
   const handleFinish = useCallback(() => {
     if (isDismissing.current) return;
     isDismissing.current = true;
     Animated.timing(opacity, {
       toValue: 0,
-      duration: 300,
+      duration: 350,
       useNativeDriver: true,
     }).start(() => {
-      setIsVideoFinished(true);
+      setIsFinished(true);
       if (onFinish) {
         onFinish();
       }
@@ -46,7 +49,6 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
   }, [opacity, onFinish]);
 
   useEffect(() => {
-    // Hide native OS splash screen once the video player component mounts
     const hideNativeSplash = async () => {
       try {
         await SplashScreen.hideAsync();
@@ -56,12 +58,13 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
     };
     hideNativeSplash();
 
-    if (!player) {
-      handleFinish();
-      return;
+    if (!isVideoSupported) {
+      const timer = setTimeout(() => {
+        handleFinish();
+      }, 1500);
+      return () => clearTimeout(timer);
     }
 
-    // Fallback timer: The video is ~3.9s. If playback end event doesn't trigger, finish after 4.2s
     const fallbackTimer = setTimeout(() => {
       handleFinish();
     }, 4200);
@@ -78,28 +81,30 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
         subscription.remove();
       }
     };
-  }, [player, handleFinish]);
+  }, [isVideoSupported, player, handleFinish]);
 
-  if (!player || isVideoFinished) {
+  if (isFinished) {
     return <>{children}</>;
   }
 
   return (
     <View style={styles.container}>
       {children}
-      {!isVideoFinished && (
-        <Animated.View style={[StyleSheet.absoluteFill, styles.videoOverlay, { opacity }]}>
-          <StatusBar hidden={Platform.OS === 'android'} barStyle="light-content" />
-          <Pressable style={styles.pressable} onPress={handleFinish}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.videoOverlay, { opacity }]}>
+        <StatusBar hidden={Platform.OS === 'android'} barStyle="light-content" />
+        <Pressable style={styles.pressable} onPress={handleFinish}>
+          {isVideoSupported ? (
             <VideoView
               player={player}
-              style={styles.video}
+              style={styles.media}
               contentFit="cover"
               nativeControls={false}
             />
-          </Pressable>
-        </Animated.View>
-      )}
+          ) : (
+            <Image source={SPLASH_IMAGE_SOURCE} style={styles.media} resizeMode="cover" />
+          )}
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -117,7 +122,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  video: {
+  media: {
     width: '100%',
     height: '100%',
   },
