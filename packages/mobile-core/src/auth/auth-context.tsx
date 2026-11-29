@@ -24,7 +24,7 @@ export interface AuthContextValue extends AuthState {
   confirmOtp: (verificationId: string, code: string) => Promise<boolean>;
   signInWithEmail: (email: string, password: string) => Promise<boolean>;
   signUpWithEmail: (email: string, password: string, name?: string) => Promise<boolean>;
-  signInWithGoogle: (idToken?: string, devPlayerEmail?: string) => Promise<boolean>;
+  signInWithGoogle: (idToken?: string) => Promise<boolean>;
   signInWithApple: (identityToken: string) => Promise<boolean>;
   setActiveTenantId: (tenantId: string | null) => Promise<void>;
   signOut: () => Promise<void>;
@@ -259,24 +259,16 @@ export function AuthProvider({
 
   // Firebase Google Sign In
   const signInWithGoogle = useCallback(
-    async (idToken?: string, devPlayerEmail?: string): Promise<boolean> => {
+    async (idToken?: string): Promise<boolean> => {
       try {
+        if (!idToken) {
+          throw new Error('No Google ID token provided.');
+        }
         const a = getFirebaseAuth();
-        if (idToken) {
-          const cred = GoogleAuthProvider.credential(idToken);
-          const userCred = await signInWithCredential(a, cred);
-          const freshToken = await userCred.user.getIdToken(true);
-          return await establishSession(freshToken);
-        }
-
-        if (devPlayerEmail) {
-          // Dev player sign in with valid player role and phone number
-          const devToken = 'mock_token_9876543210';
-          const name = devPlayerEmail.includes('babur') ? 'Babur Hussain' : 'Turf Host Player';
-          return await establishSession(devToken, devPlayerEmail, name);
-        }
-
-        return false;
+        const cred = GoogleAuthProvider.credential(idToken);
+        const userCred = await signInWithCredential(a, cred);
+        const freshToken = await userCred.user.getIdToken(true);
+        return await establishSession(freshToken);
       } catch (err: any) {
         console.error('Firebase signInWithGoogle error:', err?.code, err?.message);
         haptic.error();

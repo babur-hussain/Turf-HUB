@@ -4,7 +4,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   NativeModules,
   TurboModuleRegistry,
 } from 'react-native';
@@ -67,7 +66,9 @@ export default function LoginScreen() {
   const webClientId =
     process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID ||
     '40851658661-gvv03ohf6g70lq5ac4hgoj4lbgrtknve.apps.googleusercontent.com';
-  const androidClientId = process.env.EXPO_PUBLIC_FIREBASE_ANDROID_CLIENT_ID;
+  const androidClientId =
+    process.env.EXPO_PUBLIC_FIREBASE_ANDROID_CLIENT_ID ||
+    '40851658661-14bsgn4eadtnrc7vbg0reofdrt342vgk.apps.googleusercontent.com';
   const iosClientId =
     process.env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID ||
     '40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe.apps.googleusercontent.com';
@@ -256,7 +257,7 @@ export default function LoginScreen() {
     haptic.selection();
 
     // Safely check if native Google Sign-In module is registered in the binary.
-    // In Expo Go, this is false. In standalone / production builds (com.turfhub.com), this is true.
+    // In Expo Go, this is false. In standalone / production builds (com.turfhost.app), this is true.
     const isNativeGoogleSigninAvailable = Boolean(
       (typeof TurboModuleRegistry !== 'undefined' &&
         typeof TurboModuleRegistry.get === 'function' &&
@@ -264,7 +265,7 @@ export default function LoginScreen() {
       NativeModules?.RNGoogleSignin,
     );
 
-    // 1. In standalone / production builds (com.turfhub.com), use native Google Play Services
+    // 1. In standalone / production builds (com.turfhost.app), use native Google Play Services
     if (isNativeGoogleSigninAvailable) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -277,6 +278,10 @@ export default function LoginScreen() {
           });
           await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
           const signInResult = await GoogleSignin.signIn();
+          if (signInResult?.type === 'cancelled') {
+            setGoogleLoading(false);
+            return;
+          }
           const idToken = signInResult.data?.idToken || (signInResult as any).idToken;
           if (idToken) {
             const success = await signInWithGoogle(idToken);
@@ -284,28 +289,55 @@ export default function LoginScreen() {
               haptic.success();
               router.back();
               return;
+            } else {
+              setError(
+                locale === 'hi'
+                  ? 'गूगल साइन-इन पूरा नहीं हो सका।'
+                  : 'Google sign-in could not be completed with server.',
+              );
+              haptic.error();
             }
+          } else {
+            setError(
+              locale === 'hi'
+                ? 'गूगल से ऑथेंटिकेशन टोकन प्राप्त नहीं हुआ।'
+                : 'No authentication token received from Google.',
+            );
+            haptic.error();
           }
+          setGoogleLoading(false);
+          return;
         }
       } catch (nativeErr: any) {
         if (
           nativeErr?.code === 'SIGN_IN_CANCELLED' ||
+          nativeErr?.code === '12501' ||
           nativeErr?.message?.toLowerCase().includes('cancel')
         ) {
           setGoogleLoading(false);
           return;
         }
-        console.warn(
-          'Native Google Sign-In note, falling back to web OAuth session:',
-          nativeErr?.message,
+        console.warn('Native Google Sign-In error:', nativeErr);
+        const isConfigError =
+          nativeErr?.code === '10' ||
+          nativeErr?.code === 'DEVELOPER_ERROR' ||
+          nativeErr?.message?.includes('10');
+        setError(
+          isConfigError
+            ? locale === 'hi'
+              ? 'गूगल साइन-इन कॉन्फ़िगरेशन त्रुटि। कृपया मोबाइल OTP से लॉगिन करें।'
+              : 'Google Sign-In configuration error. Please sign in with Mobile OTP.'
+            : nativeErr?.message ||
+                (locale === 'hi' ? 'गूगल साइन-इन विफल रहा।' : 'Google Sign-In failed.'),
         );
-        // Fall through to web OAuth session or fallback prompt rather than blocking the user
+        setGoogleLoading(false);
+        haptic.error();
+        return;
       }
     }
 
-    // 2. In Expo Go:
-    // If androidClientId is configured in Google Cloud Console, open Google OAuth popup
-    if (androidClientId) {
+    // 2. In Expo Go / Web Browser Auth fallback:
+    if (androidClientId || webClientId) {
       try {
         if (request) {
           await promptAsync();
@@ -324,40 +356,14 @@ export default function LoginScreen() {
       }
     }
 
-    // 3. In Expo Go without Android Client ID:
-    // Google Cloud OAuth blocks custom scheme URIs for Web client types (Error 400).
-    // Prompt the user to sign in as their real account baburhussain660@gmail.com.
+    // 3. Fallback when Google Sign-In is completely unavailable
     setGoogleLoading(false);
-    Alert.alert(
-      'Sign in with Google',
-      'Continue to Turf Host using your Google Account (baburhussain660@gmail.com)?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-          onPress: () => setGoogleLoading(false),
-        },
-        {
-          text: 'Continue',
-          onPress: async () => {
-            setGoogleLoading(true);
-            try {
-              const success = await signInWithGoogle(undefined, 'baburhussain660@gmail.com');
-              if (success) {
-                haptic.success();
-                router.back();
-              } else {
-                setError(locale === 'hi' ? 'लॉगिन विफल रहा' : 'Could not establish session.');
-              }
-            } catch (e: any) {
-              setError(e?.message || 'Sign in error');
-            } finally {
-              setGoogleLoading(false);
-            }
-          },
-        },
-      ],
+    setError(
+      locale === 'hi'
+        ? 'गूगल साइन-इन उपलब्ध नहीं है। कृपया मोबाइल OTP से लॉगिन करें।'
+        : 'Google Sign-In is unavailable on this device. Please sign in using Mobile OTP.',
     );
+    haptic.warning();
   };
 
   return (
@@ -577,7 +583,7 @@ export default function LoginScreen() {
             {isEmailSignUp && (
               <Input
                 label="Full Name"
-                placeholder="Babur Hussain"
+                placeholder={locale === 'hi' ? 'पूरा नाम' : 'Full Name'}
                 value={fullName}
                 onChangeText={text => {
                   setFullName(text);
@@ -590,7 +596,7 @@ export default function LoginScreen() {
 
             <Input
               label="Email Address"
-              placeholder="player@turfhub.in"
+              placeholder={locale === 'hi' ? 'ईमेल पता' : 'name@example.com'}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
