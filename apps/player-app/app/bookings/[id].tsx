@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,8 +10,11 @@ import {
   Linking,
   Modal,
   TextInput,
+  Pressable,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import QRCode from 'react-native-qrcode-svg';
+import * as Clipboard from 'expo-clipboard';
 import {
   Screen,
   Header,
@@ -27,7 +30,6 @@ import {
   haptic,
 } from '@turfhub/mobile-core';
 import {
-  QrCode,
   Calendar,
   Clock,
   User,
@@ -39,7 +41,14 @@ import {
   Trash2,
   Package,
   ShieldCheck,
+  Copy,
+  Maximize2,
+  Check,
+  X,
 } from 'lucide-react-native';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const APP_ICON = require('../../assets/icon.png');
 
 export default function BookingPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,6 +63,10 @@ export default function BookingPassScreen() {
   const [modalPlayers, setModalPlayers] = useState<
     Array<{ name: string; phone?: string; role?: string }>
   >([]);
+
+  // QR Modal and Copy State
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   // 1. Fetch live booking details
   const {
@@ -72,16 +85,52 @@ export default function BookingPassScreen() {
   });
 
   const isConfirmed = booking?.status === 'CONFIRMED';
+  const isPassAvailable =
+    isConfirmed || booking?.status === 'COMPLETED' || booking?.status === 'CHECKED_IN';
 
   // 2. Fetch live QR Token for check-in
   const { data: qrData } = useQuery({
     queryKey: ['booking-qr', id],
     queryFn: async () => {
-      return mobileApi.get<{ token: string; bookingId?: string }>(`/bookings/${id}/qr`);
+      return mobileApi.get<{
+        token?: string;
+        qrString?: string;
+        payload?: {
+          bookingId: string;
+          bookingCode: string;
+          exp: number;
+          sig: string;
+        };
+      }>(`/bookings/${id}/qr`);
     },
-    enabled: !!id && isConfirmed,
-    staleTime: 60 * 1000,
+    enabled: !!id && isPassAvailable,
+    staleTime: 5 * 60 * 1000,
   });
+
+  // Real, cryptographically verifiable QR payload or reliable offline pass payload
+  const qrValue = useMemo(() => {
+    if (qrData?.qrString) return qrData.qrString;
+    if (qrData?.token) return qrData.token;
+    if (qrData?.payload) return JSON.stringify(qrData.payload);
+    if (!booking) return 'TURFHUB_MATCH_PASS';
+    return JSON.stringify({
+      bookingId: booking.id || booking._id || id,
+      bookingCode: booking.bookingCode,
+      groundName: booking.groundName,
+      venueName: booking.venueName,
+      sport: booking.sport,
+      startTime: booking.startTime,
+      type: 'TURFHUB_PASS',
+    });
+  }, [qrData, booking, id]);
+
+  const handleCopyCode = async () => {
+    if (!booking?.bookingCode) return;
+    haptic.selection();
+    await Clipboard.setStringAsync(booking.bookingCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2500);
+  };
 
   // 3. Fetch refund preview if eligible for cancellation
   const { data: refundPreview } = useQuery({
@@ -333,16 +382,71 @@ export default function BookingPassScreen() {
                 </View>
               ) : (
                 <>
-                  <QrCode size={130} color={colors.foreground} />
-                  <Text variant="caption" style={styles.qrHint} color={colors.primary}>
-                    {qrData?.token ? 'Scan at turf check-in desk' : booking.bookingCode}
-                  </Text>
+                  {/* Real Scannable SVG QR Code with centered branding */}
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    onPress={() => {
+                      haptic.selection();
+                      setQrModalVisible(true);
+                    }}
+                    style={styles.qrBoxTouchable}
+                  >
+                    <View style={styles.qrWhiteCanvas}>
+                      <QRCode
+                        value={qrValue}
+                        size={156}
+                        color="#000000"
+                        backgroundColor="#FFFFFF"
+                        logo={APP_ICON}
+                        logoSize={32}
+                        logoBackgroundColor="#FFFFFF"
+                        logoBorderRadius={8}
+                        quietZone={8}
+                        ecl="M"
+                      />
+                    </View>
+                    <View style={styles.tapToEnlargeRow}>
+                      <Maximize2 size={12} color={colors.mutedForeground} />
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={styles.tapToEnlargeText}
+                      >
+                        Tap to enlarge QR
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Booking Code with Quick Copy */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={handleCopyCode}
+                    style={[
+                      styles.codeBadgeRow,
+                      {
+                        backgroundColor: `${colors.primary}18`,
+                        borderColor: `${colors.primary}44`,
+                      },
+                    ]}
+                  >
+                    <Text variant="caption" style={styles.qrHint} color={colors.primary}>
+                      #{booking.bookingCode}
+                    </Text>
+                    {copiedCode ? (
+                      <Check size={14} color={colors.primary} style={{ marginLeft: 6 }} />
+                    ) : (
+                      <Copy size={13} color={colors.primary} style={{ marginLeft: 6 }} />
+                    )}
+                  </TouchableOpacity>
+
                   <Text
                     variant="caption"
                     color={colors.mutedForeground}
-                    style={{ fontSize: 11, marginTop: 2 }}
+                    style={{ fontSize: 11, marginTop: 4, textAlign: 'center' }}
                   >
-                    Show this QR or code #{booking.bookingCode} upon arrival
+                    {copiedCode
+                      ? '✓ Code copied to clipboard!'
+                      : `Show this QR or code #${booking.bookingCode} upon arrival`}
                   </Text>
                 </>
               )}
@@ -779,6 +883,101 @@ export default function BookingPassScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Fullscreen High-Brightness QR Code Modal */}
+      <Modal
+        visible={qrModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalVisible(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setQrModalVisible(false)}>
+          <Pressable
+            style={[
+              styles.qrModalContent,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            onPress={e => e.stopPropagation()}
+          >
+            <View style={styles.qrModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  variant="caption"
+                  color={colors.primary}
+                  style={{ fontWeight: '700', letterSpacing: 0.5 }}
+                >
+                  OFFICIAL MATCH PASS
+                </Text>
+                <Text variant="title2" style={{ marginTop: 2 }}>
+                  {booking.groundName}
+                </Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  {booking.venueName}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setQrModalVisible(false)}
+                style={[styles.modalCloseBtn, { backgroundColor: colors.muted }]}
+              >
+                <X size={18} color={colors.foreground} />
+              </TouchableOpacity>
+            </View>
+
+            {/* High-contrast QR Container */}
+            <View style={styles.modalQrCanvas}>
+              <QRCode
+                value={qrValue}
+                size={230}
+                color="#000000"
+                backgroundColor="#FFFFFF"
+                logo={APP_ICON}
+                logoSize={46}
+                logoBackgroundColor="#FFFFFF"
+                logoBorderRadius={10}
+                quietZone={12}
+                ecl="H"
+              />
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleCopyCode}
+              style={[
+                styles.modalCodeBadge,
+                { backgroundColor: `${colors.primary}18`, borderColor: `${colors.primary}44` },
+              ]}
+            >
+              <Text
+                variant="title2"
+                color={colors.primary}
+                style={{ letterSpacing: 1.5, fontWeight: '800' }}
+              >
+                #{booking.bookingCode}
+              </Text>
+              {copiedCode ? (
+                <Check size={18} color={colors.primary} style={{ marginLeft: 8 }} />
+              ) : (
+                <Copy size={16} color={colors.primary} style={{ marginLeft: 8 }} />
+              )}
+            </TouchableOpacity>
+
+            <Text
+              variant="caption"
+              color={colors.mutedForeground}
+              style={{ textAlign: 'center', marginTop: 10 }}
+            >
+              Hold screen towards the scanner or gate supervisor at {booking.venueName}.
+            </Text>
+
+            <Button
+              title="Done"
+              variant="primary"
+              style={{ marginTop: 18, width: '100%' }}
+              onPress={() => setQrModalVisible(false)}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -904,5 +1103,91 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  qrBoxTouchable: {
+    alignItems: 'center',
+  },
+  qrWhiteCanvas: {
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  tapToEnlargeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  tapToEnlargeText: {
+    fontSize: 11,
+    marginLeft: 4,
+    fontWeight: '500',
+  },
+  codeBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  qrModalContent: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.35,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  qrModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    width: '100%',
+    marginBottom: 18,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalQrCanvas: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  modalCodeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 18,
   },
 });

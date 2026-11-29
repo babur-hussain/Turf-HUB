@@ -1264,10 +1264,10 @@ export class BookingService {
    */
   async generateQrToken(userId: string, bookingId: string) {
     const booking = await this.getPlayerBooking(userId, bookingId);
-    if (booking.status !== BookingStatus.CONFIRMED) {
+    if (booking.status !== BookingStatus.CONFIRMED && booking.status !== BookingStatus.COMPLETED) {
       throw new BadRequestException({
         code: 'QR_NOT_AVAILABLE',
-        message: 'QR check-in token is only available for CONFIRMED bookings.',
+        message: 'QR check-in token is only available for active or confirmed bookings.',
       });
     }
 
