@@ -269,7 +269,7 @@ export default function BookingsScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 10,
   },
@@ -306,9 +306,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   list: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    gap: 14,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    gap: 12,
     paddingBottom: 44,
   },
   authNoticeContainer: {

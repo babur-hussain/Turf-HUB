@@ -132,6 +132,42 @@ export default function BookingPassScreen() {
     setTimeout(() => setCopiedCode(false), 2500);
   };
 
+  // Computed breakdown numbers ensuring mathematical consistency:
+  // Court Slot Fee + Add-ons Subtotal - Coupon Discount = Total Amount Paid
+  const addOnsTotalPaise = useMemo(() => {
+    return (booking?.addOns || []).reduce(
+      (sum: number, a: { pricePaise?: number; quantity?: number }) =>
+        sum + (a.pricePaise || 0) * (a.quantity || 1),
+      0,
+    );
+  }, [booking?.addOns]);
+
+  const couponDiscountPaise = booking?.pricing?.discountPaise || 0;
+
+  const courtSlotFeePaise = useMemo(() => {
+    if (!booking) return 0;
+    if (
+      booking.pricing?.subtotalPaise &&
+      addOnsTotalPaise > 0 &&
+      booking.pricing.subtotalPaise + addOnsTotalPaise === booking.totalPaise
+    ) {
+      return booking.pricing.subtotalPaise;
+    }
+    return Math.max(0, (booking.totalPaise || 0) + couponDiscountPaise - addOnsTotalPaise);
+  }, [booking, couponDiscountPaise, addOnsTotalPaise]);
+
+  const formattedPaymentMode = useMemo(() => {
+    if (!booking) return 'Online';
+    const mode = booking.paymentMethod || booking.payment?.method;
+    if (!mode) return booking.gateway === 'MOCK' ? 'Instant Test Sandbox' : 'UPI / Online';
+    const lower = mode.toLowerCase();
+    if (lower === 'upi') return 'UPI (Instant)';
+    if (lower === 'card') return 'Credit / Debit Card';
+    if (lower === 'netbanking') return 'Net Banking';
+    if (lower === 'wallet') return 'Digital Wallet';
+    return mode.toUpperCase();
+  }, [booking]);
+
   // 3. Fetch refund preview if eligible for cancellation
   const { data: refundPreview } = useQuery({
     queryKey: ['booking-refund-preview', id],
@@ -544,14 +580,13 @@ export default function BookingPassScreen() {
         {/* Add-on Amenities Card */}
         {booking.addOns && booking.addOns.length > 0 && (
           <Card style={styles.card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-              <Package size={18} color={colors.primary} />
-              <Text
-                variant="title3"
-                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
-              >
-                Add-on Amenities & Gear
-              </Text>
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardHeaderLeft}>
+                <Package size={18} color={colors.primary} />
+                <Text variant="title3" style={styles.cardHeaderTitle}>
+                  Add-on Amenities & Gear
+                </Text>
+              </View>
             </View>
             {booking.addOns.map((addon: any, idx: number) => (
               <View key={idx} style={styles.addonItemRow}>
@@ -570,29 +605,19 @@ export default function BookingPassScreen() {
 
         {/* Payment & Transaction Details Card */}
         <Card style={styles.card}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 12,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ShieldCheck size={20} color="#10B981" />
-              <Text
-                variant="title3"
-                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
-              >
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeft}>
+              <ShieldCheck size={18} color="#10B981" />
+              <Text variant="title3" style={styles.cardHeaderTitle} numberOfLines={1}>
                 Payment &amp; Billing Details
               </Text>
             </View>
             <View
-              style={[styles.paidBadge, { backgroundColor: '#10B98120', borderColor: '#10B98160' }]}
+              style={[styles.paidBadge, { backgroundColor: '#10B98118', borderColor: '#10B98155' }]}
             >
-              <CheckCircle2 size={12} color="#10B981" />
-              <Text variant="caption" color="#10B981" style={{ marginLeft: 4, fontWeight: '800' }}>
-                PAID &amp; CONFIRMED
+              <CheckCircle2 size={11} color="#10B981" />
+              <Text variant="caption" color="#10B981" style={styles.paidBadgeText}>
+                PAID
               </Text>
             </View>
           </View>
@@ -603,9 +628,7 @@ export default function BookingPassScreen() {
                 Payment Mode
               </Text>
               <Text variant="bodyBold" color={colors.foreground}>
-                {booking.paymentMethod ||
-                  booking.payment?.method ||
-                  (booking.gateway === 'MOCK' ? 'Instant Test Sandbox' : 'Razorpay UPI / Online')}
+                {formattedPaymentMode}
               </Text>
             </View>
 
@@ -613,43 +636,32 @@ export default function BookingPassScreen() {
               <Text variant="body" color={colors.mutedForeground}>
                 Court Slot Fee
               </Text>
-              <MoneyText
-                paise={booking.pricing?.subtotalPaise || booking.totalPaise}
-                variant="body"
-                color={colors.foreground}
-              />
+              <MoneyText paise={courtSlotFeePaise} variant="bodyBold" color={colors.foreground} />
             </View>
 
-            {booking.pricing?.discountPaise ? (
+            {couponDiscountPaise > 0 ? (
               <View style={styles.billRow}>
                 <Text variant="body" color="#10B981">
                   Coupon Discount
                 </Text>
                 <Text variant="bodyBold" color="#10B981">
-                  -₹{(booking.pricing.discountPaise / 100).toLocaleString('en-IN')}
+                  -₹{(couponDiscountPaise / 100).toLocaleString('en-IN')}
                 </Text>
               </View>
             ) : null}
 
-            {booking.addOns && booking.addOns.length > 0 && (
+            {addOnsTotalPaise > 0 ? (
               <View style={styles.billRow}>
                 <Text variant="body" color={colors.mutedForeground}>
                   Add-ons Subtotal
                 </Text>
-                <MoneyText
-                  paise={booking.addOns.reduce(
-                    (sum: number, a: any) => sum + a.pricePaise * (a.quantity || 1),
-                    0,
-                  )}
-                  variant="body"
-                  color={colors.foreground}
-                />
+                <MoneyText paise={addOnsTotalPaise} variant="bodyBold" color={colors.foreground} />
               </View>
-            )}
+            ) : null}
 
             <View style={[styles.divider, { backgroundColor: colors.border, marginVertical: 8 }]} />
 
-            <View style={[styles.billRow, { marginBottom: 4 }]}>
+            <View style={[styles.billRow, { marginBottom: 2 }]}>
               <Text variant="title3" color={colors.foreground} style={{ fontWeight: '800' }}>
                 Total Amount Paid
               </Text>
@@ -662,14 +674,15 @@ export default function BookingPassScreen() {
             </View>
 
             {booking.gatewayOrderId ? (
-              <View style={[styles.billRow, { marginTop: 6 }]}>
+              <View style={[styles.billRow, { marginTop: 4 }]}>
                 <Text variant="caption" color={colors.mutedForeground}>
                   Order Reference
                 </Text>
                 <Text
                   variant="caption"
                   color={colors.mutedForeground}
-                  style={{ fontWeight: '600' }}
+                  style={styles.monoIdText}
+                  numberOfLines={1}
                 >
                   {booking.gatewayOrderId}
                 </Text>
@@ -677,14 +690,15 @@ export default function BookingPassScreen() {
             ) : null}
 
             {booking.payment?.paymentId ? (
-              <View style={styles.billRow}>
+              <View style={[styles.billRow, { marginTop: 2 }]}>
                 <Text variant="caption" color={colors.mutedForeground}>
                   Transaction ID
                 </Text>
                 <Text
                   variant="caption"
                   color={colors.mutedForeground}
-                  style={{ fontWeight: '600' }}
+                  style={styles.monoIdText}
+                  numberOfLines={1}
                 >
                   {booking.payment.paymentId}
                 </Text>
@@ -695,24 +709,17 @@ export default function BookingPassScreen() {
 
         {/* Squad & Player Roster Card */}
         <Card style={styles.card}>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 10,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={styles.cardHeaderRow}>
+            <View style={styles.cardHeaderLeft}>
               <Users size={18} color={colors.primary} />
-              <Text
-                variant="title3"
-                style={[styles.sectionHeader, { marginLeft: 8, marginBottom: 0 }]}
-              >
+              <Text variant="title3" style={styles.cardHeaderTitle} numberOfLines={1}>
                 {booking.teamName ? `${booking.teamName} Roster` : 'Squad Roster'}
               </Text>
             </View>
-            <TouchableOpacity onPress={openRosterModal}>
+            <TouchableOpacity
+              onPress={openRosterModal}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
                 MANAGE SQUAD
               </Text>
@@ -983,41 +990,78 @@ export default function BookingPassScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 20, paddingTop: 14, gap: 16, paddingBottom: 48 },
+  container: { paddingHorizontal: 12, paddingTop: 10, gap: 12, paddingBottom: 48 },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  passCard: { padding: 20 },
-  card: { padding: 16 },
+  passCard: { padding: 14 },
+  card: { padding: 14 },
   statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  courtName: { marginTop: 12, marginBottom: 4 },
-  divider: { height: 1, marginVertical: 16 },
-  qrContainer: { alignItems: 'center', marginVertical: 8 },
+  courtName: { marginTop: 10, marginBottom: 2 },
+  divider: { height: 1, marginVertical: 12 },
+  qrContainer: { alignItems: 'center', marginVertical: 4 },
   qrPlaceholder: {
-    padding: 20,
-    borderRadius: 16,
+    padding: 16,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     width: '100%',
   },
-  qrHint: { marginTop: 10, fontWeight: '700' },
+  qrHint: { marginTop: 8, fontWeight: '700' },
   actionButtonsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
+    gap: 8,
+    marginTop: 12,
   },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 9,
+    borderRadius: 8,
     borderWidth: 1,
   },
-  detailsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
-  detailCol: { gap: 4, flex: 1 },
+  detailsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  detailCol: { gap: 2, flex: 1 },
   detailVal: { fontWeight: '600' },
   iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  sectionHeader: { marginBottom: 8, fontWeight: '700' },
+  sectionHeader: { marginBottom: 6, fontWeight: '700' },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  cardHeaderTitle: {
+    marginLeft: 8,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  paidBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  paidBadgeText: {
+    marginLeft: 3,
+    fontWeight: '800',
+    fontSize: 10,
+    letterSpacing: 0.5,
+  },
+  monoIdText: {
+    fontWeight: '500',
+    fontSize: 11,
+    letterSpacing: 0.2,
+  },
   policyStrip: { marginTop: 4 },
   addonItemRow: {
     flexDirection: 'row',
@@ -1087,17 +1131,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 8,
   },
-  paidBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
   billBreakdown: {
-    gap: 8,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 2,
   },
   billRow: {
     flexDirection: 'row',
