@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   RefreshControl,
   Platform,
+  Switch,
+  Linking,
+  Alert,
 } from 'react-native';
 import {
   Screen,
@@ -19,7 +22,16 @@ import {
   haptic,
 } from '@turfhub/mobile-core';
 import { useRouter } from 'expo-router';
-import { Globe, Sun, Moon, ChevronRight, ShieldCheck, Phone, LogOut } from 'lucide-react-native';
+import {
+  Globe,
+  Sun,
+  Moon,
+  ChevronRight,
+  ShieldCheck,
+  Phone,
+  LogOut,
+  MessageCircle,
+} from 'lucide-react-native';
 
 export default function ProfileScreen() {
   const { colors, isDark, setThemeMode } = useTheme();
@@ -48,6 +60,44 @@ export default function ProfileScreen() {
   const toggleTheme = () => {
     haptic.selection();
     setThemeMode(isDark ? 'light' : 'dark');
+  };
+
+  const isWhatsAppActive = profile?.whatsappConsent?.granted ?? false;
+
+  const toggleWhatsAppConsent = async () => {
+    haptic.selection();
+    const nextVal = !isWhatsAppActive;
+    try {
+      await mobileApi.patch('/me/whatsapp-consent', { granted: nextVal, source: 'SETTINGS' });
+      haptic.success();
+      refetch();
+      Alert.alert(
+        nextVal ? 'WhatsApp Updates Enabled 📲' : 'WhatsApp Updates Muted',
+        nextVal
+          ? 'You will now receive match passes, scannable QR tickets, and reminder alerts on WhatsApp.'
+          : 'WhatsApp updates have been disabled. You can re-enable anytime.',
+      );
+    } catch (err: any) {
+      haptic.error();
+      Alert.alert('Settings', err?.message || 'Could not update WhatsApp preferences.');
+    }
+  };
+
+  const handleOpenSupportWhatsApp = () => {
+    haptic.selection();
+    const text = encodeURIComponent('Hi TurfHub Team! I need help with my account/booking.');
+    const waUrl = `whatsapp://send?phone=919876543210&text=${text}`;
+    const webUrl = `https://api.whatsapp.com/send?phone=919876543210&text=${text}`;
+
+    Linking.canOpenURL(waUrl)
+      .then(supported => {
+        if (supported) {
+          Linking.openURL(waUrl);
+        } else {
+          Linking.openURL(webUrl);
+        }
+      })
+      .catch(() => Linking.openURL(webUrl));
   };
 
   const displayName = profile?.name || user?.name || profile?.phone || user?.phone || 'Player';
@@ -192,6 +242,67 @@ export default function ProfileScreen() {
               <Text variant="bodyBold" color={colors.primary}>
                 {isDark ? 'Dark Mode' : 'Light Mode'}
               </Text>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* WhatsApp & Alerts */}
+        <Text variant="subheadline" color={colors.mutedForeground} style={styles.sectionTitle}>
+          WhatsApp & Communication
+        </Text>
+
+        <View
+          style={[
+            styles.settingsCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          {isAuthenticated && (
+            <>
+              <View style={styles.settingRow}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.settingIconBg, { backgroundColor: '#25D36620' }]}>
+                    <MessageCircle size={18} color="#25D366" />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text variant="bodyBold">WhatsApp Match Passes</Text>
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      Instant QR passes & match reminders
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={isWhatsAppActive}
+                  onValueChange={toggleWhatsAppConsent}
+                  trackColor={{ false: colors.border, true: '#25D366' }}
+                />
+              </View>
+
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            </>
+          )}
+
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={handleOpenSupportWhatsApp}
+            activeOpacity={0.7}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.settingIconBg, { backgroundColor: '#25D36620' }]}>
+                <MessageCircle size={18} color="#25D366" />
+              </View>
+              <View>
+                <Text variant="bodyBold">TurfHub Support on WhatsApp</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Chat directly with our support team
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rowRight}>
               <ChevronRight size={16} color={colors.mutedForeground} />
             </View>
           </TouchableOpacity>

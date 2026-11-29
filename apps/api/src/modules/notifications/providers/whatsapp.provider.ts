@@ -30,6 +30,7 @@ export interface WhatsAppProvider {
     recipientPhone: string,
     content: WhatsAppRendered,
     dedupeKey: string,
+    credentials?: any,
   ): Promise<WhatsAppSendResult>;
 }
 

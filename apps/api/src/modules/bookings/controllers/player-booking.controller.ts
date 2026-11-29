@@ -136,6 +136,13 @@ export class PlayerBookingController {
     return this.mapToPlayerResponse(booking);
   }
 
+  @Post(':id/send-whatsapp')
+  @ApiOperation({ summary: 'Send or re-send booking pass & ticket directly to player WhatsApp' })
+  async sendWhatsAppPass(@Req() req: any, @Param('id') id: string) {
+    const userId = req.user.userId;
+    return this.bookingService.sendWhatsAppPass(userId, id);
+  }
+
   private mapToPlayerResponse(booking: any): PlayerBookingResponseDto {
     return {
       id: booking._id.toString(),

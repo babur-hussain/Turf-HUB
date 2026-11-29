@@ -15,6 +15,8 @@ import { PricingCoverageService } from '../../pricing/services/pricing-coverage.
 import { PricingRuleRepository } from '../../pricing/repositories/pricing-rule.repository';
 import { AuditLogService } from '../../admin/services/audit-log.service';
 import { CancellationPolicy, CancellationTier } from '../schemas/venue.schema';
+import { UpdateVenueWhatsAppDto } from '../dto/venue-whatsapp.dto';
+import * as crypto from 'crypto';
 
 export function validateCoordinatesInIndia(lat: number, lng: number): boolean {
   return lat >= 6.0 && lat <= 38.0 && lng >= 68.0 && lng <= 98.0;
@@ -570,5 +572,157 @@ export class OwnerVenueService {
     });
 
     return { success: true, closedDates };
+  }
+
+  async getVenueWhatsAppSettings(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const apiBase =
+      this.configService.get<string>('API_BASE_URL') ||
+      process.env.API_BASE_URL ||
+      'https://server.turfhub.lfvs.in';
+    const cleanBase = apiBase.replace(/\/+$/, '');
+    const webhookUrl = `${cleanBase}/v1/webhooks/loomiflow/venues/${venue.id || venue._id}`;
+
+    return {
+      enabled: venue.whatsappSettings?.enabled || false,
+      apiKey: venue.whatsappSettings?.apiKey || '',
+      apiSecret: venue.whatsappSettings?.apiSecret || '',
+      webhookSecret: venue.whatsappSettings?.webhookSecret || '',
+      whatsappNumber: venue.whatsappSettings?.whatsappNumber || '',
+      apiUrl: venue.whatsappSettings?.apiUrl || '',
+      webhookUrl,
+    };
+  }
+
+  async updateVenueWhatsAppSettings(
+    venueId: string,
+    dto: UpdateVenueWhatsAppDto,
+    userId: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const venue = await this.getVenueById(venueId);
+
+    const whatsappSettings = {
+      enabled: dto.enabled !== undefined ? dto.enabled : venue.whatsappSettings?.enabled || false,
+      apiKey: dto.apiKey !== undefined ? dto.apiKey.trim() : venue.whatsappSettings?.apiKey,
+      apiSecret:
+        dto.apiSecret !== undefined ? dto.apiSecret.trim() : venue.whatsappSettings?.apiSecret,
+      webhookSecret:
+        dto.webhookSecret !== undefined
+          ? dto.webhookSecret.trim()
+          : venue.whatsappSettings?.webhookSecret,
+      whatsappNumber:
+        dto.whatsappNumber !== undefined
+          ? dto.whatsappNumber.trim()
+          : venue.whatsappSettings?.whatsappNumber,
+      apiUrl: dto.apiUrl !== undefined ? dto.apiUrl.trim() : venue.whatsappSettings?.apiUrl,
+    };
+
+    const updated = await this.venueRepo.findByIdAndUpdate(venueId, {
+      $set: { whatsappSettings },
+    });
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: venue.tenantId.toString(),
+      action: 'VENUE_WHATSAPP_CONFIGURED',
+      entity: 'Venue',
+      entityId: venue.id,
+      before: venue.whatsappSettings,
+      after: whatsappSettings,
+      ip,
+      userAgent,
+    });
+
+    const apiBase =
+      this.configService.get<string>('API_BASE_URL') ||
+      process.env.API_BASE_URL ||
+      'https://server.turfhub.lfvs.in';
+    const cleanBase = apiBase.replace(/\/+$/, '');
+    const webhookUrl = `${cleanBase}/v1/webhooks/loomiflow/venues/${venue.id || venue._id}`;
+
+    return {
+      ...(updated?.whatsappSettings || whatsappSettings),
+      webhookUrl,
+    };
+  }
+
+  async testVenueWhatsAppConnection(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const settings = venue.whatsappSettings;
+
+    if (!settings?.apiKey) {
+      return {
+        success: false,
+        status: 'disconnected',
+        message: 'LoomiFlow API key is required to test connection for this turf.',
+      };
+    }
+
+    if (settings.apiKey === 'mock_loomiflow_key' || process.env.NODE_ENV === 'test') {
+      return {
+        success: true,
+        status: 'connected',
+        message: 'LoomiFlow test connection successful (mock mode)',
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    const apiUrl =
+      settings.apiUrl ||
+      this.configService.get<string>('LOOMIFLOW_API_URL') ||
+      process.env.LOOMIFLOW_API_URL ||
+      'http://localhost:5000';
+
+    const healthUrl = `${apiUrl.replace(/\/+$/, '')}/api/v1/external/health`;
+    const timestamp = new Date().toISOString();
+
+    const headers: Record<string, string> = {
+      'x-api-key': settings.apiKey,
+      'x-timestamp': timestamp,
+    };
+
+    if (settings.apiSecret) {
+      const stringToSign = `${timestamp}GET/api/v1/external/health`;
+      const signature = crypto
+        .createHmac('sha256', settings.apiSecret)
+        .update(stringToSign)
+        .digest('hex');
+      headers['x-signature'] = signature;
+    }
+
+    try {
+      const response = await fetch(healthUrl, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+
+      const data: any = await response.json().catch(() => ({}));
+      if (response.ok) {
+        return {
+          success: true,
+          status: 'connected',
+          message: 'LoomiFlow connection verified successfully!',
+          data,
+        };
+      } else {
+        return {
+          success: false,
+          status: 'error',
+          message:
+            (data as any)?.error ||
+            (data as any)?.message ||
+            `HTTP ${response.status}: Failed to connect to LoomiFlow`,
+        };
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        status: 'unreachable',
+        message: `Unable to reach LoomiFlow at ${apiUrl}: ${err.message}`,
+      };
+    }
   }
 }

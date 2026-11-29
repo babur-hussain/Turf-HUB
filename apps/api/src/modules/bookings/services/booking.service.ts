@@ -11,7 +11,14 @@ import {
 } from '@nestjs/common';
 import { InjectModel, getConnectionToken } from '@nestjs/mongoose';
 import { Model, Types, Connection } from 'mongoose';
-import { BookingStatus, BookingSource, SlotStatus, calcPlatformFee } from '@turfhub/shared';
+import {
+  BookingStatus,
+  BookingSource,
+  SlotStatus,
+  calcPlatformFee,
+  NotificationChannel,
+  NotificationPriority,
+} from '@turfhub/shared';
 import { Booking, BookingDocument } from '../schemas/booking.schema';
 import { BookingRepository } from '../repositories/booking.repository';
 import { Slot, SlotDocument } from '../../availability/schemas/slot.schema';
@@ -33,6 +40,7 @@ import {
 } from '../../payments/ports/payment-gateway.port';
 import { RefundSagaService } from '../../payments/services/refund-saga.service';
 import { PaymentCaptureService } from '../../payments/services/payment-capture.service';
+import { NotificationService } from '../../notifications/services/notification.service';
 import { SyncPaymentDto } from '../dto/sync-payment.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { UpdatePlayersDto } from '../dto/update-players.dto';
@@ -74,6 +82,9 @@ export class BookingService {
     @Optional()
     @Inject(forwardRef(() => PaymentCaptureService))
     private readonly paymentCaptureService?: PaymentCaptureService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationService))
+    private readonly notificationService?: NotificationService,
   ) {}
 
   /**
@@ -2043,5 +2054,80 @@ export class BookingService {
 
     await booking.save();
     return booking;
+  }
+
+  /**
+   * 13. SEND WHATSAPP MATCH PASS: POST /v1/bookings/:id/send-whatsapp
+   */
+  async sendWhatsAppPass(
+    userId: string,
+    bookingId: string,
+  ): Promise<{ success: boolean; message: string; bookingCode: string }> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    // Verify ownership
+    const isOwner = booking.userId?.toString() === userId || booking.customer?.phone === userId;
+    if (!isOwner) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot access match pass for another user',
+      });
+    }
+
+    if (booking.status !== BookingStatus.CONFIRMED && booking.status !== BookingStatus.COMPLETED) {
+      throw new BadRequestException({
+        code: 'INVALID_BOOKING_STATUS',
+        message: 'Match pass is only available for confirmed or active bookings',
+      });
+    }
+
+    if (!this.notificationService) {
+      throw new BadRequestException({
+        code: 'NOTIFICATIONS_UNAVAILABLE',
+        message: 'Notification service is temporarily unavailable',
+      });
+    }
+
+    const bookingAny = booking as any;
+    const startTime = booking.startTime ? new Date(booking.startTime) : new Date();
+    const dateStr = startTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const timeStr = startTime.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const totalRupees = ((booking.pricing?.totalPaise || 0) / 100).toFixed(0);
+
+    await this.notificationService.dispatch({
+      eventKey: 'booking.confirmed.player',
+      recipientUserId: booking.userId?.toString(),
+      templateKey: 'booking_confirmed_player',
+      channelsOverride: [NotificationChannel.WHATSAPP],
+      dedupeKey: `notif_bk_pass_manual_${booking._id}_${Date.now()}`,
+      priority: NotificationPriority.CRITICAL,
+      data: {
+        bookingId: booking._id.toString(),
+        venueId: booking.venueId?.toString(),
+        bookingCode: booking.bookingCode,
+        venueName: bookingAny.venueName || 'Turf Arena',
+        groundName: bookingAny.groundName || 'Main Pitch',
+        date: dateStr,
+        time: timeStr,
+        totalRupees,
+        sport: bookingAny.sport || 'Sports',
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Booking pass sent to WhatsApp successfully',
+      bookingCode: booking.bookingCode,
+    };
   }
 }

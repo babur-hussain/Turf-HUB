@@ -73,7 +73,7 @@ export class ApiClient {
     }
 
     const headers: Record<string, string> = {
-      'Accept': 'application/json',
+      Accept: 'application/json',
       ...options.headers,
     };
 
@@ -222,8 +222,7 @@ export class ApiClient {
   };
 
   readonly bookings = {
-    create: (payload: any, options?: RequestOptions) =>
-      this.post('/bookings', payload, options),
+    create: (payload: any, options?: RequestOptions) => this.post('/bookings', payload, options),
     list: (params?: Record<string, any>) => this.get('/bookings', { params }),
     getMyBookings: (params?: Record<string, any>) => this.get('/bookings', { params }),
     getById: (id: string) => this.get(`/bookings/${id}`),
@@ -237,10 +236,8 @@ export class ApiClient {
     ) => this.post(`/bookings/${id}/payment/sync`, payload),
     createReview: (id: string, payload: { rating: number; comment?: string; photos?: string[] }) =>
       this.post(`/bookings/${id}/reviews`, payload),
-    updateReview: (
-      id: string,
-      payload: { rating?: number; comment?: string; photos?: string[] },
-    ) => this.patch(`/bookings/${id}/reviews`, payload),
+    updateReview: (id: string, payload: { rating?: number; comment?: string; photos?: string[] }) =>
+      this.patch(`/bookings/${id}/reviews`, payload),
   };
 
   readonly coupons = {
@@ -295,6 +292,11 @@ export class ApiClient {
     confirmKycDocument: (payload: any) => this.post('/owner/kyc/documents', payload),
     getVenues: (params?: Record<string, any>) => this.get('/owner/venues', { params }),
     getVenueById: (id: string) => this.get(`/owner/venues/${id}`),
+    getVenueWhatsAppSettings: (venueId: string) => this.get(`/owner/venues/${venueId}/whatsapp`),
+    updateVenueWhatsAppSettings: (venueId: string, payload: any) =>
+      this.put(`/owner/venues/${venueId}/whatsapp`, payload),
+    testVenueWhatsAppConnection: (venueId: string) =>
+      this.post(`/owner/venues/${venueId}/whatsapp/test`),
     createVenue: (payload: any) => this.post('/owner/venues', payload),
     updateVenue: (id: string, payload: any) => this.patch(`/owner/venues/${id}`, payload),
     submitVenueForReview: (id: string) => this.post(`/owner/venues/${id}/submit-for-review`),
@@ -307,8 +309,7 @@ export class ApiClient {
       this.post(`/owner/venues/${venueId}/grounds`, payload),
     updateGround: (groundId: string, payload: any) =>
       this.patch(`/owner/grounds/${groundId}`, payload),
-    getPricingRules: (groundId: string) =>
-      this.get(`/owner/grounds/${groundId}/pricing-rules`),
+    getPricingRules: (groundId: string) => this.get(`/owner/grounds/${groundId}/pricing-rules`),
     createPricingRule: (groundId: string, payload: any) =>
       this.post(`/owner/grounds/${groundId}/pricing-rules`, payload),
     updatePricingRule: (ruleId: string, payload: any) =>
@@ -332,14 +333,17 @@ export class ApiClient {
     getTenants: (params?: Record<string, any>) => this.get('/admin/tenants', { params }),
     getTenantDetails: (id: string) => this.get(`/admin/tenants/${id}`),
     approveTenant: (id: string) => this.post(`/admin/tenants/${id}/approve`),
-    rejectTenant: (id: string, payload: { reason: string }) => this.post(`/admin/tenants/${id}/reject`, payload),
-    suspendTenant: (id: string, payload: { reason: string }) => this.post(`/admin/tenants/${id}/suspend`, payload),
+    rejectTenant: (id: string, payload: { reason: string }) =>
+      this.post(`/admin/tenants/${id}/reject`, payload),
+    suspendTenant: (id: string, payload: { reason: string }) =>
+      this.post(`/admin/tenants/${id}/suspend`, payload),
     unsuspendTenant: (id: string) => this.post(`/admin/tenants/${id}/unsuspend`),
     overrideCommission: (id: string, payload: { commissionBps: number }) =>
       this.patch(`/admin/tenants/${id}/commission`, payload),
     getVenues: (params?: Record<string, any>) => this.get('/admin/venues', { params }),
     approveVenue: (id: string) => this.post(`/admin/venues/${id}/approve`),
-    rejectVenue: (id: string, payload: { reason: string }) => this.post(`/admin/venues/${id}/reject`, payload),
+    rejectVenue: (id: string, payload: { reason: string }) =>
+      this.post(`/admin/venues/${id}/reject`, payload),
     pauseVenue: (id: string, payload?: { reason: string }) =>
       this.post(`/admin/venues/${id}/pause`, payload || { reason: 'Administrative hold' }),
     resumeVenue: (id: string) => this.post(`/admin/venues/${id}/resume`),
@@ -358,17 +362,23 @@ export class ApiClient {
     getFinanceSummary: () => this.get('/admin/finance/summary'),
     getReconciliationRuns: () => this.get('/admin/reconciliation/runs'),
     triggerReconciliation: () => this.post('/admin/reconciliation/run'),
-    revealPii: (payload: { entity: 'USER' | 'CUSTOMER' | 'TENANT'; id: string; field: 'phone' | 'email' | 'pan' | 'bankAccount'; reason?: string }) =>
-      this.post('/admin/reveal', payload),
+    revealPii: (payload: {
+      entity: 'USER' | 'CUSTOMER' | 'TENANT';
+      id: string;
+      field: 'phone' | 'email' | 'pan' | 'bankAccount';
+      reason?: string;
+    }) => this.post('/admin/reveal', payload),
     createApproval: (payload: { action: string; params: Record<string, any>; reason: string }) =>
       this.post('/admin/approvals', payload),
     getApprovals: (params?: Record<string, any>) => this.get('/admin/approvals', { params }),
     getApprovalById: (id: string) => this.get(`/admin/approvals/${id}`),
     approveApproval: (id: string) => this.post(`/admin/approvals/${id}/approve`),
-    rejectApproval: (id: string, payload: { reason: string }) => this.post(`/admin/approvals/${id}/reject`, payload),
+    rejectApproval: (id: string, payload: { reason: string }) =>
+      this.post(`/admin/approvals/${id}/reject`, payload),
     getHealth: () => this.get('/health/deep'),
     getAuditLogs: (params?: Record<string, any>) => this.get('/admin/audit', { params }),
-    getNotifications: (params?: Record<string, any>) => this.get('/admin/notifications', { params }),
+    getNotifications: (params?: Record<string, any>) =>
+      this.get('/admin/notifications', { params }),
     retryNotification: (id: string) => this.post(`/admin/notifications/${id}/retry`),
     getUsers: (params?: Record<string, any>) => this.get('/admin/users', { params }),
     updateUserRole: (id: string, payload: { role: string; reason?: string }) =>

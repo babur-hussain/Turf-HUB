@@ -25,6 +25,7 @@ import {
   ConfirmPhotoDto,
   OrderPhotosDto,
 } from '../dto/venue.dto';
+import { UpdateVenueWhatsAppDto } from '../dto/venue-whatsapp.dto';
 
 @ApiTags('Owner Venues')
 @ApiBearerAuth()
@@ -151,5 +152,34 @@ export class OwnerVenueController {
     const ip = req.ip;
     const userAgent = req.headers['user-agent'];
     return this.venueService.setClosedDates(id, dto.dates, dto.reason || '', userId, ip, userAgent);
+  }
+
+  @Get(':id/whatsapp')
+  @ApiOperation({ summary: 'Get WhatsApp & LoomiFlow settings for this venue' })
+  @ApiResponse({ status: 200, description: 'Venue WhatsApp settings and webhook URL' })
+  async getWhatsAppSettings(@Param('id') id: string) {
+    return this.venueService.getVenueWhatsAppSettings(id);
+  }
+
+  @Put(':id/whatsapp')
+  @ApiOperation({ summary: 'Update WhatsApp & LoomiFlow configuration for this venue' })
+  @ApiResponse({ status: 200, description: 'Updated WhatsApp configuration' })
+  async updateWhatsAppSettings(
+    @Param('id') id: string,
+    @Body() dto: UpdateVenueWhatsAppDto,
+    @Req() req: any,
+  ) {
+    const userId = req.user.userId;
+    const ip = req.ip;
+    const userAgent = req.headers['user-agent'];
+    return this.venueService.updateVenueWhatsAppSettings(id, dto, userId, ip, userAgent);
+  }
+
+  @Post(':id/whatsapp/test')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Test LoomiFlow WhatsApp connectivity for this venue' })
+  @ApiResponse({ status: 200, description: 'LoomiFlow connection health status' })
+  async testWhatsAppConnection(@Param('id') id: string) {
+    return this.venueService.testVenueWhatsAppConnection(id);
   }
 }

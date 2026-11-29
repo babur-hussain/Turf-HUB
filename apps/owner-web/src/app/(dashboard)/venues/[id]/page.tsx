@@ -26,6 +26,7 @@ import { FormattedText } from '@/components/ui/FormattedText';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { formatPaise } from '@/lib/utils';
 import { toast } from 'sonner';
+import { VenueWhatsAppIntegration } from '@/components/venues/VenueWhatsAppIntegration';
 
 export default function OwnerVenueDetailPage() {
   const params = useParams();
@@ -255,6 +256,9 @@ export default function OwnerVenueDetailPage() {
               </div>
             )}
           </Card>
+
+          {/* Dedicated WhatsApp & LoomiFlow Integration for this Turf */}
+          <VenueWhatsAppIntegration venueId={venueId} venueName={venue.name} />
 
           {/* Description & Rules Card */}
           <Card className="p-6 rounded-3xl space-y-4">

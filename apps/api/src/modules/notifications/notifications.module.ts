@@ -16,11 +16,13 @@ import { DevOutbox, DevOutboxSchema } from './schemas/dev-outbox.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
+import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
 
 // Providers & Services
 import { DevOutboxService } from './providers/dev-outbox.service';
 import { FirebasePushProvider, MockPushProvider } from './providers/push.provider';
 import { MetaWhatsAppProvider, MockWhatsAppProvider } from './providers/whatsapp.provider';
+import { LoomiFlowWhatsAppProvider } from './providers/loomiflow-whatsapp.provider';
 import { SesEmailProvider, MockEmailProvider } from './providers/email.provider';
 import { Msg91SmsProvider, MockSmsProvider } from './providers/sms.provider';
 import { NotificationQueueService } from './queues/notification-queue.service';
@@ -30,6 +32,7 @@ import { AlertService } from './services/alert.service';
 import { NotificationService } from './services/notification.service';
 import { NotificationJobsService } from './services/notification-jobs.service';
 import { WhatsAppWebhookProcessor } from './webhooks/whatsapp-webhook.processor';
+import { LoomiFlowWebhookProcessor } from './webhooks/loomiflow-webhook.processor';
 
 // Listeners
 import { BookingNotificationListener } from './listeners/booking.listener';
@@ -43,6 +46,7 @@ import { PreferencesController } from './controllers/preferences.controller';
 import { AdminNotificationsController } from './controllers/admin-notifications.controller';
 import { DevOutboxController } from './controllers/dev-outbox.controller';
 import { WhatsAppWebhookController } from './webhooks/whatsapp-webhook.controller';
+import { LoomiFlowWebhookController } from './webhooks/loomiflow-webhook.controller';
 import { SesWebhookController } from './webhooks/ses-webhook.controller';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -60,6 +64,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       { name: User.name, schema: UserSchema },
       { name: Booking.name, schema: BookingSchema },
       { name: Tenant.name, schema: TenantSchema },
+      { name: Venue.name, schema: VenueSchema },
     ]),
   ],
   controllers: [
@@ -68,6 +73,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     AdminNotificationsController,
     ...(!isProduction ? [DevOutboxController] : []),
     WhatsAppWebhookController,
+    LoomiFlowWebhookController,
     SesWebhookController,
   ],
   providers: [
@@ -76,6 +82,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     MockPushProvider,
     MetaWhatsAppProvider,
     MockWhatsAppProvider,
+    LoomiFlowWhatsAppProvider,
     SesEmailProvider,
     MockEmailProvider,
     Msg91SmsProvider,
@@ -87,6 +94,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     NotificationService,
     NotificationJobsService,
     WhatsAppWebhookProcessor,
+    LoomiFlowWebhookProcessor,
     BookingNotificationListener,
     TenantNotificationListener,
     VenueNotificationListener,
@@ -98,6 +106,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     NotificationJobsService,
     NotificationConsumerService,
     DevOutboxService,
+    LoomiFlowWhatsAppProvider,
     MongooseModule,
   ],
 })

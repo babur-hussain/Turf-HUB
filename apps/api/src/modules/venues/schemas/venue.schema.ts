@@ -77,6 +77,29 @@ export class VenuePriceRange {
 
 export const VenuePriceRangeSchema = SchemaFactory.createForClass(VenuePriceRange);
 
+@Schema({ _id: false })
+export class VenueWhatsAppSettings {
+  @Prop({ type: Boolean, default: false })
+  enabled!: boolean;
+
+  @Prop({ type: String, trim: true })
+  apiKey?: string;
+
+  @Prop({ type: String, trim: true })
+  apiSecret?: string;
+
+  @Prop({ type: String, trim: true })
+  webhookSecret?: string;
+
+  @Prop({ type: String, trim: true })
+  whatsappNumber?: string;
+
+  @Prop({ type: String, trim: true })
+  apiUrl?: string;
+}
+
+export const VenueWhatsAppSettingsSchema = SchemaFactory.createForClass(VenueWhatsAppSettings);
+
 @Schema({ timestamps: true, collection: 'venues' })
 export class Venue {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Tenant', index: true })
@@ -138,6 +161,9 @@ export class Venue {
 
   @Prop({ type: String, enum: VenueStatus, default: VenueStatus.DRAFT, index: true })
   status!: VenueStatus;
+
+  @Prop({ type: VenueWhatsAppSettingsSchema, default: () => ({ enabled: false }) })
+  whatsappSettings?: VenueWhatsAppSettings;
 
   @Prop({ type: Date, default: null })
   deletedAt?: Date | null;

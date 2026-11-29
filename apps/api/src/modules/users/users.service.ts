@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { UserRepository } from './repositories/user.repository';
@@ -88,12 +83,15 @@ export class UsersService {
 
   async addFcmToken(userId: string, dtoOrToken: any) {
     const token = typeof dtoOrToken === 'string' ? dtoOrToken : dtoOrToken.token;
-    const details = typeof dtoOrToken === 'string' ? undefined : {
-      platform: dtoOrToken.platform,
-      appVersion: dtoOrToken.appVersion,
-      appId: dtoOrToken.appId,
-      locale: dtoOrToken.locale,
-    };
+    const details =
+      typeof dtoOrToken === 'string'
+        ? undefined
+        : {
+            platform: dtoOrToken.platform,
+            appVersion: dtoOrToken.appVersion,
+            appId: dtoOrToken.appId,
+            locale: dtoOrToken.locale,
+          };
     await this.userRepo.addFcmToken(userId, token, details);
     return { success: true };
   }
@@ -229,5 +227,44 @@ export class UsersService {
     await this.firebaseAdmin.revokeRefreshTokens(user.firebaseUid);
     await this.userCache.invalidate(user.firebaseUid);
     return { success: true, message: 'All active sessions have been revoked' };
+  }
+
+  /**
+   * Update WhatsApp notification consent preference
+   */
+  async updateWhatsAppConsent(
+    userId: string,
+    dto: { granted: boolean; source?: string },
+    ip?: string,
+  ): Promise<{ granted: boolean; grantedAt?: Date; revokedAt?: Date }> {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const now = new Date();
+    if (dto.granted) {
+      user.whatsappConsent = {
+        granted: true,
+        grantedAt: now,
+        source: dto.source || 'SETTINGS',
+        ip,
+      };
+    } else {
+      user.whatsappConsent = {
+        granted: false,
+        revokedAt: now,
+        source: dto.source || 'SETTINGS',
+        ip,
+      };
+    }
+
+    await user.save();
+    await this.userCache.invalidate(user.firebaseUid);
+    return {
+      granted: user.whatsappConsent.granted,
+      grantedAt: user.whatsappConsent.grantedAt,
+      revokedAt: user.whatsappConsent.revokedAt,
+    };
   }
 }

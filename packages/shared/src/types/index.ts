@@ -28,6 +28,15 @@ export interface Tenant extends BaseEntity {
   isActive: boolean;
 }
 
+export interface VenueWhatsAppSettings {
+  enabled: boolean;
+  apiKey?: string;
+  apiSecret?: string;
+  webhookSecret?: string;
+  whatsappNumber?: string;
+  apiUrl?: string;
+}
+
 export interface Venue extends TenantOwnedEntity {
   name: string;
   address: string;
@@ -40,6 +49,7 @@ export interface Venue extends TenantOwnedEntity {
   };
   sports: SportType[];
   isActive: boolean;
+  whatsappSettings?: VenueWhatsAppSettings;
 }
 
 export interface Court extends TenantOwnedEntity {

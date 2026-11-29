@@ -348,6 +348,13 @@ export default function BookingCheckoutScreen() {
         isMock?: boolean;
       }>('/bookings', bookingPayload);
 
+      // Sync WhatsApp notification preferences if enabled
+      if (whatsAppUpdates) {
+        mobileApi
+          .patch('/me/whatsapp-consent', { granted: true, source: 'BOOKING' })
+          .catch(() => {});
+      }
+
       // Handle immediate mock / test payment auto-sync
       if (bookingRes.isMock || paymentMethod === 'mock') {
         await mobileApi

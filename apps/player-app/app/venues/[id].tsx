@@ -8,6 +8,7 @@ import {
   Alert,
   Platform,
   Image,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +35,7 @@ import {
   CheckCircle,
   ArrowRight,
   Sparkles,
+  MessageCircle,
 } from 'lucide-react-native';
 import { getTurfImage, getSportEmoji } from '../../constants/turf-assets';
 
@@ -145,6 +147,34 @@ export default function VenueDetailScreen() {
     } as any);
   };
 
+  const handleChatVenueWhatsApp = async () => {
+    haptic.selection();
+    const phone = venue?.contactPhone || venue?.phone || '';
+    const cleanPhone = phone.replace(/[\s+()-]/g, '');
+    const venueTitle = venue?.name || 'your turf arena';
+    const text = encodeURIComponent(
+      `Hi! I am checking out ${venueTitle} on TurfHub. Can you please share slot availability and amenities? 🏏⚽`,
+    );
+
+    const waAppUrl = cleanPhone
+      ? `whatsapp://send?phone=${cleanPhone}&text=${text}`
+      : `whatsapp://send?text=${text}`;
+    const waWebUrl = cleanPhone
+      ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${text}`
+      : `https://api.whatsapp.com/send?text=${text}`;
+
+    try {
+      const supported = await Linking.canOpenURL(waAppUrl);
+      if (supported) {
+        await Linking.openURL(waAppUrl);
+      } else {
+        await Linking.openURL(waWebUrl);
+      }
+    } catch {
+      Linking.openURL(waWebUrl).catch(() => {});
+    }
+  };
+
   if (venueLoading) {
     return (
       <Screen edges={['top', 'bottom']}>
@@ -245,6 +275,25 @@ export default function VenueDetailScreen() {
               <Badge key={sp} label={sp.charAt(0) + sp.slice(1).toLowerCase()} variant="default" />
             ))}
           </View>
+
+          {/* Quick WhatsApp Inquiry Action */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleChatVenueWhatsApp}
+            style={[styles.waChatBtn, { backgroundColor: '#25D36615', borderColor: '#25D36655' }]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <MessageCircle size={16} color="#25D366" />
+              <Text
+                variant="subheadline"
+                color="#25D366"
+                style={{ marginLeft: 8, fontWeight: '700' }}
+              >
+                Chat with Venue on WhatsApp
+              </Text>
+            </View>
+            <ArrowRight size={14} color="#25D366" />
+          </TouchableOpacity>
         </Card>
 
         {/* 3. Date Selector */}
@@ -714,6 +763,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginTop: 14,
+  },
+  waChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     marginTop: 14,
   },
   sectionHeaderRow: {

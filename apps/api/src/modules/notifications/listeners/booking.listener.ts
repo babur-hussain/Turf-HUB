@@ -64,6 +64,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.CRITICAL,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         venueName,
         groundName,
@@ -83,6 +84,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.CRITICAL,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         venueName,
         groundName,
@@ -108,6 +110,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.LOW,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         venueName: booking?.venueName || 'TurfHub Arena',
       },
@@ -225,6 +228,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.NORMAL,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         venueName: booking.venueName || 'TurfHub Arena',
         groundName: booking.groundName || 'Main Pitch',
@@ -250,6 +254,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.NORMAL,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         refundRupees,
         arn: event.arn || 'N/A',
@@ -273,6 +278,7 @@ export class BookingNotificationListener {
       priority: NotificationPriority.CRITICAL,
       data: {
         bookingId: event.bookingId,
+        venueId: (event as any).venueId,
         bookingCode: event.bookingCode,
         refundRupees,
       },

@@ -22,10 +22,12 @@ import {
   WhatsAppProvider,
   WhatsAppThrottledException,
 } from '../providers/whatsapp.provider';
+import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provider';
 import { SesEmailProvider, MockEmailProvider, EmailProvider } from '../providers/email.provider';
 import { Msg91SmsProvider, MockSmsProvider, SmsProvider } from '../providers/sms.provider';
 import { RedisService } from '../../../database/redis.service';
 import { isRedisAvailable } from '../../../common/utils/redis-check';
+import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 
 @Injectable()
 export class NotificationConsumerService implements OnModuleInit, OnModuleDestroy {
@@ -56,6 +58,10 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     private readonly msg91SmsProvider: Msg91SmsProvider,
     private readonly mockSmsProvider: MockSmsProvider,
     @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly loomiFlowWhatsAppProvider?: LoomiFlowWhatsAppProvider,
+    @Optional()
+    @InjectModel(Venue.name)
+    private readonly venueModel?: Model<VenueDocument>,
   ) {
     this.initProviders();
   }
@@ -67,9 +73,17 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     const emailMode = this.configService?.get<string>('NOTIFICATIONS_MODE_EMAIL') || globalMode;
     const smsMode = this.configService?.get<string>('NOTIFICATIONS_MODE_SMS') || globalMode;
 
+    const waProviderType =
+      this.configService?.get<string>('WA_PROVIDER') ||
+      (this.configService?.get<string>('LOOMIFLOW_API_KEY') ? 'loomiflow' : 'meta');
+
     this.pushProvider = pushMode === 'live' ? this.firebasePushProvider : this.mockPushProvider;
     this.whatsappProvider =
-      waMode === 'live' ? this.metaWhatsAppProvider : this.mockWhatsAppProvider;
+      waMode === 'live'
+        ? waProviderType === 'loomiflow' && this.loomiFlowWhatsAppProvider
+          ? this.loomiFlowWhatsAppProvider
+          : this.metaWhatsAppProvider
+        : this.mockWhatsAppProvider;
     this.emailProvider = emailMode === 'live' ? this.sesEmailProvider : this.mockEmailProvider;
     this.smsProvider = smsMode === 'live' ? this.msg91SmsProvider : this.mockSmsProvider;
   }
@@ -90,7 +104,9 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
   async onModuleInit() {
     const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
     if (processType === 'api') {
-      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker in NotificationConsumerService');
+      this.logger.log(
+        'PROCESS_TYPE=api: skipping background BullMQ worker in NotificationConsumerService',
+      );
       return;
     }
 
@@ -336,10 +352,40 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     }
 
     try {
-      const res = await this.whatsappProvider.sendWhatsApp(
+      let customCredentials: { apiKey?: string; apiSecret?: string; apiUrl?: string } | undefined;
+
+      // Dynamic per-turf LoomiFlow routing: check if venue has its own WhatsApp configuration
+      const venueId = payload.data?.venueId;
+      if (venueId && this.venueModel) {
+        try {
+          const venue = await this.venueModel.findById(venueId, null, {
+            bypassTenantGuard: true,
+          } as any);
+          if (venue?.whatsappSettings?.enabled && venue.whatsappSettings?.apiKey) {
+            customCredentials = {
+              apiKey: venue.whatsappSettings.apiKey,
+              apiSecret: venue.whatsappSettings.apiSecret,
+              apiUrl: venue.whatsappSettings.apiUrl,
+            };
+            this.logger.debug(
+              `Routing WhatsApp message for recipient ${payload.recipient} via turf ${venueId} LoomiFlow credentials`,
+            );
+          }
+        } catch (err: any) {
+          this.logger.warn(`Could not load venue credentials for ${venueId}: ${err.message}`);
+        }
+      }
+
+      const activeProvider =
+        customCredentials && this.loomiFlowWhatsAppProvider
+          ? this.loomiFlowWhatsAppProvider
+          : this.whatsappProvider;
+
+      const res = await activeProvider.sendWhatsApp(
         payload.recipient,
         rendered.whatsapp,
         payload.dedupeKey,
+        customCredentials,
       );
 
       if (!res.success) {

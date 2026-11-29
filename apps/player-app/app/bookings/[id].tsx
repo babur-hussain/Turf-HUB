@@ -45,6 +45,7 @@ import {
   Maximize2,
   Check,
   X,
+  MessageCircle,
 } from 'lucide-react-native';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -67,6 +68,7 @@ export default function BookingPassScreen() {
   // QR Modal and Copy State
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
 
   // 1. Fetch live booking details
   const {
@@ -223,6 +225,30 @@ export default function BookingPassScreen() {
       }
     } catch {
       Alert.alert('Share Match', inviteText);
+    }
+  };
+
+  // Dispatch match pass directly to WhatsApp
+  const handleSendWhatsAppPass = async () => {
+    if (!id) return;
+    setSendingWhatsApp(true);
+    haptic.selection();
+    try {
+      await mobileApi.post<{ success: boolean; message: string }>(`/bookings/${id}/send-whatsapp`);
+      haptic.success();
+      Alert.alert(
+        'Match Pass Sent to WhatsApp! 📲',
+        `Your scannable QR ticket and match pass for #${booking?.bookingCode || id} have been delivered to your registered WhatsApp number.`,
+      );
+    } catch (err: any) {
+      haptic.error();
+      Alert.alert(
+        'WhatsApp Delivery',
+        err?.message ||
+          'Could not send WhatsApp pass. Please ensure your WhatsApp consent is active in Settings.',
+      );
+    } finally {
+      setSendingWhatsApp(false);
     }
   };
 
@@ -492,12 +518,27 @@ export default function BookingPassScreen() {
           {/* Quick Action Buttons */}
           <View style={styles.actionButtonsRow}>
             <TouchableOpacity
-              onPress={handleShareMatch}
-              style={[styles.actionBtn, { backgroundColor: '#25D36622', borderColor: '#25D36655' }]}
+              onPress={handleSendWhatsAppPass}
+              disabled={sendingWhatsApp}
+              style={[styles.actionBtn, { backgroundColor: '#25D36622', borderColor: '#25D36666' }]}
             >
-              <Share2 size={16} color="#25D366" />
+              {sendingWhatsApp ? (
+                <ActivityIndicator size="small" color="#25D366" />
+              ) : (
+                <MessageCircle size={15} color="#25D366" />
+              )}
               <Text variant="caption" color="#25D366" style={{ marginLeft: 6, fontWeight: '700' }}>
-                Share on WhatsApp
+                {sendingWhatsApp ? 'Sending...' : 'Pass to WhatsApp'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleShareMatch}
+              style={[styles.actionBtn, { backgroundColor: '#25D36618', borderColor: '#25D36644' }]}
+            >
+              <Share2 size={15} color="#25D366" />
+              <Text variant="caption" color="#25D366" style={{ marginLeft: 6, fontWeight: '700' }}>
+                Share
               </Text>
             </TouchableOpacity>
 
@@ -508,7 +549,7 @@ export default function BookingPassScreen() {
                 { backgroundColor: `${colors.primary}20`, borderColor: `${colors.primary}55` },
               ]}
             >
-              <Navigation size={16} color={colors.primary} />
+              <Navigation size={15} color={colors.primary} />
               <Text
                 variant="caption"
                 color={colors.primary}
