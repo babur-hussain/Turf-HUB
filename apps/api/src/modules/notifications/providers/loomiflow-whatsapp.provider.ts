@@ -46,11 +46,15 @@ export class LoomiFlowWhatsAppProvider implements WhatsAppProvider {
     // LoomiFlow normalizes to digits without '+' (e.g. 919876543210)
     const to = normalized.replace(/^\+/, '');
 
-    const apiUrl =
-      credentials?.apiUrl ||
+    let apiUrl =
+      (credentials?.apiUrl && credentials.apiUrl.trim()) ||
       this.config.get<string>('LOOMIFLOW_API_URL') ||
       process.env.LOOMIFLOW_API_URL ||
-      'http://localhost:5000';
+      'https://whatsappapi.lfvs.in';
+
+    if (apiUrl === 'http://localhost:5000') {
+      apiUrl = 'https://whatsappapi.lfvs.in';
+    }
     const apiKey =
       credentials?.apiKey ||
       this.config.get<string>('LOOMIFLOW_API_KEY') ||

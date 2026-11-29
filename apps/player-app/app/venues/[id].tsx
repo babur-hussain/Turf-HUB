@@ -149,7 +149,8 @@ export default function VenueDetailScreen() {
 
   const handleChatVenueWhatsApp = async () => {
     haptic.selection();
-    const phone = venue?.contactPhone || venue?.phone || '';
+    const phone =
+      (venue as any)?.whatsapp?.whatsappNumber || venue?.contactPhone || venue?.phone || '';
     const cleanPhone = phone.replace(/[\s+()-]/g, '');
     const venueTitle = venue?.name || 'your turf arena';
     const text = encodeURIComponent(

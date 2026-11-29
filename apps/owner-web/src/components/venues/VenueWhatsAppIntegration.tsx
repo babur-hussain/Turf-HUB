@@ -412,16 +412,20 @@ export function VenueWhatsAppIntegration({ venueId, venueName }: VenueWhatsAppIn
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
               <span>LoomiFlow Server URL</span>
               <span className="text-[10px] text-muted-foreground">
-                Optional (leave empty for default)
+                Optional (leave empty for https://whatsappapi.lfvs.in)
               </span>
             </label>
             <Input
               type="text"
               value={apiUrl}
               onChange={e => setApiUrl(e.target.value)}
-              placeholder="https://wa.yourdomain.com or http://localhost:5000"
+              placeholder="https://whatsappapi.lfvs.in (Default)"
               className="text-xs font-mono"
             />
+            <p className="text-[10px] text-muted-foreground">
+              Production default is https://whatsappapi.lfvs.in. Only set this if running a custom
+              self-hosted LoomiFlow instance.
+            </p>
           </div>
         </div>
 

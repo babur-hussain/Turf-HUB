@@ -673,11 +673,15 @@ export class OwnerVenueService {
       };
     }
 
-    const apiUrl =
-      settings.apiUrl ||
+    let apiUrl =
+      (settings.apiUrl && settings.apiUrl.trim()) ||
       this.configService.get<string>('LOOMIFLOW_API_URL') ||
       process.env.LOOMIFLOW_API_URL ||
-      'http://localhost:5000';
+      'https://whatsappapi.lfvs.in';
+
+    if (apiUrl === 'http://localhost:5000') {
+      apiUrl = 'https://whatsappapi.lfvs.in';
+    }
 
     const healthUrl = `${apiUrl.replace(/\/+$/, '')}/api/v1/external/health`;
     const timestamp = new Date().toISOString();
