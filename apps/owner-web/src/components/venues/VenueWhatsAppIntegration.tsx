@@ -96,7 +96,11 @@ export function VenueWhatsAppIntegration({ venueId, venueName }: VenueWhatsAppIn
   // Test connection mutation
   const testMutation = useMutation({
     mutationFn: async () => {
-      return await (client.owner as any).testVenueWhatsAppConnection(venueId);
+      return await (client.owner as any).testVenueWhatsAppConnection(venueId, {
+        apiKey: apiKey.trim(),
+        apiSecret: apiSecret.trim(),
+        apiUrl: apiUrl.trim() || undefined,
+      });
     },
     onSuccess: (res: any) => {
       const result = res?.data || res;

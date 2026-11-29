@@ -179,7 +179,7 @@ export class OwnerVenueController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Test LoomiFlow WhatsApp connectivity for this venue' })
   @ApiResponse({ status: 200, description: 'LoomiFlow connection health status' })
-  async testWhatsAppConnection(@Param('id') id: string) {
-    return this.venueService.testVenueWhatsAppConnection(id);
+  async testWhatsAppConnection(@Param('id') id: string, @Body() dto?: UpdateVenueWhatsAppDto) {
+    return this.venueService.testVenueWhatsAppConnection(id, dto);
   }
 }

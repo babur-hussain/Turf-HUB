@@ -648,11 +648,15 @@ export class OwnerVenueService {
     };
   }
 
-  async testVenueWhatsAppConnection(venueId: string) {
+  async testVenueWhatsAppConnection(venueId: string, dto?: UpdateVenueWhatsAppDto) {
     const venue = await this.getVenueById(venueId);
-    const settings = venue.whatsappSettings;
+    const settings = {
+      apiKey: dto?.apiKey || venue.whatsappSettings?.apiKey,
+      apiSecret: dto?.apiSecret !== undefined ? dto?.apiSecret : venue.whatsappSettings?.apiSecret,
+      apiUrl: dto?.apiUrl || venue.whatsappSettings?.apiUrl,
+    };
 
-    if (!settings?.apiKey) {
+    if (!settings.apiKey) {
       return {
         success: false,
         status: 'disconnected',

@@ -383,6 +383,48 @@
     "handler": "HttpCode",
     "path": "/webhooks/whatsapp"
   },
+  "POST /webhooks/loomiflow": {
+    "policy": "WEBHOOK",
+    "controller": "modules/notifications/webhooks/loomiflow-webhook.controller.ts",
+    "handler": "HttpCode",
+    "path": "/webhooks/loomiflow"
+  },
+  "POST /webhooks/loomiflow/venues/:venueId": {
+    "policy": "WEBHOOK",
+    "controller": "modules/notifications/webhooks/loomiflow-webhook.controller.ts",
+    "handler": "HttpCode",
+    "path": "/webhooks/loomiflow/venues/:venueId"
+  },
+  "POST /bookings/:id/send-whatsapp": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "HttpCode",
+    "path": "/bookings/:id/send-whatsapp"
+  },
+  "PATCH /me/whatsapp-consent": {
+    "policy": "PLAYER",
+    "controller": "modules/users/users.controller.ts",
+    "handler": "HttpCode",
+    "path": "/me/whatsapp-consent"
+  },
+  "GET /owner/venues/:id/whatsapp": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp"
+  },
+  "PUT /owner/venues/:id/whatsapp": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp"
+  },
+  "POST /owner/venues/:id/whatsapp/test": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/whatsapp/test"
+  },
   "GET /v1/admin/payments": {
     "policy": "ADMIN",
     "controller": "modules/payments/controllers/admin-finance.controller.ts",
