@@ -29,6 +29,8 @@ async function bootstrap() {
     helmet({
       contentSecurityPolicy: false,
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
       hsts: {
         maxAge: 31536000,
         includeSubDomains: true,
@@ -50,17 +52,49 @@ async function bootstrap() {
 
   app.enableCors({
     origin: (origin, callback) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        (process.env.NODE_ENV !== 'production' &&
-          (origin.startsWith('http://localhost:') ||
-            origin.startsWith('http://127.0.0.1:')))
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error(`Origin "${origin}" not allowed by CORS policy`));
+      // Allow non-browser requests (no origin header, e.g. mobile apps, curl, server-to-server)
+      if (!origin) {
+        return callback(null, true);
       }
+
+      // Check configured exact origins
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      try {
+        const parsed = new URL(origin);
+        const host = parsed.hostname;
+
+        // Local development & loopbacks
+        if (
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host === '0.0.0.0' ||
+          host.endsWith('.local')
+        ) {
+          return callback(null, true);
+        }
+
+        // Vercel deployments (production, previews, branch deploys)
+        if (host === 'vercel.app' || host.endsWith('.vercel.app')) {
+          return callback(null, true);
+        }
+
+        // Official platform domains
+        if (
+          host === 'turfhub.in' ||
+          host.endsWith('.turfhub.in') ||
+          host === 'lfvs.in' ||
+          host.endsWith('.lfvs.in')
+        ) {
+          return callback(null, true);
+        }
+      } catch {
+        // invalid URL
+      }
+
+      callback(new Error(`Origin "${origin}" not allowed by CORS policy`));
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
@@ -74,6 +108,9 @@ async function bootstrap() {
       'Idempotency-Key',
       'X-Request-Id',
       'x-firebase-appcheck',
+      'traceparent',
+      'baggage',
+      'sentry-trace',
     ],
     exposedHeaders: ['X-Request-Id', 'Date', 'Retry-After'],
   });
