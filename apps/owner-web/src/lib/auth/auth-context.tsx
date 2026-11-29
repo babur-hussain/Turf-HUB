@@ -146,11 +146,11 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
         // 2. If this account does not have a linked tenant yet, provision an initial facility for this owner
         if (!tenantId) {
           try {
+            const rawPhone = (currentUser.phoneNumber || '').replace(/\D/g, '');
+            const last10 = rawPhone.length >= 10 ? rawPhone.slice(-10) : '';
             const contactPhone =
-              currentUser.phoneNumber &&
-              /^\+91[6-9]\d{9}$/.test(currentUser.phoneNumber) &&
-              currentUser.phoneNumber !== '+919876543210'
-                ? currentUser.phoneNumber
+              last10 && /^[6-9]\d{9}$/.test(last10) && last10 !== '9876543210'
+                ? `+91${last10}`
                 : `+9198${Math.floor(10000000 + Math.random() * 90000000)
                     .toString()
                     .slice(0, 8)}`;

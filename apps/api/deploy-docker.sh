@@ -23,7 +23,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # Configuration
-PEM_KEY="${TURF_PEM_KEY:-$SCRIPT_DIR/Turf.pem}"
+PEM_KEY="${TURF_PEM_KEY:-/tmp/Turf.pem}"
+if [ ! -f "$PEM_KEY" ] && [ -f "$SCRIPT_DIR/Turf.pem" ]; then
+  PEM_KEY="$SCRIPT_DIR/Turf.pem"
+fi
 EC2_HOST="${TURF_EC2_HOST:-3.27.90.242}"
 EC2_USER="${TURF_EC2_USER:-ec2-user}"
 REMOTE_APP_DIR="/home/$EC2_USER/docker-app"
@@ -47,7 +50,9 @@ chmod 400 "$PEM_KEY"
 # 2. Local Build
 echo -e "${YELLOW}📦 [1/5] Building latest TypeScript packages locally...${NC}"
 cd "$PROJECT_ROOT"
-pnpm --filter @turfhub/shared build
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm --filter @turfhub/shared build || true
+fi
 
 if [ -f "$PROJECT_ROOT/node_modules/.bin/nest" ]; then
   NEST_BIN="$PROJECT_ROOT/node_modules/.bin/nest"

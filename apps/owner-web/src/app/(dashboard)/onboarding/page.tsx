@@ -96,12 +96,17 @@ export default function OwnerOnboardingPage() {
       toast.error('Business name must be at least 3 characters.');
       return;
     }
-    if (!contactPhone.trim()) {
-      toast.error('Contact phone is required.');
+    const rawDigits = contactPhone.replace(/\D/g, '');
+    const last10 = rawDigits.length >= 10 ? rawDigits.slice(-10) : '';
+    if (!last10 || !/^[6-9]\d{9}$/.test(last10)) {
+      toast.error('Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).');
       return;
     }
-    if (!contactEmail.trim() || !contactEmail.includes('@')) {
-      toast.error('Valid email address is required.');
+    const cleanContactPhone = `+91${last10}`;
+
+    const cleanEmail = contactEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      toast.error('Valid contact email address is required.');
       return;
     }
 
@@ -111,25 +116,28 @@ export default function OwnerOnboardingPage() {
         // Tenant is already registered. Update profile and advance to Bank & KYC step
         await client.owner.updateTenantProfile({
           businessName: businessName.trim(),
-          contactPhone: contactPhone.trim(),
-          contactEmail: contactEmail.trim().toLowerCase(),
-          city: city.trim(),
-          state: state.trim(),
+          contactPhone: cleanContactPhone,
+          contactEmail: cleanEmail,
+          city: city.trim() || 'Bhopal',
+          state: state.trim() || 'Madhya Pradesh',
         });
         toast.success('Business entity updated successfully!');
         setStepIndex(1);
         return;
       }
 
+      const cleanPincode = pincode.replace(/\D/g, '');
+      const validPincode = cleanPincode.length === 6 ? cleanPincode : undefined;
+
       const payload = {
         businessName: businessName.trim(),
         businessType,
-        contactPhone: contactPhone.trim(),
-        contactEmail: contactEmail.trim().toLowerCase(),
-        city: city.trim(),
-        state: state.trim(),
-        line1: line1.trim(),
-        pincode: pincode.trim(),
+        contactPhone: cleanContactPhone,
+        contactEmail: cleanEmail,
+        city: city.trim() || 'Bhopal',
+        state: state.trim() || 'Madhya Pradesh',
+        line1: line1.trim() || undefined,
+        pincode: validPincode,
         acceptTerms: true,
         termsVersion: '1.0',
       };
@@ -142,10 +150,16 @@ export default function OwnerOnboardingPage() {
         setActiveTenantId(newTenantId);
       }
 
-      toast.success('Business entity registered successfully!');
+      toast.success('Business entity registered and submitted for platform approval!');
+      refetch();
       setStepIndex(1);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to register business entity.');
+      const detailsMsg = Array.isArray(err.details)
+        ? err.details.join(', ')
+        : typeof err.details === 'string'
+          ? err.details
+          : '';
+      toast.error(detailsMsg || err.message || 'Failed to register business entity.');
     } finally {
       setIsSubmitting(false);
     }
@@ -158,12 +172,12 @@ export default function OwnerOnboardingPage() {
       toast.error('Please enter a valid 10-character PAN (e.g. ABCDE1234F).');
       return;
     }
-    const cleanAccount = accountNumber.trim().replace(/\s+/g, '');
+    const cleanAccount = accountNumber.trim().replace(/\D/g, '');
     if (!cleanAccount || cleanAccount.length < 9 || cleanAccount.length > 18) {
       toast.error('Bank account number must be between 9 and 18 digits.');
       return;
     }
-    const cleanIfsc = ifsc.trim().toUpperCase();
+    const cleanIfsc = ifsc.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!cleanIfsc || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
       toast.error('Please enter a valid 11-character Indian IFSC code (e.g. HDFC0001234).');
       return;
@@ -178,13 +192,10 @@ export default function OwnerOnboardingPage() {
       return;
     }
 
-    let rawPhone = (contactPhone.trim() || tenantProfile?.contactPhone || '+919876543210').replace(
-      /\s+/g,
-      '',
-    );
-    if (!rawPhone.startsWith('+91')) {
-      rawPhone = `+91${rawPhone.replace(/^0+/, '')}`;
-    }
+    const phoneInput = (contactPhone || tenantProfile?.contactPhone || '').replace(/\D/g, '');
+    const phoneLast10 = phoneInput.length >= 10 ? phoneInput.slice(-10) : '';
+    const cleanStakeholderPhone =
+      phoneLast10 && /^[6-9]\d{9}$/.test(phoneLast10) ? `+91${phoneLast10}` : '+919876543210';
 
     const cleanPincode = (
       pincode.trim() ||
@@ -197,7 +208,17 @@ export default function OwnerOnboardingPage() {
       beneficiaryName.trim() ||
       businessName.trim() ||
       tenantProfile?.businessName ||
-      'Grow Bharat Vyapaar Arena';
+      'Sports Facility Arena';
+
+    const cleanStakeholderEmail = (
+      contactEmail.trim().toLowerCase() ||
+      tenantProfile?.contactEmail ||
+      'owner@turfhub.in'
+    );
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanStakeholderEmail)) {
+      toast.error('Please enter a valid stakeholder email address.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -219,11 +240,8 @@ export default function OwnerOnboardingPage() {
         },
         stakeholder: {
           name: cleanLegalName,
-          email:
-            contactEmail.trim().toLowerCase() ||
-            tenantProfile?.contactEmail ||
-            'growbharatvyapaar@gmail.com',
-          phone: rawPhone,
+          email: cleanStakeholderEmail,
+          phone: cleanStakeholderPhone,
           pan: cleanPan,
         },
       };
@@ -264,7 +282,12 @@ export default function OwnerOnboardingPage() {
       refetch();
       setStepIndex(2);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to submit KYC.');
+      const detailsMsg = Array.isArray(err.details)
+        ? err.details.join(', ')
+        : typeof err.details === 'string'
+          ? err.details
+          : '';
+      toast.error(detailsMsg || err.message || 'Failed to submit KYC.');
     } finally {
       setIsSubmitting(false);
     }

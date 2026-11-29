@@ -511,7 +511,12 @@ export default function NewTurfRegistrationPage() {
 
       window.location.href = '/venues';
     } catch (err: any) {
-      toast.error(err.message || 'Failed to complete venue registration.');
+      const detailsMsg = Array.isArray(err.details)
+        ? err.details.join(', ')
+        : typeof err.details === 'string'
+          ? err.details
+          : '';
+      toast.error(detailsMsg || err.message || 'Failed to complete venue registration.');
     } finally {
       setIsSubmitting(false);
     }
