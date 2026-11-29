@@ -437,6 +437,12 @@
     "handler": "HttpCode",
     "path": "/owner/venues/:id/whatsapp/templates/sync"
   },
+  "POST /owner/venues/:id/whatsapp/templates/sync-defaults": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/whatsapp/templates/sync-defaults"
+  },
   "POST /owner/venues/:id/whatsapp/templates": {
     "policy": "OWNER",
     "controller": "modules/venues/controllers/owner-venue.controller.ts",

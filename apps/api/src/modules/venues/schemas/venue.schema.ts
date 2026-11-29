@@ -163,6 +163,12 @@ export class VenueCustomWhatsAppTemplate {
   @Prop({ type: Boolean, default: false })
   isPreApproved?: boolean;
 
+  @Prop({ type: Boolean, default: false })
+  isSyncedWithLoomiFlow?: boolean;
+
+  @Prop({ type: Date })
+  syncedAt?: Date;
+
   @Prop({ type: String })
   description?: string;
 

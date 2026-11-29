@@ -75,6 +75,8 @@ export interface WhatsAppTemplate {
   qualityScore?: string;
   rejectedReason?: string;
   isPreApproved?: boolean;
+  isSyncedWithLoomiFlow?: boolean;
+  syncedAt?: string;
   description?: string;
   sampleVariables?: Record<string, string>;
   createdAt?: string;

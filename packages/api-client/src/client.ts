@@ -301,6 +301,8 @@ export class ApiClient {
       this.get(`/owner/venues/${venueId}/whatsapp/templates`),
     syncVenueWhatsAppTemplates: (venueId: string) =>
       this.post(`/owner/venues/${venueId}/whatsapp/templates/sync`, {}),
+    syncVenueDefaultTemplates: (venueId: string) =>
+      this.post(`/owner/venues/${venueId}/whatsapp/templates/sync-defaults`, {}),
     createVenueWhatsAppTemplate: (venueId: string, payload: any) =>
       this.post(`/owner/venues/${venueId}/whatsapp/templates`, payload),
     getVenueWhatsAppAutomation: (venueId: string) =>

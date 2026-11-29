@@ -202,6 +202,14 @@ export class OwnerVenueController {
     return this.venueService.syncVenueWhatsAppTemplates(id);
   }
 
+  @Post(':id/whatsapp/templates/sync-defaults')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sync all 6 predefined WhatsApp templates with LoomiFlow & Meta' })
+  @ApiResponse({ status: 200, description: 'Default templates sync status' })
+  async syncDefaultTemplates(@Param('id') id: string) {
+    return this.venueService.syncVenueDefaultTemplates(id);
+  }
+
   @Post(':id/whatsapp/templates')
   @ApiOperation({ summary: 'Submit a new WhatsApp message template to Meta for approval' })
   @ApiResponse({ status: 201, description: 'Template submission status' })

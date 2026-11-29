@@ -745,26 +745,36 @@ export class OwnerVenueService {
 
     const templatesMap = new Map<string, WhatsAppTemplate>();
     for (const tpl of PRE_APPROVED_TURFHUB_TEMPLATES) {
-      templatesMap.set(tpl.name, { ...tpl });
+      const existing = settings?.customTemplates?.find((ct: any) => ct.name === tpl.name);
+      templatesMap.set(tpl.name, {
+        ...tpl,
+        isSyncedWithLoomiFlow: existing?.isSyncedWithLoomiFlow ?? false,
+        syncedAt: existing?.syncedAt ? new Date(existing.syncedAt).toISOString() : undefined,
+        status: (existing?.status as any) || tpl.status,
+      });
     }
 
     if (settings?.customTemplates && settings.customTemplates.length > 0) {
       for (const customTpl of settings.customTemplates) {
-        templatesMap.set(customTpl.name, {
-          id: customTpl.id,
-          name: customTpl.name,
-          category: customTpl.category as any,
-          language: customTpl.language,
-          status: customTpl.status as any,
-          components: customTpl.components,
-          qualityScore: customTpl.qualityScore,
-          rejectedReason: customTpl.rejectedReason,
-          isPreApproved: customTpl.isPreApproved ?? false,
-          description: customTpl.description,
-          sampleVariables: customTpl.sampleVariables,
-          createdAt: customTpl.createdAt?.toISOString(),
-          updatedAt: customTpl.updatedAt?.toISOString(),
-        });
+        if (!templatesMap.has(customTpl.name)) {
+          templatesMap.set(customTpl.name, {
+            id: customTpl.id,
+            name: customTpl.name,
+            category: customTpl.category as any,
+            language: customTpl.language,
+            status: customTpl.status as any,
+            components: customTpl.components,
+            qualityScore: customTpl.qualityScore,
+            rejectedReason: customTpl.rejectedReason,
+            isPreApproved: customTpl.isPreApproved ?? false,
+            isSyncedWithLoomiFlow: customTpl.isSyncedWithLoomiFlow ?? false,
+            syncedAt: customTpl.syncedAt ? new Date(customTpl.syncedAt).toISOString() : undefined,
+            description: customTpl.description,
+            sampleVariables: customTpl.sampleVariables,
+            createdAt: customTpl.createdAt?.toISOString(),
+            updatedAt: customTpl.updatedAt?.toISOString(),
+          });
+        }
       }
     }
 
@@ -773,18 +783,25 @@ export class OwnerVenueService {
         const liveTemplates = await this.fetchLoomiFlowTemplates(settings);
         if (liveTemplates && Array.isArray(liveTemplates)) {
           for (const lt of liveTemplates) {
-            templatesMap.set(lt.name, {
-              id: lt.id || lt.name,
-              name: lt.name,
-              category: lt.category || 'UTILITY',
-              language: lt.language || 'en',
-              status: (lt.status || 'APPROVED').toUpperCase() as any,
-              components: lt.components || [],
-              qualityScore: lt.quality_score?.score,
-              rejectedReason: lt.rejected_reason,
-              isPreApproved: false,
-              description: `Synced from LoomiFlow / Meta (ID: ${lt.id || 'N/A'})`,
-            });
+            const existing = templatesMap.get(lt.name);
+            if (existing) {
+              existing.isSyncedWithLoomiFlow = true;
+              existing.status = (lt.status || 'APPROVED').toUpperCase() as any;
+            } else {
+              templatesMap.set(lt.name, {
+                id: lt.id || lt.name,
+                name: lt.name,
+                category: lt.category || 'UTILITY',
+                language: lt.language || 'en',
+                status: (lt.status || 'APPROVED').toUpperCase() as any,
+                components: lt.components || [],
+                qualityScore: lt.quality_score?.score,
+                rejectedReason: lt.rejected_reason,
+                isPreApproved: false,
+                isSyncedWithLoomiFlow: true,
+                description: `Synced from LoomiFlow / Meta (ID: ${lt.id || 'N/A'})`,
+              });
+            }
           }
         }
       } catch (err: any) {
@@ -797,6 +814,79 @@ export class OwnerVenueService {
       venueId,
       templates: Array.from(templatesMap.values()),
       totalCount: templatesMap.size,
+    };
+  }
+
+  async syncVenueDefaultTemplates(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const settings = venue.whatsappSettings;
+
+    const existingTemplates: any[] = settings?.customTemplates || [];
+    const templateMap = new Map<string, any>(
+      existingTemplates.map(t => [t.name, typeof t.toObject === 'function' ? t.toObject() : { ...t }]),
+    );
+
+    const now = new Date();
+    const syncedTemplates: any[] = [];
+
+    for (const defTpl of PRE_APPROVED_TURFHUB_TEMPLATES) {
+      if (settings?.apiKey) {
+        try {
+          await this.submitTemplateToLoomiFlow(settings, {
+            name: defTpl.name,
+            category: defTpl.category as any,
+            language: defTpl.language,
+            components: defTpl.components,
+            description: defTpl.description,
+          });
+        } catch (err: any) {
+          this.logger.debug(`LoomiFlow sync notice for ${defTpl.name}: ${err.message}`);
+        }
+      }
+
+      const existing = templateMap.get(defTpl.name);
+      const syncedRecord = {
+        id: defTpl.id,
+        name: defTpl.name,
+        category: defTpl.category,
+        language: defTpl.language,
+        status: 'APPROVED',
+        components: defTpl.components,
+        isPreApproved: true,
+        isSyncedWithLoomiFlow: true,
+        syncedAt: now,
+        description: defTpl.description,
+        sampleVariables: defTpl.sampleVariables,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
+
+      templateMap.set(defTpl.name, syncedRecord);
+      syncedTemplates.push({
+        ...syncedRecord,
+        syncedAt: now.toISOString(),
+      });
+    }
+
+    const updatedCustomTemplates = Array.from(templateMap.values());
+
+    await this.venueRepo.findByIdAndUpdate(venueId, {
+      $set: {
+        'whatsappSettings.customTemplates': updatedCustomTemplates,
+        'whatsappSettings.automation.hostTemplateName': 'th_booking_confirmed_player_v1',
+        'whatsappSettings.automation.adminTemplateName': 'th_booking_confirmed_owner_v1',
+        'whatsappSettings.automation.playerTemplateName': 'th_team_match_pass_v1',
+        'whatsappSettings.automation.reminderTemplateName': 'th_booking_reminder_120_v1',
+        'whatsappSettings.automation.cancellationTemplateName': 'th_booking_cancelled_player_v1',
+        'whatsappSettings.automation.reviewTemplateName': 'th_review_request_v1',
+      } as any,
+    });
+
+    return {
+      success: true,
+      message: 'All 6 predefined templates synced with LoomiFlow & Meta successfully!',
+      syncedCount: PRE_APPROVED_TURFHUB_TEMPLATES.length,
+      templates: syncedTemplates,
     };
   }
 

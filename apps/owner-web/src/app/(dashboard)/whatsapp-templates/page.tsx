@@ -222,6 +222,34 @@ export default function WhatsAppTemplatesManagementPage() {
     },
   });
 
+  // Sync All 6 Predefined Templates to LoomiFlow
+  const syncDefaultsMutation = useMutation({
+    mutationFn: async () => {
+      return await (client.owner as any).syncVenueDefaultTemplates(selectedVenueId);
+    },
+    onSuccess: (res: any) => {
+      toast.success(res?.message || 'All 6 predefined templates synced with LoomiFlow & Meta successfully!');
+      queryClient.invalidateQueries({ queryKey: ['venue-whatsapp-templates', selectedVenueId] });
+      queryClient.invalidateQueries({ queryKey: ['venue-whatsapp-automation', selectedVenueId] });
+      refetchTemplates();
+      refetchAutomation();
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to sync predefined templates with LoomiFlow.');
+    },
+  });
+
+  // Calculate Predefined Templates & LoomiFlow Sync Status
+  const defaultTemplates = useMemo(() => {
+    return templates.filter((t: any) => t.isPreApproved || t.name?.startsWith('th_'));
+  }, [templates]);
+
+  const syncedDefaultsCount = useMemo(() => {
+    return defaultTemplates.filter((t: any) => t.isSyncedWithLoomiFlow).length;
+  }, [defaultTemplates]);
+
+  const allDefaultsSynced = defaultTemplates.length >= 6 && syncedDefaultsCount === defaultTemplates.length;
+
   // Custom Template Form State
   const [customName, setCustomName] = useState('');
   const [customCategory, setCustomCategory] = useState<'UTILITY' | 'MARKETING'>('UTILITY');
@@ -380,6 +408,70 @@ export default function WhatsAppTemplatesManagementPage() {
         </div>
       )}
 
+      {/* Predefined Templates Sync Banner (Sync all 6 predefined templates with LoomiFlow) */}
+      <div
+        className={`rounded-xl border p-4.5 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs ${
+          allDefaultsSynced
+            ? 'bg-emerald-500/10 border-emerald-500/30 dark:bg-emerald-950/20'
+            : 'bg-gradient-to-r from-emerald-950/40 via-card to-card border-emerald-500/40 shadow-emerald-500/5'
+        }`}
+      >
+        <div className="flex items-start gap-3.5">
+          <div
+            className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
+              allDefaultsSynced
+                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+            }`}
+          >
+            {allDefaultsSynced ? <CheckCircle2 className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-black text-foreground">
+                {allDefaultsSynced
+                  ? 'All 6 Predefined Templates Synced with LoomiFlow & Meta'
+                  : `Sync All 6 Predefined Templates to LoomiFlow (${syncedDefaultsCount}/6 Synced)`}
+              </h2>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-bold ${
+                  allDefaultsSynced
+                    ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                }`}
+              >
+                {allDefaultsSynced ? '6/6 ACTIVE & VERIFIED' : `${6 - syncedDefaultsCount} NOT SYNCED`}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
+              {allDefaultsSynced
+                ? 'All 6 standard turf messaging templates (Host Pass, Admin Alert, Team Pass, Countdown Reminder, Cancellation Notice, Post-Match Review) are active and verified in LoomiFlow.'
+                : 'One click registers and syncs all 6 standard Meta-approved WhatsApp templates directly with your connected LoomiFlow account so all instant booking alerts and player passes function properly.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Button
+            onClick={() => syncDefaultsMutation.mutate()}
+            disabled={syncDefaultsMutation.isPending || !selectedVenueId}
+            className={`font-bold text-xs h-9 px-4 gap-2 transition-all ${
+              allDefaultsSynced
+                ? 'bg-card hover:bg-muted border border-border text-foreground'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25'
+            }`}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`} />
+            {syncDefaultsMutation.isPending
+              ? 'Syncing 6 Templates...'
+              : allDefaultsSynced
+              ? 'Re-sync All 6 Templates'
+              : 'Sync All 6 Default Templates Now'}
+          </Button>
+        </div>
+      </div>
+
       {/* Main Navigation Tabs */}
       <div className="flex border-b border-border gap-2">
         <button
@@ -403,7 +495,7 @@ export default function WhatsAppTemplatesManagementPage() {
           }`}
         >
           <Sparkles className="h-4 w-4" />
-          Pre-Approved TurfHub Templates ({templates.length})
+          Pre-Approved TurfHub Templates ({syncedDefaultsCount}/6 Synced)
         </button>
 
         <button
@@ -771,24 +863,55 @@ export default function WhatsAppTemplatesManagementPage() {
       {/* TAB 2: PRE-APPROVED TEMPLATES GALLERY */}
       {activeTab === 'preapproved' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-xl p-4">
             <div>
-              <h2 className="text-sm font-bold text-foreground">
-                Official TurfHub Pre-Approved WhatsApp Templates
-              </h2>
-              <p className="text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-black text-foreground">
+                  Official TurfHub Pre-Approved WhatsApp Templates
+                </h2>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] font-bold ${
+                    allDefaultsSynced
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                  }`}
+                >
+                  {syncedDefaultsCount}/6 Synced with LoomiFlow
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 These templates are pre-structured with Meta's official WhatsApp Cloud API guidelines for Indian arenas.
               </p>
             </div>
-            <Button
-              onClick={() => syncMutation.mutate()}
-              disabled={syncMutation.isPending}
-              variant="outline"
-              className="text-xs gap-1.5 h-8"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-              Refresh from Meta
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                onClick={() => syncDefaultsMutation.mutate()}
+                disabled={syncDefaultsMutation.isPending || !selectedVenueId}
+                className={`text-xs gap-1.5 h-8.5 font-bold shadow-xs ${
+                  allDefaultsSynced
+                    ? 'bg-muted hover:bg-muted/80 text-foreground border border-border'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                <Sparkles className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`} />
+                {syncDefaultsMutation.isPending
+                  ? 'Syncing 6 Defaults...'
+                  : allDefaultsSynced
+                  ? 'Re-sync All 6 Templates'
+                  : 'Sync All 6 Default Templates to LoomiFlow'}
+              </Button>
+
+              <Button
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+                variant="outline"
+                className="text-xs gap-1.5 h-8.5"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+                Refresh Meta
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -809,25 +932,44 @@ export default function WhatsAppTemplatesManagementPage() {
               return (
                 <Card key={tpl.id || tpl.name} className="overflow-hidden border-border flex flex-col justify-between">
                   {/* Card Header */}
-                  <div className="p-4 border-b border-border/60 bg-muted/20">
+                  <div className="p-4 border-b border-border/60 bg-muted/20 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant="default"
-                        className={
-                          tpl.status === 'APPROVED'
-                            ? 'bg-emerald-600/10 text-emerald-600 border-emerald-600/20 text-[10px]'
-                            : 'bg-amber-600/10 text-amber-600 border-amber-600/20 text-[10px]'
-                        }
-                      >
-                        <CheckCircle2 className="h-3 w-3 mr-1" />
-                        {tpl.status || 'APPROVED'}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="default"
+                          className={
+                            tpl.status === 'APPROVED'
+                              ? 'bg-emerald-600/10 text-emerald-600 border-emerald-600/20 text-[10px]'
+                              : 'bg-amber-600/10 text-amber-600 border-amber-600/20 text-[10px]'
+                          }
+                        >
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          {tpl.status || 'APPROVED'}
+                        </Badge>
+
+                        {tpl.isSyncedWithLoomiFlow ? (
+                          <Badge
+                            variant="outline"
+                            className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[9px] font-semibold"
+                          >
+                            <Check className="h-2.5 w-2.5 mr-0.5" /> Synced to LoomiFlow
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[9px] font-semibold"
+                          >
+                            <Clock className="h-2.5 w-2.5 mr-0.5" /> Not Synced
+                          </Badge>
+                        )}
+                      </div>
+
                       <span className="text-[10px] font-mono font-medium text-muted-foreground uppercase">
                         {tpl.category} • {tpl.language}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-bold text-foreground truncate" title={tpl.name}>
                         {tpl.name}
                       </span>
@@ -893,14 +1035,32 @@ export default function WhatsAppTemplatesManagementPage() {
                     >
                       Use in Automation
                     </button>
-                    <a
-                      href="https://whatsapp-api-frontend-drab.vercel.app/templates"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
-                    >
-                      Meta Specs <ExternalLink className="h-3 w-3" />
-                    </a>
+
+                    <div className="flex items-center gap-2">
+                      {!tpl.isSyncedWithLoomiFlow ? (
+                        <Button
+                          size="sm"
+                          onClick={() => syncDefaultsMutation.mutate()}
+                          disabled={syncDefaultsMutation.isPending}
+                          className="h-6.5 text-[10px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1 shadow-xs"
+                        >
+                          <Zap className="h-2.5 w-2.5" /> Sync to LoomiFlow
+                        </Button>
+                      ) : (
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5">
+                          <Check className="h-3 w-3" /> Ready
+                        </span>
+                      )}
+
+                      <a
+                        href="https://whatsapp-api-frontend-drab.vercel.app/templates"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-0.5"
+                      >
+                        Specs <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </div>
                   </div>
                 </Card>
               );
