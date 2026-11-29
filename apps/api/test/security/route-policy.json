@@ -425,6 +425,36 @@
     "handler": "HttpCode",
     "path": "/owner/venues/:id/whatsapp/test"
   },
+  "GET /owner/venues/:id/whatsapp/templates": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp/templates"
+  },
+  "POST /owner/venues/:id/whatsapp/templates/sync": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "HttpCode",
+    "path": "/owner/venues/:id/whatsapp/templates/sync"
+  },
+  "POST /owner/venues/:id/whatsapp/templates": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp/templates"
+  },
+  "GET /owner/venues/:id/whatsapp/automation": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp/automation"
+  },
+  "PUT /owner/venues/:id/whatsapp/automation": {
+    "policy": "OWNER",
+    "controller": "modules/venues/controllers/owner-venue.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/owner/venues/:id/whatsapp/automation"
+  },
   "GET /v1/admin/payments": {
     "policy": "ADMIN",
     "controller": "modules/payments/controllers/admin-finance.controller.ts",

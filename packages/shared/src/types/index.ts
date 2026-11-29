@@ -28,6 +28,59 @@ export interface Tenant extends BaseEntity {
   isActive: boolean;
 }
 
+export interface WhatsAppAutomationSettings {
+  notifyHostOnBooking: boolean;
+  hostTemplateName?: string;
+  includeQrPassLink: boolean;
+  includeDirectionsLink: boolean;
+
+  notifyAdminOnBooking: boolean;
+  adminNotificationPhones: string[];
+  adminTemplateName?: string;
+
+  notifyPlayersOnBooking: boolean;
+  playerTemplateName?: string;
+
+  sendPreMatchReminder: boolean;
+  preMatchReminderMinutes: number; // 30, 60, 120, 240 minutes before match
+  reminderTemplateName?: string;
+
+  sendPostMatchReview: boolean;
+  reviewTemplateName?: string;
+
+  notifyOnCancellation: boolean;
+  cancellationTemplateName?: string;
+}
+
+export interface WhatsAppTemplateComponent {
+  type: 'HEADER' | 'BODY' | 'FOOTER' | 'BUTTONS';
+  format?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  text?: string;
+  example?: any;
+  buttons?: Array<{
+    type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER' | 'COPY_CODE';
+    text: string;
+    url?: string;
+    phone_number?: string;
+  }>;
+}
+
+export interface WhatsAppTemplate {
+  id: string;
+  name: string;
+  category: 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
+  language: string;
+  status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'PAUSED' | 'PRE_APPROVED';
+  components: WhatsAppTemplateComponent[];
+  qualityScore?: string;
+  rejectedReason?: string;
+  isPreApproved?: boolean;
+  description?: string;
+  sampleVariables?: Record<string, string>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface VenueWhatsAppSettings {
   enabled: boolean;
   apiKey?: string;
@@ -35,6 +88,8 @@ export interface VenueWhatsAppSettings {
   webhookSecret?: string;
   whatsappNumber?: string;
   apiUrl?: string;
+  automation?: WhatsAppAutomationSettings;
+  customTemplates?: WhatsAppTemplate[];
 }
 
 export interface Venue extends TenantOwnedEntity {

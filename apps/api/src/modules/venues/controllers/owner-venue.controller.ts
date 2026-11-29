@@ -25,7 +25,11 @@ import {
   ConfirmPhotoDto,
   OrderPhotosDto,
 } from '../dto/venue.dto';
-import { UpdateVenueWhatsAppDto } from '../dto/venue-whatsapp.dto';
+import {
+  UpdateVenueWhatsAppDto,
+  WhatsAppAutomationDto,
+  CreateWhatsAppTemplateDto,
+} from '../dto/venue-whatsapp.dto';
 
 @ApiTags('Owner Venues')
 @ApiBearerAuth()
@@ -181,5 +185,47 @@ export class OwnerVenueController {
   @ApiResponse({ status: 200, description: 'LoomiFlow connection health status' })
   async testWhatsAppConnection(@Param('id') id: string, @Body() dto?: UpdateVenueWhatsAppDto) {
     return this.venueService.testVenueWhatsAppConnection(id, dto);
+  }
+
+  @Get(':id/whatsapp/templates')
+  @ApiOperation({ summary: 'Get all approved, pre-approved, and synced WhatsApp templates for this venue' })
+  @ApiResponse({ status: 200, description: 'List of templates' })
+  async getWhatsAppTemplates(@Param('id') id: string) {
+    return this.venueService.getVenueWhatsAppTemplates(id);
+  }
+
+  @Post(':id/whatsapp/templates/sync')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sync templates from Meta and LoomiFlow' })
+  @ApiResponse({ status: 200, description: 'Sync result' })
+  async syncWhatsAppTemplates(@Param('id') id: string) {
+    return this.venueService.syncVenueWhatsAppTemplates(id);
+  }
+
+  @Post(':id/whatsapp/templates')
+  @ApiOperation({ summary: 'Submit a new WhatsApp message template to Meta for approval' })
+  @ApiResponse({ status: 201, description: 'Template submission status' })
+  async createWhatsAppTemplate(
+    @Param('id') id: string,
+    @Body() dto: CreateWhatsAppTemplateDto,
+  ) {
+    return this.venueService.createVenueWhatsAppTemplate(id, dto);
+  }
+
+  @Get(':id/whatsapp/automation')
+  @ApiOperation({ summary: 'Get WhatsApp automation timing and instant confirmation rules' })
+  @ApiResponse({ status: 200, description: 'Automation rules' })
+  async getWhatsAppAutomation(@Param('id') id: string) {
+    return this.venueService.getVenueWhatsAppAutomation(id);
+  }
+
+  @Put(':id/whatsapp/automation')
+  @ApiOperation({ summary: 'Update WhatsApp automation timing and instant confirmation rules' })
+  @ApiResponse({ status: 200, description: 'Updated automation rules' })
+  async updateWhatsAppAutomation(
+    @Param('id') id: string,
+    @Body() dto: WhatsAppAutomationDto,
+  ) {
+    return this.venueService.updateVenueWhatsAppAutomation(id, dto);
   }
 }

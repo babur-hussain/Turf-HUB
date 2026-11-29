@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   MessageSquare,
@@ -187,6 +188,14 @@ export function VenueWhatsAppIntegration({ venueId, venueName }: VenueWhatsAppIn
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/whatsapp-templates"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors text-foreground h-8"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Templates & Automation</span>
+          </Link>
+
           <Button
             type="button"
             variant="outline"

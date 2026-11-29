@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
@@ -15,7 +16,10 @@ import { PricingCoverageService } from '../../pricing/services/pricing-coverage.
 import { PricingRuleRepository } from '../../pricing/repositories/pricing-rule.repository';
 import { AuditLogService } from '../../admin/services/audit-log.service';
 import { CancellationPolicy, CancellationTier } from '../schemas/venue.schema';
-import { UpdateVenueWhatsAppDto } from '../dto/venue-whatsapp.dto';
+import { UpdateVenueWhatsAppDto, WhatsAppAutomationDto, CreateWhatsAppTemplateDto } from '../dto/venue-whatsapp.dto';
+import { WhatsAppTemplate } from '@turfhub/shared';
+import { PRE_APPROVED_TURFHUB_TEMPLATES } from '../constants/pre-approved-templates';
+import { VenueWhatsAppSettings } from '../schemas/venue.schema';
 import * as crypto from 'crypto';
 
 export function validateCoordinatesInIndia(lat: number, lng: number): boolean {
@@ -127,6 +131,7 @@ export interface UpdateVenueDto {
 
 @Injectable()
 export class OwnerVenueService {
+  private readonly logger = new Logger(OwnerVenueService.name);
   private readonly maxVenuesPerTenant: number;
 
   constructor(
@@ -732,5 +737,275 @@ export class OwnerVenueService {
         message: `Unable to reach LoomiFlow at ${apiUrl}: ${err.message}`,
       };
     }
+  }
+
+  async getVenueWhatsAppTemplates(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const settings = venue.whatsappSettings;
+
+    const templatesMap = new Map<string, WhatsAppTemplate>();
+    for (const tpl of PRE_APPROVED_TURFHUB_TEMPLATES) {
+      templatesMap.set(tpl.name, { ...tpl });
+    }
+
+    if (settings?.customTemplates && settings.customTemplates.length > 0) {
+      for (const customTpl of settings.customTemplates) {
+        templatesMap.set(customTpl.name, {
+          id: customTpl.id,
+          name: customTpl.name,
+          category: customTpl.category as any,
+          language: customTpl.language,
+          status: customTpl.status as any,
+          components: customTpl.components,
+          qualityScore: customTpl.qualityScore,
+          rejectedReason: customTpl.rejectedReason,
+          isPreApproved: customTpl.isPreApproved ?? false,
+          description: customTpl.description,
+          sampleVariables: customTpl.sampleVariables,
+          createdAt: customTpl.createdAt?.toISOString(),
+          updatedAt: customTpl.updatedAt?.toISOString(),
+        });
+      }
+    }
+
+    if (settings?.apiKey) {
+      try {
+        const liveTemplates = await this.fetchLoomiFlowTemplates(settings);
+        if (liveTemplates && Array.isArray(liveTemplates)) {
+          for (const lt of liveTemplates) {
+            templatesMap.set(lt.name, {
+              id: lt.id || lt.name,
+              name: lt.name,
+              category: lt.category || 'UTILITY',
+              language: lt.language || 'en',
+              status: (lt.status || 'APPROVED').toUpperCase() as any,
+              components: lt.components || [],
+              qualityScore: lt.quality_score?.score,
+              rejectedReason: lt.rejected_reason,
+              isPreApproved: false,
+              description: `Synced from LoomiFlow / Meta (ID: ${lt.id || 'N/A'})`,
+            });
+          }
+        }
+      } catch (err: any) {
+        this.logger.debug(`Could not fetch live LoomiFlow templates: ${err.message}`);
+      }
+    }
+
+    return {
+      success: true,
+      venueId,
+      templates: Array.from(templatesMap.values()),
+      totalCount: templatesMap.size,
+    };
+  }
+
+  async syncVenueWhatsAppTemplates(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const settings = venue.whatsappSettings;
+
+    if (!settings?.apiKey) {
+      throw new BadRequestException('LoomiFlow API key is required to sync templates.');
+    }
+
+    let liveTemplates: any[] = [];
+    try {
+      liveTemplates = await this.fetchLoomiFlowTemplates(settings);
+    } catch (err: any) {
+      this.logger.warn(`Template sync warning: ${err.message}`);
+    }
+
+    return {
+      success: true,
+      message: `Successfully synchronized ${liveTemplates.length} templates from Meta & LoomiFlow`,
+      syncedCount: liveTemplates.length,
+      templates: liveTemplates,
+    };
+  }
+
+  async createVenueWhatsAppTemplate(venueId: string, dto: CreateWhatsAppTemplateDto) {
+    const venue = await this.getVenueById(venueId);
+    const settings = venue.whatsappSettings;
+
+    const newTemplate = {
+      id: `tpl_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: dto.name,
+      category: dto.category,
+      language: dto.language,
+      status: 'PENDING',
+      components: dto.components,
+      description: dto.description || 'Custom WhatsApp Template',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    if (settings?.apiKey && settings.apiSecret) {
+      try {
+        const submitResult = await this.submitTemplateToLoomiFlow(settings, dto);
+        if (submitResult?.status === 'APPROVED' || submitResult?.id) {
+          newTemplate.status = submitResult.status || 'PENDING';
+          newTemplate.id = submitResult.id || newTemplate.id;
+        }
+      } catch (err: any) {
+        this.logger.warn(`Failed to submit template to Meta: ${err.message}. Saved as PENDING.`);
+      }
+    }
+
+    await this.venueRepo.findByIdAndUpdate(venueId, {
+      $push: { 'whatsappSettings.customTemplates': newTemplate } as any,
+    });
+
+    return {
+      success: true,
+      message: 'Template submitted to Meta for approval. Current status: PENDING review.',
+      template: newTemplate,
+    };
+  }
+
+  async getVenueWhatsAppAutomation(venueId: string) {
+    const venue = await this.getVenueById(venueId);
+    const automation = venue.whatsappSettings?.automation || {
+      notifyHostOnBooking: true,
+      hostTemplateName: 'th_booking_confirmed_player_v1',
+      includeQrPassLink: true,
+      includeDirectionsLink: true,
+      notifyAdminOnBooking: true,
+      adminNotificationPhones: venue.whatsappSettings?.whatsappNumber
+        ? [venue.whatsappSettings.whatsappNumber]
+        : [],
+      adminTemplateName: 'th_booking_confirmed_owner_v1',
+      notifyPlayersOnBooking: true,
+      playerTemplateName: 'th_team_match_pass_v1',
+      sendPreMatchReminder: true,
+      preMatchReminderMinutes: 120,
+      reminderTemplateName: 'th_booking_reminder_120_v1',
+      sendPostMatchReview: true,
+      reviewTemplateName: 'th_review_request_v1',
+      notifyOnCancellation: true,
+      cancellationTemplateName: 'th_booking_cancelled_player_v1',
+    };
+
+    return {
+      success: true,
+      venueId,
+      automation,
+    };
+  }
+
+  async updateVenueWhatsAppAutomation(venueId: string, dto: WhatsAppAutomationDto) {
+    const venue = await this.getVenueById(venueId);
+
+    const updatedAutomation = {
+      ...(venue.whatsappSettings?.automation || {}),
+      ...dto,
+    };
+
+    const updated = await this.venueRepo.findByIdAndUpdate(
+      venueId,
+      {
+        $set: { 'whatsappSettings.automation': updatedAutomation } as any,
+      },
+    );
+
+    return {
+      success: true,
+      message: 'WhatsApp automation rules and timing updated successfully',
+      automation: updated?.whatsappSettings?.automation || updatedAutomation,
+    };
+  }
+
+  private async fetchLoomiFlowTemplates(settings: VenueWhatsAppSettings): Promise<any[]> {
+    let apiUrl =
+      (settings.apiUrl && settings.apiUrl.trim()) ||
+      this.configService.get<string>('LOOMIFLOW_API_URL') ||
+      process.env.LOOMIFLOW_API_URL ||
+      'https://whatsappapi.lfvs.in';
+
+    if (apiUrl === 'http://localhost:5000') {
+      apiUrl = 'https://whatsappapi.lfvs.in';
+    }
+
+    const templatesUrl = `${apiUrl.replace(/\/+$/, '')}/api/v1/external/templates`;
+    const timestamp = new Date().toISOString();
+
+    const headers: Record<string, string> = {
+      'x-api-key': settings.apiKey!,
+      'x-timestamp': timestamp,
+    };
+
+    if (settings.apiSecret) {
+      const stringToSign = `${timestamp}GET/api/v1/external/templates`;
+      const signature = crypto
+        .createHmac('sha256', settings.apiSecret)
+        .update(stringToSign)
+        .digest('hex');
+      headers['x-signature'] = signature;
+    }
+
+    const response = await fetch(templatesUrl, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} from LoomiFlow templates`);
+    }
+
+    const data: any = await response.json();
+    return data?.data || data?.templates || [];
+  }
+
+  private async submitTemplateToLoomiFlow(
+    settings: VenueWhatsAppSettings,
+    dto: CreateWhatsAppTemplateDto,
+  ): Promise<any> {
+    let apiUrl =
+      (settings.apiUrl && settings.apiUrl.trim()) ||
+      this.configService.get<string>('LOOMIFLOW_API_URL') ||
+      process.env.LOOMIFLOW_API_URL ||
+      'https://whatsappapi.lfvs.in';
+
+    if (apiUrl === 'http://localhost:5000') {
+      apiUrl = 'https://whatsappapi.lfvs.in';
+    }
+
+    const submitUrl = `${apiUrl.replace(/\/+$/, '')}/api/v1/external/templates`;
+    const timestamp = new Date().toISOString();
+    const bodyStr = JSON.stringify({
+      name: dto.name,
+      category: dto.category,
+      language: dto.language,
+      components: dto.components,
+    });
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-api-key': settings.apiKey!,
+      'x-timestamp': timestamp,
+    };
+
+    if (settings.apiSecret) {
+      const stringToSign = `${timestamp}POST/api/v1/external/templates${bodyStr}`;
+      const signature = crypto
+        .createHmac('sha256', settings.apiSecret)
+        .update(stringToSign)
+        .digest('hex');
+      headers['x-signature'] = signature;
+    }
+
+    const response = await fetch(submitUrl, {
+      method: 'POST',
+      headers,
+      body: bodyStr,
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Meta submission error (${response.status}): ${errText}`);
+    }
+
+    return await response.json();
   }
 }

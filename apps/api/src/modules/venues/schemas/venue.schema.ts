@@ -78,6 +78,108 @@ export class VenuePriceRange {
 export const VenuePriceRangeSchema = SchemaFactory.createForClass(VenuePriceRange);
 
 @Schema({ _id: false })
+export class VenueWhatsAppAutomation {
+  @Prop({ type: Boolean, default: true })
+  notifyHostOnBooking!: boolean;
+
+  @Prop({ type: String, default: 'th_booking_confirmed_player_v1' })
+  hostTemplateName?: string;
+
+  @Prop({ type: Boolean, default: true })
+  includeQrPassLink!: boolean;
+
+  @Prop({ type: Boolean, default: true })
+  includeDirectionsLink!: boolean;
+
+  @Prop({ type: Boolean, default: true })
+  notifyAdminOnBooking!: boolean;
+
+  @Prop({ type: [String], default: [] })
+  adminNotificationPhones!: string[];
+
+  @Prop({ type: String, default: 'th_booking_confirmed_owner_v1' })
+  adminTemplateName?: string;
+
+  @Prop({ type: Boolean, default: true })
+  notifyPlayersOnBooking!: boolean;
+
+  @Prop({ type: String, default: 'th_team_match_pass_v1' })
+  playerTemplateName?: string;
+
+  @Prop({ type: Boolean, default: true })
+  sendPreMatchReminder!: boolean;
+
+  @Prop({ type: Number, default: 120 })
+  preMatchReminderMinutes!: number; // 30, 60, 120, 240
+
+  @Prop({ type: String, default: 'th_booking_reminder_120_v1' })
+  reminderTemplateName?: string;
+
+  @Prop({ type: Boolean, default: true })
+  sendPostMatchReview!: boolean;
+
+  @Prop({ type: String, default: 'th_review_request_v1' })
+  reviewTemplateName?: string;
+
+  @Prop({ type: Boolean, default: true })
+  notifyOnCancellation!: boolean;
+
+  @Prop({ type: String, default: 'th_booking_cancelled_player_v1' })
+  cancellationTemplateName?: string;
+}
+
+export const VenueWhatsAppAutomationSchema = SchemaFactory.createForClass(VenueWhatsAppAutomation);
+
+@Schema({ _id: false })
+export class VenueCustomWhatsAppTemplate {
+  @Prop({ type: String, required: true })
+  id!: string;
+
+  @Prop({ type: String, required: true })
+  name!: string;
+
+  @Prop({ type: String, enum: ['UTILITY', 'MARKETING', 'AUTHENTICATION'], default: 'UTILITY' })
+  category!: string;
+
+  @Prop({ type: String, default: 'en' })
+  language!: string;
+
+  @Prop({
+    type: String,
+    enum: ['APPROVED', 'PENDING', 'REJECTED', 'PAUSED', 'PRE_APPROVED'],
+    default: 'PENDING',
+  })
+  status!: string;
+
+  @Prop({ type: [Object], default: [] })
+  components!: any[];
+
+  @Prop({ type: String })
+  qualityScore?: string;
+
+  @Prop({ type: String })
+  rejectedReason?: string;
+
+  @Prop({ type: Boolean, default: false })
+  isPreApproved?: boolean;
+
+  @Prop({ type: String })
+  description?: string;
+
+  @Prop({ type: Object, default: {} })
+  sampleVariables?: Record<string, string>;
+
+  @Prop({ type: Date, default: () => new Date() })
+  createdAt?: Date;
+
+  @Prop({ type: Date, default: () => new Date() })
+  updatedAt?: Date;
+}
+
+export const VenueCustomWhatsAppTemplateSchema =
+  SchemaFactory.createForClass(VenueCustomWhatsAppTemplate);
+
+@Schema({ _id: false })
 export class VenueWhatsAppSettings {
   @Prop({ type: Boolean, default: false })
   enabled!: boolean;
@@ -96,6 +198,12 @@ export class VenueWhatsAppSettings {
 
   @Prop({ type: String, trim: true })
   apiUrl?: string;
+
+  @Prop({ type: VenueWhatsAppAutomationSchema, default: () => ({}) })
+  automation?: VenueWhatsAppAutomation;
+
+  @Prop({ type: [VenueCustomWhatsAppTemplateSchema], default: [] })
+  customTemplates?: VenueCustomWhatsAppTemplate[];
 }
 
 export const VenueWhatsAppSettingsSchema = SchemaFactory.createForClass(VenueWhatsAppSettings);

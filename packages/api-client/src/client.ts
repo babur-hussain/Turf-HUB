@@ -297,6 +297,16 @@ export class ApiClient {
       this.put(`/owner/venues/${venueId}/whatsapp`, payload),
     testVenueWhatsAppConnection: (venueId: string, payload?: any) =>
       this.post(`/owner/venues/${venueId}/whatsapp/test`, payload || {}),
+    getVenueWhatsAppTemplates: (venueId: string) =>
+      this.get(`/owner/venues/${venueId}/whatsapp/templates`),
+    syncVenueWhatsAppTemplates: (venueId: string) =>
+      this.post(`/owner/venues/${venueId}/whatsapp/templates/sync`, {}),
+    createVenueWhatsAppTemplate: (venueId: string, payload: any) =>
+      this.post(`/owner/venues/${venueId}/whatsapp/templates`, payload),
+    getVenueWhatsAppAutomation: (venueId: string) =>
+      this.get(`/owner/venues/${venueId}/whatsapp/automation`),
+    updateVenueWhatsAppAutomation: (venueId: string, payload: any) =>
+      this.put(`/owner/venues/${venueId}/whatsapp/automation`, payload),
     createVenue: (payload: any) => this.post('/owner/venues', payload),
     updateVenue: (id: string, payload: any) => this.patch(`/owner/venues/${id}`, payload),
     submitVenueForReview: (id: string) => this.post(`/owner/venues/${id}/submit-for-review`),
