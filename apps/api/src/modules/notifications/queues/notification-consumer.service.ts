@@ -67,7 +67,7 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
   }
 
   private initProviders() {
-    const globalMode = this.configService?.get<string>('NOTIFICATIONS_MODE') || 'mock';
+    const globalMode = this.configService?.get<string>('NOTIFICATIONS_MODE') || 'live';
     const pushMode = this.configService?.get<string>('NOTIFICATIONS_MODE_PUSH') || globalMode;
     const waMode = this.configService?.get<string>('NOTIFICATIONS_MODE_WHATSAPP') || globalMode;
     const emailMode = this.configService?.get<string>('NOTIFICATIONS_MODE_EMAIL') || globalMode;
@@ -75,7 +75,9 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
 
     const waProviderType =
       this.configService?.get<string>('WA_PROVIDER') ||
-      (this.configService?.get<string>('LOOMIFLOW_API_KEY') ? 'loomiflow' : 'meta');
+      (this.configService?.get<string>('LOOMIFLOW_API_KEY') || process.env.LOOMIFLOW_API_KEY
+        ? 'loomiflow'
+        : 'meta');
 
     this.pushProvider = pushMode === 'live' ? this.firebasePushProvider : this.mockPushProvider;
     this.whatsappProvider =
@@ -83,7 +85,7 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
         ? waProviderType === 'loomiflow' && this.loomiFlowWhatsAppProvider
           ? this.loomiFlowWhatsAppProvider
           : this.metaWhatsAppProvider
-        : this.mockWhatsAppProvider;
+        : this.loomiFlowWhatsAppProvider || this.mockWhatsAppProvider;
     this.emailProvider = emailMode === 'live' ? this.sesEmailProvider : this.mockEmailProvider;
     this.smsProvider = smsMode === 'live' ? this.msg91SmsProvider : this.mockSmsProvider;
   }
@@ -334,21 +336,23 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
       language: rendered.whatsapp.languageCode,
     });
     if (templateDoc && templateDoc.status !== 'APPROVED') {
-      this.logger.error(
-        `Refusing to send WhatsApp: template ${rendered.whatsapp.templateName} status is ${templateDoc.status}`,
+      this.logger.warn(
+        `WhatsApp template ${rendered.whatsapp.templateName} status is ${templateDoc.status} in DB collection.`,
       );
-      delivery.status = DeliveryStatus.FAILED;
-      delivery.error = {
-        code: 'TEMPLATE_NOT_APPROVED',
-        message: `Template ${rendered.whatsapp.templateName} is ${templateDoc.status}`,
-        at: new Date(),
-      };
-      await delivery.save();
+      if (!rendered.whatsapp.textFallback) {
+        delivery.status = DeliveryStatus.FAILED;
+        delivery.error = {
+          code: 'TEMPLATE_NOT_APPROVED',
+          message: `Template ${rendered.whatsapp.templateName} is ${templateDoc.status}`,
+          at: new Date(),
+        };
+        await delivery.save();
 
-      if (payload.fallbackAllowed) {
-        await this.triggerSmsFallback(payload);
+        if (payload.fallbackAllowed) {
+          await this.triggerSmsFallback(payload);
+        }
+        return;
       }
-      return;
     }
 
     try {

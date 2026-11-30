@@ -26,6 +26,7 @@ import { AlertService } from './alert.service';
 export interface NotificationIntent {
   eventKey: string;
   recipientUserId?: string;
+  recipientPhone?: string;
   recipientTenant?: { tenantId: string; role?: TenantRole };
   adminTopic?: boolean;
   templateKey: string;
@@ -75,11 +76,38 @@ export class NotificationService {
     }
 
     // 2. Direct User Recipient Dispatch
+    const explicitPhone =
+      intent.recipientPhone || intent.data?.customerPhone || intent.data?.phone;
+
     if (intent.recipientUserId) {
       const user: any = await this.userModel.findById(intent.recipientUserId).lean();
       if (!user) {
         this.logger.warn(`User ${intent.recipientUserId} not found. Skipping notification.`);
         return { deliveryIds };
+      }
+
+      const phone = explicitPhone || user.phone;
+
+      // Auto-backfill user phone and booking consent if missing
+      if (explicitPhone && (!user.phone || !user.whatsappConsent?.granted)) {
+        try {
+          await this.userModel.findByIdAndUpdate(user._id, {
+            $set: {
+              ...(!user.phone ? { phone: explicitPhone } : {}),
+              ...(!user.whatsappConsent?.granted
+                ? {
+                    whatsappConsent: {
+                      granted: true,
+                      grantedAt: new Date(),
+                      source: 'BOOKING',
+                    },
+                  }
+                : {}),
+            },
+          });
+        } catch (updateErr: any) {
+          this.logger.warn(`Could not backfill user phone: ${updateErr?.message}`);
+        }
       }
 
       const prefs: any = await this.preferenceModel
@@ -88,23 +116,51 @@ export class NotificationService {
         })
         .lean();
 
-      const hasConsent = user.whatsappConsent?.granted ?? false;
+      const hasConsent =
+        user.whatsappConsent?.granted ||
+        Boolean(intent.channelsOverride?.includes(NotificationChannel.WHATSAPP)) ||
+        (intent.priority === NotificationPriority.CRITICAL && Boolean(phone));
+
       const resolved = this.routingService.resolveChannels({
         eventKey: intent.eventKey,
         templateKey: intent.templateKey,
         priorityOverride: intent.priority,
         channelsOverride: intent.channelsOverride,
         preferences: prefs,
-        hasWhatsAppConsent: hasConsent,
+        hasWhatsAppConsent: Boolean(hasConsent),
         userTimezone: prefs?.quietHours?.timezone || 'Asia/Kolkata',
       });
 
       const ids = await this.createAndEnqueueDeliveries({
         userId: user._id.toString(),
-        phone: user.phone,
+        phone,
         email: user.email,
         language: user.locale || prefs?.language || 'en',
         channels: resolved.channels,
+        category: resolved.category,
+        priority: resolved.priority,
+        fallbackAllowed: resolved.fallbackAllowed,
+        intent,
+      });
+
+      deliveryIds.push(...ids);
+    } else if (explicitPhone && !intent.recipientTenant) {
+      // Direct Phone Recipient Dispatch (e.g. guest or teammate without account)
+      const resolved = this.routingService.resolveChannels({
+        eventKey: intent.eventKey,
+        templateKey: intent.templateKey,
+        priorityOverride: intent.priority,
+        channelsOverride: intent.channelsOverride || [NotificationChannel.WHATSAPP],
+        hasWhatsAppConsent: true,
+        userTimezone: 'Asia/Kolkata',
+      });
+
+      const ids = await this.createAndEnqueueDeliveries({
+        phone: explicitPhone,
+        language: 'en',
+        channels: resolved.channels.filter(
+          c => c === NotificationChannel.WHATSAPP || c === NotificationChannel.SMS,
+        ),
         category: resolved.category,
         priority: resolved.priority,
         fallbackAllowed: resolved.fallbackAllowed,

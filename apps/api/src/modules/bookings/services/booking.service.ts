@@ -2104,9 +2104,18 @@ export class BookingService {
     });
     const totalRupees = ((booking.pricing?.totalPaise || 0) / 100).toFixed(0);
 
+    const targetPhone = booking.customer?.phone;
+    if (!targetPhone) {
+      throw new BadRequestException({
+        code: 'MISSING_CUSTOMER_PHONE',
+        message: 'No contact phone number associated with this booking to send WhatsApp pass',
+      });
+    }
+
     await this.notificationService.dispatch({
       eventKey: 'booking.confirmed.player',
       recipientUserId: booking.userId?.toString(),
+      recipientPhone: targetPhone,
       templateKey: 'booking_confirmed_player',
       channelsOverride: [NotificationChannel.WHATSAPP],
       dedupeKey: `notif_bk_pass_manual_${booking._id}_${Date.now()}`,
@@ -2121,6 +2130,7 @@ export class BookingService {
         time: timeStr,
         totalRupees,
         sport: bookingAny.sport || 'Sports',
+        customerPhone: targetPhone,
       },
     });
 

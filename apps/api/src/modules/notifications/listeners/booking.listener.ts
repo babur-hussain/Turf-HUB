@@ -54,11 +54,13 @@ export class BookingNotificationListener {
       minute: '2-digit',
     });
     const totalRupees = ((event.totalPaise || booking?.pricing?.totalPaise || 0) / 100).toFixed(0);
+    const customerPhone = booking?.customer?.phone;
 
     // 1. Player Confirmation Intent
     await this.notificationService.dispatch({
       eventKey: 'booking.confirmed.player',
       recipientUserId: event.userId,
+      recipientPhone: customerPhone,
       templateKey: 'booking_confirmed_player',
       dedupeKey: `notif_bk_conf_player_${event.bookingId}`,
       priority: NotificationPriority.CRITICAL,
@@ -72,6 +74,7 @@ export class BookingNotificationListener {
         time: timeStr,
         totalRupees,
         sport: booking?.sport || 'Football',
+        customerPhone,
       },
     });
 
@@ -90,8 +93,10 @@ export class BookingNotificationListener {
         groundName,
         date: dateStr,
         time: timeStr,
+        totalRupees,
         customerName: booking?.customer?.name || 'Player',
-        customerPhoneMasked: maskPhone(booking?.customer?.phone),
+        customerPhoneMasked: maskPhone(customerPhone),
+        customerPhone,
       },
     });
   }

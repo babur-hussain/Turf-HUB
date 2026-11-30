@@ -4,13 +4,22 @@ import { TemplateDefinition, RenderedContent } from './template.types';
 import { renderBaseEmailHtml } from './email-layout';
 
 // Helper for formatting Meta WhatsApp components
-function makeWhatsAppComponents(bodyParams: string[]): any[] {
-  return [
+function makeWhatsAppComponents(bodyParams: string[], buttonUrlParam?: string): any[] {
+  const components: any[] = [
     {
       type: 'body',
-      parameters: bodyParams.map(text => ({ type: 'text', text })),
+      parameters: bodyParams.map(text => ({ type: 'text', text: String(text ?? '') })),
     },
   ];
+  if (buttonUrlParam) {
+    components.push({
+      type: 'button',
+      sub_type: 'url',
+      index: '0',
+      parameters: [{ type: 'text', text: String(buttonUrlParam) }],
+    });
+  }
+  return components;
 }
 
 export const TEMPLATES: Record<string, TemplateDefinition> = {
@@ -56,17 +65,21 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
         },
         whatsapp: {
           templateName: 'th_booking_confirmed_player_v1',
-          languageCode: isHi ? 'hi' : 'en_US',
-          components: makeWhatsAppComponents([
-            data.bookingCode,
-            data.venueName,
-            data.groundName,
-            data.date,
-            data.time,
-          ]),
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents(
+            [
+              data.venueName,
+              data.groundName,
+              data.date,
+              data.time,
+              data.bookingCode,
+              data.totalRupees,
+            ],
+            data.bookingId,
+          ),
           textFallback: isHi
-            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}।`
-            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}.`,
+            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}। राशि: ₹${data.totalRupees}। पास लिंक: https://turfhub.in/bookings/${data.bookingId}`
+            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}. Amount: ₹${data.totalRupees}. Match Pass: https://turfhub.in/bookings/${data.bookingId}`,
         },
         sms: {
           dltTemplateId: '1407161234567890101',
@@ -124,6 +137,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
       time: z.string(),
       customerName: z.string(),
       customerPhoneMasked: z.string(),
+      totalRupees: z.string().optional().default('0'),
     }),
     render: (_channel, lang, data) => {
       const isHi = lang === 'hi';
@@ -150,18 +164,19 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
         },
         whatsapp: {
           templateName: 'th_booking_confirmed_owner_v1',
-          languageCode: isHi ? 'hi' : 'en_US',
+          languageCode: isHi ? 'hi' : 'en',
           components: makeWhatsAppComponents([
-            data.bookingCode,
             data.groundName,
             data.date,
             data.time,
+            data.bookingCode,
             data.customerName,
             data.customerPhoneMasked,
+            data.totalRupees || '0',
           ]),
           textFallback: isHi
-            ? `नई ऑनलाइन बुकिंग #${data.bookingCode}! मैदान: ${data.groundName}, दिनांक: ${data.date}, समय: ${data.time}, ग्राहक: ${data.customerName} (${data.customerPhoneMasked})।`
-            : `New online booking #${data.bookingCode}! Ground: ${data.groundName}, Date: ${data.date}, Time: ${data.time}, Customer: ${data.customerName} (${data.customerPhoneMasked}).`,
+            ? `नई ऑनलाइन बुकिंग #${data.bookingCode}! मैदान: ${data.groundName}, दिनांक: ${data.date}, समय: ${data.time}, ग्राहक: ${data.customerName} (${data.customerPhoneMasked}), भुगतान: ₹${data.totalRupees || '0'}।`
+            : `New online booking #${data.bookingCode}! Ground: ${data.groundName}, Date: ${data.date}, Time: ${data.time}, Customer: ${data.customerName} (${data.customerPhoneMasked}), Payment: ₹${data.totalRupees || '0'}.`,
         },
         sms: {
           dltTemplateId: '1407161234567890102',

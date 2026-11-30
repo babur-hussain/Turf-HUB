@@ -34,9 +34,15 @@ export class NotificationRoutingService {
     const category = rule.category;
     let candidateChannels = params.channelsOverride || [...rule.defaultChannels];
 
-    // 1. WhatsApp consent check: Must have explicit recorded opt-in
+    // 1. WhatsApp consent check: Must have explicit recorded opt-in,
+    // OR explicit channelsOverride (user tapped 'Send WhatsApp Pass'),
+    // OR critical transactional booking pass with recipient phone
+    const isExplicitWhatsAppRequest = params.channelsOverride?.includes(NotificationChannel.WHATSAPP);
+    const isTransactionalBookingPass =
+      category === NotificationCategory.BOOKINGS && priority === NotificationPriority.CRITICAL;
+
     if (candidateChannels.includes(NotificationChannel.WHATSAPP)) {
-      if (!params.hasWhatsAppConsent) {
+      if (!params.hasWhatsAppConsent && !isExplicitWhatsAppRequest && !isTransactionalBookingPass) {
         candidateChannels = candidateChannels.filter(c => c !== NotificationChannel.WHATSAPP);
       }
     }
@@ -85,8 +91,11 @@ export class NotificationRoutingService {
       candidateChannels = [NotificationChannel.INBOX, NotificationChannel.PUSH];
     }
 
-    // Guarantee INBOX is included for player/owner user notifications
-    if (!candidateChannels.includes(NotificationChannel.INBOX)) {
+    // Guarantee INBOX is included for player/owner user notifications (unless channelsOverride explicitly specified channels)
+    if (
+      !candidateChannels.includes(NotificationChannel.INBOX) &&
+      (!params.channelsOverride || params.channelsOverride.includes(NotificationChannel.INBOX))
+    ) {
       candidateChannels.push(NotificationChannel.INBOX);
     }
 
