@@ -239,7 +239,15 @@ export default function BookingPassScreen() {
       haptic.success();
       Alert.alert(
         'Match Pass Sent to WhatsApp! 📲',
-        `Your scannable QR ticket and match pass for #${booking?.bookingCode || id} have been delivered to your registered WhatsApp number.`,
+        `Your scannable QR ticket and match pass for #${booking?.bookingCode || id} have been dispatched to your registered WhatsApp number (${booking?.customer?.phone || 'registered phone'}).`,
+        [
+          { text: 'OK', style: 'default' },
+          {
+            text: 'Open in WhatsApp',
+            style: 'default',
+            onPress: () => handleShareMatch(),
+          },
+        ],
       );
     } catch (err: any) {
       haptic.error();
