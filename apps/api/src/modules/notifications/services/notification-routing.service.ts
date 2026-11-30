@@ -35,11 +35,8 @@ export class NotificationRoutingService {
     let candidateChannels = params.channelsOverride || [...rule.defaultChannels];
 
     // 1. WhatsApp consent check: Must have explicit recorded opt-in,
-    // OR explicit channelsOverride (user tapped 'Send WhatsApp Pass'),
-    // OR critical transactional booking pass with recipient phone
+    // OR explicit channelsOverride (user tapped 'Send WhatsApp Pass')
     const isExplicitWhatsAppRequest = params.channelsOverride?.includes(NotificationChannel.WHATSAPP);
-    const isTransactionalBookingPass =
-      category === NotificationCategory.BOOKINGS && priority === NotificationPriority.CRITICAL;
 
     if (candidateChannels.includes(NotificationChannel.WHATSAPP)) {
       if (!params.hasWhatsAppConsent && !isExplicitWhatsAppRequest) {
