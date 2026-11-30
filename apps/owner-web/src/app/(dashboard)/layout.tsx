@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
 import { Sun, Moon } from 'lucide-react';
 
+import { TenantPendingApproval } from '@/components/auth/TenantPendingApproval';
+
 const NAV_ITEMS = [
   { label: 'Dashboard', href: '/', icon: LayoutDashboard },
   { label: 'My Turfs & Venues', href: '/venues', icon: Building2 },
@@ -46,6 +48,62 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { user, profile, activeTenantId, signOut } = useOwnerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const { theme, setTheme } = useTheme();
+
+  // Strictly enforce tenant activation gate:
+  // Do NOT unlock the portal unless and until the tenant account is ACTIVE/approved by admin
+  const isTenantActive = profile?.tenantStatus === 'ACTIVE';
+
+  if (!isTenantActive) {
+    // If the owner is on the onboarding page, allow access to complete / update legal profile and KYC documents
+    if (pathname === '/onboarding') {
+      return (
+        <RequireOwnerAuth>
+          <div className="min-h-screen bg-muted/15 flex flex-col">
+            <header className="h-16 border-b border-border bg-card px-4 sm:px-8 flex items-center justify-between">
+              <Link href="/" className="flex items-center gap-2.5 font-black text-lg text-foreground tracking-tight">
+                <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs">
+                  <Trophy className="h-5 w-5" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="leading-tight font-extrabold text-foreground">TurfHub</span>
+                  <span className="text-[10px] text-muted-foreground font-semibold tracking-wider uppercase">
+                    Owner Portal
+                  </span>
+                </div>
+              </Link>
+              <div className="flex items-center gap-3">
+                <Link href="/">
+                  <Button variant="outline" size="sm" className="text-xs font-semibold gap-1.5 h-9">
+                    <span>Back to Account Status</span>
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => signOut()}
+                  className="text-xs font-semibold text-destructive hover:bg-destructive/10 h-9"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign Out</span>
+                </Button>
+              </div>
+            </header>
+            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto">
+              {children}
+            </main>
+          </div>
+        </RequireOwnerAuth>
+      );
+    }
+
+    // For all operational pages (dashboard, venues, calendar, bookings, whatsapp, etc.),
+    // lock the portal and show the Under Review Pending screen
+    return (
+      <RequireOwnerAuth>
+        <TenantPendingApproval />
+      </RequireOwnerAuth>
+    );
+  }
 
   return (
     <RequireOwnerAuth>

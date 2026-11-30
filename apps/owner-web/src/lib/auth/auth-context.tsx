@@ -27,6 +27,25 @@ export interface OwnerProfile {
   tenantId?: string;
   tenantName?: string;
   status: string;
+  tenantStatus?: 'PENDING' | 'ACTIVE' | 'SUSPENDED';
+  kycStatus?: 'NOT_STARTED' | 'PENDING' | 'VERIFIED' | 'REJECTED' | string;
+  tenantDetails?: {
+    id?: string;
+    businessName?: string;
+    businessType?: string;
+    slug?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    address?: {
+      city?: string;
+      state?: string;
+      line1?: string;
+      pincode?: string;
+    };
+    status?: 'PENDING' | 'ACTIVE' | 'SUSPENDED';
+    kycStatus?: string;
+    createdAt?: string;
+  };
 }
 
 export interface OwnerAuthContextValue {
@@ -205,8 +224,12 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
-        // If tenant exists, fetch the tenant profile
-        if (tenantId && !tenantName) {
+        // Always fetch the live tenant profile if a tenant exists
+        let tenantStatus: 'PENDING' | 'ACTIVE' | 'SUSPENDED' = 'PENDING';
+        let kycStatus = 'NOT_STARTED';
+        let tenantDetails: OwnerProfile['tenantDetails'] = undefined;
+
+        if (tenantId) {
           try {
             const tRes = await fetch(`${apiUrl}/owner/tenant`, {
               headers: {
@@ -216,10 +239,24 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
             });
             if (tRes.ok) {
               const tData = await tRes.json();
-              tenantName = tData.businessName || tData.name || '';
+              tenantName = tData.businessName || tData.name || tenantName;
+              tenantStatus = (tData.status as any) || 'PENDING';
+              kycStatus = tData.kycStatus || 'NOT_STARTED';
+              tenantDetails = {
+                id: tData.id || tenantId,
+                businessName: tData.businessName,
+                businessType: tData.businessType,
+                slug: tData.slug,
+                contactPhone: tData.contactPhone,
+                contactEmail: tData.contactEmail,
+                address: tData.address,
+                status: tData.status,
+                kycStatus: tData.kycStatus,
+                createdAt: tData.createdAt,
+              };
             }
-          } catch {
-            // ignore
+          } catch (tErr) {
+            console.error('Error fetching tenant profile:', tErr);
           }
         }
 
@@ -232,6 +269,9 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
           tenantId: tenantId || undefined,
           tenantName: tenantName || `${currentUser.displayName || 'Owner'}'s Arena`,
           status: userData.status || 'ACTIVE',
+          tenantStatus,
+          kycStatus,
+          tenantDetails,
         };
 
         setProfile(newProfile);
