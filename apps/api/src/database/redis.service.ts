@@ -12,6 +12,7 @@ export class RedisService implements OnModuleDestroy {
   private readonly redisUrl: string;
 
   constructor(@Optional() private readonly config?: ConfigService) {
+    this.localBus.setMaxListeners(100);
     this.redisUrl =
       this.config?.get<string>('REDIS_URL') || process.env.REDIS_URL || 'redis://localhost:6379';
     try {
