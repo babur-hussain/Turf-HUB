@@ -90,6 +90,7 @@ export interface VenueWhatsAppSettings {
   webhookSecret?: string;
   whatsappNumber?: string;
   apiUrl?: string;
+  preferDirectMessage?: boolean;
   automation?: WhatsAppAutomationSettings;
   customTemplates?: WhatsAppTemplate[];
 }

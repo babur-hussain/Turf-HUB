@@ -356,7 +356,14 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     }
 
     try {
-      let customCredentials: { apiKey?: string; apiSecret?: string; apiUrl?: string } | undefined;
+      let customCredentials:
+        | {
+            apiKey?: string;
+            apiSecret?: string;
+            apiUrl?: string;
+            preferDirectMessage?: boolean;
+          }
+        | undefined;
 
       // Dynamic per-turf LoomiFlow routing: check if venue has its own WhatsApp configuration
       const venueId = payload.data?.venueId;
@@ -370,6 +377,7 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
               apiKey: venue.whatsappSettings.apiKey,
               apiSecret: venue.whatsappSettings.apiSecret,
               apiUrl: venue.whatsappSettings.apiUrl,
+              preferDirectMessage: (venue.whatsappSettings as any)?.preferDirectMessage,
             };
             this.logger.debug(
               `Routing WhatsApp message for recipient ${payload.recipient} via turf ${venueId} LoomiFlow credentials`,

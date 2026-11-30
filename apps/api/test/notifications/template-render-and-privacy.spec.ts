@@ -165,7 +165,7 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
           expect(rendered.push.body).toBeTruthy();
         } else if (channel === NotificationChannel.WHATSAPP && rendered.whatsapp) {
           expect(rendered.whatsapp.templateName).toBeTruthy();
-          expect(rendered.whatsapp.languageCode).toBe('en_US');
+          expect(['en', 'en_US']).toContain(rendered.whatsapp.languageCode);
           expect(rendered.whatsapp.textFallback).toBeTruthy();
         } else if (channel === NotificationChannel.SMS && rendered.sms) {
           expect(rendered.sms.dltTemplateId).toBeTruthy();

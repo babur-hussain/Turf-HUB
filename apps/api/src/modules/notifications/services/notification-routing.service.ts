@@ -42,7 +42,7 @@ export class NotificationRoutingService {
       category === NotificationCategory.BOOKINGS && priority === NotificationPriority.CRITICAL;
 
     if (candidateChannels.includes(NotificationChannel.WHATSAPP)) {
-      if (!params.hasWhatsAppConsent && !isExplicitWhatsAppRequest && !isTransactionalBookingPass) {
+      if (!params.hasWhatsAppConsent && !isExplicitWhatsAppRequest) {
         candidateChannels = candidateChannels.filter(c => c !== NotificationChannel.WHATSAPP);
       }
     }

@@ -26,7 +26,12 @@ export class LoomiFlowWhatsAppProvider implements WhatsAppProvider {
     recipientPhone: string,
     content: WhatsAppRendered,
     dedupeKey: string,
-    credentials?: { apiKey?: string; apiSecret?: string; apiUrl?: string },
+    credentials?: {
+      apiKey?: string;
+      apiSecret?: string;
+      apiUrl?: string;
+      preferDirectMessage?: boolean;
+    },
   ): Promise<WhatsAppSendResult> {
     const normalized = normalizePhoneNumber(recipientPhone);
     if (!normalized) {
@@ -74,7 +79,45 @@ export class LoomiFlowWhatsAppProvider implements WhatsAppProvider {
       };
     }
 
+    const preferDirect =
+      credentials?.preferDirectMessage ||
+      this.config.get<string>('LOOMIFLOW_DIRECT_MESSAGE') === 'true' ||
+      process.env.LOOMIFLOW_DIRECT_MESSAGE === 'true';
+
     return this.circuitBreaker.execute(async () => {
+      // 0. If direct messaging is configured, send high-priority plain-text pass immediately
+      if (preferDirect && content.textFallback) {
+        const messagePath = '/api/v1/external/send-message';
+        const messagePayload = {
+          to,
+          message: content.textFallback,
+          correlationId: dedupeKey,
+        };
+
+        try {
+          const directResult = await this.executePostRequest(
+            apiUrl,
+            messagePath,
+            messagePayload,
+            apiKey,
+            apiSecret,
+          );
+          if (directResult.success) {
+            return {
+              success: true,
+              messageId: directResult.messageId || `lf_txt_${Date.now()}`,
+            };
+          }
+        } catch (directErr: any) {
+          if (directErr instanceof WhatsAppThrottledException) {
+            throw directErr;
+          }
+          this.logger.warn(
+            `LoomiFlow direct message failed for ${to} (${directErr.message}). Attempting template...`,
+          );
+        }
+      }
+
       // 1. First attempt: Send Template Message
       const templatePath = '/api/v1/external/send-template';
       const templatePayload = {
@@ -83,6 +126,7 @@ export class LoomiFlowWhatsAppProvider implements WhatsAppProvider {
         languageCode: content.languageCode?.startsWith('hi') ? 'hi' : 'en',
         components: content.components || [],
         correlationId: dedupeKey,
+        templateContent: content.textFallback,
       };
 
       try {
