@@ -7,6 +7,10 @@ import {
   Switch,
   Alert,
   TextInput,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +26,7 @@ import {
   Input,
   useTheme,
   useAuth,
+  useQuery,
   useQueryClient,
   mobileApi,
   haptic,
@@ -41,6 +46,10 @@ import {
   Smartphone,
   Check,
   MessageCircle,
+  Phone,
+  AlertCircle,
+  User,
+  X,
 } from 'lucide-react-native';
 
 interface AmenityOption {
@@ -106,8 +115,90 @@ export default function BookingCheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, radii } = useTheme();
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const queryClient = useQueryClient();
+
+  // Fetch full user profile from /me to see if phone is available on server
+  const { data: profile } = useQuery({
+    queryKey: ['user-profile', user?.uid],
+    queryFn: async () => {
+      return mobileApi.get<any>('/me');
+    },
+    enabled: !!user,
+    staleTime: 60 * 1000,
+  });
+
+  const profilePhoneRaw = profile?.phone || user?.phone || '';
+  const initialHostDigits = profilePhoneRaw.replace(/^\+91/, '').replace(/\D/g, '');
+
+  const [hostPhone, setHostPhone] = useState(initialHostDigits);
+  const [isEditingPhone, setIsEditingPhone] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
+  const [savePhoneToProfile, setSavePhoneToProfile] = useState(true);
+
+  // Modal prompt state when host taps "Lock In & Pay" without a phone
+  const [phoneModalVisible, setPhoneModalVisible] = useState(false);
+  const [modalPhone, setModalPhone] = useState('');
+  const [modalPhoneError, setModalPhoneError] = useState('');
+  const [modalSaveToProfile, setModalSaveToProfile] = useState(true);
+
+  // When profile loads asynchronously, populate hostPhone if still empty
+  useEffect(() => {
+    if (!hostPhone && profilePhoneRaw) {
+      const digits = profilePhoneRaw.replace(/^\+91/, '').replace(/\D/g, '');
+      if (digits) {
+        setHostPhone(digits);
+      }
+    }
+  }, [profilePhoneRaw]);
+
+  // Sync Captain phone in players roster
+  useEffect(() => {
+    if (hostPhone) {
+      setPlayers(prev => {
+        if (!prev || prev.length === 0) return prev;
+        const next = [...prev];
+        next[0] = {
+          ...next[0],
+          name: next[0].name || user?.name || profile?.name || 'You (Host)',
+          phone: hostPhone.length === 10 ? `+91${hostPhone}` : hostPhone,
+        };
+        return next;
+      });
+    }
+  }, [hostPhone]);
+
+  const sanitizePhoneDigits = (val: string): string => {
+    return val.replace(/\D/g, '');
+  };
+
+  const isValidIndianMobile = (val: string): boolean => {
+    const digits = val.replace(/\D/g, '');
+    if (digits.length === 10) return /^[6-9]\d{9}$/.test(digits);
+    if (digits.length === 12 && digits.startsWith('91')) return /^[6-9]\d{9}$/.test(digits.slice(2));
+    return digits.length >= 10 && digits.length <= 13;
+  };
+
+  const toE164Phone = (val: string): string => {
+    const digits = val.replace(/\D/g, '');
+    if (digits.length === 10) return `+91${digits}`;
+    if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+    return val.startsWith('+') ? val : `+91${digits}`;
+  };
+
+  const formatDisplayPhone = (raw: string): string => {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length === 10) {
+      return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+    }
+    if (digits.length === 12 && digits.startsWith('91')) {
+      const num = digits.slice(2);
+      return `+91 ${num.slice(0, 5)} ${num.slice(5)}`;
+    }
+    return raw;
+  };
+
+  const hostDisplayName = user?.name || profile?.name || 'Turf Host Player';
 
   const params = useLocalSearchParams<{
     venueId?: string;
@@ -292,13 +383,44 @@ export default function BookingCheckoutScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleConfirmAndPay = async () => {
+    // 1. Ensure at least one valid mobile number of the host is provided
+    const digits = hostPhone.replace(/\D/g, '');
+    if (!isValidIndianMobile(digits)) {
+      haptic.error();
+      setPhoneError('Please enter a valid 10-digit mobile number');
+      setModalPhone(digits);
+      setModalPhoneError('');
+      setModalSaveToProfile(savePhoneToProfile);
+      setPhoneModalVisible(true);
+      return;
+    }
+
+    // 2. Proceed with booking execution
+    await executeBooking(digits, savePhoneToProfile);
+  };
+
+  const executeBooking = async (phoneDigits: string, shouldSaveProfile: boolean) => {
     if (!params.groundId || !params.slotId) {
       Alert.alert('Booking Error', 'Missing ground or slot identifier. Please reselect slot.');
       return;
     }
 
+    const formattedPhone = toE164Phone(phoneDigits);
     setSubmitting(true);
     haptic.selection();
+
+    // Smartly update phone in user profile in backend if requested
+    if (shouldSaveProfile && (!profile?.phone || profile.phone !== formattedPhone)) {
+      mobileApi
+        .patch('/me', { phone: formattedPhone })
+        .then(() => {
+          queryClient.invalidateQueries({ queryKey: ['user-profile', user?.uid] });
+          refreshSession().catch(() => {});
+        })
+        .catch(err => {
+          console.warn('Profile phone sync notice:', err?.message);
+        });
+    }
 
     try {
       // Build addOns payload
@@ -329,9 +451,9 @@ export default function BookingCheckoutScreen() {
         slotIds: [params.slotId],
         date: dateStr,
         customer: {
-          name: user?.name || 'Turf Host Player',
-          phone: user?.phone || '+919876543210',
-          email: user?.email,
+          name: hostDisplayName,
+          phone: formattedPhone,
+          email: user?.email || profile?.email,
         },
         addOns: addOnsPayload.length > 0 ? addOnsPayload : undefined,
         players: validPlayers && validPlayers.length > 0 ? validPlayers : undefined,
@@ -527,6 +649,167 @@ export default function BookingCheckoutScreen() {
             </View>
           </View>
         </Card>
+
+        {/* 2b. Host Contact Details (At least one mobile number is required!) */}
+        <View style={styles.sectionTitleRow}>
+          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+            Host Contact & WhatsApp Pass
+          </Text>
+          <Text variant="caption" color={colors.mutedForeground}>
+            Required for gate entry
+          </Text>
+        </View>
+
+        {initialHostDigits && !isEditingPhone ? (
+          <Card variant="outlined" style={styles.card}>
+            <View style={styles.hostProfileRow}>
+              <View style={[styles.hostAvatar, { backgroundColor: `${colors.primary}20` }]}>
+                <User size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text variant="bodyBold" color={colors.foreground}>
+                    {hostDisplayName}
+                  </Text>
+                  <View style={[styles.verifiedBadge, { backgroundColor: '#10B98120' }]}>
+                    <ShieldCheck size={12} color="#10B981" />
+                    <Text variant="caption" color="#10B981" style={{ fontWeight: '700', marginLeft: 3 }}>
+                      Profile Number
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                  <Phone size={13} color={colors.mutedForeground} />
+                  <Text variant="body" color={colors.foreground} style={{ marginLeft: 6, fontWeight: '600' }}>
+                    {formatDisplayPhone(hostPhone || initialHostDigits)}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setIsEditingPhone(true);
+                }}
+                style={[styles.editPhoneBtn, { borderColor: colors.border }]}
+              >
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '600' }}>
+                  Change
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.hostNoteRow}>
+              <MessageCircle size={14} color="#25D366" />
+              <Text variant="caption" color={colors.mutedForeground} style={{ marginLeft: 6, flex: 1 }}>
+                Match pass, venue directions & booking ID will be delivered to this number.
+              </Text>
+            </View>
+          </Card>
+        ) : (
+          <Card
+            variant="outlined"
+            style={[
+              styles.card,
+              {
+                borderColor: phoneError ? colors.destructive : '#F59E0B70',
+                backgroundColor: phoneError ? '#EF44440A' : '#F59E0B0A',
+              },
+            ]}
+          >
+            <View style={styles.phoneRequiredHeader}>
+              <View style={[styles.alertIconCircle, { backgroundColor: phoneError ? '#EF444420' : '#F59E0B20' }]}>
+                <AlertCircle size={18} color={phoneError ? colors.destructive : '#F59E0B'} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text variant="bodyBold" color={colors.foreground}>
+                  {initialHostDigits ? 'Alternate Host Contact Number' : 'Host Mobile Number Required'}
+                </Text>
+                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                  {initialHostDigits
+                    ? 'Enter an alternate contact number for this match.'
+                    : 'Your profile has no mobile number yet. Please provide a mobile number to proceed with booking.'}
+                </Text>
+              </View>
+              {initialHostDigits && (
+                <TouchableOpacity
+                  onPress={() => {
+                    haptic.selection();
+                    setIsEditingPhone(false);
+                    setHostPhone(initialHostDigits);
+                    setPhoneError('');
+                  }}
+                  style={{ padding: 4 }}
+                >
+                  <X size={18} color={colors.mutedForeground} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={styles.phoneInputContainer}>
+              <View style={[styles.countryCodeBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                <Text style={{ fontSize: 16 }}>🇮🇳</Text>
+                <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
+                  +91
+                </Text>
+              </View>
+
+              <TextInput
+                style={[
+                  styles.phoneTextInput,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: phoneError ? colors.destructive : colors.border,
+                    color: colors.foreground,
+                  },
+                ]}
+                placeholder="10-digit mobile number"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="phone-pad"
+                maxLength={10}
+                value={hostPhone}
+                onChangeText={v => {
+                  const cleaned = sanitizePhoneDigits(v);
+                  setHostPhone(cleaned);
+                  if (phoneError) setPhoneError('');
+                }}
+              />
+            </View>
+
+            {phoneError ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                <AlertCircle size={13} color={colors.destructive} />
+                <Text variant="caption" color={colors.destructive} style={{ marginLeft: 4, fontWeight: '600' }}>
+                  {phoneError}
+                </Text>
+              </View>
+            ) : hostPhone.length === 10 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                <CheckCircle2 size={13} color="#10B981" />
+                <Text variant="caption" color="#10B981" style={{ marginLeft: 4, fontWeight: '600' }}>
+                  Valid 10-digit mobile number
+                </Text>
+              </View>
+            ) : null}
+
+            {!initialHostDigits && (
+              <View style={styles.saveProfileRow}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text variant="subheadline" color={colors.foreground} style={{ fontWeight: '600' }}>
+                    Save to My Profile
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Auto-fill for future bookings so you do not have to type it again.
+                  </Text>
+                </View>
+                <Switch
+                  value={savePhoneToProfile}
+                  onValueChange={setSavePhoneToProfile}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              </View>
+            )}
+          </Card>
+        )}
 
         {/* 3. Add-on Amenities */}
         <View style={styles.sectionTitleRow}>
@@ -1097,6 +1380,125 @@ export default function BookingCheckoutScreen() {
           style={styles.payBtn}
         />
       </View>
+
+      {/* Smart Host Mobile Number Required Modal */}
+      <Modal visible={phoneModalVisible} animationType="slide" transparent>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setPhoneModalVisible(false)} />
+          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeaderRow}>
+              <View style={[styles.modalIconWrap, { backgroundColor: `${colors.primary}20` }]}>
+                <Phone size={22} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+                  Host Mobile Number Required
+                </Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Essential for turf check-in & WhatsApp pass
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setPhoneModalVisible(false)} style={{ padding: 4 }}>
+                <X size={20} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+
+            <Text variant="body" color={colors.mutedForeground} style={{ marginTop: 12, lineHeight: 20 }}>
+              At least one mobile number is necessary to confirm your booking. The turf manager needs this to verify your entry at the gate, and we will send your instant WhatsApp Match Pass here.
+            </Text>
+
+            <View style={[styles.phoneInputContainer, { marginTop: 16 }]}>
+              <View
+                style={[
+                  styles.countryCodeBox,
+                  { borderColor: colors.border, backgroundColor: colors.background },
+                ]}
+              >
+                <Text style={{ fontSize: 16 }}>🇮🇳</Text>
+                <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
+                  +91
+                </Text>
+              </View>
+
+              <TextInput
+                style={[
+                  styles.phoneTextInput,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: modalPhoneError ? colors.destructive : colors.border,
+                    color: colors.foreground,
+                  },
+                ]}
+                placeholder="10-digit mobile number"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="phone-pad"
+                maxLength={10}
+                autoFocus
+                value={modalPhone}
+                onChangeText={v => {
+                  setModalPhone(sanitizePhoneDigits(v));
+                  if (modalPhoneError) setModalPhoneError('');
+                }}
+              />
+            </View>
+
+            {modalPhoneError ? (
+              <Text
+                variant="caption"
+                color={colors.destructive}
+                style={{ marginTop: 6, fontWeight: '600' }}
+              >
+                {modalPhoneError}
+              </Text>
+            ) : null}
+
+            {!initialHostDigits && (
+              <View style={[styles.saveProfileRow, { marginTop: 14 }]}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text
+                    variant="subheadline"
+                    color={colors.foreground}
+                    style={{ fontWeight: '600' }}
+                  >
+                    Save to My Profile
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Keep in profile for future bookings
+                  </Text>
+                </View>
+                <Switch
+                  value={modalSaveToProfile}
+                  onValueChange={setModalSaveToProfile}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              </View>
+            )}
+
+            <Button
+              title="Save & Proceed to Payment"
+              variant="primary"
+              onPress={() => {
+                const digits = modalPhone.replace(/\D/g, '');
+                if (!isValidIndianMobile(digits)) {
+                  haptic.error();
+                  setModalPhoneError('Please enter a valid 10-digit mobile number');
+                  return;
+                }
+                haptic.selection();
+                setHostPhone(digits);
+                setSavePhoneToProfile(modalSaveToProfile);
+                setPhoneError('');
+                setPhoneModalVisible(false);
+                executeBooking(digits, modalSaveToProfile);
+              }}
+              style={{ marginTop: 20 }}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </Screen>
   );
 }
@@ -1328,5 +1730,108 @@ const styles = StyleSheet.create({
   },
   payBtn: {
     minWidth: 180,
+  },
+  hostProfileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  hostAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 6,
+  },
+  editPhoneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  hostNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#ffffff10',
+  },
+  phoneRequiredHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  alertIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phoneInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  countryCodeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderRadius: 8,
+    marginRight: 8,
+  },
+  phoneTextInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 16,
+    letterSpacing: 1,
+  },
+  saveProfileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#ffffff10',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+  modalBackdrop: {
+    flex: 1,
+  },
+  modalSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 36,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  modalIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

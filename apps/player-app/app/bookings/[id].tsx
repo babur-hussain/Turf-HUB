@@ -46,6 +46,7 @@ import {
   Check,
   X,
   MessageCircle,
+  Phone,
 } from 'lucide-react-native';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -608,6 +609,14 @@ export default function BookingPassScreen() {
               <Text variant="bodyBold" style={styles.detailVal}>
                 {booking.customer?.name || 'Registered Player'}
               </Text>
+              {booking.customer?.phone ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                  <Phone size={11} color={colors.mutedForeground} />
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginLeft: 4 }}>
+                    {booking.customer.phone}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             <View style={styles.detailCol}>
               <Text variant="caption" color={colors.mutedForeground}>

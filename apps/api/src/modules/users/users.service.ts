@@ -56,6 +56,16 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
+    if (dto.phone) {
+      const cleanPhone = dto.phone.trim();
+      const existing = await this.userRepo.findByPhone(cleanPhone);
+      if (existing && existing.id.toString() !== userId) {
+        throw new ConflictException({
+          code: "PHONE_ALREADY_EXISTS",
+          message: "This mobile number is already linked to another account",
+        });
+      }
+    }
     const updated = await this.userRepo.updateProfile(userId, dto);
     if (!updated) {
       throw new NotFoundException({

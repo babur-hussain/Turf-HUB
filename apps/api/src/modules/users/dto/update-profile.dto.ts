@@ -8,6 +8,11 @@ export class UpdateProfileDto {
   @MaxLength(60)
   name?: string;
 
+  @ApiPropertyOptional({ description: 'Phone number', example: '+919876543210' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
   @ApiPropertyOptional({
     description: 'Avatar URL',
     example: 'https://cdn.turfhub.in/avatars/u123.jpg',

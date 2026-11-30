@@ -175,6 +175,7 @@ export class UserRepository {
     userId: string,
     update: {
       name?: string;
+      phone?: string;
       avatarUrl?: string;
       preferredSports?: string[];
       preferredCity?: string;
