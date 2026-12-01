@@ -80,16 +80,20 @@ export class NotificationService {
     }
 
     // 2. Direct User Recipient Dispatch
-    const explicitPhone =
-      intent.recipientPhone || intent.data?.customerPhone || intent.data?.phone;
+    const explicitPhone = intent.recipientPhone || intent.data?.customerPhone || intent.data?.phone;
 
+    let resolvedUser: any = null;
     if (intent.recipientUserId) {
-      const user: any = await this.userModel.findById(intent.recipientUserId).lean();
-      if (!user) {
-        this.logger.warn(`User ${intent.recipientUserId} not found. Skipping notification.`);
-        return { deliveryIds };
+      resolvedUser = await this.userModel.findById(intent.recipientUserId).lean();
+      if (!resolvedUser) {
+        this.logger.warn(
+          `User ${intent.recipientUserId} not found.${explicitPhone ? ' Falling back to direct phone dispatch.' : ' Skipping notification.'}`,
+        );
       }
+    }
 
+    if (resolvedUser) {
+      const user = resolvedUser;
       const phone = explicitPhone || user.phone;
 
       // Auto-backfill user phone and booking consent if missing
@@ -116,7 +120,7 @@ export class NotificationService {
 
       const prefs: any = await this.preferenceModel
         .findOne({
-          userId: new Types.ObjectId(intent.recipientUserId),
+          userId: new Types.ObjectId(user._id.toString()),
         })
         .lean();
 

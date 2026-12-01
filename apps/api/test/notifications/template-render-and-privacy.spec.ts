@@ -133,6 +133,16 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
       details: 'High webhook latency detected',
       count: 2,
     },
+    booking_team_match_pass: {
+      bookingId: '507f1f77bcf86cd799439011',
+      bookingCode: 'TH-2026-X89',
+      hostName: 'Rahul Sharma',
+      sport: 'Football',
+      venueName: 'Green Valley Turf',
+      groundName: 'Pitch 1',
+      date: '2026-11-25',
+      time: '06:00 PM',
+    },
   };
 
   const ALL_CHANNELS = [
@@ -143,9 +153,9 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
     NotificationChannel.EMAIL,
   ];
 
-  it('should have exactly 20 registered templates in TEMPLATES catalog', () => {
-    expect(Object.keys(TEMPLATES)).toHaveLength(20);
-    expect(Object.keys(sampleData)).toHaveLength(20);
+  it('should have exactly 21 registered templates in TEMPLATES catalog', () => {
+    expect(Object.keys(TEMPLATES)).toHaveLength(21);
+    expect(Object.keys(sampleData)).toHaveLength(21);
   });
 
   it('should render all templates in English (en) without throwing', () => {
@@ -225,6 +235,7 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
       'booking_expired',
       'booking_completed_review',
       'booking_refund_processed',
+      'booking_team_match_pass',
     ];
 
     const forbiddenPatterns = [

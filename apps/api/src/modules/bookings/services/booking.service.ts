@@ -2053,6 +2053,15 @@ export class BookingService {
     }
 
     await booking.save();
+
+    if (
+      dto.players &&
+      dto.players.length > 0 &&
+      (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED)
+    ) {
+      this.stateMachine.emitPlayersUpdated?.(booking._id.toString());
+    }
+
     return booking;
   }
 

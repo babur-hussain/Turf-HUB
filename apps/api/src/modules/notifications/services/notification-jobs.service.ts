@@ -3,7 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { Queue, Worker } from 'bullmq';
-import { BookingStatus, DeliveryStatus, NotificationPriority } from '@turfhub/shared';
+import {
+  BookingSource,
+  BookingStatus,
+  DeliveryStatus,
+  NotificationPriority,
+} from '@turfhub/shared';
 import { Booking, BookingDocument } from '../../bookings/schemas/booking.schema';
 import { Tenant, TenantDocument } from '../../tenants/schemas/tenant.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
@@ -35,7 +40,9 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
     if (processType === 'api') {
-      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in NotificationJobsService');
+      this.logger.log(
+        'PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in NotificationJobsService',
+      );
       return;
     }
 
@@ -140,9 +147,13 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
       return false;
     }
 
+    const customerPhone = (booking as any)?.customer?.phone;
+    const isWalkIn = (booking as any)?.source === BookingSource.WALK_IN && Boolean(customerPhone);
+
     await this.notificationService.dispatch({
       eventKey: 'booking.completed.review',
-      recipientUserId: booking.userId.toString(),
+      recipientUserId: isWalkIn ? undefined : booking.userId?.toString(),
+      recipientPhone: customerPhone,
       templateKey: 'booking_completed_review',
       dedupeKey: `notif_review_${bookingId}`,
       priority: NotificationPriority.LOW,

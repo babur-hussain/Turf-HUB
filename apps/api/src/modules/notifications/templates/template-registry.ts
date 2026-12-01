@@ -251,8 +251,14 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
         inbox: { title, body, data: { bookingId: data.bookingId } },
         whatsapp: {
           templateName: 'th_booking_reminder_120_v1',
-          languageCode: isHi ? 'hi' : 'en_US',
-          components: makeWhatsAppComponents([data.bookingCode, data.venueName, data.time]),
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents([
+            data.venueName,
+            '120',
+            data.time,
+            data.groundName,
+            data.bookingCode,
+          ]),
           textFallback: isHi
             ? `रिमाइंडर: ${data.venueName} पर आपकी बुकिंग #${data.bookingCode} 2 घंटे में (${data.time}) शुरू होगी।`
             : `Reminder: Booking #${data.bookingCode} at ${data.venueName} starts in 2 hours at ${data.time}.`,
@@ -296,6 +302,18 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           data: { bookingId: data.bookingId },
         },
         inbox: { title, body, data: { bookingId: data.bookingId } },
+        whatsapp: {
+          templateName: 'th_booking_reminder_120_v1',
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents([
+            data.venueName,
+            '30',
+            data.time,
+            data.groundName,
+            data.bookingCode,
+          ]),
+          textFallback: body,
+        },
         sms: {
           dltTemplateId: '1407161234567890104',
           text: `TurfHub: Starting in 30 mins! #${data.bookingCode} at ${data.venueName} (${data.time}).`,
@@ -371,6 +389,9 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
       bookingCode: z.string(),
       venueName: z.string(),
       refundRupees: z.string(),
+      date: z.string().optional().default('Scheduled date'),
+      time: z.string().optional().default('Scheduled slot'),
+      refundRef: z.string().optional(),
     }),
     render: (_channel, lang, data) => {
       const isHi = lang === 'hi';
@@ -389,6 +410,19 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           data: { bookingId: data.bookingId },
         },
         inbox: { title, body, data: { bookingId: data.bookingId } },
+        whatsapp: {
+          templateName: 'th_booking_cancelled_player_v1',
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents([
+            data.bookingCode,
+            data.venueName,
+            data.date,
+            data.time,
+            data.refundRupees,
+            data.refundRef || data.bookingCode,
+          ]),
+          textFallback: body,
+        },
       };
     },
   },
@@ -609,6 +643,12 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           data: { bookingId: data.bookingId },
         },
         inbox: { title, body, data: { bookingId: data.bookingId } },
+        whatsapp: {
+          templateName: 'th_review_request_v1',
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents([data.venueName, data.bookingCode]),
+          textFallback: `${title} ${body}`,
+        },
       };
     },
   },
@@ -693,7 +733,10 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           html: renderBaseEmailHtml({
             title: 'Action Needed for Verification',
             bodyContentHtml: `<p>Hello,</p><p>We were unable to verify ${data.businessName} due to: <strong>${data.reason}</strong>. Please update your details.</p>`,
-            actionButton: { text: 'Update Details', url: 'https://turf-hub-k6zf.vercel.app/onboarding' },
+            actionButton: {
+              text: 'Update Details',
+              url: 'https://turf-hub-k6zf.vercel.app/onboarding',
+            },
           }),
           text: `Verification update needed for ${data.businessName}: ${data.reason}`,
         },
@@ -914,7 +957,10 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
               <p>You have <strong>${data.bookingsCount} confirmed bookings</strong> scheduled for today.</p>
               <p>First match kicks off at <strong>${data.firstBookingTime}</strong>.</p>
             `,
-            actionButton: { text: 'View Day Schedule', url: 'https://turf-hub-k6zf.vercel.app/calendar' },
+            actionButton: {
+              text: 'View Day Schedule',
+              url: 'https://turf-hub-k6zf.vercel.app/calendar',
+            },
             unsubscribeUrl: data.unsubscribeUrl,
           }),
           text: `Today's schedule: ${data.bookingsCount} bookings. First match at ${data.firstBookingTime}.`,
@@ -952,6 +998,47 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
           }),
           text: `System Alert: ${data.title}\nKey: ${data.alertKey}\nOccurrences: ${data.count}\n\n${data.details}`,
+        },
+      };
+    },
+  },
+
+  // 21. booking_team_match_pass
+  booking_team_match_pass: {
+    key: 'booking_team_match_pass',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_team_match_pass_v1',
+    dltTemplateId: '1407161234567890121',
+    schema: z.object({
+      bookingId: z.string(),
+      bookingCode: z.string(),
+      hostName: z.string(),
+      sport: z.string(),
+      venueName: z.string(),
+      groundName: z.string(),
+      date: z.string(),
+      time: z.string(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi
+        ? `मैच पास: ${data.venueName} (#${data.bookingCode})`
+        : `Match Pass: ${data.venueName} (#${data.bookingCode})`;
+      const body = isHi
+        ? `${data.hostName} ने आपको ${data.venueName} (${data.groundName}) में ${data.sport} खेलने के लिए आमंत्रित किया है। दिनांक: ${data.date}, समय: ${data.time}।`
+        : `Hey champion! ${data.hostName} invited you to play ${data.sport} at ${data.venueName} (${data.groundName}) on ${data.date} at ${data.time}. Pass: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`;
+
+      return {
+        inbox: { title, body, data: { bookingId: data.bookingId } },
+        whatsapp: {
+          templateName: 'th_team_match_pass_v1',
+          languageCode: isHi ? 'hi' : 'en',
+          components: makeWhatsAppComponents(
+            [data.hostName, data.sport, data.venueName, data.date, data.time, data.groundName],
+            data.bookingId,
+          ),
+          textFallback: body,
         },
       };
     },

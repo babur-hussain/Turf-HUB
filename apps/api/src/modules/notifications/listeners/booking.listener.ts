@@ -13,7 +13,8 @@ import {
 } from '../../../common/events/booking.events';
 import { NotificationService } from '../services/notification.service';
 import { Booking, BookingDocument } from '../../bookings/schemas/booking.schema';
-import { NotificationPriority } from '@turfhub/shared';
+import { BookingSource, NotificationChannel, NotificationPriority } from '@turfhub/shared';
+import { normalizePhoneNumber } from '../providers/whatsapp.provider';
 
 function maskPhone(phone?: string): string {
   if (!phone || phone.length < 8) return '****';
@@ -55,11 +56,12 @@ export class BookingNotificationListener {
     });
     const totalRupees = ((event.totalPaise || booking?.pricing?.totalPaise || 0) / 100).toFixed(0);
     const customerPhone = booking?.customer?.phone;
+    const isWalkIn = booking?.source === BookingSource.WALK_IN && Boolean(customerPhone);
 
     // 1. Player Confirmation Intent
     await this.notificationService.dispatch({
       eventKey: 'booking.confirmed.player',
-      recipientUserId: event.userId,
+      recipientUserId: isWalkIn ? undefined : event.userId,
       recipientPhone: customerPhone,
       templateKey: 'booking_confirmed_player',
       dedupeKey: `notif_bk_conf_player_${event.bookingId}`,
@@ -99,6 +101,104 @@ export class BookingNotificationListener {
         customerPhone,
       },
     });
+
+    // 3. Teammate / Squad Match Passes (booking.players)
+    await this.dispatchTeamPlayerPasses(booking, {
+      bookingId: event.bookingId,
+      bookingCode: event.bookingCode,
+      venueName,
+      groundName,
+      dateStr,
+      timeStr,
+    });
+  }
+
+  @OnEvent('booking.playersUpdated')
+  async handleBookingPlayersUpdated(event: { bookingId: string }) {
+    const booking: any = await this.bookingModel.findById(event.bookingId, null, {
+      bypassTenantGuard: true,
+    } as any);
+    if (!booking || !Array.isArray(booking.players) || booking.players.length === 0) {
+      return;
+    }
+    await this.dispatchTeamPlayerPasses(booking, {
+      bookingId: event.bookingId,
+      bookingCode: booking.bookingCode,
+    });
+  }
+
+  private async dispatchTeamPlayerPasses(
+    booking: any,
+    overrides?: {
+      bookingId?: string;
+      bookingCode?: string;
+      venueName?: string;
+      groundName?: string;
+      dateStr?: string;
+      timeStr?: string;
+    },
+  ) {
+    if (!booking || !Array.isArray(booking.players) || booking.players.length === 0) {
+      return;
+    }
+
+    const bookingId = overrides?.bookingId || booking._id?.toString();
+    if (!bookingId) return;
+
+    const startTime = booking.startTime ? new Date(booking.startTime) : new Date();
+    const dateStr =
+      overrides?.dateStr || startTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const timeStr =
+      overrides?.timeStr ||
+      startTime.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+    const hostNormalizedPhone = booking?.customer?.phone
+      ? normalizePhoneNumber(booking.customer.phone)
+      : null;
+    const seenPhones = new Set<string>();
+    if (hostNormalizedPhone) {
+      seenPhones.add(hostNormalizedPhone);
+    }
+
+    const venueName = overrides?.venueName || booking?.venueName || 'TurfHub Arena';
+    const groundName = overrides?.groundName || booking?.groundName || 'Main Pitch';
+    const hostName = booking?.customer?.name || 'Your teammate';
+    const sport = booking?.sport || 'Match';
+    const venueId = booking?.venueId?.toString();
+    const bookingCode = overrides?.bookingCode || booking?.bookingCode || '';
+
+    for (const player of booking.players) {
+      const normalizedPhone = player?.phone ? normalizePhoneNumber(String(player.phone)) : null;
+      if (!normalizedPhone || seenPhones.has(normalizedPhone)) {
+        continue;
+      }
+      seenPhones.add(normalizedPhone);
+
+      const cleanDigits = normalizedPhone.replace(/\D/g, '');
+      await this.notificationService.dispatch({
+        eventKey: 'booking.confirmed.teamPlayer',
+        recipientPhone: normalizedPhone,
+        templateKey: 'booking_team_match_pass',
+        channelsOverride: [NotificationChannel.WHATSAPP],
+        dedupeKey: `notif_bk_team_pass_${bookingId}_${cleanDigits}`,
+        priority: NotificationPriority.CRITICAL,
+        data: {
+          bookingId,
+          venueId,
+          bookingCode,
+          hostName,
+          sport,
+          venueName,
+          groundName,
+          date: dateStr,
+          time: timeStr,
+        },
+      });
+    }
   }
 
   @OnEvent('booking.expired')
@@ -136,12 +236,22 @@ export class BookingNotificationListener {
       event.cancelledBy === 'TURF_OWNER' ||
       event.cancelledBy === 'OWNER' ||
       event.cancelledBy === 'STAFF';
+    const customerPhone = booking?.customer?.phone;
+    const isWalkIn = booking?.source === BookingSource.WALK_IN && Boolean(customerPhone);
+    const cancelStartTime = booking?.startTime ? new Date(booking.startTime) : new Date();
+    const cancelDateStr = cancelStartTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const cancelTimeStr = cancelStartTime.toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
     if (isOwnerCancel) {
       // Owner cancelled -> Inform Player
       await this.notificationService.dispatch({
         eventKey: 'booking.cancelled.by_owner.player',
-        recipientUserId: event.userId,
+        recipientUserId: isWalkIn ? undefined : event.userId,
+        recipientPhone: customerPhone,
         templateKey: 'booking_cancelled_by_owner_player',
         dedupeKey: `notif_bk_canc_owner_p_${event.bookingId}`,
         priority: NotificationPriority.CRITICAL,
@@ -159,7 +269,8 @@ export class BookingNotificationListener {
       // Player cancelled -> Inform Player & Owner
       await this.notificationService.dispatch({
         eventKey: 'booking.cancelled.by_player.player',
-        recipientUserId: event.userId,
+        recipientUserId: isWalkIn ? undefined : event.userId,
+        recipientPhone: customerPhone,
         templateKey: 'booking_cancelled_by_player_player',
         dedupeKey: `notif_bk_canc_p_p_${event.bookingId}`,
         priority: NotificationPriority.NORMAL,
@@ -169,10 +280,11 @@ export class BookingNotificationListener {
           bookingCode: event.bookingCode,
           venueName,
           refundRupees,
+          date: cancelDateStr,
+          time: cancelTimeStr,
         },
       });
 
-      const startTime = booking?.startTime ? new Date(booking.startTime) : new Date();
       await this.notificationService.dispatch({
         eventKey: 'booking.cancelled.by_player.owner',
         recipientTenant: { tenantId: event.tenantId },
@@ -186,12 +298,8 @@ export class BookingNotificationListener {
           venueName,
           groundName,
           customerName: booking?.customer?.name || 'Player',
-          date: startTime.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }),
-          time: startTime.toLocaleTimeString('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          date: cancelDateStr,
+          time: cancelTimeStr,
         },
       });
     }
@@ -228,9 +336,13 @@ export class BookingNotificationListener {
       minute: '2-digit',
     });
 
+    const customerPhone = booking?.customer?.phone;
+    const isWalkIn = booking?.source === BookingSource.WALK_IN && Boolean(customerPhone);
+
     await this.notificationService.dispatch({
       eventKey,
-      recipientUserId: event.userId,
+      recipientUserId: isWalkIn ? undefined : event.userId,
+      recipientPhone: customerPhone,
       templateKey,
       dedupeKey: `notif_rem_${event.type}_${event.bookingId}`,
       priority: NotificationPriority.NORMAL,

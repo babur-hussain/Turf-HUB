@@ -20,16 +20,30 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
     ],
     fallbackAllowed: true,
   },
+  'booking.confirmed.teamPlayer': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.CRITICAL,
+    defaultChannels: [NotificationChannel.WHATSAPP],
+    fallbackAllowed: false,
+  },
   'booking.reminder.120': {
     category: NotificationCategory.REMINDERS,
     priority: NotificationPriority.NORMAL,
-    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    defaultChannels: [
+      NotificationChannel.INBOX,
+      NotificationChannel.PUSH,
+      NotificationChannel.WHATSAPP,
+    ],
     fallbackAllowed: false,
   },
   'booking.reminder.30': {
     category: NotificationCategory.REMINDERS,
     priority: NotificationPriority.NORMAL,
-    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    defaultChannels: [
+      NotificationChannel.INBOX,
+      NotificationChannel.PUSH,
+      NotificationChannel.WHATSAPP,
+    ],
     fallbackAllowed: false,
   },
   'booking.cancelled.by_owner.player': {
@@ -45,7 +59,11 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
   'booking.cancelled.by_player.player': {
     category: NotificationCategory.BOOKINGS,
     priority: NotificationPriority.NORMAL,
-    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    defaultChannels: [
+      NotificationChannel.INBOX,
+      NotificationChannel.PUSH,
+      NotificationChannel.WHATSAPP,
+    ],
     fallbackAllowed: false,
   },
   'booking.refundProcessed': {
@@ -78,7 +96,11 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
   'booking.completed.review': {
     category: NotificationCategory.BOOKINGS,
     priority: NotificationPriority.LOW,
-    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    defaultChannels: [
+      NotificationChannel.INBOX,
+      NotificationChannel.PUSH,
+      NotificationChannel.WHATSAPP,
+    ],
     fallbackAllowed: false,
   },
 

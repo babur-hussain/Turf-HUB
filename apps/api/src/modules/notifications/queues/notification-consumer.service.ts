@@ -369,6 +369,10 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
         enabledKey: 'notifyAdminOnBooking',
         templateKey: 'adminTemplateName',
       },
+      booking_team_match_pass: {
+        enabledKey: 'notifyPlayersOnBooking',
+        templateKey: 'playerTemplateName',
+      },
       booking_reminder_120: {
         enabledKey: 'sendPreMatchReminder',
         templateKey: 'reminderTemplateName',

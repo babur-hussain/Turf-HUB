@@ -157,4 +157,8 @@ export class BookingStateMachine {
         break;
     }
   }
+
+  emitPlayersUpdated(bookingId: string): void {
+    this.eventEmitter.emit('booking.playersUpdated', { bookingId });
+  }
 }
