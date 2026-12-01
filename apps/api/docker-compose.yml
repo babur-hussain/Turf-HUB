@@ -10,7 +10,6 @@ services:
       - NODE_ENV=production
       - ALLOW_MOCKS_IN_PROD=true
       - PORT=4000
-      - LOOMIFLOW_DIRECT_MESSAGE=true
     env_file:
       - .env
     logging:

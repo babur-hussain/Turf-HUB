@@ -141,11 +141,31 @@ describe('LoomiFlow WhatsApp Gateway Integration & Webhook Assistant', () => {
       expect(result.messageId).toContain('loomiflow_mock');
     });
 
-    it('should sign request with HMAC-SHA256 and invoke LoomiFlow API', async () => {
+    it('should sign request with HMAC-SHA256 and invoke LoomiFlow API for APPROVED templates only', async () => {
       let capturedHeaders: any = null;
       let capturedBody: any = null;
 
-      vi.spyOn(global, 'fetch').mockImplementation(async (_url: any, opts: any) => {
+      vi.spyOn(global, 'fetch').mockImplementation(async (url: any, opts: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/external/templates')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              data: [
+                {
+                  name: 'th_booking_confirmed_player_v1',
+                  language: 'en',
+                  status: 'APPROVED',
+                  components: [
+                    { type: 'BODY', text: 'Booking ID: #{{1}}' },
+                  ],
+                },
+              ],
+            }),
+          } as any;
+        }
         capturedHeaders = opts.headers;
         capturedBody = JSON.parse(opts.body);
         return {
@@ -177,23 +197,32 @@ describe('LoomiFlow WhatsApp Gateway Integration & Webhook Assistant', () => {
       expect(capturedBody.templateName).toBe('th_booking_confirmed_player_v1');
     });
 
-    it('should fall back to plain-text send-message if send-template fails', async () => {
-      let callCount = 0;
-      vi.spyOn(global, 'fetch').mockImplementation(async (_url: any) => {
-        callCount++;
-        if (callCount === 1) {
-          // Template failure
+    it('should block unapproved templates and never fall back to plain-text send-message', async () => {
+      const calls: string[] = [];
+      vi.spyOn(global, 'fetch').mockImplementation(async (url: any) => {
+        const urlStr = String(url);
+        calls.push(urlStr);
+        if (urlStr.includes('/external/templates')) {
           return {
-            ok: false,
-            status: 400,
-            json: async () => ({ error: 'Template not approved' }),
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              data: [
+                {
+                  name: 'unapproved_template',
+                  language: 'en',
+                  status: 'PENDING',
+                  components: [],
+                },
+              ],
+            }),
           } as any;
         }
-        // Fallback plain text success
         return {
-          ok: true,
-          status: 200,
-          json: async () => ({ success: true, messageId: 'txt_msg_fallback_99' }),
+          ok: false,
+          status: 400,
+          json: async () => ({ error: 'Should not call send-message' }),
         } as any;
       });
 
@@ -205,12 +234,14 @@ describe('LoomiFlow WhatsApp Gateway Integration & Webhook Assistant', () => {
           components: [],
           textFallback: 'Fallback text pass details',
         },
-        'dedupe_fallback_1',
+        'dedupe_block_unapproved_1',
       );
 
-      expect(result.success).toBe(true);
-      expect(result.messageId).toBe('txt_msg_fallback_99');
-      expect(callCount).toBe(2);
+      expect(result.success).toBe(false);
+      expect(result.error?.code).toBe('TEMPLATE_NOT_APPROVED');
+      expect(result.error?.isPermanent).toBe(true);
+      expect(calls.some(u => u.includes('/send-message'))).toBe(false);
+      expect(calls.some(u => u.includes('/send-template'))).toBe(false);
     });
   });
 
@@ -389,10 +420,21 @@ describe('LoomiFlow WhatsApp Gateway Integration & Webhook Assistant', () => {
     });
 
     it('should dispatch WhatsApp using venue-specific custom credentials in provider', async () => {
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => ({ success: true, messageId: 'lf_custom_123' }),
-      } as any);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+        if (String(url).includes('/external/templates')) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: [{ name: 'booking_confirmed', language: 'en', status: 'APPROVED', components: [] }],
+            }),
+          } as any;
+        }
+        return {
+          ok: true,
+          json: async () => ({ success: true, messageId: 'lf_custom_123' }),
+        } as any;
+      });
 
       const customCreds = {
         apiKey: 'venue_special_key_888',
@@ -414,8 +456,10 @@ describe('LoomiFlow WhatsApp Gateway Integration & Webhook Assistant', () => {
 
       expect(result.success).toBe(true);
       expect(fetchSpy).toHaveBeenCalled();
-      const calledUrl = fetchSpy.mock.calls[0]![0] as string;
-      const calledOptions = fetchSpy.mock.calls[0]![1] as any;
+      const postCall = fetchSpy.mock.calls.find(c => String(c[0]).includes('/send-template'));
+      expect(postCall).toBeDefined();
+      const calledUrl = postCall![0] as string;
+      const calledOptions = postCall![1] as any;
 
       expect(calledUrl).toContain('https://venue-wa.example.com');
       expect(calledOptions.headers['x-api-key']).toBe('venue_special_key_888');

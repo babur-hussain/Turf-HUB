@@ -609,6 +609,7 @@ export class OwnerVenueService {
     const venue = await this.getVenueById(venueId);
 
     const whatsappSettings = {
+      ...(venue.whatsappSettings || {}),
       enabled: dto.enabled !== undefined ? dto.enabled : venue.whatsappSettings?.enabled || false,
       apiKey: dto.apiKey !== undefined ? dto.apiKey.trim() : venue.whatsappSettings?.apiKey,
       apiSecret:
@@ -622,6 +623,7 @@ export class OwnerVenueService {
           ? dto.whatsappNumber.trim()
           : venue.whatsappSettings?.whatsappNumber,
       apiUrl: dto.apiUrl !== undefined ? dto.apiUrl.trim() : venue.whatsappSettings?.apiUrl,
+      preferDirectMessage: false,
     };
 
     const updated = await this.venueRepo.findByIdAndUpdate(venueId, {
@@ -905,6 +907,41 @@ export class OwnerVenueService {
       this.logger.warn(`Template sync warning: ${err.message}`);
     }
 
+    if (liveTemplates.length > 0) {
+      const now = new Date();
+      const existingList: any[] = settings.customTemplates || [];
+      const mergedMap = new Map<string, any>(
+        existingList.map(t => [t.name, typeof t.toObject === 'function' ? t.toObject() : { ...t }]),
+      );
+
+      for (const lt of liveTemplates) {
+        const existing = mergedMap.get(lt.name);
+        const statusUpper = String(lt.status || 'PENDING').toUpperCase();
+        mergedMap.set(lt.name, {
+          ...(existing || {}),
+          id: lt.id || existing?.id || lt.name,
+          name: lt.name,
+          category: lt.category || existing?.category || 'UTILITY',
+          language: lt.language || existing?.language || 'en',
+          status: statusUpper,
+          components: lt.components || existing?.components || [],
+          qualityScore: lt.quality_score?.score || existing?.qualityScore,
+          rejectedReason: lt.rejected_reason !== 'NONE' ? lt.rejected_reason : existing?.rejectedReason,
+          isSyncedWithLoomiFlow: true,
+          syncedAt: now,
+          updatedAt: now,
+          createdAt: existing?.createdAt || now,
+        });
+      }
+
+      await this.venueRepo.findByIdAndUpdate(venueId, {
+        $set: {
+          'whatsappSettings.customTemplates': Array.from(mergedMap.values()),
+          'whatsappSettings.preferDirectMessage': false,
+        } as any,
+      });
+    }
+
     return {
       success: true,
       message: `Successfully synchronized ${liveTemplates.length} templates from Meta & LoomiFlow`,
@@ -985,6 +1022,36 @@ export class OwnerVenueService {
   async updateVenueWhatsAppAutomation(venueId: string, dto: WhatsAppAutomationDto) {
     const venue = await this.getVenueById(venueId);
 
+    // Enforce APPROVED templates only for any configured template name
+    const templateFields: Array<keyof WhatsAppAutomationDto> = [
+      'hostTemplateName',
+      'adminTemplateName',
+      'playerTemplateName',
+      'reminderTemplateName',
+      'reviewTemplateName',
+      'cancellationTemplateName',
+    ];
+    const requestedTemplates = templateFields
+      .map(field => ({ field, name: dto[field] as string | undefined }))
+      .filter(entry => Boolean(entry.name && entry.name.trim()));
+
+    if (requestedTemplates.length > 0) {
+      const catalog = await this.getVenueWhatsAppTemplates(venueId);
+      const approvedNames = new Set(
+        (catalog.templates || [])
+          .filter((t: any) => String(t.status || '').toUpperCase() === 'APPROVED')
+          .map((t: any) => t.name),
+      );
+
+      for (const { name } of requestedTemplates) {
+        if (!approvedNames.has(name!.trim())) {
+          throw new BadRequestException(
+            `Template "${name}" is not APPROVED. Only Meta-approved WhatsApp templates can be configured.`,
+          );
+        }
+      }
+    }
+
     const updatedAutomation = {
       ...(venue.whatsappSettings?.automation || {}),
       ...dto,
@@ -993,7 +1060,10 @@ export class OwnerVenueService {
     const updated = await this.venueRepo.findByIdAndUpdate(
       venueId,
       {
-        $set: { 'whatsappSettings.automation': updatedAutomation } as any,
+        $set: {
+          'whatsappSettings.automation': updatedAutomation,
+          'whatsappSettings.preferDirectMessage': false,
+        } as any,
       },
     );
 

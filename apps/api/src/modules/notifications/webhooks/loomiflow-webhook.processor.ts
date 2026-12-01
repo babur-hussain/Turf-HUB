@@ -189,18 +189,24 @@ export class LoomiFlowWebhookProcessor {
         `WhatsApp consent REVOKED via STOP for user ${user?._id || normalizedPhone}`,
       );
 
-      await this.loomiFlowProvider.sendWhatsApp(
-        normalizedPhone,
-        {
-          templateName: 'opt_out_ack',
-          languageCode: 'en',
-          components: [],
-          textFallback:
-            'You have unsubscribed from TurfHub WhatsApp updates. Send START anytime to resume booking updates.',
-        },
-        `opt_out_${Date.now()}`,
-        credentials,
+      const customTemplates: any[] = venue?.whatsappSettings?.customTemplates || [];
+      const optOutTpl = customTemplates.find(
+        t => t.name === 'opt_out_ack' && String(t.status || '').toUpperCase() === 'APPROVED',
       );
+      if (optOutTpl) {
+        await this.loomiFlowProvider.sendWhatsApp(
+          normalizedPhone,
+          {
+            templateName: optOutTpl.name,
+            languageCode: optOutTpl.language || 'en',
+            components: [],
+            textFallback:
+              'You have unsubscribed from TurfHub WhatsApp updates. Send START anytime to resume booking updates.',
+          },
+          `opt_out_${Date.now()}`,
+          credentials,
+        );
+      }
       return;
     }
 
@@ -221,18 +227,24 @@ export class LoomiFlowWebhookProcessor {
         `WhatsApp consent GRANTED via START for user ${user?._id || normalizedPhone}`,
       );
 
-      await this.loomiFlowProvider.sendWhatsApp(
-        normalizedPhone,
-        {
-          templateName: 'opt_in_ack',
-          languageCode: 'en',
-          components: [],
-          textFallback:
-            'Welcome back to TurfHub! You will now receive your instant match booking passes and reminders on WhatsApp.',
-        },
-        `opt_in_${Date.now()}`,
-        credentials,
+      const customTemplates: any[] = venue?.whatsappSettings?.customTemplates || [];
+      const optInTpl = customTemplates.find(
+        t => t.name === 'opt_in_ack' && String(t.status || '').toUpperCase() === 'APPROVED',
       );
+      if (optInTpl) {
+        await this.loomiFlowProvider.sendWhatsApp(
+          normalizedPhone,
+          {
+            templateName: optInTpl.name,
+            languageCode: optInTpl.language || 'en',
+            components: [],
+            textFallback:
+              'Welcome back to TurfHub! You will now receive your instant match booking passes and reminders on WhatsApp.',
+          },
+          `opt_in_${Date.now()}`,
+          credentials,
+        );
+      }
       return;
     }
 
@@ -300,16 +312,41 @@ export class LoomiFlowWebhookProcessor {
         `📱 *View Full Pass & QR:* https://turfhub.in/bookings/${booking._id}\n\n` +
         `Show this pass at the turf desk for fast check-in. Have a great match! ⚡`;
 
+      const configuredTemplateName =
+        venue?.whatsappSettings?.automation?.hostTemplateName || 'th_booking_confirmed_player_v1';
+      const totalRupees = ((bookingAny.pricing?.totalPaise || 0) / 100).toFixed(0);
+
       await this.loomiFlowProvider.sendWhatsApp(
         phone,
         {
-          templateName: 'booking_pass_reply',
+          templateName: configuredTemplateName,
           languageCode: 'en',
-          components: [],
+          components: [
+            {
+              type: 'body',
+              parameters: [
+                { type: 'text', text: venueDisplayName },
+                { type: 'text', text: bookingAny.groundName || 'Main Pitch' },
+                { type: 'text', text: dateStr },
+                { type: 'text', text: startTimeStr },
+                { type: 'text', text: booking.bookingCode },
+                { type: 'text', text: totalRupees },
+              ],
+            },
+            {
+              type: 'button',
+              sub_type: 'url',
+              index: '0',
+              parameters: [{ type: 'text', text: String(booking._id) }],
+            },
+          ],
           textFallback: replyMsg,
         },
         `pass_reply_${booking._id}_${Date.now()}`,
-        credentials,
+        {
+          ...(credentials || {}),
+          customTemplates: venue?.whatsappSettings?.customTemplates || [],
+        },
       );
     } else {
       const turfSuffix = venue?.name ? ` at ${venue.name}` : '';

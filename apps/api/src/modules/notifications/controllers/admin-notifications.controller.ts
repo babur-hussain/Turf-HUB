@@ -1,14 +1,30 @@
-import { Controller, Get, Post, Param, Query, UseGuards, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Param,
+  Query,
+  Body,
+  UseGuards,
+  NotFoundException,
+  BadRequestException,
+  Optional,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { Delivery, DeliveryDocument } from '../schemas/delivery.schema';
+import { WhatsAppTemplate, WhatsAppTemplateDocument } from '../schemas/whatsapp-template.schema';
+import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { QueryAdminNotificationsDto } from '../dto/query-admin-notifications.dto';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
+import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provider';
+import { WhatsAppAutomationDto } from '../../venues/dto/venue-whatsapp.dto';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { FirebaseAuthGuard } from '../../../common/guards/firebase-auth.guard';
-import { DeliveryStatus, NotificationPriority, UserRole } from '@turfhub/shared';
+import { DeliveryStatus, NotificationPriority, UserRole, WhatsAppTemplateStatus } from '@turfhub/shared';
 
 @ApiTags('Admin Notifications')
 @ApiBearerAuth('firebase-auth')
@@ -20,6 +36,14 @@ export class AdminNotificationsController {
     @InjectModel(Delivery.name)
     private readonly deliveryModel: Model<DeliveryDocument>,
     private readonly consumerService: NotificationConsumerService,
+    @Optional()
+    @InjectModel(Venue.name)
+    private readonly venueModel?: Model<VenueDocument>,
+    @Optional()
+    @InjectModel(WhatsAppTemplate.name)
+    private readonly waTemplateModel?: Model<WhatsAppTemplateDocument>,
+    @Optional()
+    private readonly loomiFlowProvider?: LoomiFlowWhatsAppProvider,
   ) {}
 
   @Get()
@@ -119,6 +143,231 @@ export class AdminNotificationsController {
     return {
       window: 'last_24h',
       stats: formatted,
+    };
+  }
+
+  @Get('whatsapp/venues')
+  @ApiOperation({ summary: 'List venues with WhatsApp approved templates and admin automation rules' })
+  async getWhatsAppVenuesConfig() {
+    if (!this.venueModel) {
+      return { venues: [] };
+    }
+
+    const venues = await this.venueModel
+      .find({ deletedAt: null }, null, { bypassTenantGuard: true } as any)
+      .select('name slug status whatsappSettings')
+      .lean();
+
+    const results = await Promise.all(
+      venues.map(async (v: any) => {
+        const settings = v.whatsappSettings || {};
+        let liveTemplates: any[] | null = null;
+        if (settings.apiKey && this.loomiFlowProvider) {
+          liveTemplates = await this.loomiFlowProvider.getLiveTemplates({
+            apiKey: settings.apiKey,
+            apiSecret: settings.apiSecret,
+            apiUrl: settings.apiUrl,
+          });
+        }
+
+        const mergedTemplates = (liveTemplates || settings.customTemplates || []).map((t: any) => ({
+          id: t.id || t.name,
+          name: t.name,
+          language: t.language || 'en',
+          category: t.category || 'UTILITY',
+          status: String(t.status || 'PENDING').toUpperCase(),
+        }));
+
+        const approvedTemplates = mergedTemplates.filter((t: any) => t.status === 'APPROVED');
+
+        return {
+          id: String(v._id),
+          name: v.name,
+          slug: v.slug,
+          venueStatus: v.status,
+          whatsappEnabled: Boolean(settings.enabled),
+          hasCredentials: Boolean(settings.apiKey),
+          whatsappNumber: settings.whatsappNumber || null,
+          automation: settings.automation || {},
+          templates: mergedTemplates,
+          approvedTemplates,
+        };
+      }),
+    );
+
+    return { venues: results };
+  }
+
+  @Post('whatsapp/venues/:venueId/sync')
+  @ApiOperation({ summary: 'Sync live Meta/LoomiFlow WhatsApp template approval status for a venue' })
+  async syncVenueTemplatesAsAdmin(@Param('venueId') venueId: string) {
+    if (!this.venueModel || !this.loomiFlowProvider) {
+      throw new BadRequestException('Venue or LoomiFlow service unavailable');
+    }
+
+    const venue: any = await this.venueModel
+      .findById(venueId, null, { bypassTenantGuard: true } as any)
+      .lean();
+    if (!venue) {
+      throw new NotFoundException('Venue not found');
+    }
+
+    const settings = venue.whatsappSettings;
+    if (!settings?.apiKey) {
+      throw new BadRequestException('Venue does not have LoomiFlow API credentials configured');
+    }
+
+    const liveTemplates = await this.loomiFlowProvider.getLiveTemplates(
+      {
+        apiKey: settings.apiKey,
+        apiSecret: settings.apiSecret,
+        apiUrl: settings.apiUrl,
+      },
+      true,
+    );
+
+    if (!liveTemplates) {
+      throw new BadRequestException('Unable to fetch templates from Meta / LoomiFlow gateway');
+    }
+
+    const now = new Date();
+    const updatedCustomTemplates = liveTemplates.map((lt: any) => ({
+      id: lt.id || lt.name,
+      name: lt.name,
+      category: lt.category || 'UTILITY',
+      language: lt.language || 'en',
+      status: String(lt.status || 'PENDING').toUpperCase(),
+      components: lt.components || [],
+      qualityScore: lt.quality_score?.score,
+      rejectedReason: lt.rejected_reason !== 'NONE' ? lt.rejected_reason : undefined,
+      isSyncedWithLoomiFlow: true,
+      syncedAt: now,
+      updatedAt: now,
+      createdAt: now,
+    }));
+
+    await this.venueModel.findByIdAndUpdate(
+      venueId,
+      {
+        $set: {
+          'whatsappSettings.customTemplates': updatedCustomTemplates,
+          'whatsappSettings.preferDirectMessage': false,
+        },
+      },
+      { bypassTenantGuard: true } as any,
+    );
+
+    // Also sync into global whatsapp_templates collection
+    if (this.waTemplateModel) {
+      for (const lt of updatedCustomTemplates) {
+        const statusEnum =
+          lt.status === 'APPROVED'
+            ? WhatsAppTemplateStatus.APPROVED
+            : lt.status === 'REJECTED'
+              ? WhatsAppTemplateStatus.REJECTED
+              : WhatsAppTemplateStatus.PENDING;
+
+        await this.waTemplateModel.updateOne(
+          { name: lt.name, language: lt.language },
+          {
+            $set: {
+              name: lt.name,
+              language: lt.language,
+              category: lt.category,
+              status: statusEnum,
+              metaTemplateId: String(lt.id || ''),
+              rejectionReason: lt.rejectedReason,
+              components: lt.components,
+              syncedAt: now,
+            },
+          },
+          { upsert: true },
+        );
+      }
+    }
+
+    return {
+      success: true,
+      syncedCount: updatedCustomTemplates.length,
+      approvedCount: updatedCustomTemplates.filter((t: any) => t.status === 'APPROVED').length,
+      templates: updatedCustomTemplates,
+    };
+  }
+
+  @Put('whatsapp/venues/:venueId/config')
+  @ApiOperation({ summary: 'Admin configure approved WhatsApp templates for a venue' })
+  async updateVenueWhatsAppConfigAsAdmin(
+    @Param('venueId') venueId: string,
+    @Body() dto: WhatsAppAutomationDto,
+  ) {
+    if (!this.venueModel) {
+      throw new BadRequestException('Venue service unavailable');
+    }
+
+    const venue: any = await this.venueModel
+      .findById(venueId, null, { bypassTenantGuard: true } as any)
+      .lean();
+    if (!venue) {
+      throw new NotFoundException('Venue not found');
+    }
+
+    const settings = venue.whatsappSettings || {};
+    let liveTemplates: any[] | null = null;
+    if (settings.apiKey && this.loomiFlowProvider) {
+      liveTemplates = await this.loomiFlowProvider.getLiveTemplates({
+        apiKey: settings.apiKey,
+        apiSecret: settings.apiSecret,
+        apiUrl: settings.apiUrl,
+      });
+    }
+
+    const availableTemplates = liveTemplates || settings.customTemplates || [];
+    const approvedSet = new Set(
+      availableTemplates
+        .filter((t: any) => String(t.status || '').toUpperCase() === 'APPROVED')
+        .map((t: any) => t.name),
+    );
+
+    const templateFields: Array<keyof WhatsAppAutomationDto> = [
+      'hostTemplateName',
+      'adminTemplateName',
+      'playerTemplateName',
+      'reminderTemplateName',
+      'reviewTemplateName',
+      'cancellationTemplateName',
+    ];
+
+    for (const field of templateFields) {
+      const val = dto[field];
+      if (typeof val === 'string' && val.trim()) {
+        if (!approvedSet.has(val.trim())) {
+          throw new BadRequestException(
+            `Template "${val}" is not APPROVED on Meta/LoomiFlow. Only APPROVED templates can be configured by admin.`,
+          );
+        }
+      }
+    }
+
+    const updatedAutomation = {
+      ...(settings.automation || {}),
+      ...dto,
+    };
+
+    await this.venueModel.findByIdAndUpdate(
+      venueId,
+      {
+        $set: {
+          'whatsappSettings.automation': updatedAutomation,
+          'whatsappSettings.preferDirectMessage': false,
+        },
+      },
+      { bypassTenantGuard: true } as any,
+    );
+
+    return {
+      success: true,
+      message: 'Approved WhatsApp templates configuration updated by admin.',
+      automation: updatedAutomation,
     };
   }
 }

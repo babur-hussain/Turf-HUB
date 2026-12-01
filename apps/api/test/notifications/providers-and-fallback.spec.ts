@@ -271,5 +271,146 @@ describe('Channel Providers, Suppressions & Fallback Ladder', () => {
         expect.any(String),
       );
     });
+
+    it('should block unapproved DB templates even when textFallback exists', async () => {
+      waTemplateModel.findOne.mockResolvedValueOnce({
+        name: 'th_booking_confirmed_player_v1',
+        status: 'PENDING',
+      });
+
+      const waDeliveryDoc = {
+        _id: 'del_wa_pending_1',
+        channel: NotificationChannel.WHATSAPP,
+        recipient: '+919876543210',
+        templateKey: 'booking_confirmed_player',
+        language: 'en',
+        data: {
+          bookingId: 'bk_1',
+          bookingCode: 'TH-1',
+          venueName: 'Arena',
+          groundName: 'G1',
+          date: '2026-11-25',
+          time: '18:00',
+          totalRupees: '1000',
+          sport: 'Football',
+        },
+        fallbackAllowed: false,
+        dedupeKey: 'dedupe_bk_pending_wa',
+        status: DeliveryStatus.QUEUED,
+        save: vi.fn().mockResolvedValue(true),
+      };
+
+      (deliveryModel as any).findById.mockResolvedValueOnce(waDeliveryDoc);
+
+      await consumer.processJob({
+        deliveryId: 'del_wa_pending_1',
+        channel: NotificationChannel.WHATSAPP,
+        recipient: '+919876543210',
+        templateKey: 'booking_confirmed_player',
+        language: 'en',
+        data: waDeliveryDoc.data,
+        category: NotificationCategory.BOOKINGS,
+        priority: NotificationPriority.CRITICAL,
+        fallbackAllowed: false,
+        dedupeKey: 'dedupe_bk_pending_wa',
+      });
+
+      expect(waProvider.sendWhatsApp).not.toHaveBeenCalled();
+      expect(waDeliveryDoc.status).toBe(DeliveryStatus.FAILED);
+      expect((waDeliveryDoc as any).error?.code).toBe('TEMPLATE_NOT_APPROVED');
+    });
+
+    it('should dispatch admin-configured approved template from venue automation settings', async () => {
+      const venueModelMock: any = {
+        findById: vi.fn().mockResolvedValue({
+          _id: 'venue_1',
+          whatsappSettings: {
+            enabled: true,
+            apiKey: 'lf_key',
+            apiSecret: 'lf_sec',
+            automation: {
+              notifyHostOnBooking: true,
+              hostTemplateName: 'custom_admin_approved_v2',
+            },
+            customTemplates: [
+              { name: 'custom_admin_approved_v2', status: 'APPROVED', language: 'en' },
+            ],
+          },
+        }),
+      };
+
+      const lfMock: any = {
+        sendWhatsApp: vi.fn().mockResolvedValue({ success: true, messageId: 'wamid_custom_1' }),
+      };
+
+      const venueConsumer = new NotificationConsumerService(
+        deliveryModel,
+        userModel,
+        notificationModel,
+        waTemplateModel,
+        redisService,
+        {} as any,
+        {} as any,
+        waProvider,
+        waProvider,
+        {} as any,
+        {} as any,
+        smsProvider,
+        smsProvider,
+        configService,
+        lfMock,
+        venueModelMock,
+      );
+
+      const waDeliveryDoc = {
+        _id: 'del_wa_custom_1',
+        channel: NotificationChannel.WHATSAPP,
+        recipient: '+919876543210',
+        templateKey: 'booking_confirmed_player',
+        language: 'en',
+        data: {
+          bookingId: 'bk_1',
+          venueId: 'venue_1',
+          bookingCode: 'TH-1',
+          venueName: 'Arena',
+          groundName: 'G1',
+          date: '2026-11-25',
+          time: '18:00',
+          totalRupees: '1000',
+          sport: 'Football',
+        },
+        fallbackAllowed: false,
+        dedupeKey: 'dedupe_bk_custom_wa',
+        status: DeliveryStatus.QUEUED,
+        save: vi.fn().mockResolvedValue(true),
+      };
+
+      (deliveryModel as any).findById.mockResolvedValueOnce(waDeliveryDoc);
+
+      await venueConsumer.processJob({
+        deliveryId: 'del_wa_custom_1',
+        channel: NotificationChannel.WHATSAPP,
+        recipient: '+919876543210',
+        templateKey: 'booking_confirmed_player',
+        language: 'en',
+        data: waDeliveryDoc.data,
+        category: NotificationCategory.BOOKINGS,
+        priority: NotificationPriority.CRITICAL,
+        fallbackAllowed: false,
+        dedupeKey: 'dedupe_bk_custom_wa',
+      });
+
+      expect(lfMock.sendWhatsApp).toHaveBeenCalledWith(
+        '+919876543210',
+        expect.objectContaining({
+          templateName: 'custom_admin_approved_v2',
+        }),
+        'dedupe_bk_custom_wa',
+        expect.objectContaining({
+          apiKey: 'lf_key',
+        }),
+      );
+      expect(waDeliveryDoc.status).toBe(DeliveryStatus.SENT);
+    });
   });
 });

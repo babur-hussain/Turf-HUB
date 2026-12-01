@@ -240,6 +240,10 @@ export default function WhatsAppTemplatesManagementPage() {
   });
 
   // Calculate Predefined Templates & LoomiFlow Sync Status
+  const approvedTemplates = useMemo(() => {
+    return templates.filter((t: any) => String(t.status || '').toUpperCase() === 'APPROVED');
+  }, [templates]);
+
   const defaultTemplates = useMemo(() => {
     return templates.filter((t: any) => t.isPreApproved || t.name?.startsWith('th_'));
   }, [templates]);
@@ -560,12 +564,15 @@ export default function WhatsAppTemplatesManagementPage() {
                       onChange={e => setHostTemplate(e.target.value)}
                       className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                     >
-                      {templates.map(t => (
+                      {approvedTemplates.map(t => (
                         <option key={t.name} value={t.name}>
                           {t.name} ({t.status})
                         </option>
                       ))}
                     </select>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Only Meta-approved templates can be selected and dispatched.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
@@ -640,7 +647,7 @@ export default function WhatsAppTemplatesManagementPage() {
                       onChange={e => setAdminTemplate(e.target.value)}
                       className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                     >
-                      {templates.map(t => (
+                      {approvedTemplates.map(t => (
                         <option key={t.name} value={t.name}>
                           {t.name} ({t.status})
                         </option>
@@ -684,7 +691,7 @@ export default function WhatsAppTemplatesManagementPage() {
                       onChange={e => setPlayerTemplate(e.target.value)}
                       className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                     >
-                      {templates.map(t => (
+                      {approvedTemplates.map(t => (
                         <option key={t.name} value={t.name}>
                           {t.name} ({t.status})
                         </option>
@@ -743,7 +750,7 @@ export default function WhatsAppTemplatesManagementPage() {
                         onChange={e => setReminderTemplate(e.target.value)}
                         className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                       >
-                        {templates.map(t => (
+                        {approvedTemplates.map(t => (
                           <option key={t.name} value={t.name}>
                             {t.name} ({t.status})
                           </option>
@@ -788,7 +795,7 @@ export default function WhatsAppTemplatesManagementPage() {
                       onChange={e => setCancellationTemplate(e.target.value)}
                       className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                     >
-                      {templates.map(t => (
+                      {approvedTemplates.map(t => (
                         <option key={t.name} value={t.name}>
                           {t.name} ({t.status})
                         </option>
@@ -832,7 +839,7 @@ export default function WhatsAppTemplatesManagementPage() {
                       onChange={e => setReviewTemplate(e.target.value)}
                       className="mt-1 w-full text-xs rounded-lg border border-border bg-card p-2 text-foreground font-mono focus:outline-hidden"
                     >
-                      {templates.map(t => (
+                      {approvedTemplates.map(t => (
                         <option key={t.name} value={t.name}>
                           {t.name} ({t.status})
                         </option>
@@ -1026,14 +1033,25 @@ export default function WhatsAppTemplatesManagementPage() {
                   {/* Card Actions */}
                   <div className="p-3 border-t border-border/60 bg-card flex items-center justify-between gap-2">
                     <button
+                      disabled={String(tpl.status || '').toUpperCase() !== 'APPROVED'}
                       onClick={() => {
+                        if (String(tpl.status || '').toUpperCase() !== 'APPROVED') {
+                          toast.error('Only Meta APPROVED templates can be used in automation.');
+                          return;
+                        }
                         setHostTemplate(tpl.name);
                         setActiveTab('automation');
                         toast.success(`Selected ${tpl.name} as host confirmation template.`);
                       }}
-                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+                      className={`text-[11px] font-semibold transition-colors ${
+                        String(tpl.status || '').toUpperCase() === 'APPROVED'
+                          ? 'text-emerald-600 hover:text-emerald-700 cursor-pointer'
+                          : 'text-muted-foreground/50 cursor-not-allowed'
+                      }`}
                     >
-                      Use in Automation
+                      {String(tpl.status || '').toUpperCase() === 'APPROVED'
+                        ? 'Use in Automation'
+                        : 'Pending Approval'}
                     </button>
 
                     <div className="flex items-center gap-2">

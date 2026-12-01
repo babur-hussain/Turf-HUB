@@ -326,76 +326,190 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     delivery: DeliveryDocument,
     rendered: any,
   ) {
-    if (!rendered.whatsapp) {
-      throw new Error(`Template ${payload.templateKey} has no whatsapp content`);
+    let customCredentials:
+      | {
+          apiKey?: string;
+          apiSecret?: string;
+          apiUrl?: string;
+          customTemplates?: any[];
+        }
+      | undefined;
+
+    let venue: any = null;
+    const venueId = payload.data?.venueId;
+    if (venueId && this.venueModel) {
+      try {
+        venue = await this.venueModel.findById(venueId, null, {
+          bypassTenantGuard: true,
+        } as any);
+        if (venue?.whatsappSettings?.enabled && venue.whatsappSettings?.apiKey) {
+          customCredentials = {
+            apiKey: venue.whatsappSettings.apiKey,
+            apiSecret: venue.whatsappSettings.apiSecret,
+            apiUrl: venue.whatsappSettings.apiUrl,
+            customTemplates: venue.whatsappSettings.customTemplates || [],
+          };
+          this.logger.debug(
+            `Routing WhatsApp message for recipient ${payload.recipient} via turf ${venueId} LoomiFlow credentials`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.warn(`Could not load venue credentials for ${venueId}: ${err.message}`);
+      }
     }
 
-    // Verify WhatsApp template approval status
-    const templateDoc = await this.waTemplateModel.findOne({
-      name: rendered.whatsapp.templateName,
-      language: rendered.whatsapp.languageCode,
-    });
-    if (templateDoc && templateDoc.status !== 'APPROVED') {
-      this.logger.warn(
-        `WhatsApp template ${rendered.whatsapp.templateName} status is ${templateDoc.status} in DB collection.`,
-      );
-      if (!rendered.whatsapp.textFallback) {
-        delivery.status = DeliveryStatus.FAILED;
+    // Resolve admin-configured template & automation rule for this venue
+    const automation = venue?.whatsappSettings?.automation;
+    const automationRuleMap: Record<string, { enabledKey: string; templateKey: string }> = {
+      booking_confirmed_player: {
+        enabledKey: 'notifyHostOnBooking',
+        templateKey: 'hostTemplateName',
+      },
+      booking_confirmed_owner: {
+        enabledKey: 'notifyAdminOnBooking',
+        templateKey: 'adminTemplateName',
+      },
+      booking_reminder_120: {
+        enabledKey: 'sendPreMatchReminder',
+        templateKey: 'reminderTemplateName',
+      },
+      booking_reminder_30: {
+        enabledKey: 'sendPreMatchReminder',
+        templateKey: 'reminderTemplateName',
+      },
+      booking_cancelled_by_owner_player: {
+        enabledKey: 'notifyOnCancellation',
+        templateKey: 'cancellationTemplateName',
+      },
+      booking_cancelled_by_player_player: {
+        enabledKey: 'notifyOnCancellation',
+        templateKey: 'cancellationTemplateName',
+      },
+      booking_cancelled_by_player_owner: {
+        enabledKey: 'notifyOnCancellation',
+        templateKey: 'cancellationTemplateName',
+      },
+      booking_completed_review: {
+        enabledKey: 'sendPostMatchReview',
+        templateKey: 'reviewTemplateName',
+      },
+    };
+
+    const isManualTrigger =
+      Boolean(payload.data?.manualTrigger) ||
+      Boolean(payload.dedupeKey?.startsWith('notif_bk_pass_manual_'));
+
+    const rule = automationRuleMap[payload.templateKey];
+    let adminConfiguredTemplateName: string | undefined;
+
+    if (automation && rule) {
+      if (!isManualTrigger && (automation as any)[rule.enabledKey] === false) {
+        this.logger.log(
+          `WhatsApp delivery suppressed for ${payload.templateKey}: disabled in admin automation rules (${rule.enabledKey}=false).`,
+        );
+        delivery.status = DeliveryStatus.SUPPRESSED;
         delivery.error = {
-          code: 'TEMPLATE_NOT_APPROVED',
-          message: `Template ${rendered.whatsapp.templateName} is ${templateDoc.status}`,
+          code: 'AUTOMATION_RULE_DISABLED',
+          message: `WhatsApp rule ${rule.enabledKey} is disabled by admin configuration`,
           at: new Date(),
         };
         await delivery.save();
-
-        if (payload.fallbackAllowed) {
-          await this.triggerSmsFallback(payload);
-        }
         return;
+      }
+
+      const configuredName = (automation as any)[rule.templateKey];
+      if (typeof configuredName === 'string' && configuredName.trim()) {
+        adminConfiguredTemplateName = configuredName.trim();
       }
     }
 
-    try {
-      let customCredentials:
-        | {
-            apiKey?: string;
-            apiSecret?: string;
-            apiUrl?: string;
-            preferDirectMessage?: boolean;
-          }
-        | undefined;
+    if (!rendered.whatsapp && !adminConfiguredTemplateName) {
+      throw new Error(`Template ${payload.templateKey} has no whatsapp content`);
+    }
 
-      // Dynamic per-turf LoomiFlow routing: check if venue has its own WhatsApp configuration
-      const venueId = payload.data?.venueId;
-      if (venueId && this.venueModel) {
-        try {
-          const venue = await this.venueModel.findById(venueId, null, {
-            bypassTenantGuard: true,
-          } as any);
-          if (venue?.whatsappSettings?.enabled && venue.whatsappSettings?.apiKey) {
-            customCredentials = {
-              apiKey: venue.whatsappSettings.apiKey,
-              apiSecret: venue.whatsappSettings.apiSecret,
-              apiUrl: venue.whatsappSettings.apiUrl,
-              preferDirectMessage: (venue.whatsappSettings as any)?.preferDirectMessage,
-            };
-            this.logger.debug(
-              `Routing WhatsApp message for recipient ${payload.recipient} via turf ${venueId} LoomiFlow credentials`,
-            );
-          }
-        } catch (err: any) {
-          this.logger.warn(`Could not load venue credentials for ${venueId}: ${err.message}`);
-        }
+    const baseWhatsapp = rendered.whatsapp || {
+      templateName: adminConfiguredTemplateName!,
+      languageCode: payload.language === 'hi' ? 'hi' : 'en',
+      components: [
+        {
+          type: 'body',
+          parameters: [
+            payload.data?.bookingCode,
+            payload.data?.venueName,
+            payload.data?.date,
+            payload.data?.time,
+            payload.data?.refundRupees || payload.data?.totalRupees,
+            payload.data?.bookingId,
+          ]
+            .filter(Boolean)
+            .map(v => ({ type: 'text', text: String(v) })),
+        },
+      ],
+      textFallback: '',
+    };
+
+    const whatsappContent = {
+      ...baseWhatsapp,
+      templateName: adminConfiguredTemplateName || baseWhatsapp.templateName,
+    };
+
+    const activeProvider =
+      customCredentials && this.loomiFlowWhatsAppProvider
+        ? this.loomiFlowWhatsAppProvider
+        : this.whatsappProvider;
+
+    const isLoomiFlowActive =
+      Boolean(this.loomiFlowWhatsAppProvider) && activeProvider === this.loomiFlowWhatsAppProvider;
+
+    // Verify WhatsApp template approval status in DB (and never bypass with plain text)
+    const templateDoc = await this.waTemplateModel.findOne({
+      $or: [
+        { name: whatsappContent.templateName, language: whatsappContent.languageCode },
+        { name: whatsappContent.templateName },
+      ],
+    });
+
+    if (templateDoc && templateDoc.status !== 'APPROVED') {
+      this.logger.warn(
+        `WhatsApp template ${whatsappContent.templateName} status is ${templateDoc.status} in DB collection. Blocking send.`,
+      );
+      delivery.status = DeliveryStatus.FAILED;
+      delivery.error = {
+        code: 'TEMPLATE_NOT_APPROVED',
+        message: `Template ${whatsappContent.templateName} is ${templateDoc.status}; only APPROVED templates may be sent.`,
+        at: new Date(),
+      };
+      await delivery.save();
+
+      if (payload.fallbackAllowed) {
+        await this.triggerSmsFallback(payload);
       }
+      return;
+    }
 
-      const activeProvider =
-        customCredentials && this.loomiFlowWhatsAppProvider
-          ? this.loomiFlowWhatsAppProvider
-          : this.whatsappProvider;
+    // If using direct Meta provider (not LoomiFlow), require an explicit APPROVED template record
+    if (!isLoomiFlowActive && activeProvider === this.metaWhatsAppProvider && !templateDoc) {
+      this.logger.warn(
+        `WhatsApp template ${whatsappContent.templateName} not found in approved templates collection. Blocking send.`,
+      );
+      delivery.status = DeliveryStatus.FAILED;
+      delivery.error = {
+        code: 'TEMPLATE_NOT_APPROVED',
+        message: `Template ${whatsappContent.templateName} is not registered as APPROVED.`,
+        at: new Date(),
+      };
+      await delivery.save();
 
+      if (payload.fallbackAllowed) {
+        await this.triggerSmsFallback(payload);
+      }
+      return;
+    }
+
+    try {
       const res = await activeProvider.sendWhatsApp(
         payload.recipient,
-        rendered.whatsapp,
+        whatsappContent,
         payload.dedupeKey,
         customCredentials,
       );

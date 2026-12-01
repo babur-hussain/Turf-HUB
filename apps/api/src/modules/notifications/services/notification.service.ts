@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import {
@@ -18,6 +18,7 @@ import {
   OwnerNotificationSettingsDocument,
 } from '../schemas/owner-notification-settings.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
+import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { NotificationRoutingService } from './notification-routing.service';
 import { NotificationQueueService } from '../queues/notification-queue.service';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
@@ -53,6 +54,9 @@ export class NotificationService {
     private readonly queueService: NotificationQueueService,
     private readonly consumerService: NotificationConsumerService,
     private readonly alertService: AlertService,
+    @Optional()
+    @InjectModel(Venue.name)
+    private readonly venueModel?: Model<VenueDocument>,
   ) {}
 
   /**
@@ -238,6 +242,39 @@ export class NotificationService {
             });
             deliveryIds.push(...ids);
           }
+        }
+      }
+
+      // Venue-level admin notification phones configured by admin in WhatsApp Automation
+      if (intent.data?.venueId && this.venueModel) {
+        try {
+          const venue = await this.venueModel.findById(intent.data.venueId, null, {
+            bypassTenantGuard: true,
+          } as any);
+          const automation = venue?.whatsappSettings?.automation;
+          const adminPhones = automation?.adminNotificationPhones || [];
+          if (automation?.notifyAdminOnBooking !== false && adminPhones.length > 0) {
+            for (const rawPhone of adminPhones) {
+              const adminPhone = String(rawPhone || '').trim();
+              if (!adminPhone) continue;
+              const ids = await this.createAndEnqueueDeliveries({
+                phone: adminPhone,
+                tenantId,
+                language: 'en',
+                channels: [NotificationChannel.WHATSAPP],
+                category: intent.data.category || NotificationCategory.BOOKINGS,
+                priority: intent.priority || NotificationPriority.NORMAL,
+                fallbackAllowed: false,
+                intent: {
+                  ...intent,
+                  dedupeKey: `${intent.dedupeKey}_venue_admin_${adminPhone.replace(/\D/g, '').slice(-6)}`,
+                },
+              });
+              deliveryIds.push(...ids);
+            }
+          }
+        } catch (err: any) {
+          this.logger.warn(`Could not dispatch venue admin WhatsApp phones: ${err?.message}`);
         }
       }
     }

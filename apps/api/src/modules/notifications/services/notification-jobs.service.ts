@@ -148,6 +148,7 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
       priority: NotificationPriority.LOW,
       data: {
         bookingId,
+        venueId: (booking as any)?.venueId?.toString(),
         bookingCode: booking.bookingCode,
         venueName: (booking as any)?.venueName || 'TurfHub Arena',
       },

@@ -147,6 +147,7 @@ export class BookingNotificationListener {
         priority: NotificationPriority.CRITICAL,
         data: {
           bookingId: event.bookingId,
+          venueId: (event as any).venueId || booking?.venueId?.toString(),
           bookingCode: event.bookingCode,
           venueName,
           groundName,
@@ -164,6 +165,7 @@ export class BookingNotificationListener {
         priority: NotificationPriority.NORMAL,
         data: {
           bookingId: event.bookingId,
+          venueId: (event as any).venueId || booking?.venueId?.toString(),
           bookingCode: event.bookingCode,
           venueName,
           refundRupees,
@@ -179,6 +181,7 @@ export class BookingNotificationListener {
         priority: NotificationPriority.NORMAL,
         data: {
           bookingId: event.bookingId,
+          venueId: (event as any).venueId || booking?.venueId?.toString(),
           bookingCode: event.bookingCode,
           venueName,
           groundName,

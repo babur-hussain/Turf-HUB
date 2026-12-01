@@ -392,6 +392,11 @@ export class ApiClient {
     getNotifications: (params?: Record<string, any>) =>
       this.get('/admin/notifications', { params }),
     retryNotification: (id: string) => this.post(`/admin/notifications/${id}/retry`),
+    getWhatsAppVenuesConfig: () => this.get('/admin/notifications/whatsapp/venues'),
+    syncVenueWhatsAppAsAdmin: (venueId: string) =>
+      this.post(`/admin/notifications/whatsapp/venues/${venueId}/sync`, {}),
+    updateVenueWhatsAppConfigAsAdmin: (venueId: string, payload: Record<string, any>) =>
+      this.put(`/admin/notifications/whatsapp/venues/${venueId}/config`, payload),
     getUsers: (params?: Record<string, any>) => this.get('/admin/users', { params }),
     updateUserRole: (id: string, payload: { role: string; reason?: string }) =>
       this.post(`/admin/users/${id}/role`, payload),
