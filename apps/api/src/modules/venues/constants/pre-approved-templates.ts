@@ -38,7 +38,7 @@ export const PRE_APPROVED_TURFHUB_TEMPLATES: WhatsAppTemplate[] = [
           {
             type: 'URL',
             text: 'View Match Pass',
-            url: 'https://turfhub.in/bookings/{{1}}',
+            url: 'https://turf-hub-nine.vercel.app/me/bookings/{{1}}',
           },
           {
             type: 'URL',
@@ -87,7 +87,7 @@ export const PRE_APPROVED_TURFHUB_TEMPLATES: WhatsAppTemplate[] = [
           {
             type: 'URL',
             text: 'Open Walk-in Register',
-            url: 'https://owner.turfhub.in/bookings',
+            url: 'https://turf-hub-k6zf.vercel.app/bookings',
           },
         ],
       },
@@ -130,7 +130,7 @@ export const PRE_APPROVED_TURFHUB_TEMPLATES: WhatsAppTemplate[] = [
           {
             type: 'URL',
             text: 'View Match Pass',
-            url: 'https://turfhub.in/bookings/{{1}}',
+            url: 'https://turf-hub-nine.vercel.app/me/bookings/{{1}}',
           },
           {
             type: 'URL',
@@ -253,7 +253,7 @@ export const PRE_APPROVED_TURFHUB_TEMPLATES: WhatsAppTemplate[] = [
           {
             type: 'URL',
             text: 'Rate Pitch & Review',
-            url: 'https://turfhub.in/reviews/new',
+            url: 'https://turf-hub-nine.vercel.app/me/reviews',
           },
         ],
       },

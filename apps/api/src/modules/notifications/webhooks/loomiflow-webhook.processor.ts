@@ -309,7 +309,7 @@ export class LoomiFlowWebhookProcessor {
         `📅 *Date:* ${dateStr}\n` +
         `⏰ *Time:* ${startTimeStr} - ${endTimeStr}\n` +
         `🎟️ *Match Pass Code:* #${booking.bookingCode}\n\n` +
-        `📱 *View Full Pass & QR:* https://turfhub.in/bookings/${booking._id}\n\n` +
+        `📱 *View Full Pass & QR:* https://turf-hub-nine.vercel.app/me/bookings/${booking._id}\n\n` +
         `Show this pass at the turf desk for fast check-in. Have a great match! ⚡`;
 
       const configuredTemplateName =
@@ -352,7 +352,7 @@ export class LoomiFlowWebhookProcessor {
       const turfSuffix = venue?.name ? ` at ${venue.name}` : '';
       const noBookingMsg =
         `👋 Hi! No active or upcoming turf bookings were found for ${phone}${turfSuffix}.\n\n` +
-        `Book your slot now on TurfHub: https://turfhub.in\n` +
+        `Book your slot now on TurfHub: https://turf-hub-nine.vercel.app/\n` +
         `Need help? Reply *HELP* anytime.`;
 
       await this.loomiFlowProvider.sendWhatsApp(
@@ -377,7 +377,7 @@ export class LoomiFlowWebhookProcessor {
       `⚡ *${venueName} WhatsApp Assistant:*\n\n` +
       `• Reply *STATUS* to view your active match pass.\n` +
       venueDesk +
-      `• Book online at: https://turfhub.in\n` +
+      `• Book online at: https://turf-hub-nine.vercel.app/\n` +
       `• Customer Support: support@turfhub.in\n` +
       `• Reply *STOP* to mute notifications.\n\n` +
       `How else can we help you today?`;

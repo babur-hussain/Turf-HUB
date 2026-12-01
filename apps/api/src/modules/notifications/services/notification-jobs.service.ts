@@ -207,7 +207,7 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
           date: todayStr,
           bookingsCount: bookings.length,
           firstBookingTime: firstTime,
-          unsubscribeUrl: `https://owner.turfhub.in/settings/notifications?unsubscribe=digest&tenantId=${tenant._id}`,
+          unsubscribeUrl: `https://turf-hub-k6zf.vercel.app/bookings`,
         },
       });
 

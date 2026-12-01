@@ -264,7 +264,7 @@ export default function WhatsAppTemplatesManagementPage() {
   );
   const [customFooter, setCustomFooter] = useState('TurfHub Verified');
   const [customButtonText, setCustomButtonText] = useState('View Booking Pass');
-  const [customButtonUrl, setCustomButtonUrl] = useState('https://turfhub.in/bookings/{{1}}');
+  const [customButtonUrl, setCustomButtonUrl] = useState('https://turf-hub-nine.vercel.app/me/bookings/{{1}}');
 
   // Create Template Mutation
   const createTemplateMutation = useMutation({
@@ -305,7 +305,7 @@ export default function WhatsAppTemplatesManagementPage() {
           {
             type: 'URL',
             text: customButtonText.trim(),
-            url: customButtonUrl.trim() || 'https://turfhub.in',
+            url: customButtonUrl.trim() || 'https://turf-hub-nine.vercel.app',
           },
         ],
       });

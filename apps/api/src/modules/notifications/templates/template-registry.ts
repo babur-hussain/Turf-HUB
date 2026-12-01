@@ -78,8 +78,8 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             data.bookingId,
           ),
           textFallback: isHi
-            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}। राशि: ₹${data.totalRupees}। पास लिंक: https://turfhub.in/bookings/${data.bookingId}`
-            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}. Amount: ₹${data.totalRupees}. Match Pass: https://turfhub.in/bookings/${data.bookingId}`,
+            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}। राशि: ₹${data.totalRupees}। पास लिंक: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`
+            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}. Amount: ₹${data.totalRupees}. Match Pass: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`,
         },
         sms: {
           dltTemplateId: '1407161234567890101',
@@ -110,7 +110,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
             actionButton: {
               text: isHi ? 'बुकिंग देखें' : 'View Booking',
-              url: `https://turfhub.in/bookings/${data.bookingId}`,
+              url: `https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`,
             },
           }),
           text: isHi
@@ -207,7 +207,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
             actionButton: {
               text: isHi ? 'डैशबोर्ड में देखें' : 'View in Dashboard',
-              url: `https://owner.turfhub.in/bookings/${data.bookingId}`,
+              url: `https://turf-hub-k6zf.vercel.app/bookings`,
             },
           }),
           text: isHi
@@ -650,7 +650,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           html: renderBaseEmailHtml({
             title: 'Account Approved!',
             bodyContentHtml: `<p>Dear Partner,</p><p>Your turf account <strong>${data.businessName}</strong> has been approved. You are ready to start accepting bookings.</p>`,
-            actionButton: { text: 'Open Dashboard', url: 'https://owner.turfhub.in' },
+            actionButton: { text: 'Open Dashboard', url: 'https://turf-hub-k6zf.vercel.app' },
           }),
           text: `Account Approved! ${data.businessName} is now live on TurfHub.`,
         },
@@ -693,7 +693,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           html: renderBaseEmailHtml({
             title: 'Action Needed for Verification',
             bodyContentHtml: `<p>Hello,</p><p>We were unable to verify ${data.businessName} due to: <strong>${data.reason}</strong>. Please update your details.</p>`,
-            actionButton: { text: 'Update Details', url: 'https://owner.turfhub.in/onboarding' },
+            actionButton: { text: 'Update Details', url: 'https://turf-hub-k6zf.vercel.app/onboarding' },
           }),
           text: `Verification update needed for ${data.businessName}: ${data.reason}`,
         },
@@ -914,7 +914,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
               <p>You have <strong>${data.bookingsCount} confirmed bookings</strong> scheduled for today.</p>
               <p>First match kicks off at <strong>${data.firstBookingTime}</strong>.</p>
             `,
-            actionButton: { text: 'View Day Schedule', url: 'https://owner.turfhub.in/calendar' },
+            actionButton: { text: 'View Day Schedule', url: 'https://turf-hub-k6zf.vercel.app/calendar' },
             unsubscribeUrl: data.unsubscribeUrl,
           }),
           text: `Today's schedule: ${data.bookingsCount} bookings. First match at ${data.firstBookingTime}.`,
