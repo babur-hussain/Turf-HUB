@@ -93,8 +93,9 @@ describe('Walk-In Bookings Tests', () => {
       active: true,
     });
 
-    const startTime = new Date('2026-12-01T15:00:00.000Z');
-    const endTime = new Date('2026-12-01T16:00:00.000Z');
+    const startTime = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    startTime.setUTCHours(10, 0, 0, 0);
+    const endTime = new Date(startTime.getTime() + 60 * 60 * 1000);
 
     const slot = await slotModel.create({
       tenantId: tenant._id,
