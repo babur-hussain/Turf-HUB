@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import {
   BookingSource,
   DeliveryStatus,
+  NotificationCategory,
   NotificationChannel,
   NotificationPriority,
   WhatsAppTemplateStatus,
@@ -308,6 +309,8 @@ describe('Player & Squad WhatsApp Template Dispatch', () => {
     await consumer.processJob({
       deliveryId: 'del_team_1',
       channel: NotificationChannel.WHATSAPP,
+      category: NotificationCategory.BOOKINGS,
+      priority: NotificationPriority.CRITICAL,
       recipient: '+918251009915',
       templateKey: 'booking_team_match_pass',
       language: 'en',
@@ -323,7 +326,6 @@ describe('Player & Squad WhatsApp Template Dispatch', () => {
         time: '07:00 PM',
       },
       dedupeKey: 'notif_bk_team_pass_bk_123_918251009915',
-      retryCount: 0,
     });
 
     expect(waProvider.sendWhatsApp).toHaveBeenCalledWith(
