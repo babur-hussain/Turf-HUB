@@ -299,6 +299,24 @@
     "handler": "ApiOperation",
     "path": "/admin/notifications/stats"
   },
+  "GET /admin/notifications/whatsapp/venues": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/whatsapp/venues"
+  },
+  "POST /admin/notifications/whatsapp/venues/:venueId/sync": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/whatsapp/venues/:venueId/sync"
+  },
+  "PUT /admin/notifications/whatsapp/venues/:venueId/config": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/whatsapp/venues/:venueId/config"
+  },
   "GET /dev/outbox": {
     "policy": "DEV",
     "controller": "modules/notifications/controllers/dev-outbox.controller.ts",
