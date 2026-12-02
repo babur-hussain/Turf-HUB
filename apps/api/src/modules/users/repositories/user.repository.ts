@@ -260,6 +260,29 @@ export class UserRepository {
   }
 
   /**
+   * Irreversibly scrubs PII fields on DPDP final anonymisation.
+   */
+  async anonymizeUserPii(userId: string): Promise<UserDocument | null> {
+    return this.userModel
+      .findByIdAndUpdate(
+        userId,
+        {
+          $set: {
+            name: 'Deleted User',
+            fcmTokens: [],
+          },
+          $unset: {
+            phone: 1,
+            email: 1,
+            avatarUrl: 1,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+  }
+
+  /**
    * Grants or revokes roles on a user.
    */
   async setRoles(userId: string, roles: UserRole[]): Promise<UserDocument | null> {

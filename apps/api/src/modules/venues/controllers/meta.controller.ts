@@ -1,24 +1,35 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import { Controller, Get, Header, Optional } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../../common/decorators/public.decorator';
 import { SportType, VENUE_AMENITIES, CANCELLATION_PRESETS } from '@turfhub/shared';
+import { buildSportCatalogue, defaultPackRegistry } from '@turfhub/scoring-engine';
+import { AdminSettingsService } from '../../admin/services/admin-settings.service';
 import { VenueRepository } from '../repositories/venue.repository';
 
 @ApiTags('Meta')
 @Controller('meta')
 export class MetaController {
-  constructor(private readonly venueRepo: VenueRepository) {}
+  constructor(
+    private readonly venueRepo: VenueRepository,
+    @Optional() private readonly adminSettings?: AdminSettingsService,
+  ) {}
 
   @Public()
   @Get('sports')
-  @ApiOperation({ summary: 'Get list of supported sports' })
-  @ApiResponse({ status: 200, description: 'List of sports' })
-  @Header('Cache-Control', 'public, max-age=3600')
-  getSports() {
-    return Object.values(SportType).map(sport => ({
-      key: sport,
-      name: sport.charAt(0) + sport.slice(1).toLowerCase(),
-    }));
+  @ApiOperation({
+    summary: 'Get extended sport catalogue, scoring packs, depths, labels and stat definitions',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Extended sport catalogue with scoring registry metadata',
+  })
+  @Header('Cache-Control', 'public, max-age=300')
+  async getSports() {
+    const disabledPacks = this.adminSettings
+      ? await this.adminSettings.getDisabledPacksSet()
+      : new Set<string>();
+    const sportKeys = [...Object.values(SportType), 'CUSTOM_POINTS'];
+    return buildSportCatalogue(defaultPackRegistry, sportKeys, { disabledPacks });
   }
 
   @Public()
@@ -60,7 +71,10 @@ export class MetaController {
   @ApiOperation({ summary: 'Get mobile app version policy and platform config' })
   @ApiResponse({ status: 200, description: 'Platform configuration and app version policy' })
   @Header('Cache-Control', 'public, max-age=300')
-  getConfig() {
+  async getConfig() {
+    const maintenanceMode = this.adminSettings
+      ? await this.adminSettings.isMaintenanceMode()
+      : false;
     return {
       minVersion: {
         player: { ios: '1.0.0', android: '1.0.0' },
@@ -80,7 +94,7 @@ export class MetaController {
           android: 'https://play.google.com/store/apps/details?id=com.turfhub.owner',
         },
       },
-      maintenanceMode: false,
+      maintenanceMode,
       disabledCities: [],
     };
   }

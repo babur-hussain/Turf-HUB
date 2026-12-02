@@ -201,6 +201,7 @@ export class FirebaseAuthGuard implements CanActivate {
           memberships: (dbUser.memberships || []).map(m => ({
             tenantId: (m.tenantId?._id || m.tenantId).toString(),
             role: m.role,
+            venueIds: (m.venueIds || []).map(v => v.toString()),
           })),
           status: dbUser.status,
           deletedAt: dbUser.deletedAt ? dbUser.deletedAt.toISOString() : null,

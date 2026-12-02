@@ -120,6 +120,37 @@ export const envSchema = z.object({
   CHECKIN_SECRET: z.string().default('turfhub_dev_secret_at_least_32_characters_long_1234567890'),
   ACCOUNT_DELETION_RETENTION_DAYS: z.coerce.number().default(30),
 
+  // Scoring Engine
+  SCORING_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(true),
+  SNAPSHOT_EVERY: z.coerce.number().int().min(1).default(50),
+  SCORER_LEASE_SECONDS: z.coerce.number().int().min(10).default(60),
+  SCORING_CORRECTION_WINDOW_DAYS: z.coerce.number().int().min(1).default(7),
+  SCORING_BOOKING_BUFFER_MINUTES: z.coerce.number().int().min(0).default(60),
+  SCORING_ARCHIVE_ENABLED: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
+  SCORING_ARCHIVE_AFTER_MONTHS: z.coerce.number().int().min(1).default(12),
+  SCORING_SSE_MAX_CONNECTIONS_PER_INSTANCE: z.coerce.number().int().min(10).default(2500),
+  SCORING_SSE_MAX_CONNECTIONS_PER_IP: z.coerce.number().int().min(1).default(20),
+
   // Rate Limiting & HTTP Hardening
   THROTTLE_TTL: z.coerce.number().default(60000),
   THROTTLE_LIMIT: z.coerce.number().default(100),
@@ -133,6 +164,17 @@ export const envSchema = z.object({
   ADMIN_ALLOWED_IPS: z.string().optional(),
   ADMIN_SECRET_HEADER: z.string().optional(),
   ADMIN_REQUIRE_MFA: z
+    .preprocess(
+      val =>
+        val === 'true' || val === true
+          ? true
+          : val === 'false' || val === false
+            ? false
+            : undefined,
+      z.boolean(),
+    )
+    .default(false),
+  ADMIN_MAKER_CHECKER: z
     .preprocess(
       val =>
         val === 'true' || val === true

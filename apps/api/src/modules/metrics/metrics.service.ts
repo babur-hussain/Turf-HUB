@@ -1,11 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import {
-  Registry,
-  collectDefaultMetrics,
-  Counter,
-  Histogram,
-  Gauge,
-} from 'prom-client';
+import { Registry, collectDefaultMetrics, Counter, Histogram, Gauge } from 'prom-client';
 
 @Injectable()
 export class MetricsService implements OnModuleInit {
@@ -24,6 +18,12 @@ export class MetricsService implements OnModuleInit {
   // Resilience & Database Gauges / Counters
   public readonly mongoTransactionRetriesTotal: Counter<string>;
   public readonly circuitBreakerState: Gauge<string>;
+
+  // Live Scoring Metrics
+  public readonly scoringEventsAppendedTotal: Counter<string>;
+  public readonly scoringValidationFailuresTotal: Counter<string>;
+  public readonly scoringActiveSseConnections: Gauge<string>;
+  public readonly scoringEventDeliveryLagSeconds: Histogram<string>;
 
   constructor() {
     this.registry = new Registry();
@@ -91,6 +91,33 @@ export class MetricsService implements OnModuleInit {
     this.circuitBreakerState.set({ vendor: 'razorpay' }, 0);
     this.circuitBreakerState.set({ vendor: 'meta_whatsapp' }, 0);
     this.circuitBreakerState.set({ vendor: 'aws_ses' }, 0);
+
+    this.scoringEventsAppendedTotal = new Counter({
+      name: 'turfhub_scoring_events_appended_total',
+      help: 'Total scoring events appended by sport and event type',
+      labelNames: ['sport', 'type'],
+      registers: [this.registry],
+    });
+
+    this.scoringValidationFailuresTotal = new Counter({
+      name: 'turfhub_scoring_validation_failures_total',
+      help: 'Total scoring validation failures by sport and error code',
+      labelNames: ['sport', 'code'],
+      registers: [this.registry],
+    });
+
+    this.scoringActiveSseConnections = new Gauge({
+      name: 'turfhub_scoring_sse_connections',
+      help: 'Current active scoring SSE connections on this instance',
+      registers: [this.registry],
+    });
+
+    this.scoringEventDeliveryLagSeconds = new Histogram({
+      name: 'turfhub_scoring_event_delivery_lag_seconds',
+      help: 'Latency between event recordedAt and SSE subscriber delivery in seconds',
+      buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2],
+      registers: [this.registry],
+    });
   }
 
   onModuleInit() {

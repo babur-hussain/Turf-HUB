@@ -51,11 +51,16 @@
     "loading": "Loading..."
   },
   "sports": {
-    "FOOTBALL": "Football",
     "CRICKET": "Box Cricket",
+    "FOOTBALL": "Football",
     "BADMINTON": "Badminton",
     "TENNIS": "Tennis",
+    "PADEL": "Padel",
+    "TABLE_TENNIS": "Table Tennis",
+    "PICKLEBALL": "Pickleball",
     "BASKETBALL": "Basketball",
-    "PICKLEBALL": "Pickleball"
+    "VOLLEYBALL": "Volleyball",
+    "KABADDI": "Kabaddi",
+    "HOCKEY": "Hockey"
   }
 }

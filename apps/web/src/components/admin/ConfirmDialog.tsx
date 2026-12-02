@@ -29,6 +29,7 @@ export interface AdminConfirmDialogProps {
     entityName?: string;
     amountPaise?: number;
   };
+  preview?: React.ReactNode;
   onConfirm: (reason: string) => Promise<void>;
   isPending?: boolean;
 }
@@ -43,6 +44,7 @@ export function AdminConfirmDialog({
   requireReason = true,
   minReasonLength = 10,
   strongConfirm,
+  preview,
   onConfirm,
   isPending = false,
 }: AdminConfirmDialogProps) {
@@ -62,7 +64,8 @@ export function AdminConfirmDialog({
 
   const isReasonValid = !requireReason || reason.trim().length >= minReasonLength;
   const isStrongConfirmValid =
-    !strongConfirm || typedConfirm.trim().toUpperCase() === strongConfirm.targetCode.trim().toUpperCase();
+    !strongConfirm ||
+    typedConfirm.trim().toUpperCase() === strongConfirm.targetCode.trim().toUpperCase();
 
   const isSubmitDisabled = !isReasonValid || !isStrongConfirmValid || isPending || submitting;
 
@@ -90,7 +93,9 @@ export function AdminConfirmDialog({
           )}
 
           <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
-            {variant === 'destructive' && <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />}
+            {variant === 'destructive' && (
+              <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />
+            )}
             <span>{title}</span>
           </DialogTitle>
 
@@ -100,12 +105,16 @@ export function AdminConfirmDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          {preview}
+
           {/* Strong Confirm Info Box (Money / Critical Actions) */}
           {strongConfirm && (
             <div className="p-3.5 rounded-xl bg-destructive/5 border border-destructive/20 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-muted-foreground">Target Entity:</span>
-                <span className="text-foreground">{strongConfirm.entityName || strongConfirm.targetCode}</span>
+                <span className="text-foreground">
+                  {strongConfirm.entityName || strongConfirm.targetCode}
+                </span>
               </div>
 
               {strongConfirm.amountPaise !== undefined && (
@@ -119,7 +128,11 @@ export function AdminConfirmDialog({
 
               <div className="pt-2 border-t border-destructive/20 space-y-1.5">
                 <label className="text-[11px] font-semibold text-muted-foreground block">
-                  To confirm, type <span className="font-mono font-bold text-foreground select-all">{strongConfirm.targetCode}</span> below:
+                  To confirm, type{' '}
+                  <span className="font-mono font-bold text-foreground select-all">
+                    {strongConfirm.targetCode}
+                  </span>{' '}
+                  below:
                 </label>
                 <Input
                   value={typedConfirm}
@@ -137,7 +150,9 @@ export function AdminConfirmDialog({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-foreground">Operational Reason (Required)</span>
-                <span className={`text-[11px] ${reason.trim().length >= minReasonLength ? 'text-primary' : 'text-muted-foreground'}`}>
+                <span
+                  className={`text-[11px] ${reason.trim().length >= minReasonLength ? 'text-primary' : 'text-muted-foreground'}`}
+                >
                   {reason.trim().length} / {minReasonLength} chars min
                 </span>
               </div>

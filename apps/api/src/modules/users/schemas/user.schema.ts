@@ -54,6 +54,10 @@ export class TenantMembership {
 
   @Prop({ type: String, enum: TenantRole, required: true })
   role!: TenantRole;
+
+  /** Optional venue-level scope (e.g. for STAFF assigned to specific venues) */
+  @Prop({ type: [Types.ObjectId], default: [] })
+  venueIds?: Types.ObjectId[];
 }
 
 export const TenantMembershipSchema = SchemaFactory.createForClass(TenantMembership);

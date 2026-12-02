@@ -22,13 +22,9 @@ const CITY_NAME_MAP: Record<string, string> = {
   ahmedabad: 'Ahmedabad',
 };
 
-const CITY_SPORTS = [
-  { id: 'CRICKET', label: 'Box Cricket' },
-  { id: 'FOOTBALL', label: 'Football' },
-  { id: 'BADMINTON', label: 'Badminton' },
-  { id: 'PICKLEBALL', label: 'Pickleball' },
-  { id: 'TENNIS', label: 'Tennis' },
-];
+import { ALL_SPORTS_META } from '@turfhub/shared';
+
+const CITY_SPORTS = ALL_SPORTS_META.map(s => ({ id: s.id, label: s.labels.en }));
 
 const MIN_INDEXABLE_VENUES = 3;
 

@@ -26,9 +26,13 @@ const SPORT_SLUG_MAP: Record<string, { id: string; label: string }> = {
   football: { id: 'FOOTBALL', label: 'Football' },
   badminton: { id: 'BADMINTON', label: 'Badminton' },
   tennis: { id: 'TENNIS', label: 'Tennis' },
+  padel: { id: 'PADEL', label: 'Padel' },
+  'table-tennis': { id: 'TABLE_TENNIS', label: 'Table Tennis' },
   pickleball: { id: 'PICKLEBALL', label: 'Pickleball' },
   basketball: { id: 'BASKETBALL', label: 'Basketball' },
-  padel: { id: 'PADEL', label: 'Padel' },
+  volleyball: { id: 'VOLLEYBALL', label: 'Volleyball' },
+  kabaddi: { id: 'KABADDI', label: 'Kabaddi' },
+  hockey: { id: 'HOCKEY', label: 'Hockey' },
 };
 
 const MIN_INDEXABLE_VENUES = 3;

@@ -23,6 +23,11 @@ export enum TenantPermission {
   MANAGE_SETTINGS = 'MANAGE_SETTINGS',
   VIEW_CUSTOMERS = 'VIEW_CUSTOMERS',
   MANAGE_COUPONS = 'MANAGE_COUPONS',
+  MATCH_VIEW = 'match:view',
+  MATCH_CREATE = 'match:create',
+  MATCH_SCORE = 'match:score',
+  MATCH_CORRECT = 'match:correct',
+  MATCH_DELETE = 'match:delete',
 }
 
 /**
@@ -44,6 +49,11 @@ export const RolePermissions: Record<TenantRole, readonly TenantPermission[]> = 
     TenantPermission.MANAGE_SETTINGS,
     TenantPermission.VIEW_CUSTOMERS,
     TenantPermission.MANAGE_COUPONS,
+    TenantPermission.MATCH_VIEW,
+    TenantPermission.MATCH_CREATE,
+    TenantPermission.MATCH_SCORE,
+    TenantPermission.MATCH_CORRECT,
+    TenantPermission.MATCH_DELETE,
   ],
   [TenantRole.MANAGER]: [
     TenantPermission.VIEW_VENUES,
@@ -56,6 +66,11 @@ export const RolePermissions: Record<TenantRole, readonly TenantPermission[]> = 
     TenantPermission.VIEW_REPORTS,
     TenantPermission.VIEW_CUSTOMERS,
     TenantPermission.MANAGE_COUPONS,
+    TenantPermission.MATCH_VIEW,
+    TenantPermission.MATCH_CREATE,
+    TenantPermission.MATCH_SCORE,
+    TenantPermission.MATCH_CORRECT,
+    TenantPermission.MATCH_DELETE,
   ],
   [TenantRole.STAFF]: [
     TenantPermission.VIEW_VENUES,
@@ -64,6 +79,9 @@ export const RolePermissions: Record<TenantRole, readonly TenantPermission[]> = 
     TenantPermission.VIEW_BOOKINGS,
     TenantPermission.MANAGE_BOOKINGS,
     TenantPermission.VIEW_CUSTOMERS,
+    TenantPermission.MATCH_VIEW,
+    TenantPermission.MATCH_CREATE,
+    TenantPermission.MATCH_SCORE,
   ],
 } as const;
 

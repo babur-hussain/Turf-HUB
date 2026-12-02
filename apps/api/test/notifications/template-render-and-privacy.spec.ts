@@ -143,6 +143,22 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
       date: '2026-11-25',
       time: '06:00 PM',
     },
+    match_participant_added: {
+      matchId: '507f1f77bcf86cd799439021',
+      sport: 'Cricket',
+      venueName: 'Green Valley Turf',
+    },
+    match_completed_result: {
+      matchId: '507f1f77bcf86cd799439021',
+      sport: 'Cricket',
+      venueName: 'Green Valley Turf',
+      summary: 'Royal Strikers won by 12 runs',
+    },
+    match_result_corrected: {
+      matchId: '507f1f77bcf86cd799439021',
+      revision: 2,
+      reason: 'Umpire verified boundary count',
+    },
   };
 
   const ALL_CHANNELS = [
@@ -153,9 +169,9 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
     NotificationChannel.EMAIL,
   ];
 
-  it('should have exactly 21 registered templates in TEMPLATES catalog', () => {
-    expect(Object.keys(TEMPLATES)).toHaveLength(21);
-    expect(Object.keys(sampleData)).toHaveLength(21);
+  it('should have exactly 24 registered templates in TEMPLATES catalog', () => {
+    expect(Object.keys(TEMPLATES)).toHaveLength(24);
+    expect(Object.keys(sampleData)).toHaveLength(24);
   });
 
   it('should render all templates in English (en) without throwing', () => {
@@ -202,7 +218,7 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
 
         const renderedStr = JSON.stringify(rendered);
         // If template has Hindi translation, check Devanagari unicode block \u0900-\u097F
-        if (key.startsWith('booking_') || key === 'tenant_approved') {
+        if (key.startsWith('booking_') || key.startsWith('match_') || key === 'tenant_approved') {
           const hasDevanagari = /[\u0900-\u097F]/.test(renderedStr);
           expect(hasDevanagari).toBe(true);
         }

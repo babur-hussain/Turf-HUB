@@ -1,0 +1,567 @@
+{
+  "scoring": {
+    "status": {
+      "scheduled": "मैच निर्धारित है"
+    },
+    "result": {
+      "abandoned": "मैच रद्द किया गया"
+    },
+    "errors": {
+      "abandonReasonRequired": "मैच रद्द करने के लिए कारण आवश्यक है",
+      "cancelOnlyBeforeStart": "मैच शुरू होने से पहले ही रद्द किया जा सकता है",
+      "cannotEndMatch": "वर्तमान स्थिति में मैच समाप्त नहीं किया जा सकता",
+      "cannotUpgradeDepth": "कम विवरण वाली घटनाओं के बाद स्कोरिंग गहराई नहीं बढ़ाई जा सकती",
+      "duplicateParticipant": "खिलाड़ी पहले से इस मैच में शामिल है",
+      "invalidConfig": "अमान्य खेल कॉन्फ़िगरेशन",
+      "invalidEventPayload": "अमान्य इवेंट पेलोड",
+      "invalidPayload": "अमान्य पेलोड",
+      "invalidStartTransition": "वर्तमान स्थिति से मैच शुरू नहीं हो सकता",
+      "matchAlreadyEnded": "मैच पहले ही समाप्त हो चुका है",
+      "matchEnded": "मैच पहले ही समाप्त हो चुका है",
+      "matchNotLive": "मैच अभी लाइव नहीं है",
+      "matchNotPaused": "मैच अभी रुका हुआ नहीं है",
+      "participantNotFound": "मैच में खिलाड़ी नहीं मिला",
+      "reviseOnlyCompleted": "मैच संशोधन केवल समाप्ति के बाद अनुमत है",
+      "teamNotFound": "मैच में टीम नहीं मिली",
+      "teamsLockedAfterStart": "मैच शुरू होने के बाद टीमें बदली नहीं जा सकतीं",
+      "unknownEvent": "इस खेल पैक के लिए अज्ञात इवेंट प्रकार",
+      "unknownSportPack": "अज्ञात खेल पैक",
+      "unknownVariant": "अज्ञात खेल प्रारूप",
+      "unsupportedDepth": "चयनित स्कोरिंग गहराई इस खेल पैक द्वारा समर्थित नहीं है"
+    },
+    "cricket": {
+      "batterAlreadyOnCrease": "बल्लेबाज़ पहले से क्रीज़ पर है",
+      "batterAlreadyOut": "बल्लेबाज़ पहले ही आउट हो चुका है",
+      "batterNotOnCrease": "बल्लेबाज़ अभी क्रीज़ पर नहीं है",
+      "batterWrongTeam": "बल्लेबाज़ बल्लेबाजी टीम से संबंधित नहीं है",
+      "bowlerWrongTeam": "गेंदबाज़ गेंदबाजी टीम से संबंधित नहीं है",
+      "byeCannotHaveRunsOffBat": "बाई या लेग-बाई में बल्ले के रन शामिल नहीं हो सकते",
+      "consecutiveOverSameBowler": "एक ही गेंदबाज़ लगातार दो ओवर नहीं फेंक सकता",
+      "duplicateCreaseBatter": "स्ट्राइकर और नॉन-स्ट्राइकर अलग-अलग होने चाहिए",
+      "inningsAlreadyInProgress": "एक पारी पहले से चल रही है",
+      "invalidBoundaryRuns": "बाउंड्री 4 या 6 रन की होनी चाहिए",
+      "invalidWicketOnFreeHit": "फ्री हिट पर इस प्रकार का विकेट मान्य नहीं है",
+      "invalidWicketOnNoBall": "नो-बॉल पर इस प्रकार का विकेट मान्य नहीं है",
+      "invalidWicketOnWide": "वाइड गेंद पर इस प्रकार का विकेट मान्य नहीं है",
+      "maxOversPerBowlerReached": "गेंदबाज़ के अधिकतम ओवर पूरे हो चुके हैं",
+      "maxRegularInningsReached": "नियमित पारियां पहले ही पूरी हो चुकी हैं",
+      "noActiveInnings": "कोई सक्रिय पारी नहीं चल रही है",
+      "noBallBatAndByesMutuallyExclusive": "नो-बॉल पर बल्ले के रन और बाई एक साथ नहीं जोड़े जा सकते",
+      "onlyStrikerCanBeDismissed": "इस विकेट प्रकार से केवल स्ट्राइकर आउट हो सकता है",
+      "overInProgressCannotChangeBowler": "ओवर के बीच गेंदबाज़ नहीं बदला जा सकता",
+      "sameTeamCannotBatAndBowl": "बल्लेबाजी और गेंदबाजी टीमें अलग होनी चाहिए",
+      "sameTeamSecondInnings": "एक ही टीम दोनों नियमित पारियों में बल्लेबाजी नहीं कर सकती",
+      "selectBatterFirst": "गेंद दर्ज करने से पहले दोनों बल्लेबाज़ चुनें",
+      "selectBowlerFirst": "गेंद दर्ज करने से पहले गेंदबाज़ चुनें",
+      "substituteSameTeamRequired": "स्थानापन्न खिलाड़ी उसी टीम का होना चाहिए",
+      "superOverNotApplicable": "सुपर ओवर केवल टाई मैच के बाद मान्य है",
+      "twoBattersRequiredForSwap": "स्ट्राइक बदलने के लिए क्रीज़ पर दो बल्लेबाज़ होने चाहिए",
+      "wideCannotHaveRunsOffBat": "वाइड गेंद पर बल्ले से रन नहीं हो सकते",
+      "wideCannotHaveSubType": "वाइड गेंद में बाई या लेग-बाई उपप्रकार नहीं हो सकता",
+      "result": {
+        "superOverTie": "सुपर ओवर टाई रहा",
+        "superOverWin": "{winnerTeamId} ने सुपर ओवर जीता",
+        "tie": "मैच टाई रहा",
+        "wonByRuns": "{winnerTeamId} ने {runs} रनों से जीत हासिल की",
+        "wonByWickets": "{winnerTeamId} ने {wickets} विकेट से जीत हासिल की ({ballsRemaining} गेंदें शेष)"
+      },
+      "status": {
+        "inProgress": "{battingTeamId} {runs}/{wickets} ({overs})"
+      }
+    },
+    "goal": {
+      "assistCannotBeScorer": "असिस्ट करने वाला खिलाड़ी गोल करने वाला नहीं हो सकता",
+      "assistWrongTeam": "असिस्ट करने वाला खिलाड़ी गोल करने वाली टीम का होना चाहिए",
+      "cannotStartPeriodAfterShootout": "पेनल्टी शूटआउट के बाद नया पीरियड शुरू नहीं हो सकता",
+      "cannotStartShootoutNow": "इस चरण में पेनल्टी शूटआउट शुरू नहीं किया जा सकता",
+      "clockNotPaused": "घड़ी अभी रुकी हुई नहीं है",
+      "clockNotRunning": "घड़ी अभी चल नहीं रही है",
+      "extraTimeNotEnabled": "मैच नियमों में अतिरिक्त समय सक्षम नहीं है",
+      "foulParticipantRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर फाउल करने वाले खिलाड़ी की जानकारी आवश्यक है",
+      "foulParticipantWrongTeam": "फाउल करने वाला खिलाड़ी निर्दिष्ट टीम का नहीं है",
+      "kickerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर पेनल्टी किकर आवश्यक है",
+      "maxExtraTimePeriodsReached": "अतिरिक्त समय के अधिकतम पीरियड पूरे हो चुके हैं",
+      "maxRegularPeriodsReached": "नियमित पीरियड पूरे हो चुके हैं",
+      "maxSubstitutionsReached": "अधिकतम प्रतिस्थापन सीमा पूरी हो चुकी है",
+      "noActivePeriod": "कोई सक्रिय पीरियड नहीं चल रहा है",
+      "noTacticalSubsInShootout": "शूटआउट के दौरान रणनीतिक प्रतिस्थापन अनुमत नहीं है",
+      "nonRollingSubCannotReenter": "गैर-रोलिंग नियमों में बाहर गया खिलाड़ी दोबारा नहीं आ सकता",
+      "ownGoalScorerSameTeam": "आत्मघाती गोल करने वाला विरोधी टीम का होना चाहिए",
+      "participantRequiredForCard": "स्टैंडर्ड या विस्तृत गहराई पर कार्ड के लिए खिलाड़ी की पहचान आवश्यक है",
+      "periodAlreadyActive": "एक पीरियड पहले से सक्रिय है",
+      "playerAlreadySentOff": "खिलाड़ी को पहले ही बाहर भेजा जा चुका है",
+      "regularTimeNotFinished": "अतिरिक्त समय से पहले नियमित पीरियड समाप्त होने चाहिए",
+      "scorerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर गोल करने वाले खिलाड़ी का नाम आवश्यक है",
+      "scorerWrongTeam": "गोल करने वाला खिलाड़ी निर्दिष्ट टीम का नहीं है",
+      "sentOffPlayerCannotScore": "बाहर भेजा गया खिलाड़ी गोल नहीं कर सकता",
+      "sentOffPlayerCannotSub": "बाहर भेजे गए खिलाड़ी को प्रतिस्थापित नहीं किया जा सकता",
+      "sentOffPlayerCannotTakePenalty": "बाहर भेजा गया खिलाड़ी पेनल्टी किक नहीं ले सकता",
+      "shootoutNotActive": "पेनल्टी शूटआउट अभी सक्रिय नहीं है",
+      "shootoutNotEnabled": "मैच नियमों में पेनल्टी शूटआउट सक्षम नहीं है",
+      "shootoutOnlyWhenTied": "पेनल्टी शूटआउट केवल बराबर स्कोर पर शुरू हो सकता है",
+      "subPlayersWrongTeam": "दोनों प्रतिस्थापित खिलाड़ी उसी टीम के होने चाहिए",
+      "subSamePlayer": "अंदर और बाहर जाने वाले खिलाड़ी अलग होने चाहिए",
+      "wrongShootoutKickTurn": "शूटआउट किक लेने की बारी इस टीम की नहीं है",
+      "result": {
+        "draw": "मैच {score}-{score} से ड्रॉ रहा",
+        "wonByGoals": "{winnerTeamId} ने {margin} गोल से जीत हासिल की",
+        "wonOnPenalties": "{winnerTeamId} ने पेनल्टी में {winnerPenalties}-{loserPenalties} से जीत हासिल की"
+      },
+      "status": {
+        "scoreSummary": "मैच जारी ({minute}')"
+      }
+    },
+    "racket": {
+      "duplicateRotationPlayer": "रोटेशन लाइनअप में 6 अलग-अलग खिलाड़ी होने चाहिए",
+      "liberoBackRowOnly": "लिबेरो केवल बैक-रो खिलाड़ी (P1, P5, या P6) की जगह ले सकता है",
+      "liberoCompletedRallyRequired": "लिबेरो के बाहर जाने के बाद पुनः प्रवेश के लिए कम से कम एक पूर्ण रैली आवश्यक है",
+      "liberoNotEnabled": "इस मैच कॉन्फ़िगरेशन में लिबेरो प्रतिस्थापन सक्षम नहीं है",
+      "liberoNotInvolved": "लिबेरो प्रतिस्थापन में टीम का नामित लिबेरो शामिल होना चाहिए",
+      "maxSubsPerSetReached": "इस सेट में अधिकतम प्रतिस्थापन सीमा पूरी हो चुकी है",
+      "maxTimeoutsReached": "इस सेट में अधिकतम टाइमआउट उपयोग हो चुके हैं",
+      "participantRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर अंक विजेता खिलाड़ी आवश्यक है",
+      "playerNotOnCourt": "निर्दिष्ट खिलाड़ी वर्तमान कोर्ट रोटेशन में नहीं है",
+      "subSamePlayer": "अंदर और बाहर जाने वाले खिलाड़ी अलग होने चाहिए",
+      "useLiberoReplaceForLibero": "लिबेरो अदला-बदली के लिए LIBERO_REPLACE का उपयोग करें",
+      "volleyballOnlyEvent": "यह इवेंट केवल वॉलीबॉल मैचों के लिए मान्य है",
+      "result": {
+        "retired": "प्रतिद्वंद्वी के रिटायर होने से {winnerTeamId} जीता",
+        "walkover": "{winnerTeamId} को वॉकओवर से जीत मिली",
+        "wonSets": "{winnerTeamId} ने {setsWon}-{setsLost} से जीत हासिल की"
+      },
+      "status": {
+        "inProgress": "सेट {setNumber} जारी है"
+      }
+    },
+    "basketball": {
+      "assistCannotBeScorer": "असिस्ट करने वाला खिलाड़ी स्कोर करने वाला नहीं हो सकता",
+      "clockNotPaused": "घड़ी अभी रुकी हुई नहीं है",
+      "clockNotRunning": "घड़ी अभी चल नहीं रही है",
+      "disqualifiedPlayerCannotAct": "खिलाड़ी फाउल-आउट या अयोग्य घोषित हो चुका है",
+      "invalidPointValueForFormat": "इस बास्केटबॉल प्रारूप के लिए यह अंक मान मान्य नहीं है",
+      "maxRegularPeriodsReached": "नियमित क्वार्टर/पीरियड पहले ही पूरे हो चुके हैं",
+      "maxTimeoutsReached": "अधिकतम टाइमआउट उपयोग हो चुके हैं",
+      "noActivePeriod": "कोई सक्रिय पीरियड नहीं चल रहा है",
+      "overtimeOnlyWhenTied": "ओवरटाइम केवल बराबरी के स्कोर पर शुरू हो सकता है",
+      "periodAlreadyActive": "एक पीरियड पहले से सक्रिय है",
+      "playerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर खिलाड़ी की पहचान आवश्यक है",
+      "playerWrongTeam": "खिलाड़ी निर्दिष्ट टीम से संबंधित नहीं है",
+      "regularTimeNotFinished": "ओवरटाइम से पहले नियमित पीरियड समाप्त होने चाहिए",
+      "shotTypePointMismatch": "शॉट का प्रकार अंकों से मेल नहीं खाता",
+      "subSamePlayer": "अंदर और बाहर जाने वाले खिलाड़ी अलग होने चाहिए",
+      "result": {
+        "draw": "मैच {score}-{score} से बराबर रहा",
+        "wonByPoints": "{winnerTeamId} ने {margin} अंकों से जीत हासिल की"
+      },
+      "status": {
+        "inProgress": "जारी ({period})"
+      }
+    },
+    "kabaddi": {
+      "bonusNotEnabled": "इस प्रारूप में बोनस लाइन सक्षम नहीं है",
+      "bonusRequiresMinDefenders": "बोनस के लिए कम से कम {required} डिफेंडर मैट पर होने चाहिए ({defendersOnMat} सक्रिय)",
+      "cannotStartHalfNow": "वर्तमान चरण में हाफ़ शुरू नहीं हो सकता",
+      "clockNotPaused": "घड़ी अभी रुकी हुई नहीं है",
+      "clockNotRunning": "घड़ी अभी चल नहीं रही है",
+      "defenderNotOnMat": "डिफेंडर अभी मैट पर सक्रिय नहीं है",
+      "defenderWrongTeam": "डिफेंडर विपक्षी टीम से संबंधित नहीं है",
+      "defendersOutIdsRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर आउट हुए डिफेंडरों की आईडी आवश्यक है",
+      "duplicateDefenderOut": "एक ही डिफेंडर का नाम दोहराया गया है",
+      "emptyRaidCannotScore": "खाली रेड में टच या बोनस अंक नहीं मिल सकते",
+      "goldenRaidNotAwaiting": "मैच अभी गोल्डन रेड की प्रतीक्षा में नहीं है",
+      "maxTimeoutsReached": "इस हाफ़ के अधिकतम टाइमआउट उपयोग हो चुके हैं",
+      "noActiveHalf": "कोई सक्रिय हाफ़ नहीं चल रहा है",
+      "playerNotSuspended": "खिलाड़ी अभी पीले कार्ड के निलंबन में नहीं है",
+      "playerRedExpelled": "लाल कार्ड के कारण खिलाड़ी को स्थायी रूप से बाहर कर दिया गया है",
+      "playerRequiredForCard": "स्टैंडर्ड या विस्तृत गहराई पर कार्ड के लिए खिलाड़ी की पहचान आवश्यक है",
+      "playerWrongTeam": "खिलाड़ी निर्दिष्ट टीम से संबंधित नहीं है",
+      "playerYellowSuspended": "खिलाड़ी अभी 2 मिनट के पीले कार्ड निलंबन पर है",
+      "raiderNotOnMat": "रेडर अभी मैट पर सक्रिय नहीं है",
+      "raiderRequired": "स्टैंडर्ड या विस्तृत गहराई पर रेडर की पहचान आवश्यक है",
+      "raiderWrongTeam": "रेडर रेडिंग टीम से संबंधित नहीं है",
+      "subSamePlayer": "अंदर और बाहर जाने वाले खिलाड़ी अलग होने चाहिए",
+      "successfulRaidNeedsPoint": "सफल रेड के लिए कम से कम एक टच या बोनस अंक आवश्यक है",
+      "tacklerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर मुख्य टैकलर की आईडी आवश्यक है",
+      "tiebreakNotAwaiting": "मैच अभी टाईब्रेकर की प्रतीक्षा में नहीं है",
+      "tooManyDefendersOut": "आउट हुए डिफेंडर मैट पर मौजूद डिफेंडरों से अधिक नहीं हो सकते",
+      "wrongTiebreakTurn": "टाईब्रेक रेड लेने की बारी इस टीम की नहीं है",
+      "result": {
+        "draw": "मैच {score}-{score} से बराबर रहा",
+        "wonByPoints": "{winnerTeamId} ने {margin} अंकों से जीत हासिल की",
+        "wonInTiebreak": "{winnerTeamId} ने {method} में जीत हासिल की"
+      },
+      "status": {
+        "inProgress": "कबड्डी ({phase})"
+      }
+    },
+    "hockey": {
+      "cannotStartPeriodNow": "वर्तमान स्थिति में हॉकी पीरियड शुरू नहीं हो सकता",
+      "cannotStartShootoutNow": "इस चरण में FIH शूटआउट शुरू नहीं हो सकता",
+      "clockNotPaused": "घड़ी अभी रुकी हुई नहीं है",
+      "clockNotRunning": "घड़ी अभी चल नहीं रही है",
+      "invalidSubstitution": "अमान्य हॉकी प्रतिस्थापन",
+      "noActivePeriod": "कोई सक्रिय पीरियड नहीं चल रहा है",
+      "ownGoalScorerSameTeam": "आत्मघाती गोल करने वाला विरोधी टीम का होना चाहिए",
+      "playerNotSuspended": "खिलाड़ी पर कोई सक्रिय हरा या पीला निलंबन नहीं है",
+      "playerRequiredForCard": "स्टैंडर्ड या विस्तृत गहराई पर कार्ड के लिए खिलाड़ी की पहचान आवश्यक है",
+      "playerWrongTeam": "खिलाड़ी निर्दिष्ट टीम से संबंधित नहीं है",
+      "scorerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर गोल करने वाला खिलाड़ी आवश्यक है",
+      "sentOffPlayerCannotAct": "बाहर भेजा गया या निलंबित खिलाड़ी यह क्रिया नहीं कर सकता",
+      "shootoutNotActive": "शूटआउट अभी सक्रिय नहीं है",
+      "shootoutOnlyWhenTied": "शूटआउट केवल बराबर स्कोर पर शुरू हो सकता है",
+      "takerRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर शूटआउट लेने वाला खिलाड़ी आवश्यक है",
+      "wrongShootoutTurn": "शूटआउट प्रयास लेने की बारी इस टीम की नहीं है",
+      "result": {
+        "draw": "मैच {score}-{score} से ड्रॉ रहा",
+        "wonByGoals": "{winnerTeamId} ने {margin} गोल से जीत हासिल की",
+        "wonShootout": "{winnerTeamId} ने शूटआउट में {winnerScore}-{loserScore} से जीत हासिल की"
+      },
+      "status": {
+        "inProgress": "हॉकी क्वार्टर {period}"
+      }
+    },
+    "custom": {
+      "clockNotPaused": "घड़ी अभी रुकी हुई नहीं है",
+      "clockNotRunning": "घड़ी अभी चल नहीं रही है",
+      "exceedsMaxPointsPerEvent": "अंक प्रति स्कोरिंग क्रिया की अधिकतम सीमा से अधिक हैं",
+      "extraPeriodNotEnabled": "इस मैच के लिए अतिरिक्त पीरियड सक्षम नहीं है",
+      "maxPeriodsReached": "अधिकतम नियमित पीरियड पूरे हो चुके हैं",
+      "noActivePeriod": "कोई सक्रिय पीरियड नहीं चल रहा है",
+      "noteLinksNotAllowed": "मैच नोट्स में बाहरी लिंक या URL अनुमत नहीं हैं",
+      "participantRequiredAtDetailed": "विस्तृत स्कोरिंग गहराई पर खिलाड़ी की पहचान आवश्यक है",
+      "participantWrongTeam": "खिलाड़ी निर्दिष्ट टीम से संबंधित नहीं है",
+      "periodAlreadyActive": "एक पीरियड पहले से सक्रिय है",
+      "unknownPointType": "मैच कॉन्फ़िगरेशन में अज्ञात अंक प्रकार",
+      "result": {
+        "draw": "मैच {score}-{score} से बराबर रहा",
+        "wonByPoints": "{winnerTeamId} ने {margin} अंकों से जीत हासिल की",
+        "wonSets": "{winnerTeamId} ने {setsWon}-{setsLost} से जीत हासिल की"
+      },
+      "status": {
+        "inProgress": "{sportName} जारी है"
+      }
+    },
+    "stats": {
+      "basketball": {
+        "assists": "असिस्ट",
+        "blocks": "ब्लॉक",
+        "fieldGoalsMade": "फील्ड गोल",
+        "fouledOut": "फाउल-आउट",
+        "fouls": "फाउल",
+        "freeThrowsMade": "फ्री थ्रो",
+        "points": "अंक",
+        "rebounds": "रिबाउंड",
+        "steals": "स्टील",
+        "threePointersMade": "3-पॉइंट गोल",
+        "turnovers": "टर्नओवर",
+        "twoPointersMade": "2-पॉइंट गोल"
+      },
+      "kabaddi": {
+        "bonusPoints": "बोनस अंक",
+        "emptyRaids": "खाली रेड",
+        "failedRaids": "असफल रेड",
+        "greenCards": "हरे कार्ड",
+        "raidPoints": "रेड अंक",
+        "raidSuccessRate": "रेड सफलता %",
+        "redCards": "लाल कार्ड",
+        "successfulRaids": "सफल रेड",
+        "superRaids": "सुपर रेड",
+        "superTackles": "सुपर टैकल",
+        "tackleAssists": "टैकल असिस्ट",
+        "tacklePoints": "टैकल अंक",
+        "totalPoints": "कुल अंक",
+        "totalRaids": "कुल रेड",
+        "touchPoints": "टच अंक",
+        "yellowCards": "पीले कार्ड"
+      },
+      "hockey": {
+        "assists": "असिस्ट",
+        "fieldGoals": "फील्ड गोल",
+        "goals": "गोल",
+        "greenCards": "हरे कार्ड",
+        "minutesPlayed": "खेले गए मिनट",
+        "penaltyCornerGoals": "PC गोल",
+        "penaltyCornersWon": "PC जीते",
+        "penaltyStrokeGoals": "PS गोल",
+        "redCards": "लाल कार्ड",
+        "yellowCards": "पीले कार्ड"
+      },
+      "custom": {
+        "maxSingleScore": "सर्वोच्च एकल स्कोर",
+        "points": "अंक",
+        "scoringActions": "स्कोरिंग क्रियाएं"
+      },
+      "cricket": {
+        "ballsBowled": "गेंदें फेंकी",
+        "ballsFaced": "गेंदें खेलीं",
+        "catches": "कैच",
+        "economy": "इकोनॉमी",
+        "fours": "चौके",
+        "maidens": "मेडन ओवर",
+        "oversBowled": "ओवर",
+        "runouts": "रन-आउट",
+        "runs": "रन",
+        "runsConceded": "दिए गए रन",
+        "sixes": "छक्के",
+        "strikeRate": "स्ट्राइक रेट",
+        "stumpings": "स्टंपिंग",
+        "wickets": "विकेट"
+      },
+      "goal": {
+        "assists": "असिस्ट",
+        "cleanSheet": "क्लीन शीट",
+        "foulsCommitted": "फाउल",
+        "goals": "गोल",
+        "minutesPlayed": "खेले गए मिनट",
+        "ownGoals": "आत्मघाती गोल",
+        "redCards": "लाल कार्ड",
+        "yellowCards": "पीले कार्ड"
+      },
+      "racket": {
+        "aces": "एस",
+        "faults": "फॉल्ट",
+        "longestStreak": "सबसे लंबी लकीर",
+        "pointsWon": "जीते गए अंक",
+        "setsWon": "जीते गए सेट",
+        "unforcedErrors": "अप्रत्याशित त्रुटियां",
+        "winners": "विनर्स"
+      }
+    },
+    "timeline": {
+      "cricket": {
+        "ball": "{overBall}: {totalRuns} रन (बल्ले से {runsOffBat})",
+        "boundary": "{overBall}: चौका/छक्का! {runsOffBat} रन",
+        "inningsStarted": "पारी {inningsNumber} शुरू हुई ({battingTeamId}, लक्ष्य {target})",
+        "retiredHurt": "{batterId} रिटायर्ड हर्ट",
+        "superOverStarted": "सुपर ओवर पारी {inningsNumber} शुरू हुई ({battingTeamId})",
+        "wicket": "{overBall}: विकेट ({wicketType})!"
+      },
+      "goal": {
+        "card": "{minute}': {cardType} कार्ड ({teamId})",
+        "foul": "{minute}': {teamId} द्वारा फाउल",
+        "goal": "{minute}': गोल ({goalType}) — {teamId}!",
+        "periodEnded": "पीरियड {periodNumber} ({periodType}) समाप्त",
+        "periodStarted": "पीरियड {periodNumber} ({periodType}) शुरू",
+        "shootoutKickMissed": "शूटआउट राउंड {round}: {teamId} चूक गया",
+        "shootoutKickScored": "शूटआउट राउंड {round}: {teamId} ने गोल किया",
+        "shootoutStarted": "पेनल्टी शूटआउट शुरू ({firstTeamId} पहले)",
+        "substitution": "{minute}': प्रतिस्थापन {teamId} ({inParticipantId} अंदर, {outParticipantId} बाहर)"
+      },
+      "racket": {
+        "gameWon": "सेट {setNumber}: {winnerTeamId} ने गेम जीता ({detail})",
+        "liberoReplace": "{teamId}: लिबेरो प्रतिस्थापन ({outParticipantId} की जगह {inParticipantId})",
+        "lineupSet": "{teamId}: सेट {setNumber} का शुरुआती रोटेशन तय",
+        "point": "सेट {setNumber}: {winnerTeamId} को अंक ({detail})",
+        "retired": "{retiredTeamId} के हटने से मैच प्रतिद्वंद्वी को मिला",
+        "sideChange": "सेट {setNumber}: छोर बदले गए",
+        "sideout": "सेट {setNumber}: {winnerTeamId} द्वारा साइड-आउट ({detail})",
+        "tiebreakPoint": "सेट {setNumber} टाईब्रेक: {winnerTeamId} को अंक ({detail})",
+        "timeout": "सेट {setNumber}: {teamId} द्वारा टाइमआउट",
+        "volleyballSub": "{teamId}: प्रतिस्थापन ({outParticipantId} बाहर, {inParticipantId} अंदर)",
+        "walkover": "{winnerTeamId} को वॉकओवर मिला"
+      },
+      "hockey": {
+        "card": "{teamId}: {cardType} कार्ड",
+        "goal": "गोल ({goalType}) — {teamId}!",
+        "periodEnded": "पीरियड {periodNumber} समाप्त",
+        "periodStarted": "पीरियड {periodNumber} शुरू",
+        "setPiece": "{teamId}: {kind} ({outcome})",
+        "shootoutAttempt": "शूटआउट राउंड {round}: {teamId} ({outcome})",
+        "shootoutStarted": "FIH शूटआउट शुरू ({firstTeamId} पहले)"
+      },
+      "custom": {
+        "note": "नोट: {text}",
+        "periodEnded": "पीरियड {periodNumber} समाप्त",
+        "periodStarted": "पीरियड {periodNumber} शुरू",
+        "scoreAdded": "{teamId}: +{points} ({pointLabel})"
+      },
+      "basketball": {
+        "foul": "{teamId}: {foulType} फाउल (टीम फाउल: {teamFouls})",
+        "periodEnded": "पीरियड {periodNumber} ({periodType}) समाप्त",
+        "periodStarted": "पीरियड {periodNumber} ({periodType}) शुरू",
+        "points": "{teamId} ने {points} अंक बनाए ({shotType})",
+        "statEvent": "{teamId}: {statType}",
+        "substitution": "प्रतिस्थापन {teamId} ({inParticipantId} अंदर, {outParticipantId} बाहर)",
+        "timeout": "{teamId} द्वारा टाइमआउट"
+      },
+      "kabaddi": {
+        "allOut": "ऑल-आउट! {raidingTeamId} (+{raiderPoints}) बनाम {defendingTeamId} (+{defenderPoints}, +{allOutBonus} ऑल-आउट)",
+        "card": "{teamId}: {cardType} कार्ड",
+        "goldenRaidStarted": "गोल्डन रेड शुरू ({firstRaiderTeamId} पहली रेड)",
+        "halfEnded": "हाफ़ {halfNumber} समाप्त",
+        "halfStarted": "हाफ़ {halfNumber} शुरू",
+        "raid": "{raidingTeamId} की रेड: +{raiderPoints} / डिफेंस +{defenderPoints}",
+        "substitution": "प्रतिस्थापन {teamId} ({inParticipantId} अंदर, {outParticipantId} बाहर)",
+        "superRaid": "{raidingTeamId} की सुपर रेड! +{raiderPoints} अंक",
+        "superTackle": "{defendingTeamId} का सुपर टैकल! +{defenderPoints} अंक",
+        "technicalPoint": "{teamId} को {points} तकनीकी अंक मिला",
+        "tiebreakStarted": "5-रेड टाईब्रेकर शुरू ({firstRaiderTeamId} पहली रेड)",
+        "timeout": "{teamId} द्वारा टाइमआउट"
+      }
+    }
+  },
+  "sports": {
+    "kabaddi": {
+      "label": "कबड्डी",
+      "config": {
+        "bonusLineEnabled": "बोनस लाइन सक्षम",
+        "bonusMinDefenders": "बोनस हेतु न्यूनतम डिफेंडर",
+        "bonusRevivesPlayer": "बोनस अंक पर खिलाड़ी की वापसी",
+        "emptyRaidCountResetOnHalf": "हाफटाइम पर खाली रेड रीसेट करें",
+        "emptyRaidLimit": "डू-ऑर-डाई से पहले खाली रेड",
+        "halfDurationMinutes": "हाफ़ अवधि (मिनट)",
+        "playersOnMatMax": "मैट पर खिलाड़ी",
+        "superTackleMinDefenders": "सुपर टैकल हेतु अधिकतम डिफेंडर",
+        "superTackleRevivalCount": "सुपर टैकल पर वापस आने वाले खिलाड़ी",
+        "tieBreakMode": "टाईब्रेक मोड",
+        "yellowCardForgivenOnAllOut": "ऑल-आउट पर येलो कार्ड समाप्त",
+        "yellowCardPauseDuringBreak": "हाफटाइम पर येलो टाइमर रोकें"
+      },
+      "variants": {
+        "amateur": "अमेच्योर / AKFI नियम",
+        "custom": "कस्टम टर्फ कबड्डी",
+        "pro": "प्रो कबड्डी नियम"
+      }
+    },
+    "basketball": {
+      "label": "बास्केटबॉल",
+      "config": {
+        "format": "प्रारूप",
+        "periodDurationMinutes": "पीरियड अवधि (मिनट)",
+        "periods": "पीरियड की संख्या",
+        "personalFoulLimit": "व्यक्तिगत फाउल सीमा",
+        "targetScore": "लक्ष्य स्कोर",
+        "teamFoulBonusThreshold": "टीम फाउल बोनस सीमा"
+      },
+      "variants": {
+        "fiba3x3": "फीबा 3x3 (21 अंक तक)",
+        "fiba5v5": "फीबा 5v5 (4x10 मिनट)",
+        "street": "स्ट्रीट / हाफ-कोर्ट (15 अंक)"
+      }
+    },
+    "badminton": {
+      "label": "बैडमिंटन",
+      "variants": {
+        "doubles": "युगल (डबल्स)",
+        "singles": "एकल (सिंगल्स)"
+      }
+    },
+    "cricket": {
+      "label": "क्रिकेट",
+      "config": {
+        "ballsPerOver": "प्रति ओवर गेंदें",
+        "freeHitOnNoBall": "नो-बॉल पर फ्री हिट",
+        "lastManStanding": "लास्ट मैन स्टैंडिंग",
+        "maxOversPerBowler": "प्रति गेंदबाज़ अधिकतम ओवर",
+        "noBallExtraRuns": "नो-बॉल अतिरिक्त रन",
+        "oversPerInnings": "प्रति पारी ओवर",
+        "playersPerSide": "प्रति टीम खिलाड़ी",
+        "rebowlNoBalls": "नो-बॉल दोबारा फेंकी जाए",
+        "rebowlWides": "वाइड दोबारा फेंकी जाए",
+        "retireAtRuns": "स्वतः रिटायर रन सीमा",
+        "superOverEnabled": "सुपर ओवर सक्षम",
+        "wicketPenaltyRuns": "विकेट पेनल्टी रन",
+        "wideExtraRuns": "वाइड अतिरिक्त रन"
+      },
+      "variants": {
+        "boxCricket": "बॉक्स क्रिकेट (8 ओवर)",
+        "custom": "कस्टम",
+        "odi": "वनडे (50 ओवर)",
+        "t10": "टी10 (10 ओवर)",
+        "t20": "टी20 (20 ओवर)"
+      }
+    },
+    "football": {
+      "label": "फ़ुटबॉल",
+      "variants": {
+        "elevenASide": "11-ए-साइड",
+        "fiveASide": "5-ए-साइड",
+        "futsal": "फुटसल",
+        "sevenASide": "7-ए-साइड"
+      }
+    },
+    "goal": {
+      "config": {
+        "clockMode": "घड़ी मोड",
+        "extraTimeEnabled": "अतिरिक्त समय सक्षम",
+        "maxSubstitutions": "अधिकतम प्रतिस्थापन",
+        "penaltyShootoutEnabled": "पेनल्टी शूटआउट सक्षम",
+        "periodDurationMinutes": "पीरियड अवधि (मिनट)",
+        "periods": "पीरियड की संख्या",
+        "rollingSubs": "रोलिंग प्रतिस्थापन"
+      }
+    },
+    "padel": {
+      "label": "पैडल",
+      "variants": {
+        "goldenPoint": "गोल्डन पॉइंट",
+        "starPoint": "स्टार पॉइंट"
+      }
+    },
+    "pickleball": {
+      "label": "पिकलबॉल",
+      "variants": {
+        "doublesRally15": "डबल्स रैली (15 अंक)",
+        "doublesSideout11": "डबल्स साइड-आउट (11 अंक)",
+        "singlesSideout11": "सिंगल्स साइड-आउट (11 अंक)"
+      }
+    },
+    "tableTennis": {
+      "label": "टेबल टेनिस",
+      "variants": {
+        "doublesBo5": "डबल्स (बेस्ट ऑफ 5)",
+        "singlesBo5": "सिंगल्स (बेस्ट ऑफ 5)",
+        "singlesBo7": "सिंगल्स (बेस्ट ऑफ 7)"
+      }
+    },
+    "tennis": {
+      "label": "टेनिस",
+      "variants": {
+        "doublesMatchTiebreak": "डबल्स (मैच टाईब्रेक)",
+        "singlesBo3": "सिंगल्स (बेस्ट ऑफ 3)"
+      }
+    },
+    "volleyball": {
+      "label": "वॉलीबॉल",
+      "variants": {
+        "beach": "बीच वॉलीबॉल (2v2, 21 अंक)",
+        "indoorBo5": "इनडोर (बेस्ट ऑफ 5)",
+        "turfBo3": "टर्फ (बेस्ट ऑफ 3)"
+      }
+    },
+    "hockey": {
+      "label": "हॉकी",
+      "config": {
+        "format": "प्रारूप",
+        "greenCardSuspensionMinutes": "ग्रीन कार्ड निलंबन (मिनट)",
+        "periodDurationMinutes": "पीरियड अवधि (मिनट)",
+        "periods": "पीरियड की संख्या",
+        "yellowCardDefaultMinutes": "येलो कार्ड निलंबन (मिनट)"
+      },
+      "variants": {
+        "field": "फील्ड हॉकी (4x15 मिनट)",
+        "indoor5s": "इनडोर / हॉकी 5s",
+        "smallSided": "स्मॉल-साइडेड (2x20 मिनट)"
+      }
+    },
+    "customPoints": {
+      "label": "कस्टम / अन्य खेल",
+      "config": {
+        "periodsOrSets": "पीरियड / सेट की संख्या",
+        "sportName": "कस्टम खेल का नाम",
+        "structure": "मैच संरचना",
+        "targetScorePerSet": "लक्ष्य स्कोर",
+        "tieRule": "टाईब्रेकर नियम",
+        "winRule": "जीत का नियम"
+      },
+      "variants": {
+        "blank": "कस्टम खाली टेम्पलेट",
+        "dodgeball": "डॉजबॉल (बेस्ट ऑफ 5)",
+        "khoKho": "खो-खो (KKFI नियम)",
+        "streetBasketball": "स्ट्रीट बास्केटबॉल (15 अंक)",
+        "throwball": "थ्रोबॉल (बेस्ट ऑफ 3)",
+        "tugOfWar": "रस्साकशी / टग ऑफ वॉर (बेस्ट ऑफ 3)"
+      }
+    }
+  }
+}

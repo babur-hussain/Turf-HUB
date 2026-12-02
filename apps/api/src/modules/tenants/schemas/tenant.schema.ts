@@ -110,6 +110,14 @@ export class TenantAddress {
 
 export const TenantAddressSchema = SchemaFactory.createForClass(TenantAddress);
 
+@Schema({ _id: false })
+export class TenantFeatures {
+  @Prop({ type: Boolean, default: true })
+  scoring!: boolean;
+}
+
+export const TenantFeaturesSchema = SchemaFactory.createForClass(TenantFeatures);
+
 @Schema({ timestamps: true, collection: 'tenants' })
 export class Tenant {
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true })
@@ -166,6 +174,12 @@ export class Tenant {
 
   @Prop({ type: String, enum: TenantStatus, default: TenantStatus.PENDING, index: true })
   status!: TenantStatus;
+
+  @Prop({
+    type: TenantFeaturesSchema,
+    default: () => ({ scoring: true }),
+  })
+  features!: TenantFeatures;
 
   @Prop({ type: Date, default: null })
   deletedAt?: Date | null;

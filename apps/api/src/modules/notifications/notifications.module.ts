@@ -39,6 +39,7 @@ import { BookingNotificationListener } from './listeners/booking.listener';
 import { TenantNotificationListener } from './listeners/tenant.listener';
 import { VenueNotificationListener } from './listeners/venue.listener';
 import { PaymentNotificationListener } from './listeners/payment.listener';
+import { ScoringNotificationListener } from './listeners/scoring.listener';
 
 // Controllers
 import { NotificationsController } from './controllers/notifications.controller';
@@ -99,6 +100,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     TenantNotificationListener,
     VenueNotificationListener,
     PaymentNotificationListener,
+    ScoringNotificationListener,
   ],
   exports: [
     NotificationService,

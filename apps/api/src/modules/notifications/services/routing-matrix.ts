@@ -231,4 +231,23 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
       NotificationChannel.EMAIL,
     ],
   },
+  // Live Scoring Events (push + inbox only in S1; no unsolicited SMS/WhatsApp)
+  'scoring.participant.added': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.NORMAL,
+    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    fallbackAllowed: false,
+  },
+  'scoring.match.completed': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.NORMAL,
+    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    fallbackAllowed: false,
+  },
+  'scoring.match.resultRevised': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.CRITICAL,
+    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    fallbackAllowed: false,
+  },
 };

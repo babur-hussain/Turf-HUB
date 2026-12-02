@@ -55,11 +55,13 @@ export class TenantContextInterceptor implements NestInterceptor {
       });
     }
 
-    const memberships: Array<{ tenantId: string; role: TenantRole }> = user.memberships || [];
+    const memberships: Array<{ tenantId: string; role: TenantRole; venueIds?: string[] }> =
+      user.memberships || [];
     const headerTenantId = (req.headers[TENANT_ID_HEADER] as string)?.trim();
 
     let selectedTenantId: string;
     let selectedTenantRole: TenantRole;
+    let assignedVenueIds: string[] = [];
 
     if (memberships.length === 0) {
       // Admins may access with explicit header, but normal users cannot
@@ -88,6 +90,7 @@ export class TenantContextInterceptor implements NestInterceptor {
       } else {
         selectedTenantId = single.tenantId;
         selectedTenantRole = single.role;
+        assignedVenueIds = single.venueIds || [];
       }
     } else {
       // Multiple memberships: header is mandatory
@@ -113,6 +116,7 @@ export class TenantContextInterceptor implements NestInterceptor {
       } else {
         selectedTenantId = match.tenantId;
         selectedTenantRole = match.role;
+        assignedVenueIds = match.venueIds || [];
       }
     }
 
@@ -136,6 +140,7 @@ export class TenantContextInterceptor implements NestInterceptor {
       tenantId: selectedTenantId,
       userId: user.userId,
       role: selectedTenantRole,
+      assignedVenueIds,
       isAdmin: user.roles.includes(UserRole.ADMIN),
       isSystem: false,
     };

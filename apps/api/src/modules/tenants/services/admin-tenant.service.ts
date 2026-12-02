@@ -340,4 +340,40 @@ export class AdminTenantService {
       commissionBps,
     };
   }
+
+  async updateFeatures(
+    tenantId: string,
+    features: { scoring?: boolean },
+    adminId: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const tenant = await this.tenantRepo.findById(tenantId);
+    if (!tenant) {
+      throw new NotFoundException({
+        code: 'TENANT_NOT_FOUND',
+        message: 'Tenant not found',
+      });
+    }
+
+    const beforeFeatures = tenant.features || { scoring: true };
+    const updated = await this.tenantRepo.updateFeatures(tenantId, features);
+
+    await this.auditLog.record({
+      actorId: adminId,
+      tenantId,
+      action: 'TENANT_FEATURES_UPDATED',
+      entity: 'Tenant',
+      entityId: tenantId,
+      before: { features: beforeFeatures },
+      after: { features: updated?.features },
+      ip,
+      userAgent,
+    });
+
+    return {
+      success: true,
+      features: updated?.features || { scoring: true },
+    };
+  }
 }

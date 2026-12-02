@@ -38,6 +38,7 @@ export class OptionalAuthInterceptor implements NestInterceptor {
                 memberships: (dbUser.memberships || []).map(m => ({
                   tenantId: m.tenantId.toString(),
                   role: m.role,
+                  venueIds: (m.venueIds || []).map(v => v.toString()),
                 })),
                 phoneVerified: Boolean(dbUser.phone || decoded.phone_number),
                 deletedAt: null,

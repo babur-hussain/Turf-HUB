@@ -82,6 +82,21 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
       .lean();
   }
 
+  async findPublicVenueIdsByCity(city: string): Promise<Types.ObjectId[]> {
+    const escaped = city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const docs = await this.model
+      .find(
+        {
+          'address.city': new RegExp(`^${escaped}$`, 'i'),
+          deletedAt: null,
+        },
+        '_id',
+        { bypassTenantGuard: true } as any,
+      )
+      .lean();
+    return docs.map((d: any) => d._id as Types.ObjectId);
+  }
+
   async updateStatus(
     venueId: string | Types.ObjectId,
     status: VenueStatus,
@@ -118,7 +133,11 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
       $set.pausedBySuspension = options.pausedBySuspension;
 
     return (this.model as any)
-      .findByIdAndUpdate(new Types.ObjectId(venueId), { $set }, { new: true, bypassTenantGuard: true })
+      .findByIdAndUpdate(
+        new Types.ObjectId(venueId),
+        { $set },
+        { new: true, bypassTenantGuard: true },
+      )
       .exec();
   }
 

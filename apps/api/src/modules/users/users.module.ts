@@ -6,6 +6,7 @@ import { UserCacheService } from './services/user-cache.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { AdminModule } from '../admin/admin.module';
+import { ScoringModule } from '../scoring/scoring.module';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 
@@ -18,6 +19,7 @@ import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
       { name: Booking.name, schema: BookingSchema },
     ]),
     forwardRef(() => AdminModule),
+    forwardRef(() => ScoringModule),
   ],
   controllers: [UsersController],
   providers: [UserRepository, UserCacheService, UsersService],

@@ -51,11 +51,16 @@
     "loading": "लोड हो रहा है..."
   },
   "sports": {
-    "FOOTBALL": "फुटबॉल",
     "CRICKET": "बॉक्स क्रिकेट",
+    "FOOTBALL": "फुटबॉल",
     "BADMINTON": "बैडमिंटन",
     "TENNIS": "टेनिस",
+    "PADEL": "पैडल",
+    "TABLE_TENNIS": "टेबल टेनिस",
+    "PICKLEBALL": "पिकलबॉल",
     "BASKETBALL": "बास्केटबॉल",
-    "PICKLEBALL": "पिकलबॉल"
+    "VOLLEYBALL": "वॉलीबॉल",
+    "KABADDI": "कबड्डी",
+    "HOCKEY": "हॉकी"
   }
 }

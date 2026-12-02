@@ -60,8 +60,13 @@
     "cricket": "Cricket",
     "badminton": "Badminton",
     "tennis": "Tennis",
+    "padel": "Padel",
+    "table_tennis": "Table Tennis",
     "basketball": "Basketball",
     "pickleball": "Pickleball",
+    "volleyball": "Volleyball",
+    "kabaddi": "Kabaddi",
+    "hockey": "Hockey",
     "swimming": "Swimming",
     "other": "Other Sports"
   },

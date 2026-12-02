@@ -262,10 +262,68 @@ export enum SportType {
   FOOTBALL = 'FOOTBALL',
   BADMINTON = 'BADMINTON',
   TENNIS = 'TENNIS',
+  PADEL = 'PADEL',
+  TABLE_TENNIS = 'TABLE_TENNIS',
   PICKLEBALL = 'PICKLEBALL',
   BASKETBALL = 'BASKETBALL',
   VOLLEYBALL = 'VOLLEYBALL',
+  KABADDI = 'KABADDI',
+  HOCKEY = 'HOCKEY',
 }
+
+export interface SportMetaItem {
+  id: SportType;
+  slug: string;
+  labels: {
+    en: string;
+    hi: string;
+  };
+  emoji: string;
+}
+
+export const ALL_SPORTS_META: ReadonlyArray<SportMetaItem> = [
+  { id: SportType.CRICKET, slug: 'cricket', labels: { en: 'Cricket', hi: 'क्रिकेट' }, emoji: '🏏' },
+  {
+    id: SportType.FOOTBALL,
+    slug: 'football',
+    labels: { en: 'Football', hi: 'फ़ुटबॉल' },
+    emoji: '⚽',
+  },
+  {
+    id: SportType.BADMINTON,
+    slug: 'badminton',
+    labels: { en: 'Badminton', hi: 'बैडमिंटन' },
+    emoji: '🏸',
+  },
+  { id: SportType.TENNIS, slug: 'tennis', labels: { en: 'Tennis', hi: 'टेनिस' }, emoji: '🎾' },
+  { id: SportType.PADEL, slug: 'padel', labels: { en: 'Padel', hi: 'पैडल' }, emoji: '🎾' },
+  {
+    id: SportType.TABLE_TENNIS,
+    slug: 'table-tennis',
+    labels: { en: 'Table Tennis', hi: 'टेबल टेनिस' },
+    emoji: '🏓',
+  },
+  {
+    id: SportType.PICKLEBALL,
+    slug: 'pickleball',
+    labels: { en: 'Pickleball', hi: 'पिकलबॉल' },
+    emoji: '🥒',
+  },
+  {
+    id: SportType.BASKETBALL,
+    slug: 'basketball',
+    labels: { en: 'Basketball', hi: 'बास्केटबॉल' },
+    emoji: '🏀',
+  },
+  {
+    id: SportType.VOLLEYBALL,
+    slug: 'volleyball',
+    labels: { en: 'Volleyball', hi: 'वॉलीबॉल' },
+    emoji: '🏐',
+  },
+  { id: SportType.KABADDI, slug: 'kabaddi', labels: { en: 'Kabaddi', hi: 'कबड्डी' }, emoji: '🤼' },
+  { id: SportType.HOCKEY, slug: 'hockey', labels: { en: 'Hockey', hi: 'हॉकी' }, emoji: '🏑' },
+];
 
 export const VENUE_AMENITIES = [
   'PARKING',

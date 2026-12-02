@@ -1,0 +1,225 @@
+import { ApiClient } from './client';
+import { RequestOptions } from './types';
+
+export type ScoringDepth = 'QUICK' | 'STANDARD' | 'DETAILED';
+export type MatchVisibility = 'PRIVATE' | 'LINK_ONLY' | 'VENUE' | 'PUBLIC';
+
+export interface ScoringTeamSetup {
+  teamId: string;
+  name: string;
+  shortName: string;
+  colour?: string;
+}
+
+export interface ScoringParticipantSetup {
+  participantId: string;
+  displayName: string;
+  teamId: string;
+  role?: string;
+  isGuest?: boolean;
+  isMinor?: boolean;
+}
+
+export interface CreateMatchPayload {
+  venueId: string;
+  groundId: string;
+  bookingId?: string;
+  sport: string;
+  variant?: string;
+  depth?: ScoringDepth;
+  config?: Record<string, unknown>;
+  scheduledAt: string;
+  teams: ScoringTeamSetup[];
+  participants?: ScoringParticipantSetup[];
+  visibility?: MatchVisibility;
+}
+
+export interface AppendEventInput {
+  eventId: string;
+  type: string;
+  payload?: Record<string, unknown>;
+  recordedAt?: string;
+}
+
+export interface AppendEventsPayload extends AppendEventInput {
+  expectedSeq?: number;
+}
+
+export interface AppendEventsBatchPayload {
+  expectedSeq?: number;
+  events: AppendEventInput[];
+}
+
+export function createScoringApi(client: ApiClient) {
+  return {
+    // Public Catalogue & Live Discovery
+    getSportsCatalogue: (options?: RequestOptions) =>
+      client.request<any[]>('/meta/sports', 'GET', undefined, { ...options, skipAuth: true }),
+    listLiveMatches: (params?: { sport?: string; limit?: number }, options?: RequestOptions) =>
+      client.request<any[]>('/live', 'GET', undefined, { ...options, params, skipAuth: true }),
+    listVenueMatches: (
+      venueId: string,
+      params?: { status?: string; sport?: string; limit?: number },
+      options?: RequestOptions,
+    ) =>
+      client.request<any[]>(`/venues/${venueId}/matches`, 'GET', undefined, {
+        ...options,
+        params,
+        skipAuth: true,
+      }),
+    getPublicMatch: (idOrShareToken: string, options?: RequestOptions) =>
+      client.request<any>(`/matches/${idOrShareToken}`, 'GET', undefined, options),
+    getScoreboard: (idOrShareToken: string, options?: RequestOptions) =>
+      client.request<any>(`/matches/${idOrShareToken}/scoreboard`, 'GET', undefined, options),
+    getStreamUrl: (idOrShareToken: string, baseUrl: string) => {
+      const cleanBase = baseUrl.replace(/\/+$/, '');
+      const prefix = cleanBase.endsWith('/v1') ? '' : '/v1';
+      return `${cleanBase}${prefix}/matches/${idOrShareToken}/stream`;
+    },
+
+    // Player Claim / Decline / Privacy Opt-out
+    claimMatch: (
+      matchId: string,
+      payload: { participantId: string; code: string },
+      options?: RequestOptions,
+    ) => client.request<any>(`/matches/${matchId}/claim`, 'POST', payload, options),
+    declineMatchClaim: (matchId: string, options?: RequestOptions) =>
+      client.request<any>(`/matches/${matchId}/decline`, 'POST', {}, options),
+    removeMeFromMatch: (matchId: string, options?: RequestOptions) =>
+      client.request<any>(`/matches/${matchId}/remove-me`, 'POST', {}, options),
+
+    // Owner / Scorer Console APIs
+    getSuggestions: (
+      params?: { groundId?: string; bookingId?: string },
+      options?: RequestOptions,
+    ) =>
+      client.request<any>('/owner/matches/suggestions', 'GET', undefined, { ...options, params }),
+    createMatch: (payload: CreateMatchPayload, options?: RequestOptions) =>
+      client.request<any>('/owner/matches', 'POST', payload, options),
+    listOwnerMatches: (
+      params?: { venueId?: string; status?: string; sport?: string; limit?: number },
+      options?: RequestOptions,
+    ) => client.request<any[]>('/owner/matches', 'GET', undefined, { ...options, params }),
+    getOwnerMatch: (matchId: string, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}`, 'GET', undefined, options),
+    updateOwnerMatch: (
+      matchId: string,
+      payload: {
+        visibility?: MatchVisibility;
+        teams?: ScoringTeamSetup[];
+        scheduledAt?: string;
+        depth?: ScoringDepth;
+      },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}`, 'PATCH', payload, options),
+
+    appendEvent: (matchId: string, payload: AppendEventsPayload, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/events`, 'POST', payload, options),
+    appendEventsBatch: (
+      matchId: string,
+      payload: AppendEventsBatchPayload,
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/events/batch`, 'POST', payload, options),
+    undoMatch: (
+      matchId: string,
+      payload: { targetSeq?: number; count?: number; reason?: string; expectedSeq?: number },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/undo`, 'POST', payload, options),
+    correctMatch: (
+      matchId: string,
+      payload: {
+        voidSeqs: number[];
+        reason: string;
+        replacements?: Array<{
+          replacesSeq: number;
+          type: string;
+          payload: Record<string, unknown>;
+        }>;
+        expectedSeq?: number;
+      },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/corrections`, 'POST', payload, options),
+    changeDepth: (
+      matchId: string,
+      payload: { depth: ScoringDepth; reason?: string; expectedSeq?: number },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/depth`, 'POST', payload, options),
+
+    startMatch: (
+      matchId: string,
+      payload: Record<string, unknown> = {},
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/start`, 'POST', payload, options),
+    pauseMatch: (matchId: string, payload: { reason?: string } = {}, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/pause`, 'POST', payload, options),
+    resumeMatch: (
+      matchId: string,
+      payload: Record<string, unknown> = {},
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/resume`, 'POST', payload, options),
+    endMatch: (matchId: string, payload: Record<string, unknown> = {}, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/end`, 'POST', payload, options),
+    abandonMatch: (
+      matchId: string,
+      payload: { reason: string; winnerTeamId?: string },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/abandon`, 'POST', payload, options),
+    cancelMatch: (matchId: string, payload: { reason?: string } = {}, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/cancel`, 'POST', payload, options),
+
+    claimScorerLease: (
+      matchId: string,
+      payload: { leaseTtlSec?: number } = {},
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/scorer/claim`, 'POST', payload, options),
+    releaseScorerLease: (matchId: string, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/scorer/release`, 'POST', {}, options),
+    takeoverScorerLease: (
+      matchId: string,
+      payload: { leaseTtlSec?: number } = {},
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/matches/${matchId}/scorer/takeover`, 'POST', payload, options),
+
+    addParticipant: (matchId: string, payload: ScoringParticipantSetup, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/participants`, 'POST', payload, options),
+    removeParticipant: (
+      matchId: string,
+      participantId: string,
+      payload: { reason?: string } = {},
+      options?: RequestOptions,
+    ) =>
+      client.request<any>(
+        `/owner/matches/${matchId}/participants/${participantId}`,
+        'DELETE',
+        payload,
+        options,
+      ),
+    generateClaimCode: (matchId: string, participantId: string, options?: RequestOptions) =>
+      client.request<any>(
+        `/owner/matches/${matchId}/participants/${participantId}/claim-codes`,
+        'POST',
+        {},
+        options,
+      ),
+    rotateShareLink: (matchId: string, options?: RequestOptions) =>
+      client.request<any>(`/owner/matches/${matchId}/share/rotate`, 'POST', {}, options),
+
+    // Admin Moderation
+    adminListMatches: (
+      params?: { sport?: string; status?: string; hidden?: boolean; limit?: number },
+      options?: RequestOptions,
+    ) => client.request<any[]>('/admin/matches', 'GET', undefined, { ...options, params }),
+    adminCorrectMatch: (
+      matchId: string,
+      payload: Record<string, unknown>,
+      options?: RequestOptions,
+    ) => client.request<any>(`/admin/matches/${matchId}/correct`, 'POST', payload, options),
+    adminHideMatch: (matchId: string, payload: { reason: string }, options?: RequestOptions) =>
+      client.request<any>(`/admin/matches/${matchId}/hide`, 'POST', payload, options),
+    adminUnhideMatch: (
+      matchId: string,
+      payload: { reason?: string } = {},
+      options?: RequestOptions,
+    ) => client.request<any>(`/admin/matches/${matchId}/unhide`, 'POST', payload, options),
+  };
+}

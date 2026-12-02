@@ -57,6 +57,21 @@ export const ROUTES = {
     href: '/owner/calendar',
     requiredPermission: TenantPermission.VIEW_BOOKINGS,
   },
+  OWNER_MATCHES: {
+    title: 'Score Manager',
+    href: '/owner/matches',
+    requiredPermission: TenantPermission.MATCH_VIEW,
+  },
+  OWNER_MATCH_NEW: {
+    title: 'New Match Setup',
+    href: '/owner/matches/new',
+    requiredPermission: TenantPermission.MATCH_CREATE,
+  },
+  OWNER_MATCH_PAD: (id: string) => ({
+    title: 'Scoring Console',
+    href: `/owner/matches/${id}`,
+    requiredPermission: TenantPermission.MATCH_VIEW,
+  }),
   OWNER_BOOKINGS: {
     title: 'Bookings Management',
     href: '/owner/bookings',

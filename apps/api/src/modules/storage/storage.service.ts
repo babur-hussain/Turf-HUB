@@ -22,6 +22,7 @@ export class StorageService {
   private readonly isMock: boolean;
   // In-memory registry for mock/test environments
   private readonly mockObjects = new Map<string, { sizeBytes: number; contentType: string }>();
+  private readonly mockBuffers = new Map<string, Buffer>();
 
   constructor(private readonly config: ConfigService) {
     const region = this.config.get<string>('AWS_REGION') || 'ap-southeast-2';
@@ -143,11 +144,58 @@ export class StorageService {
   }
 
   /**
+   * Uploads raw bytes privately (used for compressed archival logs).
+   */
+  async putObject(
+    bucket: string,
+    key: string,
+    body: Buffer,
+    contentType = 'application/octet-stream',
+  ): Promise<void> {
+    if (this.isMock || !this.s3Client) {
+      this.mockObjects.set(`${bucket}:${key}`, { sizeBytes: body.byteLength, contentType });
+      this.mockBuffers.set(`${bucket}:${key}`, Buffer.from(body));
+      return;
+    }
+
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ServerSideEncryption: 'AES256',
+    });
+    await this.s3Client.send(command);
+  }
+
+  /**
+   * Downloads raw object bytes (used for transparent archival rehydration).
+   */
+  async getObjectBuffer(bucket: string, key: string): Promise<Buffer> {
+    if (this.isMock || !this.s3Client) {
+      const buf = this.mockBuffers.get(`${bucket}:${key}`);
+      if (!buf) {
+        throw new Error(`Mock object not found: ${bucket}/${key}`);
+      }
+      return Buffer.from(buf);
+    }
+
+    const command = new GetObjectCommand({ Bucket: bucket, Key: key });
+    const res = await this.s3Client.send(command);
+    if (!res.Body) {
+      throw new Error(`Empty S3 body for ${bucket}/${key}`);
+    }
+    const bytes = await res.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  /**
    * Deletes an object.
    */
   async deleteObject(bucket: string, key: string): Promise<void> {
     if (this.isMock || !this.s3Client) {
       this.mockObjects.delete(`${bucket}:${key}`);
+      this.mockBuffers.delete(`${bucket}:${key}`);
       return;
     }
 

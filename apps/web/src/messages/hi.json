@@ -60,8 +60,13 @@
     "cricket": "क्रिकेट",
     "badminton": "बैडमिंटन",
     "tennis": "टेनिस",
+    "padel": "पैडल",
+    "table_tennis": "टेबल टेनिस",
     "basketball": "बास्केटबॉल",
     "pickleball": "पिकलबॉल",
+    "volleyball": "वॉलीबॉल",
+    "kabaddi": "कबड्डी",
+    "hockey": "हॉकी",
     "swimming": "तैराकी",
     "other": "अन्य खेल"
   },

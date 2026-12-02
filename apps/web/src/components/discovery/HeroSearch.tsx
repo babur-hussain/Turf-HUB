@@ -7,15 +7,9 @@ import { Button } from '@/components/ui/Button';
 import { SportIcon } from '@/components/common/SportIcon';
 import { useCity } from '@/lib/location/city-context';
 
-const SPORTS = [
-  { id: 'CRICKET', label: 'Cricket' },
-  { id: 'FOOTBALL', label: 'Football' },
-  { id: 'BADMINTON', label: 'Badminton' },
-  { id: 'TENNIS', label: 'Tennis' },
-  { id: 'PICKLEBALL', label: 'Pickleball' },
-  { id: 'BASKETBALL', label: 'Basketball' },
-  { id: 'PADEL', label: 'Padel' },
-];
+import { ALL_SPORTS_META } from '@turfhub/shared';
+
+const SPORTS = ALL_SPORTS_META.map(s => ({ id: s.id, label: s.labels.en }));
 
 const TIME_WINDOWS = [
   { id: 'ALL', label: 'Anytime' },

@@ -1,4 +1,12 @@
-import { ConflictException, Injectable, NotFoundException, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Logger,
+  Optional,
+  forwardRef,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { UserRepository } from './repositories/user.repository';
@@ -9,6 +17,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema';
 import { Booking, BookingDocument } from '../bookings/schemas/booking.schema';
 import { BookingStatus, TenantStatus } from '@turfhub/shared';
+import { MatchRepository } from '../scoring/repositories/match.repository';
 
 @Injectable()
 export class UsersService {
@@ -23,6 +32,9 @@ export class UsersService {
     private readonly tenantModel: Model<TenantDocument>,
     @InjectModel(Booking.name)
     private readonly bookingModel: Model<BookingDocument>,
+    @Optional()
+    @Inject(forwardRef(() => MatchRepository))
+    private readonly matchRepo?: MatchRepository,
   ) {}
 
   async getProfile(userId: string) {
@@ -61,8 +73,8 @@ export class UsersService {
       const existing = await this.userRepo.findByPhone(cleanPhone);
       if (existing && existing.id.toString() !== userId) {
         throw new ConflictException({
-          code: "PHONE_ALREADY_EXISTS",
-          message: "This mobile number is already linked to another account",
+          code: 'PHONE_ALREADY_EXISTS',
+          message: 'This mobile number is already linked to another account',
         });
       }
     }
@@ -203,6 +215,10 @@ export class UsersService {
       .find({ userId: user.id }, null, { bypassTenantGuard: true })
       .lean();
 
+    const matches = this.matchRepo
+      ? await this.matchRepo.findMatchesByParticipantUserId(userId)
+      : [];
+
     return {
       exportedAt: new Date(),
       user: {
@@ -223,6 +239,31 @@ export class UsersService {
         totalPaise: b.pricing?.totalPaise || 0,
         createdAt: b.createdAt,
       })),
+      matches: matches.map(m => {
+        const me = (m.participants || []).find(p => p.userId?.toString() === userId);
+        return {
+          id: m._id.toString(),
+          sport: m.sport,
+          variant: m.variant,
+          title: m.title,
+          status: m.status,
+          scheduledAt: m.scheduledAt,
+          startedAt: m.startedAt,
+          endedAt: m.endedAt,
+          participant: me
+            ? {
+                participantId: me.participantId,
+                displayName: me.displayName,
+                teamId: me.teamId,
+                role: me.role,
+              }
+            : null,
+          participantStats: me
+            ? (m.state as any)?.participantStats?.[me.participantId] || null
+            : null,
+          result: m.result || null,
+        };
+      }),
     };
   }
 

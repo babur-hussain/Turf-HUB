@@ -6,6 +6,7 @@ import { UserRole, UserStatus, TenantRole } from '@turfhub/shared';
 export interface CachedMembership {
   tenantId: string;
   role: TenantRole;
+  venueIds?: string[];
 }
 
 export interface CachedUser {
@@ -123,7 +124,9 @@ export class UserCacheService implements OnModuleDestroy {
       try {
         await this.redisClient.del(key);
       } catch (err) {
-        this.logger.debug(`Failed invalidating Redis cache for key ${key}: ${(err as Error).message}`);
+        this.logger.debug(
+          `Failed invalidating Redis cache for key ${key}: ${(err as Error).message}`,
+        );
       }
     }
 

@@ -280,3 +280,15 @@ pnpm --filter api wa:templates:status
   1. Review recent signups and check for spam domain registrations.
   2. Ensure `POST /v1/webhooks/ses` is actively processing and adding invalid addresses to `email_suppressions`.
   3. Validate that emails sent to suppressed addresses are blocked at provider dispatch level.
+
+---
+
+## 9. Score Manager Notifications (`ScoringNotificationListener`)
+
+Score Manager events dispatch **Push + Inbox** notifications only (`S1` — no WhatsApp or SMS messages triggered automatically, and live point milestones never spam push channels):
+
+| Event Key                     | Domain Trigger        | Template Key (`en` / `hi`) | Channels        |
+| :---------------------------- | :-------------------- | :------------------------- | :-------------- |
+| `scoring.participant.added`   | `participant.claimed` | `match_participant_added`  | `INBOX`, `PUSH` |
+| `scoring.match.completed`     | `match.completed`     | `match_completed_result`   | `INBOX`, `PUSH` |
+| `scoring.match.resultRevised` | `match.resultRevised` | `match_result_corrected`   | `INBOX`, `PUSH` |

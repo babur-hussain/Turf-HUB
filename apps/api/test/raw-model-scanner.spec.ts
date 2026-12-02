@@ -8,11 +8,13 @@ describe('Architectural Guard: Raw Model Usage Scanner Test', () => {
     path.resolve(__dirname, '../src/modules/venues/services'),
     path.resolve(__dirname, '../src/modules/pricing/controllers'),
     path.resolve(__dirname, '../src/modules/pricing/services'),
+    path.resolve(__dirname, '../src/modules/scoring/controllers'),
+    path.resolve(__dirname, '../src/modules/scoring/services'),
   ];
 
   // Raw model calls that bypass repository on tenant-owned collections
   const rawModelCallRegexes = [
-    /\b(venueModel|groundModel|pricingRuleModel|slotModel|venueBlockModel)\.(find|findOne|create|updateOne|updateMany|deleteOne|deleteMany|findOneAndUpdate)\b/,
+    /\b(venueModel|groundModel|pricingRuleModel|slotModel|venueBlockModel|matchModel|matchEventModel|matchEventVoidModel|matchSnapshotModel)\.(find|findOne|create|updateOne|updateMany|deleteOne|deleteMany|findOneAndUpdate)\b/,
   ];
 
   function getFiles(dir: string): string[] {

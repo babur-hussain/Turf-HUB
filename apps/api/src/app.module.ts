@@ -22,6 +22,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
+import { ScoringModule } from './modules/scoring/scoring.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { NoSqlSanitizerMiddleware } from './common/middleware/nosql-sanitizer.middleware';
 import { pinoLoggerOptions } from './common/logger/pino-logger.config';
@@ -84,6 +85,7 @@ import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-
     IdempotencyModule,
     NotificationsModule,
     MetricsModule,
+    ScoringModule,
   ],
   providers: [
     {

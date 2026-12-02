@@ -20,15 +20,9 @@ import { getBrowserApiClient } from '@/lib/api/browser';
 import { useAuth } from '@/lib/auth/auth-context';
 import { toast } from 'sonner';
 
-const SPORTS_LIST = [
-  'CRICKET',
-  'FOOTBALL',
-  'BADMINTON',
-  'TENNIS',
-  'PICKLEBALL',
-  'BASKETBALL',
-  'PADEL',
-];
+import { ALL_SPORTS_META } from '@turfhub/shared';
+
+const SPORTS_LIST = ALL_SPORTS_META.map(s => s.id);
 
 const CITIES = [
   'Bangalore',
@@ -222,9 +216,7 @@ export default function PlayerSettingsPage() {
   return (
     <div className="space-y-10 max-w-4xl pb-16">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-black text-foreground">
-          Account Settings
-        </h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-foreground">Account Settings</h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
           Manage your personal profile, notification channels, security, and privacy preferences.
         </p>
@@ -240,9 +232,7 @@ export default function PlayerSettingsPage() {
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground block">
-                Full Name
-              </label>
+              <label className="text-xs font-semibold text-muted-foreground block">Full Name</label>
               <Input
                 value={name}
                 onChange={e => setName(e.target.value)}
@@ -338,9 +328,7 @@ export default function PlayerSettingsPage() {
         <div className="space-y-6 text-xs">
           {/* Match Bookings & QR Pass Channels */}
           <div className="space-y-3">
-            <h3 className="font-bold text-sm text-foreground">
-              Match Booking Updates & QR Passes
-            </h3>
+            <h3 className="font-bold text-sm text-foreground">Match Booking Updates & QR Passes</h3>
             <p className="text-muted-foreground">
               Immediate booking confirmations, entry pass QR code, and refund status notifications.
             </p>
@@ -466,9 +454,12 @@ export default function PlayerSettingsPage() {
           {/* Export Data */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="font-bold text-foreground">Download Your Personal Data (Data Portability)</h3>
+              <h3 className="font-bold text-foreground">
+                Download Your Personal Data (Data Portability)
+              </h3>
               <p className="text-muted-foreground mt-0.5">
-                Download a machine-readable JSON archive of your profile, booking records, and reviews.
+                Download a machine-readable JSON archive of your profile, booking records, and
+                reviews.
               </p>
             </div>
             <Button
@@ -488,8 +479,9 @@ export default function PlayerSettingsPage() {
             <div>
               <h3 className="font-bold text-rose-600">Delete Account & Anonymize Data</h3>
               <p className="text-muted-foreground mt-0.5">
-                Under the DPDP Act 2023, your account will be soft-deleted and permanently anonymized.
-                Deletion is refused if you have active upcoming bookings or own an active turf venue.
+                Under the DPDP Act 2023, your account will be soft-deleted and permanently
+                anonymized. Deletion is refused if you have active upcoming bookings or own an
+                active turf venue.
               </p>
             </div>
             <Button
@@ -512,7 +504,8 @@ export default function PlayerSettingsPage() {
               <span>Are you completely sure you want to delete your account?</span>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              This action cannot be undone. All personal data, loyalty records, and matches will be scheduled for permanent anonymization.
+              This action cannot be undone. All personal data, loyalty records, and matches will be
+              scheduled for permanent anonymization.
             </p>
             <div className="flex gap-2 pt-1">
               <Button

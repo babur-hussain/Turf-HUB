@@ -6,16 +6,16 @@ This document defines performance Service Level Objectives (SLOs), load testing 
 
 ## 1. Production SLO Targets
 
-| Metric | Target | Measurement Point |
-|---|---|---|
-| **Public Browse Latency (p95)** | `< 300ms` | Venue search, filters, venue detail, slot calendar |
-| **Public Browse Latency (p99)** | `< 500ms` | Heavy queries with multi-sport & geo-spatial filters |
-| **Booking Funnel Latency (p95)** | `< 800ms` | Slot quote -> Hold slot -> Checkout booking |
-| **Webhook Processing Latency (p95)** | `< 500ms` | Razorpay payment & refund capture, Meta WhatsApp delivery |
-| **SSE Stream Availability** | `99.95%` | Persistent availability change broadcasts to web/mobile clients |
-| **API Error Rate** | `< 0.1%` | Total 5xx server responses over total valid requests |
-| **Peak Throughput Target** | `2,000 req/s` | Public browse and slot lookup during evening/weekend rush |
-| **Concurrent Booking Holds** | `500 req/s` | High-demand slot drops across popular metropolitan turfs |
+| Metric                               | Target        | Measurement Point                                               |
+| ------------------------------------ | ------------- | --------------------------------------------------------------- |
+| **Public Browse Latency (p95)**      | `< 300ms`     | Venue search, filters, venue detail, slot calendar              |
+| **Public Browse Latency (p99)**      | `< 500ms`     | Heavy queries with multi-sport & geo-spatial filters            |
+| **Booking Funnel Latency (p95)**     | `< 800ms`     | Slot quote -> Hold slot -> Checkout booking                     |
+| **Webhook Processing Latency (p95)** | `< 500ms`     | Razorpay payment & refund capture, Meta WhatsApp delivery       |
+| **SSE Stream Availability**          | `99.95%`      | Persistent availability change broadcasts to web/mobile clients |
+| **API Error Rate**                   | `< 0.1%`      | Total 5xx server responses over total valid requests            |
+| **Peak Throughput Target**           | `2,000 req/s` | Public browse and slot lookup during evening/weekend rush       |
+| **Concurrent Booking Holds**         | `500 req/s`   | High-demand slot drops across popular metropolitan turfs        |
 
 ---
 
@@ -24,6 +24,7 @@ This document defines performance Service Level Objectives (SLOs), load testing 
 The load test scripts reside in `tests/load/` and are built using Grafana k6:
 
 ### Running Scenarios
+
 ```bash
 # 1. Public Browse Traffic (Ramp up to 200 VUs)
 k6 run tests/load/browse-traffic.js -e API_URL=http://localhost:4000/api/v1
@@ -76,14 +77,37 @@ SEED_SCALE=0.1 pnpm db:seed:volume
 ## 5. Daily Invariant Integrity Verification
 
 Run the formal integrity test across all database collections:
+
 ```bash
 pnpm invariants:check
 ```
 
 Asserts:
+
 - Zero overlapping bookings per ground.
 - Zero confirmed online bookings without matching captured payments.
 - Zero captured payments without double-entry ledger entries.
 - Exact debit-to-credit balance for every financial ledger transaction.
 - Zero expired holds stuck in HELD status past grace period.
 - Strict consistency between booking status and state machine history.
+
+---
+
+## 6. Score Manager Concurrency, Replay & SSE Fan-Out Benchmarks
+
+> **Environment Note (Gap #7)**: In this workstation sandbox, the local Docker daemon is stopped (`DOCKER_DOWN`), so Docker Compose `rs0` + standalone Redis were not running locally. The concurrency, lease-race, index `explain()`, replay, and 2,000-viewer SSE fan-out benchmarks below were executed and observed directly against `MongoMemoryReplSet` (`wiredTiger`) + `RedisService` in-process pub/sub fallback. Re-run against Docker Compose `rs0` + Redis cleanly via:
+>
+> ```bash
+> MONGO_URI="mongodb://localhost:27017/turfhub_test?replicaSet=rs0&directConnection=true" \
+> REDIS_URL="redis://localhost:6379" \
+> pnpm --filter @turfhub/api test -- test/scoring/event-store-and-lease.spec.ts test/scoring/realtime-and-live.spec.ts test/scoring/performance-and-explain.spec.ts test/scoring/s2-packs-depth-catalogue-perf.spec.ts
+> ```
+
+| Benchmark                                                                                               | Measured Result (`MongoMemoryReplSet` + Express)                                                                              | Target / Assertion |
+| :------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------- | :----------------- |
+| **50 Parallel Appends Concurrency + Unique `seq`** (`event-store-and-lease.spec.ts`)                    | `1499ms` test duration; zero `seq` gaps or duplicate `seq`/`eventId` commits; stale writers fail cleanly with `409 STALE_SEQ` | Pass (100% atomic) |
+| **Scorer Lease Exclusivity, Auto-Expiry & Takeover** (`event-store-and-lease.spec.ts`)                  | `2232ms` test duration (includes real TTL expiry wait); single active holder enforced                                         | Pass               |
+| **2,000 Concurrent SSE Viewers @ 5+ events/sec + Multi-Instance Pub/Sub** (`realtime-and-live.spec.ts`) | `2566ms` total suite duration for ETag 304, `/live`, pub/sub listener teardown & 2,000-subscriber fan-out                     | Pass               |
+| **200-Event Pure Replay (`S2` Packs)** (`s2-packs-depth-catalogue-perf.spec.ts`)                        | Kabaddi `1.19ms`, Basketball `1.48ms`, Hockey `0.99ms`                                                                        | `< 20ms`           |
+| **HTTP Append `p95` (Transaction + Mongoose + Express)** (`s2-packs-depth-catalogue-perf.spec.ts`)      | `15.92ms` across 15 appends                                                                                                   | `< 200ms`          |
+| **600-Ball ODI + 3h Football Replay & Mongo `explain()`** (`performance-and-explain.spec.ts`)           | `2700ms` full spec duration; both replays `< 50ms`; `IXSCAN` asserted (zero `COLLSCAN`)                                       | Pass               |

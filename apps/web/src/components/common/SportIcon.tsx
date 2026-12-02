@@ -7,6 +7,8 @@ import {
   CircleDot,
   Dumbbell,
   Waves,
+  Shield,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -23,6 +25,8 @@ export type SportType =
   | 'VOLLEYBALL'
   | 'SQUASH'
   | 'TABLE_TENNIS'
+  | 'KABADDI'
+  | 'HOCKEY'
   | 'OTHER';
 
 const sportIcons: Record<string, LucideIcon> = {
@@ -37,6 +41,8 @@ const sportIcons: Record<string, LucideIcon> = {
   VOLLEYBALL: Target,
   SQUASH: Flame,
   TABLE_TENNIS: CircleDot,
+  KABADDI: Shield,
+  HOCKEY: Zap,
   OTHER: Dumbbell,
 };
 

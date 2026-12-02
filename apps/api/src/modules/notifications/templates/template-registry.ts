@@ -1043,6 +1043,98 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
       };
     },
   },
+
+  // 22. match_participant_added
+  match_participant_added: {
+    key: 'match_participant_added',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_match_participant_added_v1',
+    dltTemplateId: '1407161234567890122',
+    schema: z.object({
+      matchId: z.string(),
+      sport: z.string(),
+      venueName: z.string(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi ? 'मैच रोस्टर अपडेट' : 'Added to Match Roster';
+      const body = isHi
+        ? `आपको ${data.venueName} में ${data.sport} मैच रोस्टर में जोड़ा गया है।`
+        : `You were linked to a ${data.sport} match at ${data.venueName}. View scorecard & live updates.`;
+
+      return {
+        push: {
+          title,
+          body,
+          deepLink: `turfhub://matches/${data.matchId}`,
+          androidChannelId: 'bookings_channel',
+        },
+        inbox: { title, body, data: { matchId: data.matchId } },
+      };
+    },
+  },
+
+  // 23. match_completed_result
+  match_completed_result: {
+    key: 'match_completed_result',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_match_completed_result_v1',
+    dltTemplateId: '1407161234567890123',
+    schema: z.object({
+      matchId: z.string(),
+      sport: z.string(),
+      venueName: z.string(),
+      summary: z.string(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi ? `मैच समाप्त (${data.sport})` : `Match Result (${data.sport})`;
+      const body = `${data.venueName}: ${data.summary}`;
+
+      return {
+        push: {
+          title,
+          body,
+          deepLink: `turfhub://matches/${data.matchId}`,
+          androidChannelId: 'bookings_channel',
+        },
+        inbox: { title, body, data: { matchId: data.matchId } },
+      };
+    },
+  },
+
+  // 24. match_result_corrected
+  match_result_corrected: {
+    key: 'match_result_corrected',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_match_result_corrected_v1',
+    dltTemplateId: '1407161234567890124',
+    schema: z.object({
+      matchId: z.string(),
+      revision: z.number(),
+      reason: z.string(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi ? 'मैच परिणाम संशोधित' : 'Match Result Corrected';
+      const body = isHi
+        ? `मैच परिणाम (संशोधन #${data.revision}) अपडेट किया गया: ${data.reason}`
+        : `Official scorecard updated (revision #${data.revision}): ${data.reason}`;
+
+      return {
+        push: {
+          title,
+          body,
+          deepLink: `turfhub://matches/${data.matchId}`,
+          androidChannelId: 'bookings_channel',
+        },
+        inbox: { title, body, data: { matchId: data.matchId, revision: data.revision } },
+      };
+    },
+  },
 };
 
 /**

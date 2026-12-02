@@ -18,6 +18,7 @@ import { AdminTenantService } from '../services/admin-tenant.service';
 import { AdminTenantQueryDto } from '../dto/admin-tenant-query.dto';
 import { RejectTenantDto } from '../dto/reject-tenant.dto';
 import { CommissionOverrideDto } from '../dto/commission-override.dto';
+import { UpdateTenantFeaturesDto } from '../dto/update-features.dto';
 import { UserRole } from '@turfhub/shared';
 
 @ApiTags('admin')
@@ -138,5 +139,18 @@ export class AdminTenantController {
       ip,
       userAgent,
     );
+  }
+
+  @Patch(':id/features')
+  @ApiOperation({ summary: 'Toggle tenant feature flags (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Tenant features updated' })
+  async updateFeatures(
+    @CurrentUser('userId') adminId: string,
+    @Param('id') tenantId: string,
+    @Body() dto: UpdateTenantFeaturesDto,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
+  ) {
+    return this.adminTenantService.updateFeatures(tenantId, dto, adminId, ip, userAgent);
   }
 }

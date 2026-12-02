@@ -162,6 +162,15 @@ export class TenantRepository {
       .exec();
   }
 
+  async updateFeatures(
+    tenantId: string,
+    features: { scoring?: boolean },
+  ): Promise<TenantDocument | null> {
+    const $set: Record<string, unknown> = {};
+    if (features.scoring !== undefined) $set['features.scoring'] = features.scoring;
+    return this.tenantModel.findByIdAndUpdate(tenantId, { $set }, { new: true }).exec();
+  }
+
   async findAllPaginated(params: {
     page: number;
     limit: number;

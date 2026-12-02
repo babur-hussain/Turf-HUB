@@ -59,8 +59,12 @@ const AVAILABLE_SPORTS = [
   { id: 'PICKLEBALL', label: 'Pickleball' },
   { id: 'BADMINTON', label: 'Badminton' },
   { id: 'TENNIS', label: 'Lawn Tennis' },
+  { id: 'PADEL', label: 'Padel' },
+  { id: 'TABLE_TENNIS', label: 'Table Tennis' },
   { id: 'BASKETBALL', label: 'Basketball' },
   { id: 'VOLLEYBALL', label: 'Volleyball' },
+  { id: 'KABADDI', label: 'Kabaddi' },
+  { id: 'HOCKEY', label: 'Hockey' },
 ];
 
 const AVAILABLE_AMENITIES = [

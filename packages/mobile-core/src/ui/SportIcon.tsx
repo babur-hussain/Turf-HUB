@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Activity, Disc, Target, Trophy, Flame } from 'lucide-react-native';
+import { Activity, Disc, Target, Trophy, Flame, Shield, Zap } from 'lucide-react-native';
 import { useTheme } from '../theme';
 
 export interface SportIconProps {
@@ -23,7 +23,17 @@ export function SportIcon({ sport, size = 20, color, style }: SportIconProps) {
       case 'BADMINTON':
         return <Flame size={size} color={iconColor} />;
       case 'TENNIS':
+      case 'PADEL':
+      case 'TABLE_TENNIS':
+      case 'PICKLEBALL':
         return <Disc size={size} color={iconColor} />;
+      case 'BASKETBALL':
+      case 'VOLLEYBALL':
+        return <Target size={size} color={iconColor} />;
+      case 'KABADDI':
+        return <Shield size={size} color={iconColor} />;
+      case 'HOCKEY':
+        return <Zap size={size} color={iconColor} />;
       default:
         return <Trophy size={size} color={iconColor} />;
     }

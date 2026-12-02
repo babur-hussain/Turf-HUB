@@ -1318,5 +1318,227 @@
     "controller": "modules/payments/controllers/owner-payouts.controller.ts",
     "handler": "ApiOperation",
     "path": "/owner/invoices/:id"
+  },
+  "PATCH /admin/tenants/:id/features": {
+    "policy": "ADMIN",
+    "controller": "modules/tenants/controllers/admin-tenant.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/tenants/:id/features"
+  },
+  "POST /owner/matches": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "createMatch",
+    "path": "/owner/matches"
+  },
+  "GET /owner/matches": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "listMatches",
+    "path": "/owner/matches"
+  },
+  "GET /owner/matches/suggestions": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "getSuggestions",
+    "path": "/owner/matches/suggestions"
+  },
+  "GET /owner/matches/:id": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "getMatch",
+    "path": "/owner/matches/:id"
+  },
+  "PATCH /owner/matches/:id": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "updateMatch",
+    "path": "/owner/matches/:id"
+  },
+  "POST /owner/matches/:id/events": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "appendEvent",
+    "path": "/owner/matches/:id/events"
+  },
+  "POST /owner/matches/:id/events/batch": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "appendBatch",
+    "path": "/owner/matches/:id/events/batch"
+  },
+  "POST /owner/matches/:id/undo": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "undo",
+    "path": "/owner/matches/:id/undo"
+  },
+  "POST /owner/matches/:id/corrections": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "correct",
+    "path": "/owner/matches/:id/corrections"
+  },
+  "POST /owner/matches/:id/start": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "start",
+    "path": "/owner/matches/:id/start"
+  },
+  "POST /owner/matches/:id/pause": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "pause",
+    "path": "/owner/matches/:id/pause"
+  },
+  "POST /owner/matches/:id/resume": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "resume",
+    "path": "/owner/matches/:id/resume"
+  },
+  "POST /owner/matches/:id/end": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "end",
+    "path": "/owner/matches/:id/end"
+  },
+  "POST /owner/matches/:id/abandon": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "abandon",
+    "path": "/owner/matches/:id/abandon"
+  },
+  "POST /owner/matches/:id/cancel": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "cancel",
+    "path": "/owner/matches/:id/cancel"
+  },
+  "POST /owner/matches/:id/scorer/claim": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "claimLease",
+    "path": "/owner/matches/:id/scorer/claim"
+  },
+  "POST /owner/matches/:id/scorer/release": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "releaseLease",
+    "path": "/owner/matches/:id/scorer/release"
+  },
+  "POST /owner/matches/:id/scorer/takeover": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "takeoverLease",
+    "path": "/owner/matches/:id/scorer/takeover"
+  },
+  "POST /owner/matches/:id/participants": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "addParticipant",
+    "path": "/owner/matches/:id/participants"
+  },
+  "DELETE /owner/matches/:id/participants/:participantId": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "removeParticipant",
+    "path": "/owner/matches/:id/participants/:participantId"
+  },
+  "POST /owner/matches/:id/participants/:participantId/claim-codes": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "generateClaimCode",
+    "path": "/owner/matches/:id/participants/:participantId/claim-codes"
+  },
+  "POST /owner/matches/:id/depth": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "changeDepth",
+    "path": "/owner/matches/:id/depth"
+  },
+  "POST /owner/matches/:id/share/rotate": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "rotateShare",
+    "path": "/owner/matches/:id/share/rotate"
+  },
+  "GET /live": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "listLive",
+    "path": "/live"
+  },
+  "GET /venues/:venueId/matches": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "listVenueMatches",
+    "path": "/venues/:venueId/matches"
+  },
+  "GET /matches/:idOrShareToken": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "getMatch",
+    "path": "/matches/:idOrShareToken"
+  },
+  "GET /matches/:idOrShareToken/scoreboard": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "getScoreboard",
+    "path": "/matches/:idOrShareToken/scoreboard"
+  },
+  "POST /matches/:id/claim": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "claimParticipant",
+    "path": "/matches/:id/claim"
+  },
+  "POST /matches/:id/decline": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "declineParticipant",
+    "path": "/matches/:id/decline"
+  },
+  "POST /matches/:id/remove-me": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "removeMe",
+    "path": "/matches/:id/remove-me"
+  },
+  "GET /admin/matches": {
+    "policy": "ADMIN",
+    "controller": "modules/scoring/controllers/admin-match.controller.ts",
+    "handler": "listAll",
+    "path": "/admin/matches"
+  },
+  "POST /admin/matches/:id/correct": {
+    "policy": "ADMIN",
+    "controller": "modules/scoring/controllers/admin-match.controller.ts",
+    "handler": "correctMatch",
+    "path": "/admin/matches/:id/correct"
+  },
+  "POST /admin/matches/:id/hide": {
+    "policy": "ADMIN",
+    "controller": "modules/scoring/controllers/admin-match.controller.ts",
+    "handler": "hideMatch",
+    "path": "/admin/matches/:id/hide"
+  },
+  "GET /admin/settings": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-settings.controller.ts",
+    "handler": "getSettings",
+    "path": "/admin/settings"
+  },
+  "PATCH /admin/settings": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-settings.controller.ts",
+    "handler": "updateSettings",
+    "path": "/admin/settings"
+  },
+  "POST /admin/matches/:id/unhide": {
+    "policy": "ADMIN",
+    "controller": "modules/scoring/controllers/admin-match.controller.ts",
+    "handler": "unhideMatch",
+    "path": "/admin/matches/:id/unhide"
   }
 }

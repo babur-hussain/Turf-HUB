@@ -15,11 +15,15 @@ import {
   ApprovalStatus,
   ApprovalAction,
 } from '../schemas/approval-request.schema';
-import { CreateApprovalRequestDto, RejectApprovalRequestDto } from '../dto/create-approval-request.dto';
+import {
+  CreateApprovalRequestDto,
+  RejectApprovalRequestDto,
+} from '../dto/create-approval-request.dto';
 import { AuditLogService } from './audit-log.service';
 import { AdminTenantService } from '../../tenants/services/admin-tenant.service';
 import { TransferService } from '../../payments/services/transfer.service';
 import { RefundSagaService } from '../../payments/services/refund-saga.service';
+import { ScoringService } from '../../scoring/services/scoring.service';
 
 @Injectable()
 export class ApprovalRequestsService {
@@ -35,6 +39,8 @@ export class ApprovalRequestsService {
     private readonly transferService: TransferService,
     @Inject(forwardRef(() => RefundSagaService))
     private readonly refundSagaService: RefundSagaService,
+    @Inject(forwardRef(() => ScoringService))
+    private readonly scoringService: ScoringService,
   ) {}
 
   async create(
@@ -47,7 +53,9 @@ export class ApprovalRequestsService {
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24-hour expiry
 
     const fallbackAdminOid = new Types.ObjectId('6b0346225ff3426f0756a82c');
-    const safeAdminOid = Types.ObjectId.isValid(adminId) ? new Types.ObjectId(adminId) : fallbackAdminOid;
+    const safeAdminOid = Types.ObjectId.isValid(adminId)
+      ? new Types.ObjectId(adminId)
+      : fallbackAdminOid;
 
     const request = await this.approvalModel.create({
       action: dto.action,
@@ -73,7 +81,9 @@ export class ApprovalRequestsService {
       userAgent,
     });
 
-    this.logger.log(`Approval request ${request.id} created for action ${dto.action} by ${adminName}`);
+    this.logger.log(
+      `Approval request ${request.id} created for action ${dto.action} by ${adminName}`,
+    );
     return request;
   }
 
@@ -103,7 +113,14 @@ export class ApprovalRequestsService {
         filter.requestedBy = new Types.ObjectId(currentAdminId);
       }
     } else if (params.tab === 'history') {
-      filter.status = { $in: [ApprovalStatus.APPROVED, ApprovalStatus.REJECTED, ApprovalStatus.EXPIRED, ApprovalStatus.EXECUTED] };
+      filter.status = {
+        $in: [
+          ApprovalStatus.APPROVED,
+          ApprovalStatus.REJECTED,
+          ApprovalStatus.EXPIRED,
+          ApprovalStatus.EXECUTED,
+        ],
+      };
     } else if (params.status) {
       filter.status = params.status;
     }
@@ -172,7 +189,10 @@ export class ApprovalRequestsService {
     // 2. Execute underlying action
     let executionResult: any;
     try {
-      if (request.action === ApprovalAction.FORCE_REFUND || request.action === ApprovalAction.MANUAL_REFUND) {
+      if (
+        request.action === ApprovalAction.FORCE_REFUND ||
+        request.action === ApprovalAction.MANUAL_REFUND
+      ) {
         executionResult = await this.refundSagaService.forceAdminRefund(
           request.params.bookingId,
           decidingAdminId,
@@ -195,6 +215,14 @@ export class ApprovalRequestsService {
           request.params.tenantId,
           request.reason,
           decidingAdminId,
+          ip,
+          userAgent,
+        );
+      } else if (request.action === ApprovalAction.CORRECT_MATCH_RESULT) {
+        executionResult = await this.scoringService.adminCorrectMatch(
+          request.params.matchId,
+          decidingAdminId,
+          request.params.dto,
           ip,
           userAgent,
         );
@@ -230,7 +258,9 @@ export class ApprovalRequestsService {
     request.resultAuditRef = auditLog.id.toString();
     await request.save();
 
-    this.logger.log(`Approval request ${id} (${request.action}) executed by checker ${decidingAdminName}`);
+    this.logger.log(
+      `Approval request ${id} (${request.action}) executed by checker ${decidingAdminName}`,
+    );
 
     return {
       success: true,

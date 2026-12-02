@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 
 const ownerNavItems = [
   { label: 'Overview', href: '/owner', icon: LayoutDashboard },
+  { label: 'Matches', href: '/owner/matches', icon: Trophy },
   { label: 'Slot Calendar', href: '/owner/calendar', icon: Calendar },
   { label: 'Bookings', href: '/owner/bookings', icon: BookOpen },
   { label: 'Venues & Turfs', href: '/owner/venues', icon: Building2 },

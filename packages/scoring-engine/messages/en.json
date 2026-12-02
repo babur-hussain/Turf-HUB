@@ -1,0 +1,567 @@
+{
+  "scoring": {
+    "status": {
+      "scheduled": "Match scheduled"
+    },
+    "result": {
+      "abandoned": "Match abandoned"
+    },
+    "errors": {
+      "abandonReasonRequired": "Reason is required to abandon a match",
+      "cancelOnlyBeforeStart": "Match can only be cancelled before it starts",
+      "cannotEndMatch": "Cannot end match in current state",
+      "cannotUpgradeDepth": "Cannot upgrade scoring depth after lower-attribution events were recorded",
+      "duplicateParticipant": "Participant is already registered in this match",
+      "invalidConfig": "Invalid sport configuration",
+      "invalidEventPayload": "Invalid event payload",
+      "invalidPayload": "Invalid payload",
+      "invalidStartTransition": "Match cannot start from its current status",
+      "matchAlreadyEnded": "Match has already ended",
+      "matchEnded": "Match has already ended",
+      "matchNotLive": "Match is not currently live",
+      "matchNotPaused": "Match is not currently paused",
+      "participantNotFound": "Participant not found in match",
+      "reviseOnlyCompleted": "Match revisions are only allowed after completion",
+      "teamNotFound": "Team not found in match",
+      "teamsLockedAfterStart": "Teams cannot be replaced after the match has started",
+      "unknownEvent": "Unknown event type for this sport pack",
+      "unknownSportPack": "Unknown sport pack",
+      "unknownVariant": "Unknown sport variant",
+      "unsupportedDepth": "Selected scoring depth is not supported by this sport pack"
+    },
+    "cricket": {
+      "batterAlreadyOnCrease": "Batter is already on the crease",
+      "batterAlreadyOut": "Batter is already dismissed",
+      "batterNotOnCrease": "Batter is not currently on the crease",
+      "batterWrongTeam": "Batter does not belong to the batting team",
+      "bowlerWrongTeam": "Bowler does not belong to the bowling team",
+      "byeCannotHaveRunsOffBat": "Byes or leg-byes cannot include runs off the bat",
+      "consecutiveOverSameBowler": "Same bowler cannot bowl consecutive overs",
+      "duplicateCreaseBatter": "Striker and non-striker must be different batters",
+      "inningsAlreadyInProgress": "An innings is already in progress",
+      "invalidBoundaryRuns": "Boundary must be a 4 or 6",
+      "invalidWicketOnFreeHit": "This dismissal type is not permitted on a Free Hit",
+      "invalidWicketOnNoBall": "This dismissal type is not permitted on a No-Ball",
+      "invalidWicketOnWide": "This dismissal type is not permitted on a Wide ball",
+      "maxOversPerBowlerReached": "Bowler has reached maximum overs allowed",
+      "maxRegularInningsReached": "Regular innings already completed",
+      "noActiveInnings": "No active innings in progress",
+      "noBallBatAndByesMutuallyExclusive": "No-ball cannot credit both bat runs and byes or leg-byes",
+      "onlyStrikerCanBeDismissed": "Only the striker can be dismissed by this wicket type",
+      "overInProgressCannotChangeBowler": "Cannot change bowler mid-over",
+      "sameTeamCannotBatAndBowl": "Batting and bowling teams must be different",
+      "sameTeamSecondInnings": "Same team cannot bat in both regular innings",
+      "selectBatterFirst": "Select striker and non-striker before recording a ball",
+      "selectBowlerFirst": "Select current bowler before recording a ball",
+      "substituteSameTeamRequired": "Substitute must belong to the same team",
+      "superOverNotApplicable": "Super Over is only allowed after a tied match",
+      "twoBattersRequiredForSwap": "Two batters are required on the crease to swap strike",
+      "wideCannotHaveRunsOffBat": "Wide delivery cannot have runs off the bat",
+      "wideCannotHaveSubType": "Wide delivery cannot have a bye or leg-bye subtype",
+      "result": {
+        "superOverTie": "Super Over tied",
+        "superOverWin": "{winnerTeamId} won the Super Over",
+        "tie": "Match tied",
+        "wonByRuns": "{winnerTeamId} won by {runs} runs",
+        "wonByWickets": "{winnerTeamId} won by {wickets} wickets ({ballsRemaining} balls remaining)"
+      },
+      "status": {
+        "inProgress": "{battingTeamId} {runs}/{wickets} ({overs})"
+      }
+    },
+    "goal": {
+      "assistCannotBeScorer": "Assisting player cannot be the same as the scorer",
+      "assistWrongTeam": "Assisting player must belong to the scoring team",
+      "cannotStartPeriodAfterShootout": "Cannot start a period after penalty shootout begins",
+      "cannotStartShootoutNow": "Cannot start penalty shootout at this stage",
+      "clockNotPaused": "Clock is not currently paused",
+      "clockNotRunning": "Clock is not currently running",
+      "extraTimeNotEnabled": "Extra time is not enabled in match rules",
+      "foulParticipantRequiredAtDetailed": "Foul offender is required at DETAILED scoring depth",
+      "foulParticipantWrongTeam": "Foul offender does not belong to the specified team",
+      "kickerRequiredAtDetailed": "Penalty kicker is required at DETAILED scoring depth",
+      "maxExtraTimePeriodsReached": "Maximum extra-time periods already played",
+      "maxRegularPeriodsReached": "Maximum regular periods already played",
+      "maxSubstitutionsReached": "Maximum substitutions limit reached",
+      "noActivePeriod": "No active period is currently in progress",
+      "noTacticalSubsInShootout": "Tactical substitutions are not allowed during shootout",
+      "nonRollingSubCannotReenter": "Substituted player cannot re-enter under non-rolling substitution rules",
+      "ownGoalScorerSameTeam": "Own goal scorer must belong to the opposing team",
+      "participantRequiredForCard": "Player identification is required for cards at STANDARD or DETAILED depth",
+      "periodAlreadyActive": "A period is already active",
+      "playerAlreadySentOff": "Player has already been sent off",
+      "regularTimeNotFinished": "Regular periods must finish before extra time",
+      "scorerRequiredAtDetailed": "Goal scorer is required at DETAILED scoring depth",
+      "scorerWrongTeam": "Goal scorer does not belong to the scoring team",
+      "sentOffPlayerCannotScore": "Sent-off player cannot score",
+      "sentOffPlayerCannotSub": "Sent-off player cannot be substituted",
+      "sentOffPlayerCannotTakePenalty": "Sent-off player cannot take a penalty kick",
+      "shootoutNotActive": "Penalty shootout is not currently active",
+      "shootoutNotEnabled": "Penalty shootout is not enabled in match rules",
+      "shootoutOnlyWhenTied": "Penalty shootout can only begin when the score is tied",
+      "subPlayersWrongTeam": "Both substituted players must belong to the specified team",
+      "subSamePlayer": "Incoming and outgoing players must be different",
+      "wrongShootoutKickTurn": "Wrong team taking the shootout kick",
+      "result": {
+        "draw": "Match drawn {score}-{score}",
+        "wonByGoals": "{winnerTeamId} won by {margin} goals",
+        "wonOnPenalties": "{winnerTeamId} won {winnerPenalties}-{loserPenalties} on penalties"
+      },
+      "status": {
+        "scoreSummary": "Match in progress ({minute}')"
+      }
+    },
+    "racket": {
+      "duplicateRotationPlayer": "Rotation lineup must contain 6 distinct players",
+      "liberoBackRowOnly": "Libero can only replace a back-row player (P1, P5, or P6)",
+      "liberoCompletedRallyRequired": "One completed rally is required after Libero leaves court before re-entry",
+      "liberoNotEnabled": "Libero replacements are not enabled in this match config",
+      "liberoNotInvolved": "Libero replacement must involve the team's designated Libero",
+      "maxSubsPerSetReached": "Maximum substitutions per set limit reached",
+      "maxTimeoutsReached": "Maximum timeouts per set already used",
+      "participantRequiredAtDetailed": "Point participant is required at DETAILED scoring depth",
+      "playerNotOnCourt": "Target player is not currently in the active court rotation",
+      "subSamePlayer": "Incoming and outgoing players must be different",
+      "useLiberoReplaceForLibero": "Use LIBERO_REPLACE for Libero swaps",
+      "volleyballOnlyEvent": "This event is only valid for Volleyball matches",
+      "result": {
+        "retired": "{winnerTeamId} won by opponent retirement",
+        "walkover": "{winnerTeamId} won by walkover",
+        "wonSets": "{winnerTeamId} won {setsWon}-{setsLost}"
+      },
+      "status": {
+        "inProgress": "Set {setNumber} in progress"
+      }
+    },
+    "basketball": {
+      "assistCannotBeScorer": "Assisting player cannot be the same as the scorer",
+      "clockNotPaused": "Clock is not currently paused",
+      "clockNotRunning": "Clock is not currently running",
+      "disqualifiedPlayerCannotAct": "Player has fouled out or been disqualified",
+      "invalidPointValueForFormat": "Point value is not valid for this basketball format",
+      "maxRegularPeriodsReached": "Regular quarters/periods already completed",
+      "maxTimeoutsReached": "Maximum timeouts used",
+      "noActivePeriod": "No active period is currently in progress",
+      "overtimeOnlyWhenTied": "Overtime can only start when teams are tied",
+      "periodAlreadyActive": "A period is already active",
+      "playerRequiredAtDetailed": "Player identification is required at DETAILED scoring depth",
+      "playerWrongTeam": "Player does not belong to the specified team",
+      "regularTimeNotFinished": "Regular periods must finish before overtime",
+      "shotTypePointMismatch": "Shot type does not match point value",
+      "subSamePlayer": "Incoming and outgoing players must be different",
+      "result": {
+        "draw": "Match tied {score}-{score}",
+        "wonByPoints": "{winnerTeamId} won by {margin} points"
+      },
+      "status": {
+        "inProgress": "In progress ({period})"
+      }
+    },
+    "kabaddi": {
+      "bonusNotEnabled": "Bonus line is not enabled in this match format",
+      "bonusRequiresMinDefenders": "Bonus requires at least {required} defenders on mat ({defendersOnMat} active)",
+      "cannotStartHalfNow": "Cannot start a half in the current match phase",
+      "clockNotPaused": "Clock is not currently paused",
+      "clockNotRunning": "Clock is not currently running",
+      "defenderNotOnMat": "Defender is not currently active on the mat",
+      "defenderWrongTeam": "Defender does not belong to the defending team",
+      "defendersOutIdsRequiredAtDetailed": "Eliminated defender IDs are required at DETAILED scoring depth",
+      "duplicateDefenderOut": "Duplicate defender specified in raid",
+      "emptyRaidCannotScore": "Empty raid cannot award touch or bonus points",
+      "goldenRaidNotAwaiting": "Match is not awaiting Golden Raid",
+      "maxTimeoutsReached": "Maximum timeouts for this half already used",
+      "noActiveHalf": "No active half in progress",
+      "playerNotSuspended": "Player is not currently under a Yellow card suspension",
+      "playerRedExpelled": "Player was permanently expelled with a Red card",
+      "playerRequiredForCard": "Player identification is required for cards at STANDARD or DETAILED depth",
+      "playerWrongTeam": "Player does not belong to the specified team",
+      "playerYellowSuspended": "Player is currently serving a Yellow card suspension",
+      "raiderNotOnMat": "Raider is not currently active on the mat",
+      "raiderRequired": "Raider identification is required at STANDARD or DETAILED depth",
+      "raiderWrongTeam": "Raider does not belong to the raiding team",
+      "subSamePlayer": "Incoming and outgoing players must be different",
+      "successfulRaidNeedsPoint": "Successful raid must score at least one touch or bonus point",
+      "tacklerRequiredAtDetailed": "Primary tackler ID is required at DETAILED scoring depth",
+      "tiebreakNotAwaiting": "Match is not awaiting a tiebreaker",
+      "tooManyDefendersOut": "Defenders put out cannot exceed defenders currently on the mat",
+      "wrongTiebreakTurn": "Wrong team taking this tiebreak raid",
+      "result": {
+        "draw": "Match tied {score}-{score}",
+        "wonByPoints": "{winnerTeamId} won by {margin} points",
+        "wonInTiebreak": "{winnerTeamId} won in {method}"
+      },
+      "status": {
+        "inProgress": "Kabaddi ({phase})"
+      }
+    },
+    "hockey": {
+      "cannotStartPeriodNow": "Cannot start a hockey period in current match state",
+      "cannotStartShootoutNow": "Cannot start FIH shootout at this stage",
+      "clockNotPaused": "Clock is not currently paused",
+      "clockNotRunning": "Clock is not currently running",
+      "invalidSubstitution": "Invalid hockey substitution",
+      "noActivePeriod": "No active period is currently in progress",
+      "ownGoalScorerSameTeam": "Own goal scorer must belong to opposing team",
+      "playerNotSuspended": "Player does not have an active Green or Yellow suspension",
+      "playerRequiredForCard": "Player identification is required for cards at STANDARD or DETAILED depth",
+      "playerWrongTeam": "Player does not belong to specified team",
+      "scorerRequiredAtDetailed": "Goal scorer is required at DETAILED scoring depth",
+      "sentOffPlayerCannotAct": "Sent-off or suspended player cannot perform this action",
+      "shootoutNotActive": "Shootout is not currently active",
+      "shootoutOnlyWhenTied": "Shootout can only start when score is tied",
+      "takerRequiredAtDetailed": "Shootout taker is required at DETAILED scoring depth",
+      "wrongShootoutTurn": "Wrong team taking shootout attempt",
+      "result": {
+        "draw": "Match drawn {score}-{score}",
+        "wonByGoals": "{winnerTeamId} won by {margin} goals",
+        "wonShootout": "{winnerTeamId} won {winnerScore}-{loserScore} in shootout"
+      },
+      "status": {
+        "inProgress": "Hockey Q{period}"
+      }
+    },
+    "custom": {
+      "clockNotPaused": "Clock is not currently paused",
+      "clockNotRunning": "Clock is not currently running",
+      "exceedsMaxPointsPerEvent": "Points exceed maximum allowed per scoring action",
+      "extraPeriodNotEnabled": "Extra periods are not enabled for this match",
+      "maxPeriodsReached": "Maximum regular periods already played",
+      "noActivePeriod": "No active period is currently in progress",
+      "noteLinksNotAllowed": "External URLs or links are not permitted in match notes",
+      "participantRequiredAtDetailed": "Player identification is required at DETAILED depth",
+      "participantWrongTeam": "Player does not belong to specified team",
+      "periodAlreadyActive": "A period is already active",
+      "unknownPointType": "Unknown point type in match configuration",
+      "result": {
+        "draw": "Match tied {score}-{score}",
+        "wonByPoints": "{winnerTeamId} won by {margin} points",
+        "wonSets": "{winnerTeamId} won {setsWon}-{setsLost}"
+      },
+      "status": {
+        "inProgress": "{sportName} in progress"
+      }
+    },
+    "stats": {
+      "basketball": {
+        "assists": "Assists",
+        "blocks": "Blocks",
+        "fieldGoalsMade": "FG Made",
+        "fouledOut": "Fouled Out",
+        "fouls": "Fouls",
+        "freeThrowsMade": "FT Made",
+        "points": "Points",
+        "rebounds": "Rebounds",
+        "steals": "Steals",
+        "threePointersMade": "3PT Made",
+        "turnovers": "Turnovers",
+        "twoPointersMade": "2PT Made"
+      },
+      "kabaddi": {
+        "bonusPoints": "Bonus Points",
+        "emptyRaids": "Empty Raids",
+        "failedRaids": "Failed Raids",
+        "greenCards": "Green Cards",
+        "raidPoints": "Raid Points",
+        "raidSuccessRate": "Raid Success %",
+        "redCards": "Red Cards",
+        "successfulRaids": "Successful Raids",
+        "superRaids": "Super Raids",
+        "superTackles": "Super Tackles",
+        "tackleAssists": "Tackle Assists",
+        "tacklePoints": "Tackle Points",
+        "totalPoints": "Total Points",
+        "totalRaids": "Total Raids",
+        "touchPoints": "Touch Points",
+        "yellowCards": "Yellow Cards"
+      },
+      "hockey": {
+        "assists": "Assists",
+        "fieldGoals": "Field Goals",
+        "goals": "Goals",
+        "greenCards": "Green Cards",
+        "minutesPlayed": "Minutes Played",
+        "penaltyCornerGoals": "PC Goals",
+        "penaltyCornersWon": "PCs Won",
+        "penaltyStrokeGoals": "PS Goals",
+        "redCards": "Red Cards",
+        "yellowCards": "Yellow Cards"
+      },
+      "custom": {
+        "maxSingleScore": "Best Score Action",
+        "points": "Points",
+        "scoringActions": "Scoring Actions"
+      },
+      "cricket": {
+        "ballsBowled": "Balls Bowled",
+        "ballsFaced": "Balls Faced",
+        "catches": "Catches",
+        "economy": "Economy",
+        "fours": "4s",
+        "maidens": "Maidens",
+        "oversBowled": "Overs",
+        "runouts": "Run-Outs",
+        "runs": "Runs",
+        "runsConceded": "Runs Conceded",
+        "sixes": "6s",
+        "strikeRate": "Strike Rate",
+        "stumpings": "Stumpings",
+        "wickets": "Wickets"
+      },
+      "goal": {
+        "assists": "Assists",
+        "cleanSheet": "Clean Sheet",
+        "foulsCommitted": "Fouls Committed",
+        "goals": "Goals",
+        "minutesPlayed": "Minutes Played",
+        "ownGoals": "Own Goals",
+        "redCards": "Red Cards",
+        "yellowCards": "Yellow Cards"
+      },
+      "racket": {
+        "aces": "Aces",
+        "faults": "Faults",
+        "longestStreak": "Longest Streak",
+        "pointsWon": "Points Won",
+        "setsWon": "Sets Won",
+        "unforcedErrors": "Unforced Errors",
+        "winners": "Winners"
+      }
+    },
+    "timeline": {
+      "cricket": {
+        "ball": "{overBall}: {totalRuns} run(s) ({runsOffBat} off bat)",
+        "boundary": "{overBall}: Boundary! {runsOffBat} runs",
+        "inningsStarted": "Innings {inningsNumber} started ({battingTeamId}, target {target})",
+        "retiredHurt": "{batterId} retired hurt",
+        "superOverStarted": "Super Over Innings {inningsNumber} started ({battingTeamId})",
+        "wicket": "{overBall}: WICKET ({wicketType})!"
+      },
+      "goal": {
+        "card": "{minute}': {cardType} card ({teamId})",
+        "foul": "{minute}': Foul by {teamId}",
+        "goal": "{minute}': GOAL ({goalType}) by {teamId}!",
+        "periodEnded": "Period {periodNumber} ({periodType}) ended",
+        "periodStarted": "Period {periodNumber} ({periodType}) started",
+        "shootoutKickMissed": "Shootout Round {round}: {teamId} missed",
+        "shootoutKickScored": "Shootout Round {round}: {teamId} scored",
+        "shootoutStarted": "Penalty shootout started ({firstTeamId} first)",
+        "substitution": "{minute}': Sub {teamId} ({inParticipantId} on for {outParticipantId})"
+      },
+      "racket": {
+        "gameWon": "Set {setNumber}: Game won by {winnerTeamId} ({detail})",
+        "liberoReplace": "{teamId}: Libero swap ({inParticipantId} for {outParticipantId})",
+        "lineupSet": "{teamId}: Set {setNumber} starting rotation set",
+        "point": "Set {setNumber}: Point to {winnerTeamId} ({detail})",
+        "retired": "Match awarded to opponent ({retiredTeamId} retired)",
+        "sideChange": "Set {setNumber}: Ends changed",
+        "sideout": "Set {setNumber}: Side-out won by {winnerTeamId} ({detail})",
+        "tiebreakPoint": "Set {setNumber} tiebreak: Point to {winnerTeamId} ({detail})",
+        "timeout": "Set {setNumber}: Timeout called by {teamId}",
+        "volleyballSub": "{teamId}: Sub ({inParticipantId} on for {outParticipantId})",
+        "walkover": "Walkover awarded to {winnerTeamId}"
+      },
+      "hockey": {
+        "card": "{teamId}: {cardType} card",
+        "goal": "GOAL ({goalType}) by {teamId}!",
+        "periodEnded": "Period {periodNumber} ended",
+        "periodStarted": "Period {periodNumber} started",
+        "setPiece": "{teamId}: {kind} ({outcome})",
+        "shootoutAttempt": "Shootout Round {round}: {teamId} ({outcome})",
+        "shootoutStarted": "FIH Shootout started ({firstTeamId} first)"
+      },
+      "custom": {
+        "note": "Note: {text}",
+        "periodEnded": "Period {periodNumber} ended",
+        "periodStarted": "Period {periodNumber} started",
+        "scoreAdded": "{teamId}: +{points} ({pointLabel})"
+      },
+      "basketball": {
+        "foul": "{teamId}: {foulType} foul (Team fouls: {teamFouls})",
+        "periodEnded": "Period {periodNumber} ({periodType}) ended",
+        "periodStarted": "Period {periodNumber} ({periodType}) started",
+        "points": "{teamId} scored {points} pts ({shotType})",
+        "statEvent": "{teamId}: {statType}",
+        "substitution": "Sub {teamId} ({inParticipantId} on for {outParticipantId})",
+        "timeout": "Timeout called by {teamId}"
+      },
+      "kabaddi": {
+        "allOut": "ALL-OUT! {raidingTeamId} (+{raiderPoints}) vs {defendingTeamId} (+{defenderPoints}, +{allOutBonus} All-Out)",
+        "card": "{teamId}: {cardType} card",
+        "goldenRaidStarted": "Golden Raid begins ({firstRaiderTeamId} raids first)",
+        "halfEnded": "Half {halfNumber} ended",
+        "halfStarted": "Half {halfNumber} started",
+        "raid": "Raid by {raidingTeamId}: +{raiderPoints} / Def +{defenderPoints}",
+        "substitution": "Sub {teamId} ({inParticipantId} on for {outParticipantId})",
+        "superRaid": "SUPER RAID by {raidingTeamId}! +{raiderPoints} pts",
+        "superTackle": "SUPER TACKLE by {defendingTeamId}! +{defenderPoints} pts",
+        "technicalPoint": "{teamId} awarded {points} technical point(s)",
+        "tiebreakStarted": "5-Raid Tiebreaker started ({firstRaiderTeamId} raids first)",
+        "timeout": "Timeout called by {teamId}"
+      }
+    }
+  },
+  "sports": {
+    "kabaddi": {
+      "label": "Kabaddi",
+      "config": {
+        "bonusLineEnabled": "Bonus Line Enabled",
+        "bonusMinDefenders": "Min Defenders for Bonus",
+        "bonusRevivesPlayer": "Bonus Point Revives Out Player",
+        "emptyRaidCountResetOnHalf": "Reset Empty-Raid Count at Halftime",
+        "emptyRaidLimit": "Empty Raids Before Do-or-Die",
+        "halfDurationMinutes": "Half Duration (Minutes)",
+        "playersOnMatMax": "Players on Mat",
+        "superTackleMinDefenders": "Max Defenders for Super Tackle",
+        "superTackleRevivalCount": "Players Revived on Super Tackle",
+        "tieBreakMode": "Tiebreak Mode",
+        "yellowCardForgivenOnAllOut": "Forgive Yellow Card on All-Out",
+        "yellowCardPauseDuringBreak": "Pause Yellow Timer Across Halftime"
+      },
+      "variants": {
+        "amateur": "Amateur / AKFI Rules",
+        "custom": "Custom Turf Kabaddi",
+        "pro": "Pro Kabaddi Rules"
+      }
+    },
+    "basketball": {
+      "label": "Basketball",
+      "config": {
+        "format": "Format",
+        "periodDurationMinutes": "Period Duration (Minutes)",
+        "periods": "Number of Periods",
+        "personalFoulLimit": "Personal Foul Limit",
+        "targetScore": "Target Score",
+        "teamFoulBonusThreshold": "Team Foul Bonus Threshold"
+      },
+      "variants": {
+        "fiba3x3": "FIBA 3x3 (to 21)",
+        "fiba5v5": "FIBA 5v5 (4x10 min)",
+        "street": "Street / Half-court (to 15)"
+      }
+    },
+    "badminton": {
+      "label": "Badminton",
+      "variants": {
+        "doubles": "Doubles",
+        "singles": "Singles"
+      }
+    },
+    "cricket": {
+      "label": "Cricket",
+      "config": {
+        "ballsPerOver": "Balls per Over",
+        "freeHitOnNoBall": "Free Hit on No-Ball",
+        "lastManStanding": "Last Man Standing",
+        "maxOversPerBowler": "Max Overs per Bowler",
+        "noBallExtraRuns": "No-Ball Penalty Runs",
+        "oversPerInnings": "Overs per Innings",
+        "playersPerSide": "Players per Side",
+        "rebowlNoBalls": "Rebowl No-Balls",
+        "rebowlWides": "Rebowl Wides",
+        "retireAtRuns": "Auto-Retire at Runs",
+        "superOverEnabled": "Super Over Enabled",
+        "wicketPenaltyRuns": "Wicket Penalty Runs",
+        "wideExtraRuns": "Wide Penalty Runs"
+      },
+      "variants": {
+        "boxCricket": "Box Cricket (8 Overs)",
+        "custom": "Custom",
+        "odi": "One Day (50 Overs)",
+        "t10": "T10 (10 Overs)",
+        "t20": "T20 (20 Overs)"
+      }
+    },
+    "football": {
+      "label": "Football",
+      "variants": {
+        "elevenASide": "11-a-Side",
+        "fiveASide": "5-a-Side",
+        "futsal": "Futsal",
+        "sevenASide": "7-a-Side"
+      }
+    },
+    "goal": {
+      "config": {
+        "clockMode": "Clock Mode",
+        "extraTimeEnabled": "Extra Time Enabled",
+        "maxSubstitutions": "Max Substitutions",
+        "penaltyShootoutEnabled": "Penalty Shootout Enabled",
+        "periodDurationMinutes": "Period Duration (Minutes)",
+        "periods": "Number of Periods",
+        "rollingSubs": "Rolling Substitutions"
+      }
+    },
+    "padel": {
+      "label": "Padel",
+      "variants": {
+        "goldenPoint": "Golden Point",
+        "starPoint": "Star Point"
+      }
+    },
+    "pickleball": {
+      "label": "Pickleball",
+      "variants": {
+        "doublesRally15": "Doubles Rally to 15",
+        "doublesSideout11": "Doubles Side-Out to 11",
+        "singlesSideout11": "Singles Side-Out to 11"
+      }
+    },
+    "tableTennis": {
+      "label": "Table Tennis",
+      "variants": {
+        "doublesBo5": "Doubles (Best of 5)",
+        "singlesBo5": "Singles (Best of 5)",
+        "singlesBo7": "Singles (Best of 7)"
+      }
+    },
+    "tennis": {
+      "label": "Tennis",
+      "variants": {
+        "doublesMatchTiebreak": "Doubles (Match Tiebreak)",
+        "singlesBo3": "Singles (Best of 3)"
+      }
+    },
+    "volleyball": {
+      "label": "Volleyball",
+      "variants": {
+        "beach": "Beach Volleyball (2v2 to 21)",
+        "indoorBo5": "Indoor (Best of 5)",
+        "turfBo3": "Turf (Best of 3)"
+      }
+    },
+    "hockey": {
+      "label": "Hockey",
+      "config": {
+        "format": "Format",
+        "greenCardSuspensionMinutes": "Green Card Suspension (Minutes)",
+        "periodDurationMinutes": "Period Duration (Minutes)",
+        "periods": "Number of Periods",
+        "yellowCardDefaultMinutes": "Yellow Card Suspension (Minutes)"
+      },
+      "variants": {
+        "field": "Field Hockey (4x15 min)",
+        "indoor5s": "Indoor / Hockey5s",
+        "smallSided": "Small-Sided (2x20 min)"
+      }
+    },
+    "customPoints": {
+      "label": "Custom / Other Sport",
+      "config": {
+        "periodsOrSets": "Number of Periods / Sets",
+        "sportName": "Custom Sport Name",
+        "structure": "Match Structure",
+        "targetScorePerSet": "Target Score",
+        "tieRule": "Tiebreaker Rule",
+        "winRule": "Winning Rule"
+      },
+      "variants": {
+        "blank": "Custom Blank Template",
+        "dodgeball": "Dodgeball (Best of 5)",
+        "khoKho": "Kho Kho (KKFI Rules)",
+        "streetBasketball": "Street Basketball (to 15)",
+        "throwball": "Throwball (Best of 3)",
+        "tugOfWar": "Tug of War (Best of 3)"
+      }
+    }
+  }
+}
