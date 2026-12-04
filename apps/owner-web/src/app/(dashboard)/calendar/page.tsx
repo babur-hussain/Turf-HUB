@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { formatPaise } from '@/lib/utils';
+import { getScoringMatchesUrl } from '@/lib/urls';
 import { toast } from 'sonner';
 
 export default function OwnerCalendarPage() {
@@ -224,7 +225,9 @@ export default function OwnerCalendarPage() {
                     <span className="font-bold text-foreground">₹1,200</span>
                     {isBooked ? (
                       <a
-                        href={`${process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000'}/owner/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`}
+                        href={getScoringMatchesUrl(
+                          `/owner/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`,
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-extrabold hover:bg-primary/90"

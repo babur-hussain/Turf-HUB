@@ -30,6 +30,7 @@ import { useTheme } from 'next-themes';
 import { Sun, Moon } from 'lucide-react';
 
 import { TenantPendingApproval } from '@/components/auth/TenantPendingApproval';
+import { getScoringMatchesUrl } from '@/lib/urls';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -183,7 +184,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             <div className="pt-2 mt-2 border-t border-border/60">
               <a
-                href={`${process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000'}/owner/matches`}
+                href={getScoringMatchesUrl('/owner/matches')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-primary hover:bg-primary/10 transition-all min-h-[40px]"
