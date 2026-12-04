@@ -442,11 +442,14 @@ export default function OwnerMatchesListPage() {
             <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h3 className="font-extrabold text-base text-foreground">
-                Unable to reach scoring server
+                {isHttpStatusError(matchesQuery.error, 404)
+                  ? 'Scoring endpoints not deployed on API server yet'
+                  : 'Unable to reach scoring server'}
               </h3>
               <p className="text-sm text-muted-foreground">
-                Verify your network or API server connection, or preview the interactive sideline
-                scoring pads below.
+                {isHttpStatusError(matchesQuery.error, 404)
+                  ? 'The live backend at server.turfhub.lfvs.in does not have the latest /v1/owner/matches scoring module deployed yet. Deploy the updated apps/api service to persist matches, or test the interactive Cricket & Football sideline pads below.'
+                  : 'Verify your network or API server connection, or preview the interactive sideline scoring pads below.'}
               </p>
             </div>
           </div>

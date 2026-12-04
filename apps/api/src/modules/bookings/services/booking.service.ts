@@ -1290,6 +1290,9 @@ export class BookingService {
    * 16. GET OWNER BOOKING: GET /v1/owner/bookings/:id
    */
   async getOwnerBooking(_tenantId: string, bookingId: string): Promise<BookingDocument> {
+    if (!Types.ObjectId.isValid(bookingId)) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
     const booking = await this.bookingRepo.findById(bookingId);
     if (!booking) {
       throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });

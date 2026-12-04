@@ -10,6 +10,13 @@ export class OwnerDayCalendarQueryDto {
   date!: string;
 }
 
+export class OwnerCalendarQueryWithVenueDto extends OwnerDayCalendarQueryDto {
+  @ApiProperty({ example: '60d0fe4f5311236168a109ca', description: 'Venue ID' })
+  @IsString()
+  @IsNotEmpty()
+  venueId!: string;
+}
+
 export class OwnerRangeQueryDto {
   @ApiProperty({ example: '2026-12-01', description: 'From date in YYYY-MM-DD format' })
   @IsString()

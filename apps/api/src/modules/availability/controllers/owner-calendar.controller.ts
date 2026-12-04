@@ -13,6 +13,7 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { RequireTenant, TenantRoles } from '../../../common/decorators/tenant.decorator';
 import { OwnerCalendarService } from '../services/owner-calendar.service';
 import {
+  OwnerCalendarQueryWithVenueDto,
   OwnerDayCalendarQueryDto,
   OwnerRangeQueryDto,
   OwnerVenueDayCalendarResponseDto,
@@ -29,6 +30,17 @@ import {
 @Controller('owner')
 export class OwnerCalendarController {
   constructor(private readonly calendarService: OwnerCalendarService) {}
+
+  @Get('calendar')
+  @ApiOperation({
+    summary: 'Get full day slot calendar for a venue (query parameter alias)',
+  })
+  @ApiResponse({ status: 200, type: OwnerVenueDayCalendarResponseDto })
+  async getCalendarAlias(
+    @Query() query: OwnerCalendarQueryWithVenueDto,
+  ): Promise<OwnerVenueDayCalendarResponseDto> {
+    return this.calendarService.getVenueDayCalendar(query.venueId, query.date);
+  }
 
   @Get('venues/:venueId/calendar')
   @ApiOperation({

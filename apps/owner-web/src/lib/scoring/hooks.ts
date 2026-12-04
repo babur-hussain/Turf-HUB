@@ -202,9 +202,36 @@ export function useOwnerMatchesList(
       }
       return res;
     },
-    retry: (count, err) => !isHttpStatusError(err, 403) && count < 1,
-    refetchInterval: filters.status === 'LIVE' ? 10_000 : false,
+    retry: (count, err) =>
+      !isHttpStatusError(err, 403) && !isHttpStatusError(err, 404) && count < 1,
+    refetchInterval: query =>
+      query.state.status === 'error' ? false : filters.status === 'LIVE' ? 10_000 : false,
   });
+}
+
+function mapLegacyBookingToScoringItem(b: any): BookingForScoringItem {
+  const sportUpper = String(b.sport || 'CRICKET').toUpperCase();
+  const packId = sportUpper === 'FOOTBALL' || sportUpper === 'FUTSAL' ? 'FOOTBALL' : sportUpper;
+  const fullName = String(b.customer?.name || b.customerName || '').trim();
+  const firstName = fullName ? fullName.split(/\s+/)[0] || null : null;
+
+  return {
+    bookingId: String(b._id || b.id || ''),
+    venueId: b.venueId ? String(b.venueId) : null,
+    venueName: b.venueName || null,
+    groundId: b.groundId ? String(b.groundId) : null,
+    groundName: b.groundName || null,
+    sport: sportUpper,
+    startTime: b.startTime || '',
+    endTime: b.endTime || '',
+    customerFirstName: firstName,
+    suggestedPack: {
+      packId,
+      variant: packId === 'CRICKET' ? 'BOX_CRICKET' : 'STANDARD',
+      recommendedDepth: 'STANDARD',
+    },
+    linkedMatch: b.linkedMatch || null,
+  };
 }
 
 export function useBookingsForScoring(date?: string, venueId?: string, enabled = true) {
@@ -212,12 +239,33 @@ export function useBookingsForScoring(date?: string, venueId?: string, enabled =
     queryKey: ['owner', 'bookings-for-scoring', date || 'today', venueId || 'all'],
     enabled,
     queryFn: async () => {
-      return getScoringApi().getBookingsForScoring({
-        ...(date ? { date } : {}),
-        ...(venueId ? { venueId } : {}),
-      });
+      try {
+        return await getScoringApi().getBookingsForScoring({
+          ...(date ? { date } : {}),
+          ...(venueId ? { venueId } : {}),
+        });
+      } catch (err) {
+        if (!isHttpStatusError(err, 404) && !isHttpStatusError(err, 500)) {
+          throw err;
+        }
+        const targetDate = date || new Date().toISOString().slice(0, 10);
+        const res = await getBrowserApiClient().owner.getBookings({
+          status: 'CONFIRMED',
+          limit: 50,
+          ...(venueId ? { venueId } : {}),
+        });
+        const list: any[] = Array.isArray(res) ? res : res?.data || res?.bookings || [];
+        const dayBookings = list
+          .filter(b => {
+            const isoDay = String(b.startTime || b.date || '').slice(0, 10);
+            return !isoDay || isoDay === targetDate;
+          })
+          .map(mapLegacyBookingToScoringItem);
+        return { date: targetDate, data: dayBookings };
+      }
     },
-    retry: (count, err) => !isHttpStatusError(err, 403) && count < 1,
+    retry: (count, err) =>
+      !isHttpStatusError(err, 403) && !isHttpStatusError(err, 404) && count < 1,
   });
 }
 

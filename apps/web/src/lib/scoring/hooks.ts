@@ -202,8 +202,10 @@ export function useOwnerMatchesList(
       }
       return res;
     },
-    retry: (count, err) => !isHttpStatusError(err, 403) && count < 1,
-    refetchInterval: filters.status === 'LIVE' ? 10_000 : false,
+    retry: (count, err) =>
+      !isHttpStatusError(err, 403) && !isHttpStatusError(err, 404) && count < 1,
+    refetchInterval: query =>
+      query.state.status === 'error' ? false : filters.status === 'LIVE' ? 10_000 : false,
   });
 }
 

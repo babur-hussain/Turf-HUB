@@ -326,7 +326,12 @@ export class ApiClient {
       this.post(`/owner/grounds/${groundId}/pricing-rules`, payload),
     updatePricingRule: (ruleId: string, payload: any) =>
       this.patch(`/owner/pricing-rules/${ruleId}`, payload),
-    getCalendar: (params: Record<string, any>) => this.get('/owner/calendar', { params }),
+    getCalendar: (params: Record<string, any>) =>
+      params?.venueId
+        ? this.get(`/owner/venues/${encodeURIComponent(String(params.venueId))}/calendar`, {
+            params: { date: params.date },
+          })
+        : this.get('/owner/calendar', { params }),
     getBookings: (params?: Record<string, any>) => this.get('/owner/bookings', { params }),
     getBookingById: (id: string) => this.get(`/owner/bookings/${id}`),
     createWalkIn: (payload: any, options?: RequestOptions) =>

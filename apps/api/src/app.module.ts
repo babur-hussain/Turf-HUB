@@ -81,11 +81,11 @@ import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-
     VenuesModule,
     PricingModule,
     AvailabilityModule,
+    ScoringModule,
     BookingsModule,
     IdempotencyModule,
     NotificationsModule,
     MetricsModule,
-    ScoringModule,
   ],
   providers: [
     {
