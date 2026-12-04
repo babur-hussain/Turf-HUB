@@ -29,6 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       bundleIdentifier: bundleId,
       associatedDomains: ['applinks:turfhub.in'],
       infoPlist: {
+        CADisableMinimumFrameDurationOnPhone: true,
         NSLocationWhenInUseUsageDescription:
           'Turf Host uses your location to discover sports turfs near you and automatically select your city.',
         UIBackgroundModes: ['remote-notification'],

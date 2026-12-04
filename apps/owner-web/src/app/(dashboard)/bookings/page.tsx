@@ -23,7 +23,6 @@ import { Spinner } from '@/components/ui/Spinner';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { useOwnerAuth } from '@/lib/auth/auth-context';
 import { formatPaise, rupeesToPaise } from '@/lib/utils';
-import { getScoringMatchesUrl } from '@/lib/urls';
 import { toast } from 'sonner';
 
 export default function OwnerBookingsPage() {
@@ -234,16 +233,12 @@ export default function OwnerBookingsPage() {
                     Payment: {b.paymentMethod || 'Razorpay / Cash'}
                   </span>
                   {isConfirmed && (
-                    <a
-                      href={getScoringMatchesUrl(
-                        `/owner/matches/new?bookingId=${encodeURIComponent(String(b._id || b.id || ''))}${b.venueId ? `&venueId=${encodeURIComponent(String(b.venueId))}` : ''}${b.groundId ? `&groundId=${encodeURIComponent(String(b.groundId))}` : ''}`,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      href={`/matches/new?bookingId=${encodeURIComponent(String(b._id || b.id || ''))}${b.venueId ? `&venueId=${encodeURIComponent(String(b.venueId))}` : ''}${b.groundId ? `&groundId=${encodeURIComponent(String(b.groundId))}` : ''}`}
                       className="inline-flex items-center px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-extrabold hover:bg-primary/90"
                     >
                       Score this match
-                    </a>
+                    </Link>
                   )}
                 </div>
               </Card>

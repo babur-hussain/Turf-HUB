@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { VideoSplashScreen } from '../components/VideoSplashScreen';
 import {
   ThemeProvider,
@@ -43,20 +44,22 @@ function RootLayoutNav() {
 
 export default function RootLayout() {
   return (
-    <VideoSplashScreen>
-      <MobileQueryProvider>
-        <ThemeProvider>
-          <I18nProvider>
-            <AuthProvider>
-              <CityProvider>
-                <UpdateGateProvider>
-                  <RootLayoutNav />
-                </UpdateGateProvider>
-              </CityProvider>
-            </AuthProvider>
-          </I18nProvider>
-        </ThemeProvider>
-      </MobileQueryProvider>
-    </VideoSplashScreen>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <VideoSplashScreen>
+        <MobileQueryProvider>
+          <ThemeProvider>
+            <I18nProvider>
+              <AuthProvider>
+                <CityProvider>
+                  <UpdateGateProvider>
+                    <RootLayoutNav />
+                  </UpdateGateProvider>
+                </CityProvider>
+              </AuthProvider>
+            </I18nProvider>
+          </ThemeProvider>
+        </MobileQueryProvider>
+      </VideoSplashScreen>
+    </GestureHandlerRootView>
   );
 }

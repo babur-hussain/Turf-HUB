@@ -1,17 +1,11 @@
 import React from 'react';
-import {
-  TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet,
-  StyleProp,
-  ViewStyle,
-  TextStyle,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, StyleProp, ViewStyle, TextStyle } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
-import { haptic } from '../utils/haptics';
+import { TactilePressable } from './TactilePressable';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'destructive' | 'ghost';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'accent' | 'outline' | 'destructive' | 'ghost';
 
 export interface ButtonProps {
   title: string;
@@ -40,9 +34,6 @@ export function Button({
 
   const handlePress = () => {
     if (disabled || loading) return;
-    if (hapticFeedback) {
-      haptic.light();
-    }
     onPress();
   };
 
@@ -95,18 +86,13 @@ export function Button({
   };
 
   return (
-    <TouchableOpacity
+    <TactilePressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading }}
-      activeOpacity={0.7}
       disabled={disabled || loading}
+      hapticFeedback={hapticFeedback ? 'light' : false}
       onPress={handlePress}
-      style={[
-        styles.button,
-        { borderRadius: radii.md },
-        getContainerStyle(),
-        style,
-      ]}
+      style={[styles.button, { borderRadius: radii.md }, getContainerStyle(), style]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={getTextColor()} />
@@ -122,7 +108,7 @@ export function Button({
           </Text>
         </>
       )}
-    </TouchableOpacity>
+    </TactilePressable>
   );
 }
 

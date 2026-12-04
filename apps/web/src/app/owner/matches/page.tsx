@@ -232,7 +232,28 @@ export default function OwnerMatchesListPage() {
           )}
         </div>
 
-        {bookingsQuery.data?.data && bookingsQuery.data.data.length > 0 ? (
+        {bookingsQuery.isLoading ? (
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
+            aria-label="Loading confirmed bookings"
+          >
+            {[1, 2, 3].map(n => (
+              <div
+                key={n}
+                className="rounded-xl border border-border bg-card p-3.5 flex items-center justify-between gap-3 animate-pulse"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="h-11 w-11 rounded-lg bg-muted shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-3.5 w-32 rounded bg-muted" />
+                    <div className="h-3 w-24 rounded bg-muted" />
+                  </div>
+                </div>
+                <div className="h-9 w-24 rounded-xl bg-muted shrink-0" />
+              </div>
+            ))}
+          </div>
+        ) : bookingsQuery.data?.data && bookingsQuery.data.data.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {bookingsQuery.data.data.map(b => (
               <div
@@ -404,9 +425,31 @@ export default function OwnerMatchesListPage() {
 
       {/* Matches Grid */}
       {matchesQuery.isLoading && !cursor ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label="Loading matches">
           {[1, 2].map(n => (
-            <div key={n} className="h-44 rounded-2xl border border-border bg-card animate-pulse" />
+            <div
+              key={n}
+              className="rounded-2xl border border-border bg-card p-4 space-y-4 animate-pulse"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-36 rounded bg-muted" />
+                <div className="h-5 w-16 rounded-md bg-muted" />
+              </div>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-5 w-40 rounded bg-muted" />
+                  <div className="h-5 w-16 rounded bg-muted" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="h-5 w-36 rounded bg-muted" />
+                  <div className="h-5 w-14 rounded bg-muted" />
+                </div>
+              </div>
+              <div className="pt-3 border-t border-border flex items-center justify-between">
+                <div className="h-3.5 w-32 rounded bg-muted" />
+                <div className="h-10 w-32 rounded-xl bg-muted" />
+              </div>
+            </div>
           ))}
         </div>
       ) : matchesQuery.isError ? (

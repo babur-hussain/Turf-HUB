@@ -13,6 +13,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.59.0",
     "@turfhub/api-client": "workspace:*",
+    "@turfhub/scoring-engine": "workspace:*",
     "@turfhub/shared": "workspace:*",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
@@ -22,6 +23,7 @@
     "lucide-react": "^0.460.0",
     "next": "14.2.18",
     "next-themes": "^0.3.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sonner": "^1.5.0",
@@ -30,6 +32,7 @@
   "devDependencies": {
     "@turfhub/config": "workspace:*",
     "@types/node": "^20.17.6",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",

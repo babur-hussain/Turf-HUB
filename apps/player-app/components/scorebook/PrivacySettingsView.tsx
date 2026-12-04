@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, TextInput, TouchableOpacity, View } from 'react-native';
-import { Card, Text, useTheme } from '@turfhub/mobile-core';
+import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
 import { Download, EyeOff, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react-native';
 import { GATE_COPY, GATE_PROFILE, type GateLang } from './profile-gate-fixtures';
 
@@ -41,8 +41,10 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
           ).map((opt, idx) => {
             const selected = visibility === opt.id;
             return (
-              <TouchableOpacity
+              <TactilePressable
                 key={opt.id}
+                hapticFeedback="selection"
+                scaleTo={MOTION.PRESS_SCALE_SUBTLE}
                 onPress={() => setVisibility(opt.id)}
                 style={[
                   styles.radioRow,
@@ -61,7 +63,7 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
                 <Text variant="body" style={{ flex: 1, marginLeft: 12 }}>
                   {opt.label}
                 </Text>
-              </TouchableOpacity>
+              </TactilePressable>
             );
           })}
         </Card>
@@ -85,7 +87,8 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
             },
           ]}
         />
-        <TouchableOpacity
+        <TactilePressable
+          hapticFeedback="light"
           style={[
             styles.inlineAction,
             { borderColor: colors.border, backgroundColor: colors.muted },
@@ -95,7 +98,7 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
           <Text variant="subheadline" style={{ fontWeight: '600' }}>
             {copy.rotateLink}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
 
         <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 6 }}>
           {copy.displayAs}
@@ -107,8 +110,10 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
               { id: 'FIRST_INITIAL', label: GATE_PROFILE.initialsName },
             ] as const
           ).map(opt => (
-            <TouchableOpacity
+            <TactilePressable
               key={opt.id}
+              hapticFeedback="selection"
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               onPress={() => setNameMode(opt.id)}
               style={[
                 styles.nameChip,
@@ -125,7 +130,7 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
               >
                 {opt.label}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
           ))}
         </View>
       </Card>
@@ -178,7 +183,8 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
 
       {/* Account Controls */}
       <View style={styles.dangerCol}>
-        <TouchableOpacity
+        <TactilePressable
+          scaleTo={MOTION.PRESS_SCALE_SUBTLE}
           style={[
             styles.accountRowBtn,
             { backgroundColor: colors.card, borderColor: colors.border },
@@ -188,8 +194,9 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
           <Text variant="subheadline" style={{ fontWeight: '600', flex: 1 }}>
             {copy.hideAllMatches}
           </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </TactilePressable>
+        <TactilePressable
+          scaleTo={MOTION.PRESS_SCALE_SUBTLE}
           style={[
             styles.accountRowBtn,
             { backgroundColor: colors.card, borderColor: colors.border },
@@ -199,15 +206,16 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
           <Text variant="subheadline" style={{ fontWeight: '600', flex: 1 }}>
             {copy.exportData}
           </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        </TactilePressable>
+        <TactilePressable
+          scaleTo={MOTION.PRESS_SCALE_SUBTLE}
           style={[styles.accountRowBtn, { backgroundColor: colors.card, borderColor: dangerText }]}
         >
           <Trash2 size={16} color={dangerText} style={{ marginRight: 10 }} />
           <Text variant="subheadline" color={dangerText} style={{ fontWeight: '600', flex: 1 }}>
             {copy.deleteAccount}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
       </View>
     </ScrollView>
   );

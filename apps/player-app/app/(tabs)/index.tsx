@@ -17,6 +17,8 @@ import {
   Card,
   MoneyText,
   StatusBadge,
+  TactilePressable,
+  MOTION,
   useTheme,
   useTranslation,
   useAuth,
@@ -108,12 +110,10 @@ export default function PlayerHomeScreen() {
   const liveMatches = liveData?.data || [];
 
   const toggleLanguage = () => {
-    haptic.selection();
     setLocale(locale === 'en' ? 'hi' : 'en');
   };
 
   const toggleTheme = () => {
-    haptic.selection();
     setThemeMode(isDark ? 'light' : 'dark');
   };
 
@@ -139,50 +139,55 @@ export default function PlayerHomeScreen() {
 
           <View style={styles.topActionGroup}>
             {/* Language Switcher Pill */}
-            <TouchableOpacity
+            <TactilePressable
               onPress={toggleLanguage}
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+              hapticFeedback="selection"
               style={[
                 styles.langPill,
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
-              activeOpacity={0.75}
             >
               <Globe size={13} color={colors.foreground} />
               <Text variant="caption" style={styles.langPillText}>
                 {locale === 'en' ? 'हिन्दी' : 'EN'}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
 
             {/* Dark/Light Mode Circle */}
-            <TouchableOpacity
+            <TactilePressable
               onPress={toggleTheme}
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+              hapticFeedback="selection"
               style={[
                 styles.circleActionBtn,
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
-              activeOpacity={0.75}
             >
               {isDark ? (
                 <Sun size={15} color={colors.foreground} />
               ) : (
                 <Moon size={15} color={colors.foreground} />
               )}
-            </TouchableOpacity>
+            </TactilePressable>
 
             {/* Notifications Bell */}
-            <TouchableOpacity
+            <TactilePressable
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+              hapticFeedback="light"
               style={[
                 styles.circleActionBtn,
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
               onPress={() => router.push('/(tabs)/inbox')}
-              activeOpacity={0.75}
             >
               <Bell size={15} color={colors.foreground} />
-            </TouchableOpacity>
+            </TactilePressable>
 
             {/* Profile Avatar */}
-            <TouchableOpacity
+            <TactilePressable
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+              hapticFeedback="light"
               style={[
                 styles.circleActionBtn,
                 {
@@ -191,23 +196,23 @@ export default function PlayerHomeScreen() {
                 },
               ]}
               onPress={() => router.push(isAuthenticated ? '/(tabs)/profile' : '/(auth)/login')}
-              activeOpacity={0.75}
             >
               <User
                 size={15}
                 color={isAuthenticated ? colors.primary : colors.foreground}
                 strokeWidth={2.2}
               />
-            </TouchableOpacity>
+            </TactilePressable>
           </View>
         </View>
 
         {/* Tier 2: Location Chip + Tagline */}
         <View style={styles.locationRow}>
-          <TouchableOpacity
+          <TactilePressable
+            hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+            hapticFeedback="selection"
             style={[styles.cityChip, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={openCityPicker}
-            activeOpacity={0.75}
           >
             <View style={[styles.cityPinDot, { backgroundColor: colors.primary }]}>
               <MapPin size={11} color="#FFFFFF" />
@@ -231,7 +236,7 @@ export default function PlayerHomeScreen() {
                 )}
               </View>
             </View>
-          </TouchableOpacity>
+          </TactilePressable>
 
           <View style={[styles.liveStatusPill, { backgroundColor: `${colors.primary}12` }]}>
             <View style={[styles.livePulseDot, { backgroundColor: colors.primary }]} />

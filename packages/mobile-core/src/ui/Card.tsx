@@ -1,12 +1,15 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../theme';
+import { TactilePressable, TactileHaptic } from './TactilePressable';
+import { MOTION } from '../utils/motion';
 
 export interface CardProps {
   children: React.ReactNode;
   variant?: 'standard' | 'elevated' | 'outlined';
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  hapticFeedback?: TactileHaptic;
 }
 
 export function Card({
@@ -14,6 +17,7 @@ export function Card({
   variant = 'standard',
   style,
   onPress,
+  hapticFeedback = 'light',
 }: CardProps) {
   const { colors, radii, elevation } = useTheme();
 
@@ -42,21 +46,19 @@ export function Card({
 
   if (onPress) {
     return (
-      <TouchableOpacity
-        activeOpacity={0.8}
+      <TactilePressable
+        accessibilityRole="button"
         onPress={onPress}
+        scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+        hapticFeedback={hapticFeedback}
         style={cardStyle}
       >
         {children}
-      </TouchableOpacity>
+      </TactilePressable>
     );
   }
 
-  return (
-    <View style={cardStyle}>
-      {children}
-    </View>
-  );
+  return <View style={cardStyle}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

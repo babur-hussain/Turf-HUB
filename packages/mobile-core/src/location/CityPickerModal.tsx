@@ -1,29 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
-  Modal,
   StyleSheet,
-  TouchableOpacity,
-  ScrollView,
+  FlatList,
   TextInput,
   ActivityIndicator,
   Alert,
   Keyboard,
-  Platform,
-  useWindowDimensions,
-  TouchableWithoutFeedback,
 } from 'react-native';
 import { useCity } from './city-context';
 import { useTheme } from '../theme';
 import { Text } from '../ui/Text';
 import { Badge } from '../ui/Badge';
-import { Card } from '../ui/Card';
-import { haptic } from '../utils/haptics';
+import { BottomSheet } from '../ui/BottomSheet';
+import { TactilePressable } from '../ui/TactilePressable';
+import { MOTION } from '../utils/motion';
 import { MapPin, X, Search, Navigation, Check, Building2 } from 'lucide-react-native';
 
 export function CityPickerModal() {
   const { colors } = useTheme();
-  const { height: windowHeight } = useWindowDimensions();
   const {
     selectedCity,
     isDetecting,
@@ -36,25 +31,6 @@ export function CityPickerModal() {
   } = useCity();
 
   const [search, setSearch] = useState('');
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  // Monitor software keyboard height dynamically across Android and iOS
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent, e => {
-      setKeyboardHeight(e.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const filteredCities = useMemo(() => {
     if (!search.trim()) return availableCities;
@@ -62,21 +38,23 @@ export function CityPickerModal() {
     return availableCities.filter(c => c.toLowerCase().includes(q));
   }, [availableCities, search]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     Keyboard.dismiss();
     setSearch('');
     closeCityPicker();
-  };
+  }, [closeCityPicker]);
 
-  const handleSelectCity = async (city: string) => {
-    Keyboard.dismiss();
-    haptic.selection();
-    await setCity(city);
-    setSearch('');
-    closeCityPicker();
-  };
+  const handleSelectCity = useCallback(
+    async (city: string) => {
+      Keyboard.dismiss();
+      await setCity(city);
+      setSearch('');
+      closeCityPicker();
+    },
+    [setCity, closeCityPicker],
+  );
 
-  const handleAutoDetect = async () => {
+  const handleAutoDetect = useCallback(async () => {
     Keyboard.dismiss();
     const result = await autoDetectCity();
     if (result.success && result.city) {
@@ -88,89 +66,160 @@ export function CityPickerModal() {
         'Could not automatically determine your city. Please grant location access or pick your city from the list.',
       );
     }
-  };
+  }, [autoDetectCity, closeCityPicker]);
 
-  // Keep sheet comfortably above the software keyboard while leaving top margin
-  const maxSheetHeight = useMemo(() => {
-    if (keyboardHeight > 0) {
-      return Math.max(300, windowHeight - keyboardHeight - (Platform.OS === 'ios' ? 50 : 30));
+  const trimmedSearch = search.trim();
+  const hasCustomCityOption =
+    trimmedSearch.length > 0 &&
+    !filteredCities.some(c => c.toLowerCase() === trimmedSearch.toLowerCase());
+
+  const listData = useMemo(() => {
+    if (hasCustomCityOption) {
+      return [`__CUSTOM__:${trimmedSearch}`, ...filteredCities];
     }
-    return windowHeight * 0.85;
-  }, [keyboardHeight, windowHeight]);
+    return filteredCities;
+  }, [hasCustomCityOption, trimmedSearch, filteredCities]);
 
-  return (
-    <Modal visible={isPickerOpen} animationType="slide" transparent onRequestClose={handleClose}>
-      <View style={styles.backdrop}>
-        {/* Tap outside to dismiss modal / keyboard */}
-        <TouchableWithoutFeedback onPress={handleClose}>
-          <View style={StyleSheet.absoluteFill} />
-        </TouchableWithoutFeedback>
+  const renderCityItem = useCallback(
+    ({ item }: { item: string }) => {
+      if (item.startsWith('__CUSTOM__:')) {
+        const customRaw = item.slice('__CUSTOM__:'.length);
+        const formattedCustom = customRaw.replace(/\b\w/g, l => l.toUpperCase());
+        return (
+          <TactilePressable
+            onPress={() => handleSelectCity(formattedCustom)}
+            scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+            hapticFeedback="selection"
+            style={[
+              styles.cityRow,
+              {
+                borderBottomColor: colors.border,
+                backgroundColor: 'rgba(22, 163, 74, 0.08)',
+              },
+            ]}
+          >
+            <View style={styles.cityInfo}>
+              <MapPin size={16} color={colors.primary} />
+              <Text variant="bodyBold" style={[styles.cityNameText, { color: colors.primary }]}>
+                Select &quot;{customRaw}&quot;
+              </Text>
+              <Badge label="Pick this city" variant="outline" />
+            </View>
+            <Check size={18} color={colors.primary} />
+          </TactilePressable>
+        );
+      }
 
-        <View
+      const isSelected = selectedCity.toLowerCase() === item.toLowerCase();
+      const hasLiveVenues = liveCities.some(lc => lc.toLowerCase() === item.toLowerCase());
+
+      return (
+        <TactilePressable
+          onPress={() => handleSelectCity(item)}
+          scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+          hapticFeedback="selection"
           style={[
-            styles.sheet,
+            styles.cityRow,
             {
-              backgroundColor: colors.card,
-              borderTopColor: colors.border,
-              maxHeight: maxSheetHeight,
-              marginBottom: keyboardHeight,
+              borderBottomColor: colors.border,
+              backgroundColor: isSelected ? 'rgba(22, 163, 74, 0.06)' : 'transparent',
             },
           ]}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <MapPin size={20} color={colors.primary} />
-              <Text variant="title2" style={{ marginLeft: 8 }}>
-                Select Your City
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={handleClose}
-              style={[styles.closeBtn, { backgroundColor: colors.muted }]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          <View style={styles.cityInfo}>
+            <Building2 size={16} color={isSelected ? colors.primary : colors.mutedForeground} />
+            <Text
+              variant="body"
+              style={[
+                styles.cityNameText,
+                isSelected && { fontWeight: '700', color: colors.primary },
+              ]}
             >
-              <X size={18} color={colors.foreground} />
-            </TouchableOpacity>
+              {item}
+            </Text>
+            {hasLiveVenues && <Badge label="Live Turfs" variant="success" />}
           </View>
 
-          {/* Search Box */}
-          <View
-            style={[
-              styles.searchBox,
-              { borderColor: colors.border, backgroundColor: colors.background },
-            ]}
+          {isSelected && <Check size={18} color={colors.primary} />}
+        </TactilePressable>
+      );
+    },
+    [selectedCity, liveCities, colors, handleSelectCity],
+  );
+
+  return (
+    <BottomSheet visible={isPickerOpen} onClose={handleClose} maxHeightRatio={0.85}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <MapPin size={20} color={colors.primary} />
+          <Text variant="title2" style={{ marginLeft: 8 }}>
+            Select Your City
+          </Text>
+        </View>
+        <TactilePressable
+          onPress={handleClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close city picker"
+          hapticFeedback="light"
+          style={[styles.closeBtn, { backgroundColor: colors.muted }]}
+        >
+          <X size={18} color={colors.foreground} />
+        </TactilePressable>
+      </View>
+
+      {/* Search Box */}
+      <View
+        style={[
+          styles.searchBox,
+          { borderColor: colors.border, backgroundColor: colors.background },
+        ]}
+      >
+        <Search size={18} color={colors.mutedForeground} />
+        <TextInput
+          placeholder="Search city name..."
+          placeholderTextColor={colors.mutedForeground}
+          value={search}
+          onChangeText={setSearch}
+          autoCorrect={false}
+          autoCapitalize="words"
+          returnKeyType="search"
+          style={[styles.searchInput, { color: colors.foreground }]}
+        />
+        {search.length > 0 && (
+          <TactilePressable
+            onPress={() => setSearch('')}
+            hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+            hapticFeedback="selection"
+            style={[styles.clearBtn, { backgroundColor: colors.muted }]}
           >
-            <Search size={18} color={colors.mutedForeground} />
-            <TextInput
-              placeholder="Search city name..."
-              placeholderTextColor={colors.mutedForeground}
-              value={search}
-              onChangeText={setSearch}
-              autoCorrect={false}
-              autoCapitalize="words"
-              returnKeyType="search"
-              style={[styles.searchInput, { color: colors.foreground }]}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearch('')}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={styles.clearBtn}
-              >
-                <X size={14} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            )}
-          </View>
+            <X size={14} color={colors.mutedForeground} />
+          </TactilePressable>
+        )}
+      </View>
 
-          {/* Auto-Detect Location Button (visible when not actively typing a query) */}
-          {!search.trim() && (
-            <TouchableOpacity
+      {/* Virtualized Cities List */}
+      <FlatList
+        data={listData}
+        keyExtractor={item => item}
+        renderItem={renderCityItem}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={true}
+        initialNumToRender={14}
+        maxToRenderPerBatch={12}
+        windowSize={5}
+        style={styles.cityScrollView}
+        contentContainerStyle={styles.cityList}
+        ListHeaderComponent={
+          !trimmedSearch ? (
+            <TactilePressable
               style={[
                 styles.gpsButton,
                 { borderColor: colors.primary, backgroundColor: 'rgba(22, 163, 74, 0.08)' },
               ]}
               disabled={isDetecting}
+              hapticFeedback="selection"
               onPress={handleAutoDetect}
             >
               {isDetecting ? (
@@ -186,120 +235,29 @@ export function CityPickerModal() {
                   Auto-select city based on your device position
                 </Text>
               </View>
-            </TouchableOpacity>
-          )}
-
-          {/* Cities List */}
-          <ScrollView
-            style={styles.cityScrollView}
-            contentContainerStyle={styles.cityList}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={true}
-          >
-            {/* Custom search option if query not exact match */}
-            {search.trim().length > 0 &&
-              !filteredCities.some(c => c.toLowerCase() === search.trim().toLowerCase()) && (
-                <TouchableOpacity
-                  onPress={() =>
-                    handleSelectCity(search.trim().replace(/\b\w/g, l => l.toUpperCase()))
-                  }
-                  style={[
-                    styles.cityRow,
-                    {
-                      borderBottomColor: colors.border,
-                      backgroundColor: 'rgba(22, 163, 74, 0.08)',
-                    },
-                  ]}
-                >
-                  <View style={styles.cityInfo}>
-                    <MapPin size={16} color={colors.primary} />
-                    <Text
-                      variant="bodyBold"
-                      style={[styles.cityNameText, { color: colors.primary }]}
-                    >
-                      Select &quot;{search.trim()}&quot;
-                    </Text>
-                    <Badge label="Pick this city" variant="outline" />
-                  </View>
-                  <Check size={18} color={colors.primary} />
-                </TouchableOpacity>
-              )}
-
-            {filteredCities.map(cityName => {
-              const isSelected = selectedCity.toLowerCase() === cityName.toLowerCase();
-              const hasLiveVenues = liveCities.some(
-                lc => lc.toLowerCase() === cityName.toLowerCase(),
-              );
-
-              return (
-                <TouchableOpacity
-                  key={cityName}
-                  onPress={() => handleSelectCity(cityName)}
-                  style={[
-                    styles.cityRow,
-                    {
-                      borderBottomColor: colors.border,
-                      backgroundColor: isSelected ? 'rgba(22, 163, 74, 0.06)' : 'transparent',
-                    },
-                  ]}
-                >
-                  <View style={styles.cityInfo}>
-                    <Building2
-                      size={16}
-                      color={isSelected ? colors.primary : colors.mutedForeground}
-                    />
-                    <Text
-                      variant="body"
-                      style={[
-                        styles.cityNameText,
-                        isSelected && { fontWeight: '700', color: colors.primary },
-                      ]}
-                    >
-                      {cityName}
-                    </Text>
-                    {hasLiveVenues && <Badge label="Live Turfs" variant="success" />}
-                  </View>
-
-                  {isSelected && <Check size={18} color={colors.primary} />}
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+            </TactilePressable>
+          ) : undefined
+        }
+      />
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    paddingTop: 16,
-    paddingHorizontal: 20,
-    width: '100%',
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -309,7 +267,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 44,
+    height: 46,
     marginBottom: 14,
     gap: 8,
   },
@@ -318,9 +276,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   clearBtn: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -331,9 +289,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     marginBottom: 14,
+    minHeight: 52,
   },
   cityScrollView: {
-    flexGrow: 1,
+    flexGrow: 0,
     flexShrink: 1,
   },
   cityList: {
@@ -344,7 +303,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
+    minHeight: 48,
+    paddingVertical: 12,
     paddingHorizontal: 8,
     borderRadius: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,

@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, ChevronLeft, RefreshCw, Share2, Sparkles, Wifi, X, Zap } from 'lucide-react-native';
-import { haptic, mobileApi, useAuth, useTheme } from '@turfhub/mobile-core';
+import {
+  BottomSheet,
+  MOTION,
+  TactilePressable,
+  Text,
+  haptic,
+  mobileApi,
+  useAuth,
+  useTheme,
+} from '@turfhub/mobile-core';
 
 type MatchTab = 'live' | 'scorecard' | 'timeline' | 'teams';
 type FollowGranularity = 'ALL_EVENTS' | 'MILESTONES' | 'RESULT_ONLY';
@@ -201,7 +201,6 @@ export default function PlayerLiveMatchScreen() {
   }, [match, dataSaver, idOrToken, loadMatch]);
 
   const applyFollowChoice = async (next: FollowGranularity | 'UNFOLLOW') => {
-    void haptic.selection();
     setFollowSheetVisible(false);
     if (!match) return;
     if (!isAuthenticated) {
@@ -227,7 +226,6 @@ export default function PlayerLiveMatchScreen() {
   };
 
   const handleShare = async () => {
-    void haptic.selection();
     if (!match) return;
     const t1 = match.teams[0]?.name || 'Team 1';
     const t2 = match.teams[1]?.name || 'Team 2';
@@ -242,10 +240,14 @@ export default function PlayerLiveMatchScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.iconBtn}>
+          <TactilePressable
+            onPress={() => router.back()}
+            hapticFeedback="light"
+            style={styles.iconBtn}
+          >
             <ChevronLeft size={22} color={colors.foreground} />
-          </Pressable>
-          <Text style={[styles.topTitle, { color: colors.foreground }]}>
+          </TactilePressable>
+          <Text variant="title3" style={[styles.topTitle, { color: colors.foreground }]}>
             {loading
               ? isHi
                 ? 'लोड हो रहा है...'
@@ -295,36 +297,46 @@ export default function PlayerLiveMatchScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
           accessibilityLabel="Back"
+          hapticFeedback="light"
           onPress={() => router.back()}
           style={styles.iconBtn}
         >
           <ChevronLeft size={22} color={colors.foreground} />
-        </Pressable>
+        </TactilePressable>
 
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={[styles.topTitle, { color: colors.foreground }]}>
+          <Text
+            variant="subheadline"
+            numberOfLines={1}
+            style={[styles.topTitle, { color: colors.foreground }]}
+          >
             {match.venue.venueName}
           </Text>
-          <Text style={[styles.topSub, { color: colors.mutedForeground }]}>
+          <Text variant="caption" style={[styles.topSub, { color: colors.mutedForeground }]}>
             {match.variant || match.sport}
           </Text>
         </View>
 
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
+          hapticFeedback="selection"
           onPress={() => setLang(l => (l === 'en' ? 'hi' : 'en'))}
           style={[styles.pillBtn, { borderColor: colors.border }]}
         >
-          <Text style={{ color: colors.foreground, fontWeight: '800', fontSize: 12 }}>
+          <Text
+            variant="caption"
+            style={{ color: colors.foreground, fontWeight: '800', fontSize: 12 }}
+          >
             {isHi ? 'EN' : 'हिं'}
           </Text>
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
+          hapticFeedback="selection"
           onPress={() => setFollowSheetVisible(true)}
           style={[
             styles.pillBtn,
@@ -334,27 +346,28 @@ export default function PlayerLiveMatchScreen() {
           ]}
         >
           <Bell size={16} color={following ? colors.primaryForeground : colors.foreground} />
-        </Pressable>
+        </TactilePressable>
 
-        <Pressable
+        <TactilePressable
           accessibilityRole="button"
+          hapticFeedback="selection"
           onPress={() => void handleShare()}
           style={[styles.pillBtn, { borderColor: colors.border }]}
         >
           <Share2 size={16} color={colors.foreground} />
-        </Pressable>
+        </TactilePressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody}>
         {/* Shared Hero Scoreboard */}
         <View style={[styles.heroCard, { backgroundColor: heroBg }]}>
           <View style={styles.heroHeaderRow}>
-            <Text style={styles.heroMetaText}>
+            <Text variant="caption" style={styles.heroMetaText}>
               {match.sport} · {match.depth || 'STANDARD'}
             </Text>
             <View style={styles.liveChip}>
               <View style={styles.liveDot} />
-              <Text style={styles.liveChipText}>
+              <Text variant="caption" style={styles.liveChipText}>
                 {match.status === 'LIVE' ? (isHi ? 'लाइव' : 'Live') : match.status}
               </Text>
             </View>
@@ -364,27 +377,41 @@ export default function PlayerLiveMatchScreen() {
             <View style={styles.teamLeft}>
               <View style={[styles.teamRail, { backgroundColor: t1.colour || '#15803D' }]} />
               <View style={[styles.teamBadge, { backgroundColor: t1.colour || '#15803D' }]}>
-                <Text style={styles.teamBadgeText}>{t1.shortName}</Text>
+                <Text variant="caption" style={styles.teamBadgeText}>
+                  {t1.shortName}
+                </Text>
               </View>
               <View>
-                <Text style={styles.teamName}>{t1.name}</Text>
-                <Text style={styles.vsText}>
+                <Text variant="bodyBold" style={styles.teamName}>
+                  {t1.name}
+                </Text>
+                <Text variant="caption" style={styles.vsText}>
                   vs {t2.shortName} ({t2.primaryText ?? String(t2.score ?? 0)})
                 </Text>
               </View>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.heroScore}>{t1.primaryText ?? String(t1.score ?? 0)}</Text>
-              {t1.secondaryText ? <Text style={styles.overSub}>{t1.secondaryText}</Text> : null}
+              <Text variant="display" tabular style={styles.heroScore}>
+                {t1.primaryText ?? String(t1.score ?? 0)}
+              </Text>
+              {t1.secondaryText ? (
+                <Text variant="subheadline" tabular style={styles.overSub}>
+                  {t1.secondaryText}
+                </Text>
+              ) : null}
             </View>
           </View>
 
-          <Text style={[styles.metaSummary, { lineHeight: isHi ? 22 : 18 }]}>{metaSummary}</Text>
+          <Text variant="subheadline" style={[styles.metaSummary, { lineHeight: isHi ? 22 : 18 }]}>
+            {metaSummary}
+          </Text>
 
           {ld.freeHitPending ? (
             <View style={styles.freeHitPill}>
               <Zap size={12} color="#0F172A" />
-              <Text style={styles.freeHitText}>{isHi ? 'फ्री हिट सक्रिय' : 'Free hit active'}</Text>
+              <Text variant="caption" style={styles.freeHitText}>
+                {isHi ? 'फ्री हिट सक्रिय' : 'Free hit active'}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -392,12 +419,17 @@ export default function PlayerLiveMatchScreen() {
         {showBanner && highlightTitle ? (
           <View style={styles.banner}>
             <Sparkles size={16} color="#0F172A" />
-            <Text style={[styles.bannerText, { lineHeight: lineHeightBody }]}>
+            <Text variant="subheadline" style={[styles.bannerText, { lineHeight: lineHeightBody }]}>
               {highlightTitle}
             </Text>
-            <Pressable onPress={() => setShowBanner(false)} style={{ padding: 4 }}>
+            <TactilePressable
+              onPress={() => setShowBanner(false)}
+              hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+              hapticFeedback="selection"
+              style={{ padding: 6 }}
+            >
               <X size={16} color="#0F172A" />
-            </Pressable>
+            </TactilePressable>
           </View>
         ) : null}
 
@@ -411,12 +443,15 @@ export default function PlayerLiveMatchScreen() {
               { k: 'teams', en: 'Teams', hi: 'टीमें' },
             ] as const
           ).map(item => (
-            <Pressable
+            <TactilePressable
               key={item.k}
+              hapticFeedback="selection"
+              scaleTo={MOTION.PRESS_SCALE_SUBTLE}
               onPress={() => setTab(item.k)}
               style={[styles.tabBtn, tab === item.k ? { backgroundColor: colors.primary } : null]}
             >
               <Text
+                variant="caption"
                 style={{
                   fontWeight: '800',
                   fontSize: 12,
@@ -425,7 +460,7 @@ export default function PlayerLiveMatchScreen() {
               >
                 {isHi ? item.hi : item.en}
               </Text>
-            </Pressable>
+            </TactilePressable>
           ))}
         </View>
 
@@ -508,7 +543,9 @@ export default function PlayerLiveMatchScreen() {
         ) : null}
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable
+          <TactilePressable
+            hapticFeedback="selection"
+            scaleTo={MOTION.PRESS_SCALE_SUBTLE}
             onPress={() => setDataSaver(s => !s)}
             style={[
               styles.dataBar,
@@ -516,87 +553,108 @@ export default function PlayerLiveMatchScreen() {
             ]}
           >
             <Wifi size={14} color={colors.primary} />
-            <Text style={{ fontSize: 12, color: colors.mutedForeground, fontWeight: '600' }}>
+            <Text
+              variant="caption"
+              tabular
+              style={{ fontSize: 12, color: colors.mutedForeground, fontWeight: '600' }}
+            >
               {isHi
                 ? `डेटा सेवर: ${dataSaver ? 'चालू (12s)' : 'बंद (5s)'}`
                 : `Data saver: ${dataSaver ? 'On (12s)' : 'Off (5s)'}`}
             </Text>
-          </Pressable>
-          <Pressable
+          </TactilePressable>
+          <TactilePressable
+            accessibilityRole="button"
+            accessibilityLabel="Refresh scoreboard"
+            hapticFeedback="light"
             onPress={() => void loadMatch()}
-            style={[styles.dataBar, { borderColor: colors.border, backgroundColor: cardBg }]}
+            style={[
+              styles.dataBar,
+              {
+                minWidth: 44,
+                justifyContent: 'center',
+                borderColor: colors.border,
+                backgroundColor: cardBg,
+              },
+            ]}
           >
             <RefreshCw size={14} color={colors.primary} />
-          </Pressable>
+          </TactilePressable>
         </View>
       </ScrollView>
 
-      {/* Follow Push Granularity Picker Modal */}
-      <Modal
+      {/* Follow Push Granularity Picker Sheet */}
+      <BottomSheet
         visible={followSheetVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setFollowSheetVisible(false)}
+        onClose={() => setFollowSheetVisible(false)}
+        avoidKeyboard={false}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: colors.border }]}>
-            <Text style={[styles.cardHeading, { color: colors.foreground, fontSize: 16 }]}>
-              {isHi ? 'मैच अलर्ट चुनें' : 'Follow Match Notifications'}
-            </Text>
-            {(
-              [
+        <View style={{ gap: 10, paddingTop: 4 }}>
+          <Text
+            variant="title3"
+            style={[styles.cardHeading, { color: colors.foreground, fontSize: 16 }]}
+          >
+            {isHi ? 'मैच अलर्ट चुनें' : 'Follow Match Notifications'}
+          </Text>
+          {(
+            [
+              {
+                k: 'ALL_EVENTS',
+                en: 'All events (4s, 6s, wickets, goals)',
+                hi: 'सभी बड़े पल (चौका, छक्का, विकेट)',
+              },
+              {
+                k: 'MILESTONES',
+                en: 'Milestones only (wickets, 50s, goals, result)',
+                hi: 'मुख्य अपडेट (विकेट, गोल, अर्धशतक)',
+              },
+              { k: 'RESULT_ONLY', en: 'Final result only', hi: 'केवल अंतिम परिणाम' },
+            ] as const
+          ).map(opt => (
+            <TactilePressable
+              key={opt.k}
+              hapticFeedback="selection"
+              scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+              onPress={() => void applyFollowChoice(opt.k)}
+              style={[
+                styles.modalOption,
                 {
-                  k: 'ALL_EVENTS',
-                  en: 'All events (4s, 6s, wickets, goals)',
-                  hi: 'सभी बड़े पल (चौका, छक्का, विकेट)',
+                  borderColor: granularity === opt.k && following ? colors.primary : colors.border,
                 },
-                {
-                  k: 'MILESTONES',
-                  en: 'Milestones only (wickets, 50s, goals, result)',
-                  hi: 'मुख्य अपडेट (विकेट, गोल, अर्धशतक)',
-                },
-                { k: 'RESULT_ONLY', en: 'Final result only', hi: 'केवल अंतिम परिणाम' },
-              ] as const
-            ).map(opt => (
-              <Pressable
-                key={opt.k}
-                onPress={() => void applyFollowChoice(opt.k)}
-                style={[
-                  styles.modalOption,
-                  {
-                    borderColor:
-                      granularity === opt.k && following ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text style={{ color: colors.foreground, fontWeight: '700' }}>
-                  {isHi ? opt.hi : opt.en}
-                </Text>
-              </Pressable>
-            ))}
-            {following && (
-              <Pressable
-                onPress={() => void applyFollowChoice('UNFOLLOW')}
-                style={[styles.modalOption, { borderColor: '#DC2626' }]}
-              >
-                <Text style={{ color: '#DC2626', fontWeight: '800' }}>
-                  {isHi ? 'फ़ॉलो बंद करें' : 'Unfollow match'}
-                </Text>
-              </Pressable>
-            )}
-            <Pressable
-              onPress={() => setFollowSheetVisible(false)}
-              style={[styles.modalOption, { borderColor: colors.border }]}
+              ]}
             >
-              <Text
-                style={{ color: colors.mutedForeground, fontWeight: '700', textAlign: 'center' }}
-              >
-                {isHi ? 'बंद करें' : 'Close'}
+              <Text variant="bodyBold" style={{ color: colors.foreground, fontWeight: '700' }}>
+                {isHi ? opt.hi : opt.en}
               </Text>
-            </Pressable>
-          </View>
+            </TactilePressable>
+          ))}
+          {following && (
+            <TactilePressable
+              hapticFeedback="selection"
+              scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+              onPress={() => void applyFollowChoice('UNFOLLOW')}
+              style={[styles.modalOption, { borderColor: '#DC2626' }]}
+            >
+              <Text variant="bodyBold" style={{ color: '#DC2626', fontWeight: '800' }}>
+                {isHi ? 'फ़ॉलो बंद करें' : 'Unfollow match'}
+              </Text>
+            </TactilePressable>
+          )}
+          <TactilePressable
+            hapticFeedback="light"
+            scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+            onPress={() => setFollowSheetVisible(false)}
+            style={[styles.modalOption, { borderColor: colors.border }]}
+          >
+            <Text
+              variant="bodyBold"
+              style={{ color: colors.mutedForeground, fontWeight: '700', textAlign: 'center' }}
+            >
+              {isHi ? 'बंद करें' : 'Close'}
+            </Text>
+          </TactilePressable>
         </View>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }

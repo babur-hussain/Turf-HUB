@@ -1,13 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
+  ViewProps,
+  ViewStyle,
+  StyleProp,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
+  FlatList,
   ActivityIndicator,
   RefreshControl,
   Platform,
+  LayoutChangeEvent,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+
+const AnimatedView = Animated.View as unknown as React.ComponentType<
+  Omit<ViewProps, 'style'> & { style?: StyleProp<any> }
+>;
 import { useRouter } from 'expo-router';
 import {
   Screen,
@@ -16,7 +29,10 @@ import {
   Button,
   StatusBadge,
   MoneyText,
+  TactilePressable,
+  MOTION,
   useTheme,
+  useTranslation,
   useAuth,
   useQuery,
   mobileApi,
@@ -33,10 +49,14 @@ const UPCOMING_STATUSES = new Set([
 
 export default function BookingsScreen() {
   const { colors } = useTheme();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
+  const reducedMotion = useReducedMotion();
 
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
+  const [segmentWidth, setSegmentWidth] = useState(0);
+  const pillTranslateX = useSharedValue(0);
 
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['player-bookings', user?.uid],
@@ -52,55 +72,163 @@ export default function BookingsScreen() {
   const pastBookings = allBookings.filter(b => !UPCOMING_STATUSES.has(b.status));
   const currentList = tab === 'upcoming' ? upcomingBookings : pastBookings;
 
+  useEffect(() => {
+    const targetX = tab === 'upcoming' ? 0 : segmentWidth;
+    if (reducedMotion) {
+      pillTranslateX.value = targetX;
+    } else {
+      pillTranslateX.value = withSpring(targetX, MOTION.SPRING_SNAPPY);
+    }
+  }, [tab, segmentWidth, reducedMotion, pillTranslateX]);
+
+  const handleTabBarLayout = useCallback((e: LayoutChangeEvent) => {
+    const innerWidth = Math.max(0, e.nativeEvent.layout.width - 8);
+    setSegmentWidth(innerWidth / 2);
+  }, []);
+
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    width: segmentWidth > 0 ? segmentWidth : '50%',
+    transform: [{ translateX: pillTranslateX.value }],
+  }));
+
+  const dateLocale = locale === 'hi' ? 'hi-IN' : 'en-IN';
+
+  const renderBookingItem = useCallback(
+    ({ item: booking }: { item: any }) => (
+      <TactilePressable
+        accessibilityRole="button"
+        scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+        hapticFeedback="light"
+        onPress={() => router.push(`/bookings/${booking.id}` as any)}
+        style={[
+          styles.bookingCard,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.statusRow}>
+          <StatusBadge status={booking.status} />
+          <View style={[styles.codeBadge, { backgroundColor: colors.muted }]}>
+            <Text variant="caption" tabular color={colors.foreground} style={styles.codeText}>
+              Code: {booking.bookingCode}
+            </Text>
+          </View>
+        </View>
+
+        <Text variant="title3" style={styles.venueTitle}>
+          {booking.venueName}
+        </Text>
+
+        <Text variant="caption" color={colors.mutedForeground} style={styles.groundSubtitle}>
+          {booking.groundName} • {booking.sport}
+        </Text>
+
+        <View style={[styles.metaStrip, { backgroundColor: colors.muted }]}>
+          <View style={styles.metaRow}>
+            <Calendar size={13} color={colors.primary} />
+            <Text variant="caption" tabular style={{ fontWeight: '600' }}>
+              {new Date(booking.startTime).toLocaleDateString(dateLocale, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+              })}
+            </Text>
+            <Clock size={13} color={colors.primary} style={{ marginLeft: 8 }} />
+            <Text variant="caption" tabular style={{ fontWeight: '600' }}>
+              {new Date(booking.startTime).toLocaleTimeString(dateLocale, {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+              {' - '}
+              {new Date(booking.endTime).toLocaleTimeString(dateLocale, {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+          <View>
+            <Text variant="caption" color={colors.mutedForeground} style={{ fontSize: 10 }}>
+              {t('bookings.totalPaid')}
+            </Text>
+            <MoneyText paise={booking.totalPaise} variant="bodyBold" color={colors.primary} />
+          </View>
+
+          <View style={styles.viewPassLink}>
+            <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+              {t('playerHome.viewPass')}
+            </Text>
+            <ArrowRight size={13} color={colors.primary} />
+          </View>
+        </View>
+      </TactilePressable>
+    ),
+    [colors, dateLocale, router, t],
+  );
+
   return (
     <Screen edges={['top']}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.background }]}>
         <Text variant="title1" style={styles.headerTitle}>
-          My Bookings
+          {t('bookings.title')}
         </Text>
 
-        {/* Segmented Controller Tab Bar */}
-        <View style={[styles.tabBar, { backgroundColor: colors.muted }]}>
-          <TouchableOpacity
-            style={[
-              styles.tabItem,
-              tab === 'upcoming' && [styles.tabItemActive, { backgroundColor: colors.card }],
-            ]}
-            onPress={() => {
-              haptic.selection();
-              setTab('upcoming');
-            }}
-            activeOpacity={0.8}
+        {/* Segmented Controller Tab Bar with animated spring pill */}
+        <View
+          onLayout={handleTabBarLayout}
+          style={[styles.tabBar, { backgroundColor: colors.muted }]}
+        >
+          {segmentWidth > 0 && (
+            <AnimatedView
+              style={[
+                styles.tabIndicator,
+                styles.tabItemActive,
+                { backgroundColor: colors.card },
+                pillAnimatedStyle,
+              ]}
+            />
+          )}
+
+          <TactilePressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'upcoming' }}
+            hapticFeedback="selection"
+            scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+            style={styles.tabItem}
+            onPress={() => setTab('upcoming')}
           >
             <Text
               variant="subheadline"
+              tabular
               color={tab === 'upcoming' ? colors.foreground : colors.mutedForeground}
               style={[tab === 'upcoming' && styles.activeTabText]}
             >
-              Upcoming {upcomingBookings.length > 0 ? `(${upcomingBookings.length})` : ''}
+              {t('bookings.upcoming')}{' '}
+              {upcomingBookings.length > 0 ? `(${upcomingBookings.length})` : ''}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
 
-          <TouchableOpacity
-            style={[
-              styles.tabItem,
-              tab === 'past' && [styles.tabItemActive, { backgroundColor: colors.card }],
-            ]}
-            onPress={() => {
-              haptic.selection();
-              setTab('past');
-            }}
-            activeOpacity={0.8}
+          <TactilePressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'past' }}
+            hapticFeedback="selection"
+            scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+            style={styles.tabItem}
+            onPress={() => setTab('past')}
           >
             <Text
               variant="subheadline"
               color={tab === 'past' ? colors.foreground : colors.mutedForeground}
               style={[tab === 'past' && styles.activeTabText]}
             >
-              Past Matches
+              {t('bookings.past')}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
         </View>
       </View>
 
@@ -111,26 +239,33 @@ export default function BookingsScreen() {
               <Ticket size={36} color={colors.primary} />
             </View>
             <Text variant="title2" style={{ textAlign: 'center', marginTop: 12 }}>
-              Sign In to View Bookings
+              {t('bookings.signInTitle')}
             </Text>
             <Text
               variant="caption"
               color={colors.mutedForeground}
               style={{ textAlign: 'center', marginTop: 6, marginBottom: 20 }}
             >
-              Log in to see all your confirmed matches, dynamic entry passes, and booking receipts.
+              {t('bookings.signInBody')}
             </Text>
             <Button
-              title="Sign In / Register"
+              title={t('bookings.signInCta')}
               variant="primary"
               onPress={() => router.push('/(auth)/login')}
             />
           </Card>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={isLoading ? [] : currentList}
+          keyExtractor={item => String(item.id || item._id)}
+          renderItem={renderBookingItem}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -141,127 +276,46 @@ export default function BookingsScreen() {
               tintColor={colors.primary}
             />
           }
-        >
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
-                Loading your match bookings...
-              </Text>
-            </View>
-          ) : currentList.length === 0 ? (
-            <Card style={styles.emptyCard}>
-              <Calendar
-                size={38}
-                color={colors.mutedForeground}
-                style={{ alignSelf: 'center', marginBottom: 10 }}
-              />
-              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
-                {tab === 'upcoming' ? 'No upcoming bookings' : 'No past matches'}
-              </Text>
-              <Text
-                variant="caption"
-                color={colors.mutedForeground}
-                style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}
-              >
-                {tab === 'upcoming'
-                  ? 'Explore arenas and reserve a court slot to start playing!'
-                  : 'Your past completed and cancelled matches will appear here.'}
-              </Text>
-              {tab === 'upcoming' && (
-                <Button
-                  title="Explore Turfs"
-                  variant="primary"
-                  onPress={() => router.push('/(tabs)')}
-                />
-              )}
-            </Card>
-          ) : (
-            currentList.map(booking => (
-              <TouchableOpacity
-                key={booking.id}
-                activeOpacity={0.92}
-                onPress={() => {
-                  haptic.light();
-                  router.push(`/bookings/${booking.id}` as any);
-                }}
-                style={[
-                  styles.bookingCard,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <View style={styles.statusRow}>
-                  <StatusBadge status={booking.status} />
-                  <View style={[styles.codeBadge, { backgroundColor: colors.muted }]}>
-                    <Text variant="caption" color={colors.foreground} style={styles.codeText}>
-                      Code: {booking.bookingCode}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text variant="title3" style={styles.venueTitle}>
-                  {booking.venueName}
+          ListEmptyComponent={
+            isLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
+                  {t('bookings.loading')}
                 </Text>
-
+              </View>
+            ) : (
+              <Card style={styles.emptyCard}>
+                <Calendar
+                  size={38}
+                  color={colors.mutedForeground}
+                  style={{ alignSelf: 'center', marginBottom: 10 }}
+                />
+                <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                  {tab === 'upcoming'
+                    ? t('bookings.emptyUpcomingTitle')
+                    : t('bookings.emptyPastTitle')}
+                </Text>
                 <Text
                   variant="caption"
                   color={colors.mutedForeground}
-                  style={styles.groundSubtitle}
+                  style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}
                 >
-                  {booking.groundName} • {booking.sport}
+                  {tab === 'upcoming'
+                    ? t('bookings.emptyUpcomingBody')
+                    : t('bookings.emptyPastBody')}
                 </Text>
-
-                <View style={[styles.metaStrip, { backgroundColor: colors.muted }]}>
-                  <View style={styles.metaRow}>
-                    <Calendar size={13} color={colors.primary} />
-                    <Text variant="caption" style={{ fontWeight: '600' }}>
-                      {new Date(booking.startTime).toLocaleDateString('en-IN', {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                    </Text>
-                    <Clock size={13} color={colors.primary} style={{ marginLeft: 8 }} />
-                    <Text variant="caption" style={{ fontWeight: '600' }}>
-                      {new Date(booking.startTime).toLocaleTimeString('en-IN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                      {' - '}
-                      {new Date(booking.endTime).toLocaleTimeString('en-IN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-                  <View>
-                    <Text variant="caption" color={colors.mutedForeground} style={{ fontSize: 10 }}>
-                      Total Paid
-                    </Text>
-                    <MoneyText
-                      paise={booking.totalPaise}
-                      variant="bodyBold"
-                      color={colors.primary}
-                    />
-                  </View>
-
-                  <View style={styles.viewPassLink}>
-                    <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                      View Match Pass
-                    </Text>
-                    <ArrowRight size={13} color={colors.primary} />
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))
-          )}
-        </ScrollView>
+                {tab === 'upcoming' && (
+                  <Button
+                    title={t('bookings.exploreTurfs')}
+                    variant="primary"
+                    onPress={() => router.push('/(tabs)')}
+                  />
+                )}
+              </Card>
+            )
+          }
+        />
       )}
     </Screen>
   );
@@ -278,16 +332,27 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   tabBar: {
+    position: 'relative',
     flexDirection: 'row',
     borderRadius: 14,
     padding: 4,
     marginTop: 14,
   },
+  tabIndicator: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 10,
+  },
   tabItem: {
     flex: 1,
+    minHeight: 40,
     paddingVertical: 9,
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 10,
+    zIndex: 1,
   },
   tabItemActive: {
     ...Platform.select({

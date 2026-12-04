@@ -18,8 +18,10 @@ interface ScoringConsoleToolbarProps {
 }
 
 export function useDesignGatePreferences() {
-  const { setTheme } = useTheme();
-  const [scoringTheme, setScoringThemeState] = React.useState<ScoringThemeMode>('light');
+  const { resolvedTheme, setTheme } = useTheme();
+  const [scoringTheme, setScoringThemeState] = React.useState<ScoringThemeMode>(() =>
+    resolvedTheme === 'dark' ? 'dark' : 'light',
+  );
   const [lang, setLangState] = React.useState<GateLang>('en');
 
   useEffect(() => {
@@ -32,23 +34,25 @@ export function useDesignGatePreferences() {
     ) as ScoringThemeMode | null;
     const savedLang = window.localStorage.getItem('turfhub_scoring_lang') as GateLang | null;
 
-    const resolvedTheme: ScoringThemeMode =
-      qTheme === 'light' || qTheme === 'dark' || qTheme === 'sunlight'
-        ? qTheme
-        : savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'sunlight'
-          ? savedTheme
-          : 'light';
+    if (qTheme === 'light' || qTheme === 'dark' || qTheme === 'sunlight') {
+      setScoringThemeState(qTheme);
+      if (qTheme !== 'sunlight') setTheme(qTheme);
+    } else if (savedTheme === 'sunlight') {
+      setScoringThemeState('sunlight');
+    } else {
+      setScoringThemeState(resolvedTheme === 'dark' ? 'dark' : 'light');
+    }
+
     const resolvedLang: GateLang =
       qLang === 'en' || qLang === 'hi' ? qLang : savedLang === 'hi' ? 'hi' : 'en';
-
-    setScoringThemeState(resolvedTheme);
     setLangState(resolvedLang);
-    setTheme(resolvedTheme === 'dark' ? 'dark' : 'light');
-  }, [setTheme]);
+  }, [resolvedTheme, setTheme]);
 
   const setScoringTheme = (next: ScoringThemeMode) => {
     setScoringThemeState(next);
-    setTheme(next === 'dark' ? 'dark' : 'light');
+    if (next === 'light' || next === 'dark') {
+      setTheme(next);
+    }
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('turfhub_scoring_theme', next);
     }

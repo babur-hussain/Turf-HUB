@@ -22,7 +22,6 @@ import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { formatPaise } from '@/lib/utils';
-import { getScoringMatchesUrl } from '@/lib/urls';
 import { toast } from 'sonner';
 
 export default function OwnerCalendarPage() {
@@ -224,16 +223,12 @@ export default function OwnerCalendarPage() {
                   <div className="mt-3 flex items-center justify-between pt-2 border-t border-border/60 text-xs gap-1.5">
                     <span className="font-bold text-foreground">₹1,200</span>
                     {isBooked ? (
-                      <a
-                        href={getScoringMatchesUrl(
-                          `/owner/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <Link
+                        href={`/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`}
                         className="inline-flex items-center px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-extrabold hover:bg-primary/90"
                       >
                         Score match
-                      </a>
+                      </Link>
                     ) : (
                       <Badge variant="success" className="text-[9px] uppercase font-bold py-0">
                         OPEN

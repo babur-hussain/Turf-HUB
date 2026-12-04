@@ -18,6 +18,7 @@
       "associatedDomains": ["applinks:turfhub.in"],
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true,
         "CFBundleURLTypes": [
           {
             "CFBundleURLSchemes": [

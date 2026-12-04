@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import { Card, Text, useTheme } from '@turfhub/mobile-core';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
 import { Check, Info, UserCheck, X } from 'lucide-react-native';
 import { GATE_CLAIM_PREVIEW, GATE_COPY, type GateLang } from './profile-gate-fixtures';
 
@@ -23,12 +23,16 @@ export function ClaimSheetView({ lang, onConfirm, onDecline }: ClaimSheetViewPro
         <Text variant="title2" style={{ flex: 1 }}>
           {copy.claimHeading}
         </Text>
-        <TouchableOpacity
+        <TactilePressable
           onPress={onDecline}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+          hapticFeedback="light"
           style={[styles.closeCircle, { backgroundColor: colors.muted }]}
         >
           <X size={18} color={colors.foreground} />
-        </TouchableOpacity>
+        </TactilePressable>
       </View>
 
       {/* Manual Code Input Fallback */}
@@ -91,21 +95,23 @@ export function ClaimSheetView({ lang, onConfirm, onDecline }: ClaimSheetViewPro
 
       {/* Confirm & Decline Actions */}
       <View style={styles.actions}>
-        <TouchableOpacity
+        <TactilePressable
           onPress={() => {
             setClaimed(true);
             onConfirm?.();
           }}
+          hapticFeedback="medium"
           style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
         >
           <Check size={18} color={colors.primaryForeground} style={{ marginRight: 8 }} />
           <Text variant="bodyBold" color={colors.primaryForeground}>
             {claimed ? 'Added ✓' : copy.claimConfirm}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
 
-        <TouchableOpacity
+        <TactilePressable
           onPress={onDecline}
+          hapticFeedback="light"
           style={[
             styles.secondaryBtn,
             { borderColor: colors.border, backgroundColor: colors.card },
@@ -114,7 +120,7 @@ export function ClaimSheetView({ lang, onConfirm, onDecline }: ClaimSheetViewPro
           <Text variant="subheadline" color={dangerText} style={{ fontWeight: '600' }}>
             {copy.claimDecline}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
       </View>
     </ScrollView>
   );
@@ -129,9 +135,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   closeCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,17 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Card,
+  MOTION,
   Screen,
+  TactilePressable,
   Text,
   haptic,
   mobileApi,
@@ -101,85 +104,85 @@ export default function ScoresTabScreen() {
     await Promise.all([refetch(), isAuthenticated ? refetchFollowing() : Promise.resolve()]);
   };
 
-  const openTokenMatch = () => {
+  const openTokenMatch = useCallback(() => {
     const clean = matchTokenInput.trim();
     if (!clean) return;
-    haptic.selection();
     const extracted = clean.includes('/m/')
       ? clean.split('/m/').pop()?.split(/[?#]/)[0] || clean
       : clean;
     setMatchTokenInput('');
     router.push(`/matches/${encodeURIComponent(extracted)}`);
-  };
+  }, [matchTokenInput, router]);
 
-  const renderMatchRow = (m: LiveMatchItem) => {
-    const teams = m.scoreboard?.teams?.length ? m.scoreboard.teams : m.teams || [];
-    const teamA = teams[0];
-    const teamB = teams[1];
-    const scoreA =
-      teamA?.primaryText ??
-      (teamA?.score !== undefined && teamA?.score !== null ? String(teamA.score) : '–');
-    const scoreB =
-      teamB?.primaryText ??
-      (teamB?.score !== undefined && teamB?.score !== null ? String(teamB.score) : '–');
-    const isLive = m.status === 'LIVE';
+  const renderMatchRow = useCallback(
+    (m: LiveMatchItem) => {
+      const teams = m.scoreboard?.teams?.length ? m.scoreboard.teams : m.teams || [];
+      const teamA = teams[0];
+      const teamB = teams[1];
+      const scoreA =
+        teamA?.primaryText ??
+        (teamA?.score !== undefined && teamA?.score !== null ? String(teamA.score) : '–');
+      const scoreB =
+        teamB?.primaryText ??
+        (teamB?.score !== undefined && teamB?.score !== null ? String(teamB.score) : '–');
+      const isLive = m.status === 'LIVE';
 
-    return (
-      <Card
-        key={m.id}
-        onPress={() => {
-          haptic.selection();
-          router.push(`/matches/${encodeURIComponent(m.id)}`);
-        }}
-        style={styles.matchCard}
-      >
-        <View style={styles.cardTop}>
-          <View style={styles.liveTagRow}>
-            <View
-              style={[styles.statusDot, { backgroundColor: isLive ? '#16A34A' : colors.accent }]}
-            />
-            <Text
-              variant="caption"
-              color={isLive ? colors.primary : colors.accent}
-              style={{ fontWeight: '700' }}
-            >
-              {m.status} · {m.sport}
-            </Text>
+      return (
+        <Card
+          key={m.id}
+          hapticFeedback="selection"
+          onPress={() => router.push(`/matches/${encodeURIComponent(m.id)}`)}
+          style={styles.matchCard}
+        >
+          <View style={styles.cardTop}>
+            <View style={styles.liveTagRow}>
+              <View
+                style={[styles.statusDot, { backgroundColor: isLive ? '#16A34A' : colors.accent }]}
+              />
+              <Text
+                variant="caption"
+                color={isLive ? colors.primary : colors.accent}
+                style={{ fontWeight: '700' }}
+              >
+                {m.status} · {m.sport}
+              </Text>
+            </View>
+            <ChevronRight size={16} color={colors.mutedForeground} />
           </View>
-          <ChevronRight size={16} color={colors.mutedForeground} />
-        </View>
 
-        <View style={styles.teamsBlock}>
-          <View style={styles.teamScoreLine}>
-            <Text variant="bodyBold" style={{ flex: 1 }}>
-              {teamA?.name || teamA?.shortName || 'Team A'}
-            </Text>
-            <Text variant="title3" tabular style={{ fontWeight: '800' }}>
-              {scoreA}
-            </Text>
+          <View style={styles.teamsBlock}>
+            <View style={styles.teamScoreLine}>
+              <Text variant="bodyBold" style={{ flex: 1 }}>
+                {teamA?.name || teamA?.shortName || 'Team A'}
+              </Text>
+              <Text variant="title3" tabular style={{ fontWeight: '800' }}>
+                {scoreA}
+              </Text>
+            </View>
+            <View style={styles.teamScoreLine}>
+              <Text variant="bodyBold" color={colors.mutedForeground} style={{ flex: 1 }}>
+                {teamB?.name || teamB?.shortName || 'Team B'}
+              </Text>
+              <Text
+                variant="title3"
+                tabular
+                color={colors.mutedForeground}
+                style={{ fontWeight: '700' }}
+              >
+                {scoreB}
+              </Text>
+            </View>
           </View>
-          <View style={styles.teamScoreLine}>
-            <Text variant="bodyBold" color={colors.mutedForeground} style={{ flex: 1 }}>
-              {teamB?.name || teamB?.shortName || 'Team B'}
-            </Text>
-            <Text
-              variant="title3"
-              tabular
-              color={colors.mutedForeground}
-              style={{ fontWeight: '700' }}
-            >
-              {scoreB}
-            </Text>
-          </View>
-        </View>
 
-        <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
-          {m.venue?.venueName || 'TurfHub Venue'}
-          {m.venue?.city ? ` · ${m.venue.city}` : ''}
-        </Text>
-      </Card>
-    );
-  };
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
+            {m.venue?.venueName || 'TurfHub Venue'}
+            {m.venue?.city ? ` · ${m.venue.city}` : ''}
+          </Text>
+        </Card>
+      );
+    },
+    [colors, router],
+  );
 
   return (
     <Screen edges={['top']} style={{ backgroundColor: colors.background }}>
@@ -190,20 +193,30 @@ export default function ScoresTabScreen() {
             {isHi ? 'लाइव स्कोर' : 'Scores'}
           </Text>
         </View>
-        <TouchableOpacity
+        <TactilePressable
           onPress={openCityPicker}
+          hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+          hapticFeedback="selection"
           style={[styles.cityBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
         >
           <MapPin size={14} color={colors.primary} />
           <Text variant="caption" style={{ fontWeight: '600', marginLeft: 4 }}>
             {selectedCity}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
       </View>
 
-      <ScrollView
+      <FlatList
+        data={isLoading ? [] : liveMatches}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => renderMatchRow(item)}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={8}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -211,103 +224,108 @@ export default function ScoresTabScreen() {
             tintColor={colors.primary}
           />
         }
-      >
-        {/* Open Shared Match Code / Link */}
-        <View
-          style={[styles.lookupBox, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <Search size={16} color={colors.mutedForeground} />
-          <TextInput
-            value={matchTokenInput}
-            onChangeText={setMatchTokenInput}
-            onSubmitEditing={openTokenMatch}
-            returnKeyType="go"
-            placeholder={isHi ? 'मैच कोड या लिंक खोलें...' : 'Enter match ID or paste share link...'}
-            placeholderTextColor={colors.mutedForeground}
-            style={[styles.lookupInput, { color: colors.foreground }]}
-          />
-          {matchTokenInput.trim().length > 0 && (
-            <TouchableOpacity
-              onPress={openTokenMatch}
-              style={[styles.goBtn, { backgroundColor: colors.primary }]}
+        ListHeaderComponent={
+          <View style={styles.headerControls}>
+            {/* Open Shared Match Code / Link */}
+            <View
+              style={[
+                styles.lookupBox,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
             >
-              <Text
-                variant="caption"
-                color={colors.primaryForeground}
-                style={{ fontWeight: '700' }}
-              >
-                {isHi ? 'खोलें' : 'Open'}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Sport Filters */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterStrip}
-        >
-          {SPORT_FILTERS.map(sf => {
-            const active = sportFilter === sf.key;
-            return (
-              <TouchableOpacity
-                key={sf.key}
-                onPress={() => {
-                  haptic.selection();
-                  setSportFilter(sf.key);
-                }}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: active ? colors.primary : colors.card,
-                    borderColor: active ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  variant="subheadline"
-                  color={active ? colors.primaryForeground : colors.foreground}
-                  style={{ fontWeight: '600' }}
+              <Search size={16} color={colors.mutedForeground} />
+              <TextInput
+                value={matchTokenInput}
+                onChangeText={setMatchTokenInput}
+                onSubmitEditing={openTokenMatch}
+                returnKeyType="go"
+                placeholder={
+                  isHi ? 'मैच कोड या लिंक खोलें...' : 'Enter match ID or paste share link...'
+                }
+                placeholderTextColor={colors.mutedForeground}
+                style={[styles.lookupInput, { color: colors.foreground }]}
+              />
+              {matchTokenInput.trim().length > 0 && (
+                <TactilePressable
+                  onPress={openTokenMatch}
+                  hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+                  hapticFeedback="selection"
+                  style={[styles.goBtn, { backgroundColor: colors.primary }]}
                 >
-                  {isHi ? sf.hi : sf.en}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Followed Matches */}
-        {isAuthenticated && followingMatches.length > 0 && (
-          <View style={styles.section}>
-            <Text variant="title3" style={{ fontWeight: '700' }}>
-              {isHi ? 'फ़ॉलो किए गए मैच' : 'Matches you follow'}
-            </Text>
-            <View style={styles.listGap}>
-              {followingMatches.map((m: any) =>
-                renderMatchRow({
-                  id: m.matchId || m.id,
-                  sport: m.sport,
-                  status: m.status,
-                  venue: m.venue,
-                  teams: m.teams,
-                  scoreboard: m.scoreboard,
-                }),
+                  <Text
+                    variant="caption"
+                    color={colors.primaryForeground}
+                    style={{ fontWeight: '700' }}
+                  >
+                    {isHi ? 'खोलें' : 'Open'}
+                  </Text>
+                </TactilePressable>
               )}
             </View>
+
+            {/* Sport Filters */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterStrip}
+            >
+              {SPORT_FILTERS.map(sf => {
+                const active = sportFilter === sf.key;
+                return (
+                  <TactilePressable
+                    key={sf.key}
+                    hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                    hapticFeedback="selection"
+                    onPress={() => setSportFilter(sf.key)}
+                    style={[
+                      styles.filterPill,
+                      {
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      variant="subheadline"
+                      color={active ? colors.primaryForeground : colors.foreground}
+                      style={{ fontWeight: '600' }}
+                    >
+                      {isHi ? sf.hi : sf.en}
+                    </Text>
+                  </TactilePressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Followed Matches */}
+            {isAuthenticated && followingMatches.length > 0 && (
+              <View style={styles.section}>
+                <Text variant="title3" style={{ fontWeight: '700' }}>
+                  {isHi ? 'फ़ॉलो किए गए मैच' : 'Matches you follow'}
+                </Text>
+                <View style={styles.listGap}>
+                  {followingMatches.map((m: any) =>
+                    renderMatchRow({
+                      id: m.matchId || m.id,
+                      sport: m.sport,
+                      status: m.status,
+                      venue: m.venue,
+                      teams: m.teams,
+                      scoreboard: m.scoreboard,
+                    }),
+                  )}
+                </View>
+              </View>
+            )}
+
+            <Text variant="title3" style={{ fontWeight: '700' }}>
+              {isHi ? `${selectedCity} में लाइव` : `Live in ${selectedCity}`}
+            </Text>
           </View>
-        )}
-
-        {/* Live Matches Feed */}
-        <View style={styles.section}>
-          <Text variant="title3" style={{ fontWeight: '700' }}>
-            {isHi ? `${selectedCity} में लाइव` : `Live in ${selectedCity}`}
-          </Text>
-
-          {isLoading ? (
+        }
+        ListEmptyComponent={
+          isLoading ? (
             <ActivityIndicator color={colors.primary} style={{ marginVertical: 24 }} />
-          ) : liveMatches.length > 0 ? (
-            <View style={styles.listGap}>{liveMatches.map(renderMatchRow)}</View>
           ) : (
             <Card style={[styles.emptyCard, { backgroundColor: isDark ? '#0B1329' : colors.card }]}>
               <Sparkles size={20} color={colors.primary} />
@@ -320,7 +338,7 @@ export default function ScoresTabScreen() {
                   : 'Preview a live scoreboard below or paste a match share link above.'}
               </Text>
               <View style={styles.demoRow}>
-                <TouchableOpacity
+                <TactilePressable
                   onPress={() => router.push('/matches/demo-cricket')}
                   style={[styles.demoBtn, { backgroundColor: colors.primary }]}
                 >
@@ -331,8 +349,8 @@ export default function ScoresTabScreen() {
                   >
                     {isHi ? 'क्रिकेट डेमो' : 'Live Cricket demo'}
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </TactilePressable>
+                <TactilePressable
                   onPress={() => router.push('/matches/demo-football')}
                   style={[
                     styles.demoBtn,
@@ -342,12 +360,12 @@ export default function ScoresTabScreen() {
                   <Text variant="subheadline" style={{ fontWeight: '600' }}>
                     {isHi ? 'फ़ुटबॉल डेमो' : 'Football demo'}
                   </Text>
-                </TouchableOpacity>
+                </TactilePressable>
               </View>
             </Card>
-          )}
-        </View>
-      </ScrollView>
+          )
+        }
+      />
     </Screen>
   );
 }
@@ -363,17 +381,20 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   cityBtn: {
-    minHeight: 36,
-    paddingHorizontal: 10,
+    minHeight: 40,
+    paddingHorizontal: 12,
     borderRadius: 9999,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
+  headerControls: {
+    gap: 14,
+  },
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
-    gap: 16,
+    gap: 12,
   },
   lookupBox: {
     minHeight: 46,

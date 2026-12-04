@@ -30,13 +30,13 @@ import { useTheme } from 'next-themes';
 import { Sun, Moon } from 'lucide-react';
 
 import { TenantPendingApproval } from '@/components/auth/TenantPendingApproval';
-import { getScoringMatchesUrl } from '@/lib/urls';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', href: '/', icon: LayoutDashboard },
   { label: 'My Turfs & Venues', href: '/venues', icon: Building2 },
   { label: 'Slot Calendar', href: '/calendar', icon: Calendar },
   { label: 'Bookings & Walk-ins', href: '/bookings', icon: BookOpen },
+  { label: 'Matches & Scoring', href: '/matches', icon: Trophy },
   { label: 'WhatsApp Automation', href: '/whatsapp-templates', icon: MessageSquare },
   { label: 'Pricing & Slots', href: '/pricing', icon: DollarSign },
   { label: 'Entity & KYC', href: '/onboarding', icon: ShieldCheck },
@@ -181,20 +181,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </Link>
               );
             })}
-
-            <div className="pt-2 mt-2 border-t border-border/60">
-              <a
-                href={getScoringMatchesUrl('/owner/matches')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-primary hover:bg-primary/10 transition-all min-h-[40px]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Trophy className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Matches &amp; Scoring</span>
-                </div>
-              </a>
-            </div>
           </div>
 
           {/* Active Tenant / Facility Info Card */}
@@ -323,7 +309,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
                 <div className="flex-1 overflow-y-auto space-y-1">
                   {NAV_ITEMS.map(item => {
-                    const isActive = pathname === item.href;
+                    const isActive =
+                      item.href === '/'
+                        ? pathname === '/'
+                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
                     const Icon = item.icon;
                     return (
                       <Link

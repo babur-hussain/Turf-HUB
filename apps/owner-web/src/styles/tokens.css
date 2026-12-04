@@ -60,3 +60,34 @@
   --input: 217.2 32.6% 17.5%;
   --ring: 142.1 70.6% 45.3%;
 }
+
+/* Outdoor Sunlight Mode for live sideline scoring pads */
+[data-scoring-theme='sunlight'] {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+
+  --primary: 142.1 84% 22%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 210 20% 93%;
+  --secondary-foreground: 0 0% 0%;
+
+  --muted: 210 20% 94%;
+  --muted-foreground: 215 28% 17%;
+
+  --accent: 32 95% 36%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 84% 38%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 215 28% 12%;
+  --input: 215 28% 12%;
+  --ring: 0 0% 0%;
+}

@@ -1,6 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { Text, Card, useTheme } from '@turfhub/mobile-core';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
 import {
   Award,
   CheckCircle2,
@@ -52,17 +52,18 @@ export function ScorebookProfileView({
         <Text variant="title1" style={{ flexShrink: 1 }}>
           {copy.myGame}
         </Text>
-        <TouchableOpacity
+        <TactilePressable
           onPress={onOpenPrivacy}
           accessibilityRole="button"
           accessibilityLabel={copy.privacy}
+          hapticFeedback="selection"
           style={[styles.iconPillBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
           <SlidersHorizontal size={18} color={colors.foreground} />
           <Text variant="subheadline" style={{ fontWeight: '600', marginLeft: 6 }}>
             {copy.privacy}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
       </View>
 
       {/* Scorebook Header Identity */}
@@ -94,28 +95,30 @@ export function ScorebookProfileView({
         </View>
 
         <View style={styles.headerActionRow}>
-          <TouchableOpacity
+          <TactilePressable
             onPress={onOpenShare}
+            hapticFeedback="light"
             style={[
               styles.secondaryActionBtn,
-              { borderColor: colors.border, backgroundColor: colors.muted },
+              { flex: 1, borderColor: colors.border, backgroundColor: colors.muted },
             ]}
           >
             <Text variant="subheadline" style={{ fontWeight: '600' }}>
               {copy.shareCards}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </TactilePressable>
+          <TactilePressable
             onPress={onOpenHistory}
+            hapticFeedback="light"
             style={[
               styles.secondaryActionBtn,
-              { borderColor: colors.border, backgroundColor: colors.muted },
+              { flex: 1, borderColor: colors.border, backgroundColor: colors.muted },
             ]}
           >
             <Text variant="subheadline" style={{ fontWeight: '600' }}>
               {copy.history}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
         </View>
       </Card>
 
@@ -124,14 +127,17 @@ export function ScorebookProfileView({
         {(['cricket', 'football'] as const).map(sKey => {
           const active = sKey === sport;
           return (
-            <TouchableOpacity
+            <TactilePressable
               key={sKey}
               onPress={() => onSelectSport(sKey)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
+              hapticFeedback="selection"
+              scaleTo={MOTION.PRESS_SCALE_SUBTLE}
               style={[
                 styles.sportTabPill,
                 {
+                  flex: 1,
                   backgroundColor: active ? colors.primary : colors.card,
                   borderColor: active ? colors.primary : colors.border,
                 },
@@ -143,7 +149,7 @@ export function ScorebookProfileView({
               >
                 {GATE_SPORT_STATS[sKey].sportLabel[lang]}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
           );
         })}
       </View>
@@ -253,9 +259,10 @@ export function ScorebookProfileView({
         </Text>
         <Card>
           {activeData.personalBests.map((pb, idx) => (
-            <TouchableOpacity
+            <TactilePressable
               key={pb.id}
               onPress={() => onOpenMatch(pb.matchId)}
+              scaleTo={MOTION.PRESS_SCALE_SUBTLE}
               style={[
                 styles.pbRow,
                 idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
@@ -273,7 +280,7 @@ export function ScorebookProfileView({
                 </Text>
                 <ChevronRight size={16} color={colors.mutedForeground} style={{ marginLeft: 6 }} />
               </View>
-            </TouchableOpacity>
+            </TactilePressable>
           ))}
         </Card>
       </View>
@@ -319,7 +326,7 @@ export function ScorebookProfileView({
       </View>
 
       {/* Full History Button */}
-      <TouchableOpacity
+      <TactilePressable
         onPress={onOpenHistory}
         style={[styles.fullHistoryBtn, { backgroundColor: colors.primary }]}
       >
@@ -327,7 +334,7 @@ export function ScorebookProfileView({
           {copy.viewHistory}
         </Text>
         <ChevronRight size={18} color={colors.primaryForeground} />
-      </TouchableOpacity>
+      </TactilePressable>
 
       {/* Protect Your History (Account Linking Prompt) */}
       <Card style={styles.protectCard}>
@@ -338,14 +345,14 @@ export function ScorebookProfileView({
             <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 2 }}>
               {copy.protectBody}
             </Text>
-            <TouchableOpacity
+            <TactilePressable
               onPress={onProtectAccount}
               style={[styles.protectBtn, { borderColor: colors.primary }]}
             >
               <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '700' }}>
                 {copy.protectAction}
               </Text>
-            </TouchableOpacity>
+            </TactilePressable>
           </View>
         </View>
       </Card>

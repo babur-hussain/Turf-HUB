@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
+  FlatList,
   ActivityIndicator,
   RefreshControl,
   Platform,
@@ -14,7 +13,11 @@ import {
   Text,
   Card,
   Button,
+  DateTimeText,
+  TactilePressable,
+  MOTION,
   useTheme,
+  useTranslation,
   useAuth,
   useQuery,
   mobileApi,
@@ -25,6 +28,7 @@ import { CheckCircle2, Tag, Bell, BellOff } from 'lucide-react-native';
 export default function InboxScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const { user, isAuthenticated } = useAuth();
 
   const { data, isLoading, isRefetching, refetch } = useQuery({
@@ -38,21 +42,75 @@ export default function InboxScreen() {
 
   const notifications = data?.items || [];
 
-  const handleMarkRead = async (id: string) => {
-    try {
-      haptic.light();
-      await mobileApi.post(`/notifications/${id}/read`);
-      refetch();
-    } catch {
-      // Ignore
-    }
-  };
+  const handleMarkRead = useCallback(
+    async (id: string) => {
+      try {
+        await mobileApi.post(`/notifications/${id}/read`);
+        refetch();
+      } catch {
+        // Ignore
+      }
+    },
+    [refetch],
+  );
+
+  const renderNotification = useCallback(
+    ({ item }: { item: any }) => {
+      const isTag = item.type === 'MARKETING' || item.type === 'PROMOTION';
+      return (
+        <TactilePressable
+          accessibilityRole="button"
+          scaleTo={MOTION.PRESS_SCALE_SUBTLE}
+          hapticFeedback="light"
+          onPress={() => handleMarkRead(item._id || item.id)}
+          style={[
+            styles.notificationCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: !item.read ? colors.primary : colors.border,
+              borderWidth: !item.read ? 1.5 : 1,
+            },
+          ]}
+        >
+          <View style={styles.row}>
+            <View
+              style={[styles.iconContainer, { backgroundColor: isTag ? '#FEF3C7' : '#DCFCE7' }]}
+            >
+              {isTag ? (
+                <Tag size={18} color="#92400E" />
+              ) : (
+                <CheckCircle2 size={18} color="#166534" />
+              )}
+            </View>
+            <View style={styles.content}>
+              <Text variant="subheadline" style={styles.title}>
+                {item.title}
+              </Text>
+              <Text variant="caption" color={colors.mutedForeground} style={styles.bodyText}>
+                {item.body || item.message}
+              </Text>
+              {item.createdAt && (
+                <DateTimeText
+                  date={item.createdAt}
+                  formatString="d MMM, h:mm a"
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  containerStyle={styles.time}
+                />
+              )}
+            </View>
+          </View>
+        </TactilePressable>
+      );
+    },
+    [colors, handleMarkRead],
+  );
 
   return (
     <Screen edges={['top']}>
       <View style={[styles.header, { backgroundColor: colors.background }]}>
         <Text variant="title1" style={styles.headerTitle}>
-          Notifications
+          {t('inbox.title')}
         </Text>
       </View>
 
@@ -63,27 +121,33 @@ export default function InboxScreen() {
               <Bell size={36} color={colors.primary} />
             </View>
             <Text variant="title2" style={{ textAlign: 'center', marginTop: 12 }}>
-              Sign In to View Alerts
+              {t('inbox.signInTitle')}
             </Text>
             <Text
               variant="caption"
               color={colors.mutedForeground}
               style={{ textAlign: 'center', marginTop: 6, marginBottom: 20 }}
             >
-              Sign in with your mobile number to get live booking confirmations, match reminders,
-              and special offers.
+              {t('inbox.signInBody')}
             </Text>
             <Button
-              title="Sign In / Register"
+              title={t('bookings.signInCta')}
               variant="primary"
               onPress={() => router.push('/(auth)/login')}
             />
           </Card>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={isLoading ? [] : notifications}
+          keyExtractor={item => String(item._id || item.id)}
+          renderItem={renderNotification}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -94,91 +158,35 @@ export default function InboxScreen() {
               tintColor={colors.primary}
             />
           }
-        >
-          {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
-                Loading notifications...
-              </Text>
-            </View>
-          ) : notifications.length === 0 ? (
-            <Card style={styles.emptyCard}>
-              <BellOff
-                size={38}
-                color={colors.mutedForeground}
-                style={{ alignSelf: 'center', marginBottom: 10 }}
-              />
-              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
-                All caught up!
-              </Text>
-              <Text
-                variant="caption"
-                color={colors.mutedForeground}
-                style={{ textAlign: 'center', marginTop: 4 }}
-              >
-                You have no notifications right now. Any booking confirmations or match alerts will
-                appear here.
-              </Text>
-            </Card>
-          ) : (
-            notifications.map(item => {
-              const isTag = item.type === 'MARKETING' || item.type === 'PROMOTION';
-              return (
-                <TouchableOpacity
-                  key={item._id || item.id}
-                  activeOpacity={0.88}
-                  onPress={() => handleMarkRead(item._id || item.id)}
-                  style={[
-                    styles.notificationCard,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: !item.read ? colors.primary : colors.border,
-                      borderWidth: !item.read ? 1.5 : 1,
-                    },
-                  ]}
+          ListEmptyComponent={
+            isLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
+                  {t('inbox.loading')}
+                </Text>
+              </View>
+            ) : (
+              <Card style={styles.emptyCard}>
+                <BellOff
+                  size={38}
+                  color={colors.mutedForeground}
+                  style={{ alignSelf: 'center', marginBottom: 10 }}
+                />
+                <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                  {t('inbox.emptyTitle')}
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ textAlign: 'center', marginTop: 4 }}
                 >
-                  <View style={styles.row}>
-                    <View
-                      style={[
-                        styles.iconContainer,
-                        { backgroundColor: isTag ? '#FEF3C7' : '#DCFCE7' },
-                      ]}
-                    >
-                      {isTag ? (
-                        <Tag size={18} color="#92400E" />
-                      ) : (
-                        <CheckCircle2 size={18} color="#166534" />
-                      )}
-                    </View>
-                    <View style={styles.content}>
-                      <Text variant="subheadline" style={styles.title}>
-                        {item.title}
-                      </Text>
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.bodyText}
-                      >
-                        {item.body || item.message}
-                      </Text>
-                      {item.createdAt && (
-                        <Text variant="caption" color={colors.mutedForeground} style={styles.time}>
-                          {new Date(item.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              );
-            })
-          )}
-        </ScrollView>
+                  {t('inbox.emptyBody')}
+                </Text>
+              </Card>
+            )
+          }
+        />
       )}
     </Screen>
   );

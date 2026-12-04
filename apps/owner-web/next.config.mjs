@@ -3,7 +3,12 @@ const nextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@turfhub/shared', '@turfhub/api-client', '@turfhub/design-tokens'],
+  transpilePackages: [
+    '@turfhub/shared',
+    '@turfhub/api-client',
+    '@turfhub/design-tokens',
+    '@turfhub/scoring-engine',
+  ],
   eslint: {
     ignoreDuringBuilds: true,
   },

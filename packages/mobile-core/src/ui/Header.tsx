@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
-import { haptic } from '../utils/haptics';
+import { TactilePressable } from './TactilePressable';
 
 export interface HeaderProps {
   title?: string;
@@ -15,23 +15,19 @@ export interface HeaderProps {
 export function Header({ title, subtitle, onBack, rightAction }: HeaderProps) {
   const { colors } = useTheme();
 
-  const handleBack = () => {
-    haptic.light();
-    onBack?.();
-  };
-
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
       <View style={styles.left}>
         {onBack && (
-          <TouchableOpacity
+          <TactilePressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={handleBack}
+            onPress={onBack}
+            hapticFeedback="light"
             style={styles.backButton}
           >
             <ArrowLeft size={22} color={colors.foreground} />
-          </TouchableOpacity>
+          </TactilePressable>
         )}
         <View style={styles.titleContainer}>
           {title && <Text variant="title3">{title}</Text>}

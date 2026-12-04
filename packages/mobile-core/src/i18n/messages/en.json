@@ -46,9 +46,60 @@
   "common": {
     "all": "All",
     "today": "Today",
+    "tomorrow": "Tomorrow",
     "retry": "Retry",
     "offline": "You're offline. Reconnecting...",
     "loading": "Loading..."
+  },
+  "bookings": {
+    "title": "My Bookings",
+    "upcoming": "Upcoming",
+    "past": "Past Matches",
+    "signInTitle": "Sign In to View Bookings",
+    "signInBody": "Log in to see all your confirmed matches, dynamic entry passes, and booking receipts.",
+    "signInCta": "Sign In / Register",
+    "loading": "Loading your match bookings...",
+    "emptyUpcomingTitle": "No upcoming bookings",
+    "emptyPastTitle": "No past matches",
+    "emptyUpcomingBody": "Explore arenas and reserve a court slot to start playing!",
+    "emptyPastBody": "Your past completed and cancelled matches will appear here.",
+    "exploreTurfs": "Explore Turfs",
+    "totalPaid": "Total Paid",
+    "matchCount": {
+      "zero": "0 matches",
+      "one": "{count} match",
+      "other": "{count} matches"
+    }
+  },
+  "search": {
+    "title": "Explore Turfs",
+    "placeholder": "Search venue name, area, or sport...",
+    "loadingCity": "Searching live turfs in {city}...",
+    "emptyTitle": "No matching turfs found",
+    "emptyBody": "Try searching by city, locality, or selecting another sport filter.",
+    "instantConfirm": "Instant Confirmation"
+  },
+  "inbox": {
+    "title": "Notifications",
+    "signInTitle": "Sign In to View Alerts",
+    "signInBody": "Sign in with your mobile number to get live booking confirmations, match reminders, and special offers.",
+    "loading": "Loading notifications...",
+    "emptyTitle": "All caught up!",
+    "emptyBody": "You have no notifications right now. Any booking confirmations or match alerts will appear here."
+  },
+  "plurals": {
+    "matches": {
+      "one": "{count} match",
+      "other": "{count} matches"
+    },
+    "catches": {
+      "one": "{count} catch",
+      "other": "{count} catches"
+    },
+    "goals": {
+      "one": "{count} goal",
+      "other": "{count} goals"
+    }
   },
   "sports": {
     "CRICKET": "Box Cricket",

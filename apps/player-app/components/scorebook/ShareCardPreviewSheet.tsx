@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
-import { Card, Text, useTheme } from '@turfhub/mobile-core';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import {
+  Card,
+  MOTION,
+  TactilePressable,
+  Text,
+  translatePlural,
+  useTheme,
+} from '@turfhub/mobile-core';
 import { CheckCircle2, Share2 } from 'lucide-react-native';
 import {
   GATE_COPY,
@@ -50,8 +57,10 @@ export function ShareCardPreviewSheet({
             { id: 'result', label: copy.shareResult },
           ] as const
         ).map(m => (
-          <TouchableOpacity
+          <TactilePressable
             key={m.id}
+            hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+            hapticFeedback="selection"
             onPress={() => setMode(m.id)}
             style={[
               styles.pillBtn,
@@ -68,7 +77,7 @@ export function ShareCardPreviewSheet({
             >
               {m.label}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
         ))}
         {(
           [
@@ -76,8 +85,10 @@ export function ShareCardPreviewSheet({
             { id: 'story', label: copy.formatStory },
           ] as const
         ).map(f => (
-          <TouchableOpacity
+          <TactilePressable
             key={f.id}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+            hapticFeedback="selection"
             onPress={() => setFormat(f.id)}
             style={[
               styles.pillBtn,
@@ -94,7 +105,7 @@ export function ShareCardPreviewSheet({
             >
               {f.label}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
         ))}
       </View>
 
@@ -136,7 +147,7 @@ export function ShareCardPreviewSheet({
                 68* (31)
               </Text>
               <Text variant="title3" tabular color={cardInk} style={{ fontWeight: '600' }}>
-                SR 219.3 · 1/18 (2.0 ov) · 1 catch
+                SR 219.3 · 1/18 (2.0 ov) · {translatePlural(lang, 'plurals.catches', 1)}
               </Text>
               {format === 'story' && (
                 <View style={[styles.storyNoteBox, { borderColor: borderCol }]}>
@@ -228,12 +239,15 @@ export function ShareCardPreviewSheet({
         </View>
       </Card>
 
-      <TouchableOpacity style={[styles.shareBtn, { backgroundColor: colors.primary }]}>
+      <TactilePressable
+        hapticFeedback="medium"
+        style={[styles.shareBtn, { backgroundColor: colors.primary }]}
+      >
         <Share2 size={18} color={colors.primaryForeground} style={{ marginRight: 8 }} />
         <Text variant="bodyBold" color={colors.primaryForeground}>
           {copy.sharePerfCard}
         </Text>
-      </TouchableOpacity>
+      </TactilePressable>
     </ScrollView>
   );
 }

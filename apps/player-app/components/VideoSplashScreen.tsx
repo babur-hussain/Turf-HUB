@@ -1,6 +1,33 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, Animated, StatusBar, Platform, Pressable } from 'react-native';
+import {
+  ImageProps,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewProps,
+  ViewStyle,
+} from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import * as SplashScreen from 'expo-splash-screen';
+
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const AnimatedView = Animated.View as unknown as React.ComponentType<
+  Omit<ViewProps, 'style'> & { style?: StyleProp<any> }
+>;
+const AnimatedImage = Animated.Image as unknown as React.ComponentType<
+  Omit<ImageProps, 'style'> & { style?: StyleProp<any> }
+>;
 
 // Prevent native splash screen from hiding until component mounts
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -65,23 +92,38 @@ function AndroidVideoViewComponent({ onFinish }: { onFinish: () => void }) {
  * that runs safely on iOS without touching Yoga C++ shadow nodes.
  */
 function IosSplashViewComponent({ onFinish }: { onFinish: () => void }) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
 
   useEffect(() => {
-    // Subtle, cinematic zoom-in pulse followed by completion
-    Animated.timing(scale, {
-      toValue: 1.06,
-      duration: 1800,
-      useNativeDriver: true,
-    }).start(() => {
-      onFinish();
-    });
-  }, [scale, onFinish]);
+    if (reducedMotion) {
+      const timer = setTimeout(onFinish, 600);
+      return () => clearTimeout(timer);
+    }
+
+    scale.value = withTiming(
+      1.06,
+      {
+        duration: 1600,
+        easing: EASE_OUT,
+        reduceMotion: ReduceMotion.System,
+      },
+      finished => {
+        if (finished) {
+          runOnJS(onFinish)();
+        }
+      },
+    );
+  }, [scale, onFinish, reducedMotion]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   return (
-    <Animated.Image
+    <AnimatedImage
       source={SPLASH_IMAGE_SOURCE}
-      style={[styles.media, { transform: [{ scale }] }]}
+      style={[styles.media, animatedStyle]}
       resizeMode="cover"
     />
   );
@@ -89,23 +131,38 @@ function IosSplashViewComponent({ onFinish }: { onFinish: () => void }) {
 
 export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps) {
   const [isFinished, setIsFinished] = useState(false);
-  const opacity = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(1);
   const isDismissing = useRef(false);
+
+  const completeDismiss = useCallback(() => {
+    setIsFinished(true);
+    if (onFinish) {
+      onFinish();
+    }
+  }, [onFinish]);
 
   const handleFinish = useCallback(() => {
     if (isDismissing.current) return;
     isDismissing.current = true;
-    Animated.timing(opacity, {
-      toValue: 0,
-      duration: 350,
-      useNativeDriver: true,
-    }).start(() => {
-      setIsFinished(true);
-      if (onFinish) {
-        onFinish();
-      }
-    });
-  }, [opacity, onFinish]);
+    opacity.value = withTiming(
+      0,
+      {
+        duration: reducedMotion ? 100 : 280,
+        easing: EASE_OUT,
+        reduceMotion: ReduceMotion.System,
+      },
+      finished => {
+        if (finished) {
+          runOnJS(completeDismiss)();
+        }
+      },
+    );
+  }, [opacity, reducedMotion, completeDismiss]);
+
+  const overlayAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
   useEffect(() => {
     const hideNativeSplash = async () => {
@@ -134,7 +191,7 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
   return (
     <View style={styles.container}>
       {children}
-      <Animated.View style={[StyleSheet.absoluteFill, styles.videoOverlay, { opacity }]}>
+      <AnimatedView style={[StyleSheet.absoluteFill, styles.videoOverlay, overlayAnimatedStyle]}>
         <StatusBar hidden={isAndroid} barStyle="light-content" />
         <Pressable style={styles.pressable} onPress={handleFinish}>
           {isAndroid ? (
@@ -143,7 +200,7 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
             <IosSplashViewComponent onFinish={handleFinish} />
           )}
         </Pressable>
-      </Animated.View>
+      </AnimatedView>
     </View>
   );
 }

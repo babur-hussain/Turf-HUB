@@ -35,13 +35,20 @@ export function Text({
   const { locale } = useTranslation();
   const isHindi = locale === 'hi';
 
-  const typeConfig = typography[variant === 'bodyBold' ? 'bodyBold' : variant === 'mono' ? 'body' : variant];
+  const typeConfig =
+    typography[variant === 'bodyBold' ? 'bodyBold' : variant === 'mono' ? 'body' : variant];
   const lineHeight = isHindi ? typeConfig.lineHeightHindi : typeConfig.lineHeight;
+
+  const tightTracking =
+    !isHindi && (variant === 'display' || variant === 'title1')
+      ? Math.round(typeConfig.fontSize * -0.02 * 10) / 10
+      : undefined;
 
   const textStyle: TextStyle = {
     fontSize: typeConfig.fontSize,
     lineHeight,
     fontWeight: typeConfig.fontWeight,
+    letterSpacing: tightTracking,
     color: color || colors.foreground,
     textAlign: align,
     fontVariant: tabular || variant === 'mono' ? ['tabular-nums'] : undefined,
@@ -49,11 +56,7 @@ export function Text({
   };
 
   return (
-    <RNText
-      maxFontSizeMultiplier={2.0}
-      style={[textStyle, style]}
-      {...props}
-    >
+    <RNText maxFontSizeMultiplier={2.0} style={[textStyle, style]} {...props}>
       {children}
     </RNText>
   );

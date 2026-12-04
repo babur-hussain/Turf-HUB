@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Card, Text, useTheme } from '@turfhub/mobile-core';
+import React, { useState, useCallback } from 'react';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -33,118 +33,138 @@ export function MatchHistoryListView({ lang, onBack, onSelectMatch }: MatchHisto
     sportFilter === 'all' ? true : m.sport === sportFilter,
   );
 
-  return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <View style={styles.headerRow}>
-        {onBack && (
-          <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-            <ArrowLeft size={20} color={colors.foreground} />
-          </TouchableOpacity>
-        )}
-        <Text variant="title1" style={{ flex: 1 }}>
-          {copy.history}
-        </Text>
-      </View>
-
-      {/* Filter Pills */}
-      <View style={styles.filterRow}>
-        {(
-          [
-            { id: 'all', en: 'All sports', hi: 'सभी खेल' },
-            { id: 'cricket', en: 'Cricket', hi: 'क्रिकेट' },
-            { id: 'football', en: 'Football', hi: 'फ़ुटबॉल' },
-            { id: 'badminton', en: 'Badminton', hi: 'बैडमिंटन' },
-          ] as const
-        ).map(pill => {
-          const active = sportFilter === pill.id;
-          return (
-            <TouchableOpacity
-              key={pill.id}
-              onPress={() => setSportFilter(pill.id)}
+  const renderMatchItem = useCallback(
+    ({ item: m }: { item: HistoryMatchFixture }) => {
+      const isWin = m.result === 'WIN';
+      return (
+        <Card
+          key={m.matchId}
+          onPress={() => onSelectMatch(m.matchId)}
+          style={[styles.itemCard, { marginBottom: 12 }]}
+        >
+          <View style={styles.itemTop}>
+            <View
               style={[
-                styles.filterPill,
+                styles.resultChip,
                 {
-                  backgroundColor: active ? colors.primary : colors.card,
-                  borderColor: active ? colors.primary : colors.border,
+                  backgroundColor: isWin ? '#11833B' : colors.muted,
+                  borderColor: isWin ? '#11833B' : colors.border,
                 },
               ]}
             >
               <Text
-                variant="subheadline"
-                color={active ? colors.primaryForeground : colors.foreground}
+                variant="caption"
+                color={isWin ? '#FFFFFF' : colors.foreground}
+                style={{ fontWeight: '700' }}
+              >
+                {m.resultLabel[lang]}
+              </Text>
+            </View>
+            <View style={styles.verifRow}>
+              {m.verification === 'VERIFIED_BOOKING' && (
+                <CheckCircle2 size={14} color={colors.primary} style={{ marginRight: 4 }} />
+              )}
+              <Text
+                variant="caption"
+                color={
+                  m.verification === 'VERIFIED_BOOKING' ? colors.primary : colors.mutedForeground
+                }
                 style={{ fontWeight: '600' }}
               >
-                {pill[lang]}
+                {m.verification === 'VERIFIED_BOOKING' ? copy.verifiedTag : copy.unlinkedTag}
               </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+            </View>
+          </View>
 
-      {/* History Rows */}
-      <View style={styles.listGap}>
-        {items.map(m => {
-          const isWin = m.result === 'WIN';
-          return (
-            <Card key={m.matchId} onPress={() => onSelectMatch(m.matchId)} style={styles.itemCard}>
-              <View style={styles.itemTop}>
-                <View
+          <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 6 }}>
+            {m.sportLabel[lang]} · {m.variantLabel[lang]}
+          </Text>
+
+          <View style={styles.scoreLine}>
+            <Text variant="title3" tabular style={{ fontWeight: '700', flex: 1 }}>
+              {m.teamName} {m.teamScoreText} vs {m.opponentName} {m.opponentScoreText}
+            </Text>
+            <ChevronRight size={18} color={colors.mutedForeground} />
+          </View>
+
+          <Text variant="bodyBold" tabular color={colors.primary} style={{ marginTop: 4 }}>
+            {m.personalLine[lang]}
+          </Text>
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+            {m.venueName[lang]} · {m.dateLabel[lang]}
+          </Text>
+        </Card>
+      );
+    },
+    [colors, copy, lang, onSelectMatch],
+  );
+
+  return (
+    <FlatList
+      data={items}
+      keyExtractor={item => item.matchId}
+      renderItem={renderMatchItem}
+      contentContainerStyle={styles.scroll}
+      showsVerticalScrollIndicator={false}
+      initialNumToRender={10}
+      windowSize={5}
+      ListHeaderComponent={
+        <View style={{ gap: 14, marginBottom: 4 }}>
+          <View style={styles.headerRow}>
+            {onBack && (
+              <TactilePressable
+                onPress={onBack}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={styles.backBtn}
+              >
+                <ArrowLeft size={20} color={colors.foreground} />
+              </TactilePressable>
+            )}
+            <Text variant="title1" style={{ flex: 1 }}>
+              {copy.history}
+            </Text>
+          </View>
+
+          {/* Filter Pills */}
+          <View style={styles.filterRow}>
+            {(
+              [
+                { id: 'all', en: 'All sports', hi: 'सभी खेल' },
+                { id: 'cricket', en: 'Cricket', hi: 'क्रिकेट' },
+                { id: 'football', en: 'Football', hi: 'फ़ुटबॉल' },
+                { id: 'badminton', en: 'Badminton', hi: 'बैडमिंटन' },
+              ] as const
+            ).map(pill => {
+              const active = sportFilter === pill.id;
+              return (
+                <TactilePressable
+                  key={pill.id}
+                  hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+                  hapticFeedback="selection"
+                  onPress={() => setSportFilter(pill.id)}
                   style={[
-                    styles.resultChip,
+                    styles.filterPill,
                     {
-                      backgroundColor: isWin ? '#11833B' : colors.muted,
-                      borderColor: isWin ? '#11833B' : colors.border,
+                      backgroundColor: active ? colors.primary : colors.card,
+                      borderColor: active ? colors.primary : colors.border,
                     },
                   ]}
                 >
                   <Text
-                    variant="caption"
-                    color={isWin ? '#FFFFFF' : colors.foreground}
-                    style={{ fontWeight: '700' }}
-                  >
-                    {m.resultLabel[lang]}
-                  </Text>
-                </View>
-                <View style={styles.verifRow}>
-                  {m.verification === 'VERIFIED_BOOKING' && (
-                    <CheckCircle2 size={14} color={colors.primary} style={{ marginRight: 4 }} />
-                  )}
-                  <Text
-                    variant="caption"
-                    color={
-                      m.verification === 'VERIFIED_BOOKING'
-                        ? colors.primary
-                        : colors.mutedForeground
-                    }
+                    variant="subheadline"
+                    color={active ? colors.primaryForeground : colors.foreground}
                     style={{ fontWeight: '600' }}
                   >
-                    {m.verification === 'VERIFIED_BOOKING' ? copy.verifiedTag : copy.unlinkedTag}
+                    {pill[lang]}
                   </Text>
-                </View>
-              </View>
-
-              <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 6 }}>
-                {m.sportLabel[lang]} · {m.variantLabel[lang]}
-              </Text>
-
-              <View style={styles.scoreLine}>
-                <Text variant="title3" tabular style={{ fontWeight: '700', flex: 1 }}>
-                  {m.teamName} {m.teamScoreText} vs {m.opponentName} {m.opponentScoreText}
-                </Text>
-                <ChevronRight size={18} color={colors.mutedForeground} />
-              </View>
-
-              <Text variant="bodyBold" tabular color={colors.primary} style={{ marginTop: 4 }}>
-                {m.personalLine[lang]}
-              </Text>
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
-                {m.venueName[lang]} · {m.dateLabel[lang]}
-              </Text>
-            </Card>
-          );
-        })}
-      </View>
-    </ScrollView>
+                </TactilePressable>
+              );
+            })}
+          </View>
+        </View>
+      }
+    />
   );
 }
 
@@ -169,9 +189,9 @@ export function HistoryMatchDetailView({
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.headerRow}>
         {onBack && (
-          <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+          <TactilePressable onPress={onBack} style={styles.backBtn}>
             <ArrowLeft size={20} color={colors.foreground} />
-          </TouchableOpacity>
+          </TactilePressable>
         )}
         <Text variant="title2" style={{ flex: 1 }}>
           {match.sportLabel[lang]}
@@ -262,7 +282,7 @@ export function HistoryMatchDetailView({
 
       {/* Action Strip */}
       <View style={styles.actionsCol}>
-        <TouchableOpacity
+        <TactilePressable
           onPress={onShare}
           style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
         >
@@ -270,11 +290,12 @@ export function HistoryMatchDetailView({
           <Text variant="bodyBold" color={colors.primaryForeground}>
             {copy.sharePerfCard}
           </Text>
-        </TouchableOpacity>
+        </TactilePressable>
 
         <View style={styles.dualBtnRow}>
-          <TouchableOpacity
+          <TactilePressable
             onPress={() => setHiddenState(h => !h)}
+            hapticFeedback="selection"
             style={[
               styles.outlineBtn,
               { flex: 1, borderColor: colors.border, backgroundColor: colors.card },
@@ -284,8 +305,9 @@ export function HistoryMatchDetailView({
             <Text variant="subheadline" style={{ fontWeight: '600', flexShrink: 1 }}>
               {copy.hideFromProfile} {hiddenState ? '✓' : ''}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </TactilePressable>
+          <TactilePressable
+            hapticFeedback="light"
             style={[
               styles.outlineBtn,
               { flex: 1, borderColor: colors.border, backgroundColor: colors.card },
@@ -295,7 +317,7 @@ export function HistoryMatchDetailView({
             <Text variant="subheadline" style={{ fontWeight: '600', flexShrink: 1 }}>
               {copy.reportMistake}
             </Text>
-          </TouchableOpacity>
+          </TactilePressable>
         </View>
       </View>
     </ScrollView>

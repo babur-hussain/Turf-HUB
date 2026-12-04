@@ -2,6 +2,8 @@ export * from './Text';
 export * from './FormattedText';
 export * from './Screen';
 export * from './Header';
+export * from './TactilePressable';
+export * from './BottomSheet';
 export * from './Button';
 export * from './Input';
 export * from './PhoneInput';

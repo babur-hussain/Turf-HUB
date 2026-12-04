@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import {
+  BottomSheet,
   Screen,
   Header,
   Text,
@@ -24,6 +25,8 @@ import {
   Button,
   MoneyText,
   Input,
+  MOTION,
+  TactilePressable,
   useTheme,
   useAuth,
   useQuery,
@@ -175,7 +178,8 @@ export default function BookingCheckoutScreen() {
   const isValidIndianMobile = (val: string): boolean => {
     const digits = val.replace(/\D/g, '');
     if (digits.length === 10) return /^[6-9]\d{9}$/.test(digits);
-    if (digits.length === 12 && digits.startsWith('91')) return /^[6-9]\d{9}$/.test(digits.slice(2));
+    if (digits.length === 12 && digits.startsWith('91'))
+      return /^[6-9]\d{9}$/.test(digits.slice(2));
     return digits.length >= 10 && digits.length <= 13;
   };
 
@@ -673,14 +677,22 @@ export default function BookingCheckoutScreen() {
                   </Text>
                   <View style={[styles.verifiedBadge, { backgroundColor: '#10B98120' }]}>
                     <ShieldCheck size={12} color="#10B981" />
-                    <Text variant="caption" color="#10B981" style={{ fontWeight: '700', marginLeft: 3 }}>
+                    <Text
+                      variant="caption"
+                      color="#10B981"
+                      style={{ fontWeight: '700', marginLeft: 3 }}
+                    >
                       Profile Number
                     </Text>
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                   <Phone size={13} color={colors.mutedForeground} />
-                  <Text variant="body" color={colors.foreground} style={{ marginLeft: 6, fontWeight: '600' }}>
+                  <Text
+                    variant="body"
+                    color={colors.foreground}
+                    style={{ marginLeft: 6, fontWeight: '600' }}
+                  >
                     {formatDisplayPhone(hostPhone || initialHostDigits)}
                   </Text>
                 </View>
@@ -700,7 +712,11 @@ export default function BookingCheckoutScreen() {
 
             <View style={styles.hostNoteRow}>
               <MessageCircle size={14} color="#25D366" />
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginLeft: 6, flex: 1 }}>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ marginLeft: 6, flex: 1 }}
+              >
                 Match pass, venue directions & booking ID will be delivered to this number.
               </Text>
             </View>
@@ -717,12 +733,19 @@ export default function BookingCheckoutScreen() {
             ]}
           >
             <View style={styles.phoneRequiredHeader}>
-              <View style={[styles.alertIconCircle, { backgroundColor: phoneError ? '#EF444420' : '#F59E0B20' }]}>
+              <View
+                style={[
+                  styles.alertIconCircle,
+                  { backgroundColor: phoneError ? '#EF444420' : '#F59E0B20' },
+                ]}
+              >
                 <AlertCircle size={18} color={phoneError ? colors.destructive : '#F59E0B'} />
               </View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text variant="bodyBold" color={colors.foreground}>
-                  {initialHostDigits ? 'Alternate Host Contact Number' : 'Host Mobile Number Required'}
+                  {initialHostDigits
+                    ? 'Alternate Host Contact Number'
+                    : 'Host Mobile Number Required'}
                 </Text>
                 <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
                   {initialHostDigits
@@ -746,7 +769,12 @@ export default function BookingCheckoutScreen() {
             </View>
 
             <View style={styles.phoneInputContainer}>
-              <View style={[styles.countryCodeBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <View
+                style={[
+                  styles.countryCodeBox,
+                  { borderColor: colors.border, backgroundColor: colors.card },
+                ]}
+              >
                 <Text style={{ fontSize: 16 }}>🇮🇳</Text>
                 <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
                   +91
@@ -778,14 +806,22 @@ export default function BookingCheckoutScreen() {
             {phoneError ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
                 <AlertCircle size={13} color={colors.destructive} />
-                <Text variant="caption" color={colors.destructive} style={{ marginLeft: 4, fontWeight: '600' }}>
+                <Text
+                  variant="caption"
+                  color={colors.destructive}
+                  style={{ marginLeft: 4, fontWeight: '600' }}
+                >
                   {phoneError}
                 </Text>
               </View>
             ) : hostPhone.length === 10 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
                 <CheckCircle2 size={13} color="#10B981" />
-                <Text variant="caption" color="#10B981" style={{ marginLeft: 4, fontWeight: '600' }}>
+                <Text
+                  variant="caption"
+                  color="#10B981"
+                  style={{ marginLeft: 4, fontWeight: '600' }}
+                >
                   Valid 10-digit mobile number
                 </Text>
               </View>
@@ -794,7 +830,11 @@ export default function BookingCheckoutScreen() {
             {!initialHostDigits && (
               <View style={styles.saveProfileRow}>
                 <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text variant="subheadline" color={colors.foreground} style={{ fontWeight: '600' }}>
+                  <Text
+                    variant="subheadline"
+                    color={colors.foreground}
+                    style={{ fontWeight: '600' }}
+                  >
                     Save to My Profile
                   </Text>
                   <Text variant="caption" color={colors.mutedForeground}>
@@ -1381,124 +1421,123 @@ export default function BookingCheckoutScreen() {
         />
       </View>
 
-      {/* Smart Host Mobile Number Required Modal */}
-      <Modal visible={phoneModalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <Pressable style={styles.modalBackdrop} onPress={() => setPhoneModalVisible(false)} />
-          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeaderRow}>
-              <View style={[styles.modalIconWrap, { backgroundColor: `${colors.primary}20` }]}>
-                <Phone size={22} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-                  Host Mobile Number Required
-                </Text>
-                <Text variant="caption" color={colors.mutedForeground}>
-                  Essential for turf check-in & WhatsApp pass
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setPhoneModalVisible(false)} style={{ padding: 4 }}>
-                <X size={20} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-
-            <Text variant="body" color={colors.mutedForeground} style={{ marginTop: 12, lineHeight: 20 }}>
-              At least one mobile number is necessary to confirm your booking. The turf manager needs this to verify your entry at the gate, and we will send your instant WhatsApp Match Pass here.
+      {/* Smart Host Mobile Number Required Sheet */}
+      <BottomSheet visible={phoneModalVisible} onClose={() => setPhoneModalVisible(false)}>
+        <View style={styles.modalHeaderRow}>
+          <View style={[styles.modalIconWrap, { backgroundColor: `${colors.primary}20` }]}>
+            <Phone size={22} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Host Mobile Number Required
             </Text>
+            <Text variant="caption" color={colors.mutedForeground}>
+              Essential for turf check-in & WhatsApp pass
+            </Text>
+          </View>
+          <TactilePressable
+            onPress={() => setPhoneModalVisible(false)}
+            hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={20} color={colors.mutedForeground} />
+          </TactilePressable>
+        </View>
 
-            <View style={[styles.phoneInputContainer, { marginTop: 16 }]}>
-              <View
-                style={[
-                  styles.countryCodeBox,
-                  { borderColor: colors.border, backgroundColor: colors.background },
-                ]}
-              >
-                <Text style={{ fontSize: 16 }}>🇮🇳</Text>
-                <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
-                  +91
-                </Text>
-              </View>
+        <Text
+          variant="body"
+          color={colors.mutedForeground}
+          style={{ marginTop: 12, lineHeight: 20 }}
+        >
+          At least one mobile number is necessary to confirm your booking. The turf manager needs
+          this to verify your entry at the gate, and we will send your instant WhatsApp Match Pass
+          here.
+        </Text>
 
-              <TextInput
-                style={[
-                  styles.phoneTextInput,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: modalPhoneError ? colors.destructive : colors.border,
-                    color: colors.foreground,
-                  },
-                ]}
-                placeholder="10-digit mobile number"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="phone-pad"
-                maxLength={10}
-                autoFocus
-                value={modalPhone}
-                onChangeText={v => {
-                  setModalPhone(sanitizePhoneDigits(v));
-                  if (modalPhoneError) setModalPhoneError('');
-                }}
-              />
-            </View>
+        <View style={[styles.phoneInputContainer, { marginTop: 16 }]}>
+          <View
+            style={[
+              styles.countryCodeBox,
+              { borderColor: colors.border, backgroundColor: colors.background },
+            ]}
+          >
+            <Text style={{ fontSize: 16 }}>🇮🇳</Text>
+            <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
+              +91
+            </Text>
+          </View>
 
-            {modalPhoneError ? (
-              <Text
-                variant="caption"
-                color={colors.destructive}
-                style={{ marginTop: 6, fontWeight: '600' }}
-              >
-                {modalPhoneError}
+          <TextInput
+            style={[
+              styles.phoneTextInput,
+              {
+                backgroundColor: colors.background,
+                borderColor: modalPhoneError ? colors.destructive : colors.border,
+                color: colors.foreground,
+              },
+            ]}
+            placeholder="10-digit mobile number"
+            placeholderTextColor={colors.mutedForeground}
+            keyboardType="phone-pad"
+            maxLength={10}
+            autoFocus
+            value={modalPhone}
+            onChangeText={v => {
+              setModalPhone(sanitizePhoneDigits(v));
+              if (modalPhoneError) setModalPhoneError('');
+            }}
+          />
+        </View>
+
+        {modalPhoneError ? (
+          <Text
+            variant="caption"
+            color={colors.destructive}
+            style={{ marginTop: 6, fontWeight: '600' }}
+          >
+            {modalPhoneError}
+          </Text>
+        ) : null}
+
+        {!initialHostDigits && (
+          <View style={[styles.saveProfileRow, { marginTop: 14 }]}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <Text variant="subheadline" color={colors.foreground} style={{ fontWeight: '600' }}>
+                Save to My Profile
               </Text>
-            ) : null}
-
-            {!initialHostDigits && (
-              <View style={[styles.saveProfileRow, { marginTop: 14 }]}>
-                <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text
-                    variant="subheadline"
-                    color={colors.foreground}
-                    style={{ fontWeight: '600' }}
-                  >
-                    Save to My Profile
-                  </Text>
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    Keep in profile for future bookings
-                  </Text>
-                </View>
-                <Switch
-                  value={modalSaveToProfile}
-                  onValueChange={setModalSaveToProfile}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                />
-              </View>
-            )}
-
-            <Button
-              title="Save & Proceed to Payment"
-              variant="primary"
-              onPress={() => {
-                const digits = modalPhone.replace(/\D/g, '');
-                if (!isValidIndianMobile(digits)) {
-                  haptic.error();
-                  setModalPhoneError('Please enter a valid 10-digit mobile number');
-                  return;
-                }
-                haptic.selection();
-                setHostPhone(digits);
-                setSavePhoneToProfile(modalSaveToProfile);
-                setPhoneError('');
-                setPhoneModalVisible(false);
-                executeBooking(digits, modalSaveToProfile);
-              }}
-              style={{ marginTop: 20 }}
+              <Text variant="caption" color={colors.mutedForeground}>
+                Keep in profile for future bookings
+              </Text>
+            </View>
+            <Switch
+              value={modalSaveToProfile}
+              onValueChange={setModalSaveToProfile}
+              trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        )}
+
+        <Button
+          title="Save & Proceed to Payment"
+          variant="primary"
+          hapticFeedback={false}
+          onPress={() => {
+            const digits = modalPhone.replace(/\D/g, '');
+            if (!isValidIndianMobile(digits)) {
+              haptic.error();
+              setModalPhoneError('Please enter a valid 10-digit mobile number');
+              return;
+            }
+            haptic.selection();
+            setHostPhone(digits);
+            setSavePhoneToProfile(modalSaveToProfile);
+            setPhoneError('');
+            setPhoneModalVisible(false);
+            executeBooking(digits, modalSaveToProfile);
+          }}
+          style={{ marginTop: 20 }}
+        />
+      </BottomSheet>
     </Screen>
   );
 }

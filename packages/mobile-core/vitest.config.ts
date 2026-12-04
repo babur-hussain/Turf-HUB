@@ -9,6 +9,11 @@ export default defineConfig({
   resolve: {
     alias: {
       'react-native': path.resolve(__dirname, './test/mocks/react-native.ts'),
+      'react-native-reanimated': path.resolve(__dirname, './test/mocks/react-native-reanimated.ts'),
+      'react-native-gesture-handler': path.resolve(
+        __dirname,
+        './test/mocks/react-native-gesture-handler.ts',
+      ),
     },
   },
 });

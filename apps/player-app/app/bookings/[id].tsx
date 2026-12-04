@@ -16,6 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
 import {
+  BottomSheet,
   Screen,
   Header,
   Text,
@@ -23,6 +24,8 @@ import {
   Button,
   StatusBadge,
   MoneyText,
+  TactilePressable,
+  MOTION,
   useTheme,
   useQuery,
   useQueryClient,
@@ -284,7 +287,6 @@ export default function BookingPassScreen() {
   const handleSaveRoster = async () => {
     if (!id) return;
     setSavingRoster(true);
-    haptic.selection();
     try {
       const validPlayers = modalPlayers
         .filter(p => p.name && p.name.trim().length > 0)
@@ -883,104 +885,111 @@ export default function BookingPassScreen() {
         )}
       </ScrollView>
 
-      {/* Manage Squad Roster Modal */}
-      <Modal visible={rosterModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-            <Text
-              variant="title2"
-              color={colors.foreground}
-              style={{ marginBottom: 12, fontWeight: '700' }}
-            >
-              Manage Squad Roster
-            </Text>
+      {/* Manage Squad Roster Sheet */}
+      <BottomSheet visible={rosterModalVisible} onClose={() => setRosterModalVisible(false)}>
+        <Text
+          variant="title2"
+          color={colors.foreground}
+          style={{ marginBottom: 12, fontWeight: '700' }}
+        >
+          Manage Squad Roster
+        </Text>
 
-            <TextInput
-              style={[styles.modalInput, { borderColor: colors.border, color: colors.foreground }]}
-              placeholder="Team Name (e.g. Bangalore Strikers)"
-              placeholderTextColor={colors.mutedForeground}
-              value={modalTeamName}
-              onChangeText={setModalTeamName}
-            />
+        <TextInput
+          style={[styles.modalInput, { borderColor: colors.border, color: colors.foreground }]}
+          placeholder="Team Name (e.g. Bangalore Strikers)"
+          placeholderTextColor={colors.mutedForeground}
+          value={modalTeamName}
+          onChangeText={setModalTeamName}
+        />
 
-            <ScrollView style={{ maxHeight: 280, marginVertical: 8 }}>
-              {modalPlayers.map((p, idx) => (
-                <View key={idx} style={[styles.modalPlayerRow, { borderColor: colors.border }]}>
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                      style={[
-                        styles.smallModalInput,
-                        { borderColor: colors.border, color: colors.foreground },
-                      ]}
-                      placeholder={`Player ${idx + 1} Name`}
-                      placeholderTextColor={colors.mutedForeground}
-                      value={p.name}
-                      onChangeText={val => {
-                        const copy = [...modalPlayers];
-                        copy[idx].name = val;
-                        setModalPlayers(copy);
-                      }}
-                    />
-                    <TextInput
-                      style={[
-                        styles.smallModalInput,
-                        { borderColor: colors.border, color: colors.foreground, marginTop: 4 },
-                      ]}
-                      placeholder="Phone (optional)"
-                      placeholderTextColor={colors.mutedForeground}
-                      keyboardType="phone-pad"
-                      value={p.phone || ''}
-                      onChangeText={val => {
-                        const copy = [...modalPlayers];
-                        copy[idx].phone = val;
-                        setModalPlayers(copy);
-                      }}
-                    />
-                  </View>
-                  {modalPlayers.length > 1 && (
-                    <TouchableOpacity
-                      onPress={() => setModalPlayers(modalPlayers.filter((_, i) => i !== idx))}
-                      style={{ padding: 8 }}
-                    >
-                      <Trash2 size={18} color="#DC2626" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
-
-              <TouchableOpacity
-                onPress={() => setModalPlayers([...modalPlayers, { name: '', role: 'Player' }])}
-                style={[styles.addPlayerModalBtn, { borderColor: colors.primary }]}
-              >
-                <Plus size={14} color={colors.primary} />
-                <Text
-                  variant="caption"
-                  color={colors.primary}
-                  style={{ marginLeft: 4, fontWeight: '700' }}
+        <ScrollView
+          style={{ maxHeight: 280, marginVertical: 8 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {modalPlayers.map((p, idx) => (
+            <View key={idx} style={[styles.modalPlayerRow, { borderColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <TextInput
+                  style={[
+                    styles.smallModalInput,
+                    { borderColor: colors.border, color: colors.foreground },
+                  ]}
+                  placeholder={`Player ${idx + 1} Name`}
+                  placeholderTextColor={colors.mutedForeground}
+                  value={p.name}
+                  onChangeText={val => {
+                    const copy = [...modalPlayers];
+                    copy[idx].name = val;
+                    setModalPlayers(copy);
+                  }}
+                />
+                <TextInput
+                  style={[
+                    styles.smallModalInput,
+                    { borderColor: colors.border, color: colors.foreground, marginTop: 4 },
+                  ]}
+                  placeholder="Phone (optional)"
+                  placeholderTextColor={colors.mutedForeground}
+                  keyboardType="phone-pad"
+                  value={p.phone || ''}
+                  onChangeText={val => {
+                    const copy = [...modalPlayers];
+                    copy[idx].phone = val;
+                    setModalPlayers(copy);
+                  }}
+                />
+              </View>
+              {modalPlayers.length > 1 && (
+                <TactilePressable
+                  onPress={() => setModalPlayers(modalPlayers.filter((_, i) => i !== idx))}
+                  hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
-                  Add Another Player
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <Button
-                title="Cancel"
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => setRosterModalVisible(false)}
-              />
-              <Button
-                title={savingRoster ? 'Saving...' : 'Save Roster'}
-                variant="primary"
-                loading={savingRoster}
-                style={{ flex: 1 }}
-                onPress={handleSaveRoster}
-              />
+                  <Trash2 size={18} color="#DC2626" />
+                </TactilePressable>
+              )}
             </View>
-          </View>
+          ))}
+
+          <TactilePressable
+            onPress={() => setModalPlayers([...modalPlayers, { name: '', role: 'Player' }])}
+            hapticFeedback="selection"
+            style={[styles.addPlayerModalBtn, { borderColor: colors.primary }]}
+          >
+            <Plus size={14} color={colors.primary} />
+            <Text
+              variant="caption"
+              color={colors.primary}
+              style={{ marginLeft: 4, fontWeight: '700' }}
+            >
+              Add Another Player
+            </Text>
+          </TactilePressable>
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Button
+            title="Cancel"
+            variant="outline"
+            style={{ flex: 1 }}
+            onPress={() => setRosterModalVisible(false)}
+          />
+          <Button
+            title={savingRoster ? 'Saving...' : 'Save Roster'}
+            variant="primary"
+            loading={savingRoster}
+            hapticFeedback={false}
+            style={{ flex: 1 }}
+            onPress={handleSaveRoster}
+          />
         </View>
-      </Modal>
+      </BottomSheet>
 
       {/* Fullscreen High-Brightness QR Code Modal */}
       <Modal
