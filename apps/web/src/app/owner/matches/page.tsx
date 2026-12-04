@@ -1,53 +1,178 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, Plus, Play, Search } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarClock,
+  FilterX,
+  Lock,
+  Play,
+  Plus,
+  RefreshCw,
+  ShieldOff,
+  Trophy,
+} from 'lucide-react';
 import { SportIcon } from '@/components/common/SportIcon';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import {
   ScoringConsoleToolbar,
   useDesignGatePreferences,
 } from '@/components/scoring/ScoringConsoleToolbar';
-import { formatGateMessage } from '@/components/scoring/design-gate-i18n';
 import { getTeamContrastToken } from '@/components/scoring/team-contrast';
+import { isHttpStatusError, useScoringPermissions } from '@/lib/scoring/api';
 import {
-  DESIGN_GATE_BOOKINGS_READY,
-  DESIGN_GATE_MATCHES,
-} from '@/components/scoring/design-gate-fixtures';
+  useBookingsForScoring,
+  useLiveMatchCardsRealtime,
+  useOwnerMatchesList,
+  useOwnerVenues,
+  useSportsCatalogue,
+  useVenueGrounds,
+  type OwnerMatchListItem,
+} from '@/lib/scoring/hooks';
+
+type MatchTabStatus = 'LIVE' | 'SCHEDULED' | 'COMPLETED';
+
+function formatMatchTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getDepthLabel(depth?: string): string {
+  if (depth === 'DETAILED') return 'Detailed';
+  if (depth === 'QUICK') return 'Quick';
+  return 'Standard';
+}
 
 export default function OwnerMatchesListPage() {
   const { scoringTheme, setScoringTheme, lang, setLang } = useDesignGatePreferences();
-  const [activeTab, setActiveTab] = useState<'LIVE' | 'SCHEDULED' | 'COMPLETED'>('LIVE');
-  const [sportFilter, setSportFilter] = useState<string>('ALL');
-  const [venueFilter, setVenueFilter] = useState<string>('ALL');
+  const perms = useScoringPermissions();
 
-  const counts = useMemo(
+  const [activeTab, setActiveTab] = useState<MatchTabStatus>('LIVE');
+  const [venueFilter, setVenueFilter] = useState<string>('ALL');
+  const [groundFilter, setGroundFilter] = useState<string>('ALL');
+  const [sportFilter, setSportFilter] = useState<string>('ALL');
+  const [dateFilter, setDateFilter] = useState<string>('');
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [extraPages, setExtraPages] = useState<OwnerMatchListItem[]>([]);
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const dateBounds = useMemo(() => {
+    if (!dateFilter) return { from: undefined, to: undefined };
+    return {
+      from: `${dateFilter}T00:00:00.000Z`,
+      to: `${dateFilter}T23:59:59.999Z`,
+    };
+  }, [dateFilter]);
+
+  const queryFilters = useMemo(
     () => ({
-      LIVE: DESIGN_GATE_MATCHES.filter(m => m.status === 'LIVE').length,
-      SCHEDULED: DESIGN_GATE_MATCHES.filter(m => m.status === 'SCHEDULED').length,
-      COMPLETED: DESIGN_GATE_MATCHES.filter(m => m.status === 'COMPLETED').length,
+      status: activeTab,
+      venueId: venueFilter !== 'ALL' ? venueFilter : undefined,
+      groundId: groundFilter !== 'ALL' ? groundFilter : undefined,
+      sport: sportFilter !== 'ALL' ? sportFilter : undefined,
+      from: dateBounds.from,
+      to: dateBounds.to,
+      cursor,
+      limit: 20,
     }),
-    [],
+    [activeTab, venueFilter, groundFilter, sportFilter, dateBounds, cursor],
   );
 
-  const visibleMatches = useMemo(() => {
-    return DESIGN_GATE_MATCHES.filter(m => {
-      if (m.status !== activeTab) return false;
-      if (sportFilter !== 'ALL' && m.sport !== sportFilter) return false;
-      if (venueFilter !== 'ALL' && m.venueName !== venueFilter) return false;
-      return true;
-    });
-  }, [activeTab, sportFilter, venueFilter]);
+  // Reset pagination whenever filters change
+  useEffect(() => {
+    setCursor(undefined);
+    setExtraPages([]);
+  }, [activeTab, venueFilter, groundFilter, sportFilter, dateFilter]);
 
-  const querySuffix = `?theme=${scoringTheme}&lang=${lang}`;
+  const venuesQuery = useOwnerVenues(perms.canView);
+  const groundsQuery = useVenueGrounds(venueFilter !== 'ALL' ? venueFilter : undefined);
+  const sportsQuery = useSportsCatalogue();
+  const bookingsQuery = useBookingsForScoring(
+    dateFilter || todayIso,
+    venueFilter !== 'ALL' ? venueFilter : undefined,
+    perms.canView,
+  );
+  const matchesQuery = useOwnerMatchesList(queryFilters, perms.canView);
+
+  useEffect(() => {
+    if (cursor && matchesQuery.data?.data) {
+      setExtraPages(prev => {
+        const existingIds = new Set(prev.map(m => m._id || m.id));
+        const added = matchesQuery.data!.data.filter(m => !existingIds.has(m._id || m.id));
+        return [...prev, ...added];
+      });
+    }
+  }, [cursor, matchesQuery.data]);
+
+  const visibleMatches = useMemo(() => {
+    if (cursor) return extraPages;
+    return matchesQuery.data?.data || [];
+  }, [cursor, extraPages, matchesQuery.data]);
+
+  useLiveMatchCardsRealtime(visibleMatches, activeTab === 'LIVE' && visibleMatches.length > 0);
+
+  const venueNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of venuesQuery.data || []) {
+      const id = v._id || v.id;
+      if (id) map.set(id, v.name);
+    }
+    return map;
+  }, [venuesQuery.data]);
+
+  const sportOptions = useMemo(() => {
+    return (sportsQuery.data || []).filter(s => s.enabled);
+  }, [sportsQuery.data]);
+
+  const forbidden =
+    !perms.canView ||
+    isHttpStatusError(matchesQuery.error, 403) ||
+    isHttpStatusError(bookingsQuery.error, 403);
+
+  const hasFiltersActive =
+    venueFilter !== 'ALL' || groundFilter !== 'ALL' || sportFilter !== 'ALL' || Boolean(dateFilter);
+
+  const querySuffix = scoringTheme !== 'light' ? `?theme=${scoringTheme}` : '';
+
+  if (forbidden) {
+    return (
+      <div
+        data-scoring-console=""
+        data-scoring-theme={scoringTheme}
+        lang="en"
+        className="min-h-full rounded-2xl bg-background text-foreground p-4 sm:p-6 space-y-5 border border-border"
+      >
+        <ScoringConsoleToolbar
+          scoringTheme={scoringTheme}
+          onScoringThemeChange={setScoringTheme}
+          lang={lang}
+          onLangChange={setLang}
+          showLeaseStatus={false}
+        />
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-6 flex items-start gap-4">
+          <ShieldOff className="h-6 w-6 text-destructive shrink-0 mt-0.5" />
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-extrabold">Scoring access restricted (403)</h1>
+            <p className="text-sm text-muted-foreground">
+              Your account needs match viewing permission (`match:view`) and venue assignment to
+              manage live scoring at this tenant.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
       data-scoring-console=""
       data-scoring-theme={scoringTheme}
-      lang={lang}
-      className="min-h-full rounded-2xl bg-background text-foreground p-3 sm:p-5 space-y-5 border border-border"
+      lang="en"
+      className="min-h-full rounded-2xl bg-background text-foreground p-3 sm:p-6 space-y-6 border border-border"
     >
       <ScoringConsoleToolbar
         scoringTheme={scoringTheme}
@@ -60,227 +185,393 @@ export default function OwnerMatchesListPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            {formatGateMessage(lang, 'pageTitle')}
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Matches &amp; live scoring
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {formatGateMessage(lang, 'pageSubtitle')}
+            Start matches from confirmed slot bookings or launch an instant sideline scorecard.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link href={`/owner/matches/new${querySuffix}`}>
-            <Button className="min-h-[44px] px-4 text-sm font-bold gap-2 rounded-xl">
-              <Plus className="h-4 w-4" />
-              <span>{formatGateMessage(lang, 'newMatch')}</span>
-            </Button>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              matchesQuery.refetch();
+              bookingsQuery.refetch();
+            }}
+            className="min-h-[44px] px-3.5 rounded-xl font-semibold gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${matchesQuery.isFetching ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </Button>
+          {perms.canCreate && (
+            <Link
+              href={`/owner/matches/new${querySuffix}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>New match</span>
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* Confirmed Today's Bookings Strip */}
-      <section aria-labelledby="bookings-ready-heading" className="space-y-2.5">
-        <div className="flex items-center gap-2 text-sm font-bold">
-          <CalendarClock className="h-4 w-4 text-primary shrink-0" />
-          <h2 id="bookings-ready-heading">{formatGateMessage(lang, 'bookingsReadyHeading')}</h2>
+      {/* Confirmed Bookings Ready to Score */}
+      <section aria-labelledby="bookings-ready-heading" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 text-primary shrink-0" />
+            <h2 id="bookings-ready-heading" className="text-sm sm:text-base font-extrabold">
+              Today&apos;s bookings ready to score ({dateFilter || todayIso})
+            </h2>
+          </div>
+          {bookingsQuery.isLoading && (
+            <span className="text-xs text-muted-foreground font-semibold">Loading bookings…</span>
+          )}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {DESIGN_GATE_BOOKINGS_READY.map(b => (
-            <div
-              key={b.bookingId}
-              data-scoring-card=""
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <SportIcon sport={b.sport} className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold truncate">
-                    {b.groundName} · {b.hostName}
+
+        {bookingsQuery.data?.data && bookingsQuery.data.data.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {bookingsQuery.data.data.map(b => (
+              <div
+                key={b.bookingId}
+                data-scoring-card=""
+                className="rounded-xl border border-border bg-card p-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-11 w-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <SportIcon sport={b.sport} className="h-5 w-5" />
                   </div>
-                  <div className="text-xs text-muted-foreground scoring-tabular">
-                    {b.slotTime} · {b.venueName}
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm truncate">
+                      {b.groundName || b.sport}
+                      {b.customerFirstName ? ` · ${b.customerFirstName}` : ''}
+                    </div>
+                    <div className="text-xs text-muted-foreground truncate">
+                      {formatMatchTime(b.startTime)} – {formatMatchTime(b.endTime)}
+                      {b.venueName ? ` · ${b.venueName}` : ''}
+                    </div>
                   </div>
                 </div>
+
+                {b.linkedMatch ? (
+                  <Link
+                    href={`/owner/matches/${b.linkedMatch.matchId}${querySuffix}`}
+                    className="shrink-0 inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-bold hover:bg-primary/90"
+                  >
+                    Open scoring
+                  </Link>
+                ) : perms.canCreate ? (
+                  <Link
+                    href={`/owner/matches/new?bookingId=${b.bookingId}${
+                      scoringTheme !== 'light' ? `&theme=${scoringTheme}` : ''
+                    }`}
+                    className="shrink-0 inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-xl border border-border bg-background hover:bg-muted text-xs sm:text-sm font-bold"
+                  >
+                    Start scoring
+                  </Link>
+                ) : null}
               </div>
-              <Link href={`/owner/matches/new${querySuffix}&bookingId=${b.bookingId}`}>
-                <Button
-                  variant="outline"
-                  className="min-h-[44px] px-3.5 text-xs sm:text-sm font-bold rounded-xl"
-                >
-                  {formatGateMessage(lang, 'startScoring')}
-                </Button>
-              </Link>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-card/50 px-4 py-3 text-xs sm:text-sm text-muted-foreground">
+            {bookingsQuery.isError
+              ? 'Could not load confirmed bookings right now. Use New match to create a scorecard manually.'
+              : 'No confirmed bookings scheduled for this date. You can still start an instant match above.'}
+          </div>
+        )}
       </section>
 
-      {/* Tabs + Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pt-2 border-t border-border">
-        <div
-          role="tablist"
-          aria-label="Match status tabs"
-          className="inline-flex rounded-xl border border-border bg-card p-1 gap-1 self-start"
-        >
-          {(
-            [
-              { id: 'LIVE', labelKey: 'liveTab', count: counts.LIVE },
-              { id: 'SCHEDULED', labelKey: 'scheduledTab', count: counts.SCHEDULED },
-              { id: 'COMPLETED', labelKey: 'completedTab', count: counts.COMPLETED },
-            ] as const
-          ).map(tab => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                role="tab"
-                type="button"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[44px] px-4 rounded-lg text-sm font-bold transition-colors scoring-tabular ${
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground/80 hover:bg-muted'
-                }`}
-              >
-                {formatGateMessage(lang, tab.labelKey)} ({tab.count})
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 min-h-[44px]">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-            <select
-              aria-label={formatGateMessage(lang, 'allVenues')}
-              value={venueFilter}
-              onChange={e => setVenueFilter(e.target.value)}
-              className="bg-transparent text-sm font-semibold focus:outline-none min-h-[40px]"
-            >
-              <option value="ALL">{formatGateMessage(lang, 'allVenues')}</option>
-              <option value="Apex Sports Arena">Apex Sports Arena</option>
-            </select>
+      {/* Tabs & Filters */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Match status"
+            className="inline-flex rounded-xl border border-border bg-card p-1 gap-1 self-start"
+          >
+            {(
+              [
+                { id: 'LIVE', label: 'Live' },
+                { id: 'SCHEDULED', label: 'Scheduled' },
+                { id: 'COMPLETED', label: 'Completed' },
+              ] as const
+            ).map(tab => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`min-h-[44px] px-4 rounded-lg text-sm font-bold transition-colors ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="inline-flex items-center rounded-xl border border-border bg-card px-3 min-h-[44px]">
+          <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label={formatGateMessage(lang, 'allSports')}
+              aria-label="Filter by venue"
+              value={venueFilter}
+              onChange={e => {
+                setVenueFilter(e.target.value);
+                setGroundFilter('ALL');
+              }}
+              className="min-h-[44px] rounded-xl border border-border bg-card px-3 text-xs sm:text-sm font-semibold text-foreground"
+            >
+              <option value="ALL">All venues</option>
+              {(venuesQuery.data || []).map(v => {
+                const id = v._id || v.id || '';
+                return (
+                  <option key={id} value={id}>
+                    {v.name}
+                  </option>
+                );
+              })}
+            </select>
+
+            {venueFilter !== 'ALL' && (groundsQuery.data || []).length > 0 && (
+              <select
+                aria-label="Filter by ground"
+                value={groundFilter}
+                onChange={e => setGroundFilter(e.target.value)}
+                className="min-h-[44px] rounded-xl border border-border bg-card px-3 text-xs sm:text-sm font-semibold text-foreground"
+              >
+                <option value="ALL">All pitches / courts</option>
+                {(groundsQuery.data || []).map(g => {
+                  const id = g._id || g.id || '';
+                  return (
+                    <option key={id} value={id}>
+                      {g.name}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+
+            <select
+              aria-label="Filter by sport"
               value={sportFilter}
               onChange={e => setSportFilter(e.target.value)}
-              className="bg-transparent text-sm font-semibold focus:outline-none min-h-[40px]"
+              className="min-h-[44px] rounded-xl border border-border bg-card px-3 text-xs sm:text-sm font-semibold text-foreground"
             >
-              <option value="ALL">{formatGateMessage(lang, 'allSports')}</option>
-              <option value="CRICKET">Cricket</option>
-              <option value="FOOTBALL">Football</option>
-              <option value="KABADDI">Kabaddi</option>
-              <option value="BADMINTON">Badminton</option>
+              <option value="ALL">All sports</option>
+              {sportOptions.map(s => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
             </select>
+
+            <Input
+              type="date"
+              aria-label="Filter by date"
+              value={dateFilter}
+              onChange={e => setDateFilter(e.target.value)}
+              className="w-auto min-h-[44px] text-xs sm:text-sm"
+            />
+
+            {hasFiltersActive && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setVenueFilter('ALL');
+                  setGroundFilter('ALL');
+                  setSportFilter('ALL');
+                  setDateFilter('');
+                }}
+                className="min-h-[44px] px-3 rounded-xl text-xs font-bold gap-1.5"
+              >
+                <FilterX className="h-3.5 w-3.5" />
+                <span>Clear</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Match Cards Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {visibleMatches.map(match => {
-          const tokA = getTeamContrastToken(match.teamA.colour, scoringTheme);
-          const tokB = getTeamContrastToken(match.teamB.colour, scoringTheme);
-          const padHref =
-            match.id === 'demo-cricket' || match.id === 'demo-football'
-              ? `/owner/matches/${match.id}${querySuffix}`
-              : `/owner/matches/demo-cricket${querySuffix}`;
-
-          return (
-            <article
-              key={match.id}
-              data-scoring-card=""
-              className="rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-4"
+      {/* Matches Grid */}
+      {matchesQuery.isLoading && !cursor ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[1, 2].map(n => (
+            <div key={n} className="h-44 rounded-2xl border border-border bg-card animate-pulse" />
+          ))}
+        </div>
+      ) : matchesQuery.isError ? (
+        <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="font-extrabold text-base">Unable to reach scoring server</h3>
+              <p className="text-sm text-muted-foreground">
+                Start the API server (`apps/api`) to manage live matches, or preview the interactive
+                sideline scoring pads below.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              href={`/owner/matches/demo-cricket${querySuffix}`}
+              className="inline-flex items-center min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-                    <SportIcon sport={match.sport} className="h-4 w-4 text-primary" />
-                    <span>{match.sport}</span>
-                    <span>·</span>
-                    <span>{match.groundName}</span>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold border border-border bg-muted text-foreground">
-                    {match.depth === 'QUICK'
-                      ? formatGateMessage(lang, 'depthQuick')
-                      : match.depth === 'DETAILED'
-                        ? formatGateMessage(lang, 'depthDetailed')
-                        : formatGateMessage(lang, 'depthStandard')}
-                  </span>
-                </div>
+              Preview Cricket Pad
+            </Link>
+            <Link
+              href={`/owner/matches/demo-football${querySuffix}`}
+              className="inline-flex items-center min-h-[44px] px-4 rounded-xl border border-border bg-background hover:bg-muted text-sm font-bold"
+            >
+              Preview Football Pad
+            </Link>
+          </div>
+        </div>
+      ) : visibleMatches.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center space-y-3">
+          <Trophy className="h-8 w-8 mx-auto text-muted-foreground" />
+          <h3 className="text-base font-extrabold">No {activeTab.toLowerCase()} matches found</h3>
+          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+            {hasFiltersActive
+              ? 'Try clearing venue, sport, or date filters.'
+              : 'Create a match from a confirmed booking above or start a new standalone match.'}
+          </p>
+          {perms.canCreate && (
+            <div>
+              <Link
+                href={`/owner/matches/new${querySuffix}`}
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold mt-2"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create match</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {visibleMatches.map(m => {
+              const id = m._id || m.id || '';
+              const projTeams = m.state?.scoreboard?.teams || [];
+              const teams =
+                projTeams.length >= 2
+                  ? projTeams
+                  : (m.teams || []).map(t => ({ ...t, primaryText: '0', secondaryText: '' }));
+              const leaseActive = Boolean(
+                m.scorerLease?.userId &&
+                m.scorerLease?.expiresAt &&
+                new Date(m.scorerLease.expiresAt).getTime() > Date.now(),
+              );
+              const venueLabel = venueNameMap.get(m.venueId) || 'Turf venue';
 
-                {/* Mini Scoreboard Rows */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="px-2 py-0.5 rounded font-mono text-xs font-bold shrink-0"
-                        style={{ backgroundColor: tokA.pillBgHex, color: tokA.pillFgHex }}
-                      >
-                        {match.teamA.shortName}
-                      </span>
-                      <span className="font-bold text-base truncate">
-                        {lang === 'hi' ? match.teamA.nameHi : match.teamA.name}
+              return (
+                <article
+                  key={id}
+                  data-scoring-card=""
+                  className="rounded-2xl border border-border bg-card p-4 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-muted-foreground min-w-0">
+                      <SportIcon sport={m.sport} className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="truncate">
+                        {m.sport} · {venueLabel}
                       </span>
                     </div>
-                    <span className="scoring-tabular text-lg font-extrabold shrink-0">
-                      {match.teamA.score}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="px-2 py-0.5 rounded font-mono text-xs font-bold shrink-0"
-                        style={{ backgroundColor: tokB.pillBgHex, color: tokB.pillFgHex }}
-                      >
-                        {match.teamB.shortName}
-                      </span>
-                      <span className="font-bold text-base truncate">
-                        {lang === 'hi' ? match.teamB.nameHi : match.teamB.name}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded-md border border-border bg-muted text-xs font-bold">
+                        {getDepthLabel(m.ruleset?.depth)}
                       </span>
                     </div>
-                    <span className="scoring-tabular text-lg font-extrabold shrink-0">
-                      {match.teamB.score}
-                    </span>
                   </div>
-                </div>
 
-                <div className="text-xs font-semibold text-muted-foreground scoring-tabular">
-                  {lang === 'hi' ? match.metaHi : match.metaEn}
-                </div>
-              </div>
+                  {/* Mini Scoreboard Rows */}
+                  <div className="space-y-2">
+                    {teams.slice(0, 2).map(team => {
+                      const tok = getTeamContrastToken(team.colour, scoringTheme);
+                      return (
+                        <div key={team.teamId} className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="px-2 py-0.5 rounded font-mono text-xs font-bold shrink-0"
+                              style={{ backgroundColor: tok.pillBgHex, color: tok.pillFgHex }}
+                            >
+                              {team.shortName}
+                            </span>
+                            <span className="font-bold text-sm sm:text-base truncate">
+                              {team.name}
+                            </span>
+                          </div>
+                          <span className="scoring-tabular font-black text-base sm:text-lg shrink-0">
+                            {team.primaryText}
+                            {team.secondaryText ? ` (${team.secondaryText})` : ''}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
-                <div className="text-xs font-semibold text-muted-foreground">
-                  {match.scorerName
-                    ? formatGateMessage(lang, 'beingScoredBy', { name: match.scorerName })
-                    : match.venueName}
-                </div>
-
-                <Link href={padHref}>
-                  <Button className="min-h-[44px] px-4 rounded-xl text-sm font-bold gap-2">
-                    <Play className="h-4 w-4" />
+                  <div className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-2">
                     <span>
-                      {match.status === 'COMPLETED'
-                        ? formatGateMessage(lang, 'viewScorecard')
-                        : match.status === 'LIVE'
-                          ? formatGateMessage(lang, 'resumeScoring')
-                          : formatGateMessage(lang, 'startScoring')}
+                      {m.title || `${m.sport} match`} · #{m.lastSeq} events
                     </span>
-                  </Button>
-                </Link>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                    <span>{formatMatchTime(m.scheduledAt)}</span>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-border flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>
+                        {m.status === 'LIVE'
+                          ? leaseActive
+                            ? 'Active scorer connected'
+                            : 'Ready to claim scorer lock'
+                          : m.status}
+                      </span>
+                    </span>
+                    <Link
+                      href={`/owner/matches/${id}${querySuffix}`}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-bold hover:bg-primary/90 shrink-0"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>
+                        {m.status === 'COMPLETED' || m.status === 'ABANDONED'
+                          ? 'View scorecard'
+                          : m.status === 'SCHEDULED'
+                            ? 'Open setup & start'
+                            : 'Resume scoring'}
+                      </span>
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {matchesQuery.data?.meta?.hasMore && matchesQuery.data?.meta?.nextCursor && (
+            <div className="flex justify-center pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={matchesQuery.isFetching}
+                onClick={() => setCursor(matchesQuery.data!.meta.nextCursor!)}
+                className="min-h-[44px] px-6 rounded-xl font-bold"
+              >
+                {matchesQuery.isFetching ? 'Loading…' : 'Load more matches'}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

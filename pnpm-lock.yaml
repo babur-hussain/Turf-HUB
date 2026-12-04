@@ -567,6 +567,9 @@ importers:
       '@turfhub/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@turfhub/scoring-engine':
+        specifier: workspace:*
+        version: link:../../packages/scoring-engine
       '@turfhub/shared':
         specifier: workspace:*
         version: link:../../packages/shared

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 const fs = require('fs');
@@ -16,15 +17,58 @@ config.resolver.nodeModulesPaths = [
 // Ensure .cjs files can be bundled properly for Firebase
 config.resolver.sourceExts.push('cjs');
 
-// Canonical file paths for Firebase packages to prevent pnpm symlink duplication
-// and CJS/ESM dual-package mismatch
-const canonicalFiles = {
-  '@firebase/app': path.resolve(monorepoRoot, 'node_modules/.pnpm/@firebase+app@0.10.13/node_modules/@firebase/app/dist/index.cjs.js'),
-  '@firebase/component': path.resolve(monorepoRoot, 'node_modules/.pnpm/@firebase+component@0.6.9/node_modules/@firebase/component/dist/index.cjs.js'),
-  '@firebase/auth': path.resolve(monorepoRoot, 'node_modules/.pnpm/@firebase+auth@1.7.9_@firebase+app@0.10.13_@react-native-async-storage+async-storage@2.2.0_re_aotdyzpz7w22zqqfchdv43bjta/node_modules/@firebase/auth/dist/rn/index.js'),
-  'firebase/app': path.resolve(monorepoRoot, 'node_modules/.pnpm/@firebase+app@0.10.13/node_modules/@firebase/app/dist/index.cjs.js'),
-  'firebase/auth': path.resolve(monorepoRoot, 'node_modules/.pnpm/@firebase+auth@1.7.9_@firebase+app@0.10.13_@react-native-async-storage+async-storage@2.2.0_re_aotdyzpz7w22zqqfchdv43bjta/node_modules/@firebase/auth/dist/rn/index.js'),
-};
+// Canonical file paths for Firebase packages resolved dynamically via Node/pnpm
+// to prevent pnpm symlink duplication and CJS/ESM dual-package mismatch without
+// hardcoding volatile .pnpm store hashes.
+function resolveFirebaseEntry(pkgName, subPath, extraSearchPaths = []) {
+  try {
+    const mobileCoreRoot = path.resolve(monorepoRoot, 'packages/mobile-core');
+    let firebasePkgDir = null;
+    try {
+      const firebasePkgJson = fs.realpathSync(
+        require.resolve('firebase/package.json', {
+          paths: [projectRoot, mobileCoreRoot, monorepoRoot],
+        }),
+      );
+      firebasePkgDir = path.dirname(firebasePkgJson);
+    } catch {
+      // Optional
+    }
+    const searchPaths = [
+      projectRoot,
+      mobileCoreRoot,
+      ...(firebasePkgDir ? [firebasePkgDir] : []),
+      monorepoRoot,
+      ...extraSearchPaths,
+    ];
+    const pkgJson = fs.realpathSync(
+      require.resolve(`${pkgName}/package.json`, { paths: searchPaths }),
+    );
+    const target = path.join(path.dirname(pkgJson), subPath);
+    return fs.existsSync(target) ? target : null;
+  } catch {
+    return null;
+  }
+}
+
+const firebaseAppEntry = resolveFirebaseEntry('@firebase/app', 'dist/index.cjs.js');
+const firebaseAppDir = firebaseAppEntry ? path.dirname(path.dirname(firebaseAppEntry)) : [];
+const firebaseComponentEntry = resolveFirebaseEntry(
+  '@firebase/component',
+  'dist/index.cjs.js',
+  Array.isArray(firebaseAppDir) ? firebaseAppDir : [firebaseAppDir],
+);
+const firebaseAuthRnEntry = resolveFirebaseEntry('@firebase/auth', 'dist/rn/index.js');
+
+const canonicalFiles = Object.fromEntries(
+  [
+    ['@firebase/app', firebaseAppEntry],
+    ['firebase/app', firebaseAppEntry],
+    ['@firebase/component', firebaseComponentEntry],
+    ['@firebase/auth', firebaseAuthRnEntry],
+    ['firebase/auth', firebaseAuthRnEntry],
+  ].filter(([, filePath]) => Boolean(filePath)),
+);
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (canonicalFiles[moduleName]) {

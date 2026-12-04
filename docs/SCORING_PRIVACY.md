@@ -47,3 +47,12 @@ Default visibility at match creation is `LINK`. Whenever access is denied, endpo
 - **DPDP Account Deletion (`UserAnonymizationService.anonymizeUserAcrossPlatform`)**: Scrubs user profile PII (`Deleted User`, removes phone/email/tokens) and anonymises all participated matches into `Player-XXXX` without corrupting scorecards, timelines, or opponents' records.
 - **DPDP Export (`UsersService.exportData`)**: Exports participated matches, roles, `participantStats`, and results alongside user profile and bookings.
 - **Cold Archival (`ScoringArchiveService`)**: When `SCORING_ARCHIVE_ENABLED=true`, completed/abandoned/cancelled matches older than `SCORING_ARCHIVE_AFTER_MONTHS` (default `12`) are gzipped to JSONL at `scoring-archive/<tenantId>/<matchId>/events.jsonl.gz` in private S3 storage while keeping match metadata/scoreboard/stats hot. `EventStoreService.loadCurrentState` transparently rehydrates events from S3 if queried or corrected later.
+
+---
+
+## 6. S4 Live Delivery, Booking-Holder & Device Privacy Hardening
+
+- **Booking Holder Access Rule**: An authenticated player who holds the linked booking (`bookingId`) is permitted to view `PARTICIPANTS` and `LINK` matches (`200`), while **`PRIVATE` matches strictly remain `404` for everyone outside the owning tenant** (including unlinked users, participants, and booking holders).
+- **Zero CDN Leakage for Secret Links**: `/matches/:idOrShareToken`, `/scoreboard`, and `/state` always send `Referrer-Policy: no-referrer` and enforce `Cache-Control: private, no-store` on `LINK`, `PARTICIPANTS`, and `PRIVATE` matches; `X-Robots-Tag: noindex, nofollow` is applied on `/m/`, `/tv`, and `/overlay/` routes.
+- **Unattended TV Bootstrap Hardening**: `GET /v1/tv/display/bootstrap` strips internal `tenantId` fields and excludes minor-flagged matches from Idle schedule and broadcast feeds.
+- **Log Redaction**: `AllExceptionsFilter` (`apps/api/src/common/filters/http-exception.filter.ts`) redacts share tokens (`> 20` non-ObjectId chars) and sensitive query params (`deviceToken`, `secret`, `token`, `code`, `claimCode`) before logging HTTP errors.

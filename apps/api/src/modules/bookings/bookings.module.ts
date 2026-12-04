@@ -18,6 +18,7 @@ import { UsersModule } from '../users/users.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { AdminModule } from '../admin/admin.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ScoringModule } from '../scoring/scoring.module';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -32,6 +33,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     forwardRef(() => PaymentsModule),
     forwardRef(() => AdminModule),
     forwardRef(() => NotificationsModule),
+    forwardRef(() => ScoringModule),
   ],
   controllers: [
     PlayerBookingController,

@@ -41,6 +41,9 @@ import {
 import { RefundSagaService } from '../../payments/services/refund-saga.service';
 import { PaymentCaptureService } from '../../payments/services/payment-capture.service';
 import { NotificationService } from '../../notifications/services/notification.service';
+import { MatchRepository } from '../../scoring/repositories/match.repository';
+import { MatchVisibility } from '../../scoring/schemas/match.schema';
+import { runInTenantContext } from '../../../common/tenant/tenant-context';
 import { SyncPaymentDto } from '../dto/sync-payment.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { UpdatePlayersDto } from '../dto/update-players.dto';
@@ -85,6 +88,9 @@ export class BookingService {
     @Optional()
     @Inject(forwardRef(() => NotificationService))
     private readonly notificationService?: NotificationService,
+    @Optional()
+    @Inject(forwardRef(() => MatchRepository))
+    private readonly matchRepo?: MatchRepository,
   ) {}
 
   /**
@@ -1204,6 +1210,27 @@ export class BookingService {
       paymentDetails?.method || (isMock ? 'Instant Test Sandbox' : 'Razorpay UPI / Online');
     bookingObj.venueName = venue?.name || bookingObj.venueName || 'Turf Venue';
     bookingObj.groundName = ground?.name || bookingObj.groundName || 'Pitch 1';
+
+    if (this.matchRepo && booking.tenantId) {
+      try {
+        const linked = await runInTenantContext(
+          { tenantId: booking.tenantId.toString(), isSystem: true },
+          () => this.matchRepo!.findByBookingIds([booking._id]),
+        );
+        const visibleMatch = linked.find(
+          m => !m.isHidden && m.visibility !== MatchVisibility.PRIVATE,
+        );
+        if (visibleMatch) {
+          bookingObj.linkedMatch = {
+            matchId: visibleMatch._id.toString(),
+            sport: visibleMatch.sport,
+            status: visibleMatch.status,
+          };
+        }
+      } catch {
+        // Non-fatal: omit linkedMatch if scoring store lookup unavailable
+      }
+    }
 
     return bookingObj;
   }

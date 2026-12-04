@@ -95,6 +95,18 @@ export default function PlayerHomeScreen() {
 
   const venues = venuesData?.items || [];
 
+  // 3. Fetch Live public matches in selected city for Live Now rail
+  const { data: liveData, refetch: refetchLive } = useQuery({
+    queryKey: ['live-matches-rail', selectedCity],
+    queryFn: async () => {
+      return mobileApi.get<{ data: any[] }>(
+        `/live?city=${encodeURIComponent(selectedCity)}&limit=10`,
+      );
+    },
+    staleTime: 10 * 1000,
+  });
+  const liveMatches = liveData?.data || [];
+
   const toggleLanguage = () => {
     haptic.selection();
     setLocale(locale === 'en' ? 'hi' : 'en');
@@ -107,7 +119,7 @@ export default function PlayerHomeScreen() {
 
   const onRefresh = async () => {
     haptic.light();
-    await Promise.all([refetchVenues(), refetchBookings()]);
+    await Promise.all([refetchVenues(), refetchBookings(), refetchLive()]);
   };
 
   return (
@@ -313,6 +325,89 @@ export default function PlayerHomeScreen() {
             );
           })}
         </ScrollView>
+
+        {/* 3. Live Now Matches Rail */}
+        {liveMatches.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <View style={[styles.sectionHeaderRow, { paddingHorizontal: 16, marginBottom: 8 }]}>
+              <Text variant="title3">Live now · {selectedCity}</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+            >
+              {liveMatches.map((m: any) => {
+                const teams = m.scoreboard?.teams || m.teams || [];
+                const t1 = teams[0];
+                const t2 = teams[1];
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      haptic.light();
+                      router.push(`/matches/${encodeURIComponent(m.id)}` as any);
+                    }}
+                    style={{
+                      width: 240,
+                      backgroundColor: '#0F172A',
+                      borderRadius: 16,
+                      padding: 12,
+                      gap: 6,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ color: '#6EE7B7', fontSize: 11, fontWeight: '800' }}>
+                        ● LIVE · {m.sport}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: '#94A3B8', fontSize: 11, maxWidth: 100 }}
+                      >
+                        {m.venue?.venueName}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: '#FFFFFF', fontWeight: '700', flex: 1 }}
+                      >
+                        {t1?.shortName || 'T1'}
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontWeight: '900',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {t1?.primaryText ?? String(t1?.score ?? 0)}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: '#CBD5E1', fontWeight: '700', flex: 1 }}
+                      >
+                        {t2?.shortName || 'T2'}
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#CBD5E1',
+                          fontWeight: '800',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {t2?.primaryText ?? String(t2?.score ?? 0)}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
 
         {/* 4. Active Match Pass Ticket (if player has confirmed booking) */}
         {activeBooking && (

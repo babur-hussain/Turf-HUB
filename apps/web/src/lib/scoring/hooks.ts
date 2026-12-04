@@ -1,0 +1,311 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getBrowserApiClient } from '@/lib/api/browser';
+import { getScoringApi, isHttpStatusError } from './api';
+
+export interface CatalogueVariant {
+  variantId: string;
+  labelKey: string;
+  defaultTeamSize: number;
+  typicalDurationMinutes?: number;
+  configDefaults: Record<string, unknown>;
+}
+
+export interface CatalogueSportItem {
+  key: string;
+  label: string;
+  packId: string;
+  packVersion: string;
+  family: string;
+  category: string;
+  iconKey: string;
+  enabled: boolean;
+  defaultDepth: 'QUICK' | 'STANDARD' | 'DETAILED';
+  supportedDepths: Array<'QUICK' | 'STANDARD' | 'DETAILED'>;
+  supportedTeamSizes: { min: number; max: number; recommended: number[] };
+  variants: CatalogueVariant[];
+  configSchema: {
+    type?: string;
+    properties?: Record<string, Record<string, unknown>>;
+    required?: string[];
+  };
+  defaultConfig: Record<string, unknown>;
+}
+
+export interface OwnerVenueOption {
+  _id?: string;
+  id?: string;
+  name: string;
+  sports?: string[];
+}
+
+export interface OwnerGroundOption {
+  _id?: string;
+  id?: string;
+  name: string;
+  sport?: string;
+  sports?: string[];
+}
+
+export interface OwnerMatchListItem {
+  _id?: string;
+  id?: string;
+  venueId: string;
+  groundId: string;
+  bookingId?: string;
+  sport: string;
+  variant?: string;
+  title?: string;
+  status: 'SCHEDULED' | 'LIVE' | 'PAUSED' | 'COMPLETED' | 'ABANDONED' | 'CANCELLED';
+  scheduledAt: string;
+  lastSeq: number;
+  revision?: number;
+  ruleset?: {
+    packId: string;
+    packVersion: string;
+    depth?: 'QUICK' | 'STANDARD' | 'DETAILED';
+    config?: Record<string, unknown>;
+  };
+  teams: Array<{ teamId: string; name: string; shortName: string; colour?: string }>;
+  scorerLease?: { userId?: string; expiresAt?: string };
+  shareToken?: string;
+  visibility?: string;
+  state?: {
+    scoreboard?: {
+      teams?: Array<{
+        teamId: string;
+        name: string;
+        shortName: string;
+        colour?: string;
+        primaryText: string;
+        secondaryText?: string;
+      }>;
+      clock?: Record<string, unknown>;
+      currentPeriod?: string | number;
+      liveDetails?: Record<string, unknown>;
+      result?: { status?: string; winnerTeamId?: string };
+    };
+  };
+}
+
+export interface BookingForScoringItem {
+  bookingId: string;
+  venueId: string | null;
+  venueName: string | null;
+  groundId: string | null;
+  groundName: string | null;
+  sport: string;
+  startTime: string;
+  endTime: string;
+  customerFirstName: string | null;
+  suggestedPack: {
+    packId: string;
+    variant: string;
+    recommendedDepth: 'QUICK' | 'STANDARD' | 'DETAILED';
+  };
+  linkedMatch: {
+    matchId: string;
+    status: string;
+    sport: string;
+    lastSeq: number;
+  } | null;
+}
+
+export interface RecentParticipantItem {
+  displayName: string;
+  role?: string;
+  isMinor: boolean;
+  lastUsedAt: string;
+}
+
+export function useSportsCatalogue() {
+  return useQuery<CatalogueSportItem[]>({
+    queryKey: ['meta', 'sports'],
+    queryFn: async () => {
+      const api = getScoringApi();
+      return (await api.getSportsCatalogue()) as CatalogueSportItem[];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useOwnerVenues(enabled = true) {
+  return useQuery<OwnerVenueOption[]>({
+    queryKey: ['owner', 'venues'],
+    enabled,
+    queryFn: async () => {
+      const res = await getBrowserApiClient().request<
+        OwnerVenueOption[] | { data?: OwnerVenueOption[]; items?: OwnerVenueOption[] }
+      >('/owner/venues', 'GET');
+      if (Array.isArray(res)) return res;
+      if (Array.isArray(res?.data)) return res.data;
+      if (Array.isArray(res?.items)) return res.items;
+      return [];
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useVenueGrounds(venueId?: string) {
+  return useQuery<OwnerGroundOption[]>({
+    queryKey: ['owner', 'venues', venueId || 'none', 'grounds'],
+    enabled: Boolean(venueId),
+    queryFn: async () => {
+      const res = await getBrowserApiClient().request<
+        OwnerGroundOption[] | { data?: OwnerGroundOption[] }
+      >(`/owner/venues/${venueId}/grounds`, 'GET');
+      if (Array.isArray(res)) return res;
+      if (Array.isArray(res?.data)) return res.data;
+      return [];
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useOwnerMatchesList(
+  filters: {
+    venueId?: string;
+    groundId?: string;
+    sport?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    cursor?: string;
+    limit?: number;
+  },
+  enabled = true,
+) {
+  return useQuery<{
+    data: OwnerMatchListItem[];
+    meta: { limit: number; hasMore: boolean; nextCursor: string | null };
+  }>({
+    queryKey: ['owner', 'matches', filters],
+    enabled,
+    queryFn: async () => {
+      const cleanParams: Record<string, string | number> = {};
+      if (filters.venueId) cleanParams.venueId = filters.venueId;
+      if (filters.groundId) cleanParams.groundId = filters.groundId;
+      if (filters.sport) cleanParams.sport = filters.sport;
+      if (filters.status) cleanParams.status = filters.status;
+      if (filters.from) cleanParams.from = filters.from;
+      if (filters.to) cleanParams.to = filters.to;
+      if (filters.cursor) cleanParams.cursor = filters.cursor;
+      cleanParams.limit = filters.limit || 20;
+      const res = await getScoringApi().listOwnerMatches(cleanParams);
+      if (Array.isArray(res)) {
+        return {
+          data: res,
+          meta: { limit: cleanParams.limit as number, hasMore: false, nextCursor: null },
+        };
+      }
+      return res;
+    },
+    retry: (count, err) => !isHttpStatusError(err, 403) && count < 1,
+    refetchInterval: filters.status === 'LIVE' ? 10_000 : false,
+  });
+}
+
+export function useBookingsForScoring(date?: string, venueId?: string, enabled = true) {
+  return useQuery<{ date: string; data: BookingForScoringItem[] }>({
+    queryKey: ['owner', 'bookings-for-scoring', date || 'today', venueId || 'all'],
+    enabled,
+    queryFn: async () => {
+      return getScoringApi().getBookingsForScoring({
+        ...(date ? { date } : {}),
+        ...(venueId ? { venueId } : {}),
+      });
+    },
+    retry: (count, err) => !isHttpStatusError(err, 403) && count < 1,
+  });
+}
+
+export function useRecentParticipants(q = '', enabled = true) {
+  return useQuery<{ data: RecentParticipantItem[] }>({
+    queryKey: ['owner', 'recent-participants', q],
+    enabled,
+    queryFn: async () => getScoringApi().getRecentParticipants({ q: q || undefined, limit: 50 }),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export interface MatchSuggestionResult {
+  groundId: string | null;
+  venueId: string | null;
+  bookingId: string | null;
+  groundSport?: string;
+  suggestedPack?: {
+    packId: string;
+    variant: string;
+    recommendedDepth: 'QUICK' | 'STANDARD' | 'DETAILED';
+    enabled?: boolean;
+    warning?: string | null;
+  };
+  suggestedTitle?: string;
+  suggestedScheduledAt?: string | null;
+  suggestedTeams?: Array<{ teamId: string; name: string; shortName: string }>;
+  suggestedParticipants?: Array<{
+    participantId: string;
+    displayName: string;
+    teamId: string;
+    role?: string;
+    isGuest?: boolean;
+  }>;
+}
+
+export function useMatchSuggestions(bookingId?: string, groundId?: string) {
+  return useQuery<MatchSuggestionResult>({
+    queryKey: ['owner', 'match-suggestions', bookingId || 'none', groundId || 'none'],
+    enabled: Boolean(bookingId || groundId),
+    queryFn: async () => getScoringApi().getSuggestions({ bookingId, groundId }),
+    retry: false,
+  });
+}
+
+/**
+ * Subscribes to live public/link-shared SSE scoreboard updates for live match cards
+ * and invalidates the owner matches list query whenever a scoreboard event arrives.
+ */
+export function useLiveMatchCardsRealtime(liveMatches: OwnerMatchListItem[], enabled: boolean) {
+  const queryClient = useQueryClient();
+  const [connectedCount, setConnectedCount] = useState(0);
+  const tokensKey = liveMatches
+    .filter(m => m.shareToken || m.visibility === 'PUBLIC')
+    .slice(0, 6)
+    .map(m => m.shareToken || m._id || m.id || '')
+    .filter(Boolean)
+    .join(',');
+
+  useEffect(() => {
+    if (!enabled || !tokensKey || typeof EventSource === 'undefined') {
+      setConnectedCount(0);
+      return;
+    }
+
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+    const api = getScoringApi();
+    const sources: EventSource[] = [];
+
+    for (const token of tokensKey.split(',')) {
+      if (!token) continue;
+      const es = new EventSource(api.getStreamUrl(token, baseUrl));
+      es.onmessage = () => {
+        queryClient.invalidateQueries({ queryKey: ['owner', 'matches'] });
+      };
+      es.onerror = () => {
+        // SSE auto-reconnects; polling fallback in useOwnerMatchesList covers errors
+      };
+      sources.push(es);
+    }
+
+    setConnectedCount(sources.length);
+    return () => {
+      for (const s of sources) s.close();
+      setConnectedCount(0);
+    };
+  }, [enabled, tokensKey, queryClient]);
+
+  return { sseConnectedCount: connectedCount };
+}

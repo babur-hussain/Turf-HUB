@@ -1,4 +1,9 @@
+import fs from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+const hasSystemChrome =
+  process.platform === 'darwin' &&
+  fs.existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 
 export default defineConfig({
   testDir: './test/e2e',
@@ -10,6 +15,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
     trace: 'on-first-retry',
+    ...(hasSystemChrome && !process.env.CI ? { channel: 'chrome' } : {}),
   },
   projects: [
     {
@@ -22,7 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm start',
+    command: 'pnpm dev',
     url: 'http://localhost:3000/api/health',
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,

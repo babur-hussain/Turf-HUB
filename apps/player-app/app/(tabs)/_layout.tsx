@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, Search, Calendar, Bell, User } from 'lucide-react-native';
+import { Home, Search, Calendar, Radio, User } from 'lucide-react-native';
 import { useTheme } from '@turfhub/mobile-core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform } from 'react-native';
@@ -60,10 +60,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="scores"
+        options={{
+          title: 'Scores',
+          tabBarIcon: ({ color }) => <Radio size={22} color={color} strokeWidth={2.2} />,
+        }}
+      />
+      <Tabs.Screen
         name="inbox"
         options={{
-          title: 'Inbox',
-          tabBarIcon: ({ color }) => <Bell size={22} color={color} strokeWidth={2.2} />,
+          href: null,
         }}
       />
       <Tabs.Screen

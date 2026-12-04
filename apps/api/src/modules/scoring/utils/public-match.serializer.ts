@@ -25,6 +25,7 @@ export interface PublicMatchDto {
   id: string;
   sport: string;
   variant?: string;
+  depth?: string;
   title?: string;
   status: string;
   scheduledAt: Date;
@@ -40,11 +41,13 @@ export interface PublicMatchDto {
     isMinor: boolean;
   }>;
   lastSeq: number;
+  maxSeq: number;
   stateVersion: number;
   revision: number;
   scoreboard: Record<string, unknown>;
   scorecard: Record<string, unknown>;
   timeline: Array<Record<string, unknown>>;
+  highlights: Array<Record<string, unknown>>;
   participantStats: Record<string, unknown>;
   result?: Record<string, unknown> | null;
 }
@@ -96,6 +99,7 @@ export function toPublicMatchDto(
     id: match._id.toString(),
     sport: match.sport,
     variant: match.variant,
+    depth: match.ruleset?.depth,
     title: match.title,
     status: match.status,
     scheduledAt: match.scheduledAt,
@@ -121,19 +125,24 @@ export function toPublicMatchDto(
         isMinor: Boolean(p.isMinor),
       })),
     lastSeq: match.lastSeq,
+    maxSeq: match.lastSeq,
     stateVersion: match.stateVersion,
     revision: match.revision,
     scoreboard: projections.scoreboard as unknown as Record<string, unknown>,
     scorecard: projections.scorecard as unknown as Record<string, unknown>,
     timeline: projections.timeline as unknown as Array<Record<string, unknown>>,
+    highlights: (projections.highlights || []) as unknown as Array<Record<string, unknown>>,
     participantStats: sanitizedStats,
-    result: match.result || null,
+    result: projections.scoreboard?.result
+      ? (projections.scoreboard.result as unknown as Record<string, unknown>)
+      : match.result || null,
   };
 }
 
 export function toPublicLiveSummaryDto(match: MatchDocument, venue: VenueCityInfo) {
   return {
     id: match._id.toString(),
+    venueId: match.venueId.toString(),
     sport: match.sport,
     variant: match.variant,
     title: match.title,
@@ -144,6 +153,12 @@ export function toPublicLiveSummaryDto(match: MatchDocument, venue: VenueCityInf
       venueName: venue.venueName,
       city: venue.city,
     },
+    teams: (match.teams || []).map(t => ({
+      teamId: t.teamId,
+      name: t.name,
+      shortName: t.shortName,
+      ...(t.colour ? { colour: t.colour } : {}),
+    })),
     lastSeq: match.lastSeq,
     scoreboard: match.state?.scoreboard || null,
     summary: match.state?.summary || null,

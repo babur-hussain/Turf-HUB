@@ -33,6 +33,8 @@ function RootLayoutNav() {
         <Stack.Screen name="(auth)/login" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="bookings/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="matches/[idOrToken]" options={{ headerShown: false }} />
+        <Stack.Screen name="design-gate/profile-s5" options={{ headerShown: false }} />
       </Stack>
       <CityPickerModal />
     </>

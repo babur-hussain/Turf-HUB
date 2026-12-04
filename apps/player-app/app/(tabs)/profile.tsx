@@ -52,6 +52,22 @@ export default function ProfileScreen() {
     staleTime: 60 * 1000,
   });
 
+  const { data: followingData, refetch: refetchFollowing } = useQuery({
+    queryKey: ['following-matches', user?.uid],
+    queryFn: async () => {
+      return mobileApi.get<{ data: any[] }>('/me/following/matches');
+    },
+    enabled: isAuthenticated,
+    staleTime: 15 * 1000,
+  });
+  const followingMatches = followingData?.data || [];
+
+  const handleUnfollowMatch = async (matchId: string) => {
+    haptic.selection();
+    await mobileApi.delete(`/me/matches/${encodeURIComponent(matchId)}/follow`).catch(() => {});
+    void refetchFollowing();
+  };
+
   const toggleLanguage = () => {
     haptic.selection();
     setLocale(locale === 'en' ? 'hi' : 'en');
@@ -307,6 +323,59 @@ export default function ProfileScreen() {
             </View>
           </TouchableOpacity>
         </View>
+
+        {/* Followed Matches List */}
+        {isAuthenticated && (
+          <>
+            <Text variant="subheadline" color={colors.mutedForeground} style={styles.sectionTitle}>
+              Following Matches ({followingMatches.length})
+            </Text>
+            <View
+              style={[
+                styles.settingsCard,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              {followingMatches.length === 0 ? (
+                <View style={styles.settingRow}>
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Tap the bell icon on any live match to receive milestone push updates.
+                  </Text>
+                </View>
+              ) : (
+                followingMatches.map((m: any, idx: number) => (
+                  <React.Fragment key={m.id}>
+                    {idx > 0 && (
+                      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                    )}
+                    <TouchableOpacity
+                      style={styles.settingRow}
+                      onPress={() => router.push(`/matches/${encodeURIComponent(m.id)}` as any)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text variant="bodyBold">
+                          {(m.teams || []).map((t: any) => t.shortName).join(' vs ') || m.sport}
+                        </Text>
+                        <Text variant="caption" color={colors.mutedForeground}>
+                          {m.sport} · {m.status} · Alerts: {m.followGranularity || 'MILESTONES'}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => void handleUnfollowMatch(m.id)}
+                        style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+                      >
+                        <Text variant="caption" color="#EF4444" style={{ fontWeight: '800' }}>
+                          Unfollow
+                        </Text>
+                      </TouchableOpacity>
+                    </TouchableOpacity>
+                  </React.Fragment>
+                ))
+              )}
+            </View>
+          </>
+        )}
 
         {isAuthenticated && (
           <TouchableOpacity

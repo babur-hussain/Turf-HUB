@@ -12,16 +12,19 @@ import { Connection, ClientSession, Types } from 'mongoose';
 import {
   CoreMatchState,
   EventEnvelope,
+  LegalActionsResult,
   LifecycleEventType,
   MatchSetup,
   PackMilestone,
   PackProjections,
   ScoreboardProjection,
   applySingleEvent,
+  computeLegalActions,
   createInitialCoreState,
   defaultPackRegistry,
   projectMatch,
   replayEvents,
+  replayMatchStateAtSeq,
   resolveVoidMap,
   simulateAndValidateChain,
   VoidEntry,
@@ -53,6 +56,7 @@ export interface AppendEventsResult {
   stateVersion: number;
   scoreboard: ScoreboardProjection;
   projections: PackProjections;
+  legalActions: LegalActionsResult;
   delta: Array<{ seq: number; eventId: string; type: string; recordedAt: string }>;
   milestones: PackMilestone[];
   match: MatchDocument;
@@ -127,7 +131,11 @@ export class EventStoreService {
     match: MatchDocument,
     session?: ClientSession,
     asOf?: string,
-  ): Promise<{ coreState: CoreMatchState; projections: PackProjections }> {
+  ): Promise<{
+    coreState: CoreMatchState;
+    projections: PackProjections;
+    legalActions: LegalActionsResult;
+  }> {
     const currentCtx = getTenantContext();
     const matchTenantId = match.tenantId.toString();
     if (!currentCtx || currentCtx.tenantId !== matchTenantId) {
@@ -202,6 +210,62 @@ export class EventStoreService {
     });
 
     const projections = projectMatch(coreState, pack, asOf);
+    const legalActions = computeLegalActions(pack, coreState);
+    return { coreState, projections, legalActions };
+  }
+
+  /**
+   * Recomputes historical match state & projections strictly at `atSeq` (for replay scrubber).
+   */
+  async loadStateAtSeq(
+    match: MatchDocument,
+    atSeq: number,
+    asOf?: string,
+  ): Promise<{
+    coreState: CoreMatchState;
+    projections: PackProjections;
+  }> {
+    const currentCtx = getTenantContext();
+    const matchTenantId = match.tenantId.toString();
+    if (!currentCtx || currentCtx.tenantId !== matchTenantId) {
+      return runInTenantContext(
+        {
+          tenantId: matchTenantId,
+          isSystem: true,
+          isAdmin: currentCtx?.isAdmin,
+          userId: currentCtx?.userId,
+        },
+        () => this.loadStateAtSeq(match, atSeq, asOf),
+      );
+    }
+
+    const matchId = match._id.toString();
+    if (match.archivedEventsS3Key && this.archiveService) {
+      await this.archiveService.rehydrateIfArchived(match);
+    }
+    const pack = defaultPackRegistry.get(match.ruleset.packId, match.ruleset.packVersion);
+    const setup = this.buildMatchSetup(match);
+    const boundedSeq = Math.max(0, Math.min(Math.floor(atSeq), match.lastSeq));
+
+    const [allEventDocs, allVoidDocs] = await Promise.all([
+      this.eventRepo.findByMatch(matchId, 0),
+      this.eventRepo.findVoidsByMatch(matchId),
+    ]);
+
+    const boundedEvents = this.toEnvelopes(allEventDocs.filter(e => e.seq <= boundedSeq));
+    const boundedVoids: VoidEntry[] = allVoidDocs
+      .filter(v => v.bySeq <= boundedSeq)
+      .map(v => ({
+        targetSeq: v.targetSeq,
+        bySeq: v.bySeq,
+        reason: v.reason,
+      }));
+
+    const coreState = replayMatchStateAtSeq(setup, boundedEvents, pack, boundedSeq, {
+      externalVoids: boundedVoids,
+      asOf,
+    });
+    const projections = projectMatch(coreState, pack, asOf);
     return { coreState, projections };
   }
 
@@ -242,12 +306,17 @@ export class EventStoreService {
       const eventIds = inputs.map(i => i.eventId);
       const existingEvents = await this.eventRepo.findByEventIds(matchId, eventIds, session);
       if (existingEvents.length === inputs.length && inputs.length > 0) {
-        const { projections } = await this.loadCurrentState(match, session, now.toISOString());
+        const { projections, legalActions } = await this.loadCurrentState(
+          match,
+          session,
+          now.toISOString(),
+        );
         return {
           seq: match.lastSeq,
           stateVersion: match.stateVersion,
           scoreboard: projections.scoreboard,
           projections,
+          legalActions,
           delta: existingEvents
             .sort((a, b) => a.seq - b.seq)
             .map(e => ({
@@ -511,6 +580,7 @@ export class EventStoreService {
       }
 
       const projections = projectMatch(workingState, pack, now.toISOString());
+      const legalActions = computeLegalActions(pack, workingState);
 
       const updatedMatch = await this.matchRepo.updateMatchProjection(
         matchId,
@@ -540,6 +610,7 @@ export class EventStoreService {
         stateVersion: workingState.stateVersion,
         scoreboard: projections.scoreboard,
         projections,
+        legalActions,
         delta: newEventDocs.map(e => ({
           seq: e.seq,
           eventId: e.eventId,

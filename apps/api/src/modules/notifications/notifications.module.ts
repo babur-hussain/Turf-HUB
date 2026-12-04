@@ -17,6 +17,7 @@ import { User, UserSchema } from '../users/schemas/user.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
+import { MatchFollow, MatchFollowSchema } from '../scoring/schemas/match-follow.schema';
 
 // Providers & Services
 import { DevOutboxService } from './providers/dev-outbox.service';
@@ -66,6 +67,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       { name: Booking.name, schema: BookingSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: Venue.name, schema: VenueSchema },
+      { name: MatchFollow.name, schema: MatchFollowSchema },
     ]),
   ],
   controllers: [

@@ -3249,6 +3249,51 @@
         "tags": ["Owner Bookings"]
       }
     },
+    "/v1/owner/bookings/for-scoring": {
+      "get": {
+        "operationId": "OwnerScoringContextController_getBookingsForScoring",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "Tenant ID context",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "ISO YYYY-MM-DD date in tenant timezone (defaults today)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "venueId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirmed bookings for date paired with suggested scoring pack and linked matches",
+        "tags": ["Owner Matches & Scoring"]
+      }
+    },
     "/v1/owner/bookings/summary": {
       "get": {
         "operationId": "OwnerBookingController_getSummary",
@@ -4578,6 +4623,58 @@
       }
     },
     "/v1/owner/matches/{id}/events": {
+      "get": {
+        "operationId": "OwnerMatchController_listMatchEvents",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "Tenant ID context",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Fetch events strictly older than this seq",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 30,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cursor-paginated append-only events for match history & corrections drawer",
+        "tags": ["Owner Matches & Scoring"]
+      },
       "post": {
         "operationId": "OwnerMatchController_appendEvent",
         "parameters": [
@@ -5196,6 +5293,51 @@
         ],
         "summary": "Get tenant onboarding readiness checklist",
         "tags": ["owner"]
+      }
+    },
+    "/v1/owner/participants/recent": {
+      "get": {
+        "operationId": "OwnerScoringContextController_getRecentParticipants",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "Tenant ID context",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Recent participant display names at this tenant (last 90 days, max 50, zero PII)",
+        "tags": ["Owner Matches & Scoring"]
       }
     },
     "/v1/owner/payout-account": {

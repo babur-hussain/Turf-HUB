@@ -60,7 +60,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <RequireOwnerAuth>
           <div className="min-h-screen bg-muted/15 flex flex-col">
             <header className="h-16 border-b border-border bg-card px-4 sm:px-8 flex items-center justify-between">
-              <Link href="/" className="flex items-center gap-2.5 font-black text-lg text-foreground tracking-tight">
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 font-black text-lg text-foreground tracking-tight"
+              >
                 <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs">
                   <Trophy className="h-5 w-5" />
                 </div>
@@ -88,9 +91,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </Button>
               </div>
             </header>
-            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto">
-              {children}
-            </main>
+            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto">{children}</main>
           </div>
         </RequireOwnerAuth>
       );
@@ -112,7 +113,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <aside className="hidden lg:flex w-64 flex-col border-r border-border bg-card shrink-0">
           {/* Brand Logo Header */}
           <div className="flex h-16 items-center justify-between px-5 border-b border-border">
-            <Link href="/" className="flex items-center gap-2.5 font-black text-lg text-foreground tracking-tight">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 font-black text-lg text-foreground tracking-tight"
+            >
               <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs">
                 <Trophy className="h-5 w-5" />
               </div>
@@ -123,7 +127,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </span>
               </div>
             </Link>
-            <Badge variant="outline" className="text-[10px] uppercase font-bold bg-primary/10 text-primary border-primary/20">
+            <Badge
+              variant="outline"
+              className="text-[10px] uppercase font-bold bg-primary/10 text-primary border-primary/20"
+            >
               OWNER
             </Badge>
           </div>
@@ -143,7 +150,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground/70 px-3 block mb-1">
               Facility Management
             </span>
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.map(item => {
               const isActive =
                 item.href === '/'
                   ? pathname === '/'
@@ -162,12 +169,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   )}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary-foreground' : 'text-muted-foreground')} />
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0',
+                        isActive ? 'text-primary-foreground' : 'text-muted-foreground',
+                      )}
+                    />
                     <span className="truncate">{item.label}</span>
                   </div>
                 </Link>
               );
             })}
+
+            <div className="pt-2 mt-2 border-t border-border/60">
+              <a
+                href={`${process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000'}/owner/matches`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-primary hover:bg-primary/10 transition-all min-h-[40px]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Trophy className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Matches &amp; Scoring</span>
+                </div>
+              </a>
+            </div>
           </div>
 
           {/* Active Tenant / Facility Info Card */}
@@ -179,7 +205,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               <div className="flex items-center gap-1 text-[10px] text-muted-foreground truncate">
                 <User className="w-3 h-3 text-muted-foreground shrink-0" />
-                <span className="truncate">{user?.displayName || user?.email || user?.phoneNumber || 'Ground Operator'}</span>
+                <span className="truncate">
+                  {user?.displayName || user?.email || user?.phoneNumber || 'Ground Operator'}
+                </span>
               </div>
               {activeTenantId && (
                 <div className="text-[9px] text-muted-foreground/80 font-mono truncate pt-0.5 border-t border-border/50">
@@ -246,7 +274,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
 
               <Link href="/venues/new">
-                <Button size="sm" className="gap-2 font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-9 text-xs">
+                <Button
+                  size="sm"
+                  className="gap-2 font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-9 text-xs"
+                >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>Register New Turf</span>
                 </Button>
@@ -272,7 +303,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <Trophy className="h-6 w-6 text-primary" />
                     <span className="font-extrabold text-foreground">TurfHub Owner</span>
                   </div>
-                  <button onClick={() => setMobileMenuOpen(false)} className="p-1 rounded-md text-muted-foreground">
+                  <button
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-1 rounded-md text-muted-foreground"
+                  >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
@@ -287,7 +321,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-1">
-                  {NAV_ITEMS.map((item) => {
+                  {NAV_ITEMS.map(item => {
                     const isActive = pathname === item.href;
                     const Icon = item.icon;
                     return (
@@ -297,7 +331,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         onClick={() => setMobileMenuOpen(false)}
                         className={cn(
                           'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold',
-                          isActive ? 'bg-primary text-primary-foreground font-bold' : 'text-muted-foreground hover:bg-muted',
+                          isActive
+                            ? 'bg-primary text-primary-foreground font-bold'
+                            : 'text-muted-foreground hover:bg-muted',
                         )}
                       >
                         <Icon className="w-4 h-4" />

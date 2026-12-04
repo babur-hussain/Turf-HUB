@@ -2,7 +2,7 @@ import { ApiClient } from './client';
 import { RequestOptions } from './types';
 
 export type ScoringDepth = 'QUICK' | 'STANDARD' | 'DETAILED';
-export type MatchVisibility = 'PRIVATE' | 'LINK_ONLY' | 'VENUE' | 'PUBLIC';
+export type MatchVisibility = 'PRIVATE' | 'PARTICIPANTS' | 'LINK' | 'PUBLIC';
 
 export interface ScoringTeamSetup {
   teamId: string;
@@ -27,7 +27,8 @@ export interface CreateMatchPayload {
   sport: string;
   variant?: string;
   depth?: ScoringDepth;
-  config?: Record<string, unknown>;
+  configOverrides?: Record<string, unknown>;
+  title?: string;
   scheduledAt: string;
   teams: ScoringTeamSetup[];
   participants?: ScoringParticipantSetup[];
@@ -69,6 +70,15 @@ export function createScoringApi(client: ApiClient) {
       }),
     getPublicMatch: (idOrShareToken: string, options?: RequestOptions) =>
       client.request<any>(`/matches/${idOrShareToken}`, 'GET', undefined, options),
+    getMatchState: (
+      idOrShareToken: string,
+      params?: { atSeq?: number },
+      options?: RequestOptions,
+    ) =>
+      client.request<any>(`/matches/${idOrShareToken}/state`, 'GET', undefined, {
+        ...options,
+        params,
+      }),
     getScoreboard: (idOrShareToken: string, options?: RequestOptions) =>
       client.request<any>(`/matches/${idOrShareToken}/scoreboard`, 'GET', undefined, options),
     getStreamUrl: (idOrShareToken: string, baseUrl: string) => {
@@ -97,11 +107,37 @@ export function createScoringApi(client: ApiClient) {
     createMatch: (payload: CreateMatchPayload, options?: RequestOptions) =>
       client.request<any>('/owner/matches', 'POST', payload, options),
     listOwnerMatches: (
-      params?: { venueId?: string; status?: string; sport?: string; limit?: number },
+      params?: {
+        venueId?: string;
+        groundId?: string;
+        bookingId?: string;
+        status?: string;
+        sport?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      },
       options?: RequestOptions,
-    ) => client.request<any[]>('/owner/matches', 'GET', undefined, { ...options, params }),
+    ) => client.request<any>('/owner/matches', 'GET', undefined, { ...options, params }),
     getOwnerMatch: (matchId: string, options?: RequestOptions) =>
       client.request<any>(`/owner/matches/${matchId}`, 'GET', undefined, options),
+    listOwnerMatchEvents: (
+      matchId: string,
+      params?: { cursor?: number; limit?: number },
+      options?: RequestOptions,
+    ) =>
+      client.request<any>(`/owner/matches/${matchId}/events`, 'GET', undefined, {
+        ...options,
+        params,
+      }),
+    getRecentParticipants: (params?: { q?: string; limit?: number }, options?: RequestOptions) =>
+      client.request<any>('/owner/participants/recent', 'GET', undefined, { ...options, params }),
+    getBookingsForScoring: (
+      params?: { date?: string; venueId?: string },
+      options?: RequestOptions,
+    ) =>
+      client.request<any>('/owner/bookings/for-scoring', 'GET', undefined, { ...options, params }),
     updateOwnerMatch: (
       matchId: string,
       payload: {
@@ -176,7 +212,7 @@ export function createScoringApi(client: ApiClient) {
       client.request<any>(`/owner/matches/${matchId}/scorer/release`, 'POST', {}, options),
     takeoverScorerLease: (
       matchId: string,
-      payload: { leaseTtlSec?: number } = {},
+      payload: { reason?: string; leaseTtlSec?: number } = {},
       options?: RequestOptions,
     ) => client.request<any>(`/owner/matches/${matchId}/scorer/takeover`, 'POST', payload, options),
 
@@ -203,6 +239,28 @@ export function createScoringApi(client: ApiClient) {
       ),
     rotateShareLink: (matchId: string, options?: RequestOptions) =>
       client.request<any>(`/owner/matches/${matchId}/share/rotate`, 'POST', {}, options),
+
+    // Clubhouse TV Displays (Owner Management)
+    pairTvDisplay: (
+      payload: { code: string; venueId: string; groundId?: string; name: string },
+      options?: RequestOptions,
+    ) => client.request<any>('/owner/tv/pair', 'POST', payload, options),
+    listTvDisplays: (params?: { venueId?: string }, options?: RequestOptions) =>
+      client.request<any>('/owner/tv/displays', 'GET', undefined, { ...options, params }),
+    updateTvDisplay: (
+      id: string,
+      payload: {
+        name?: string;
+        groundId?: string | null;
+        mode?: 'AUTO' | 'PINNED' | 'IDLE';
+        pinnedMatchId?: string | null;
+        theme?: 'dark' | 'light' | 'high-contrast';
+        lang?: 'en' | 'hi';
+      },
+      options?: RequestOptions,
+    ) => client.request<any>(`/owner/tv/displays/${id}`, 'PATCH', payload, options),
+    revokeTvDisplay: (id: string, options?: RequestOptions) =>
+      client.request<any>(`/owner/tv/displays/${id}`, 'DELETE', undefined, options),
 
     // Admin Moderation
     adminListMatches: (

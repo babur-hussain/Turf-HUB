@@ -50,6 +50,16 @@
               "scheme": "https",
               "host": "turfhub.in",
               "pathPrefix": "/bookings"
+            },
+            {
+              "scheme": "https",
+              "host": "turfhub.in",
+              "pathPrefix": "/m"
+            },
+            {
+              "scheme": "https",
+              "host": "turfhub.in",
+              "pathPrefix": "/matches"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

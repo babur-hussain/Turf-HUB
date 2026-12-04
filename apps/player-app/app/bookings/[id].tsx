@@ -524,6 +524,39 @@ export default function BookingPassScreen() {
             </View>
           </View>
 
+          {/* Linked Live Match Watch CTA */}
+          {booking.linkedMatch?.matchId && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                haptic.light();
+                router.push(`/matches/${encodeURIComponent(booking.linkedMatch.matchId)}` as any);
+              }}
+              style={{
+                backgroundColor: '#0F172A',
+                borderRadius: 14,
+                padding: 14,
+                marginBottom: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <View>
+                <Text style={{ color: '#6EE7B7', fontSize: 11, fontWeight: '800' }}>
+                  ●{' '}
+                  {booking.linkedMatch.status === 'LIVE'
+                    ? 'MATCH LIVE NOW'
+                    : booking.linkedMatch.status}
+                </Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', marginTop: 2 }}>
+                  Watch live {booking.linkedMatch.sport} scorecard
+                </Text>
+              </View>
+              <Text style={{ color: '#6EE7B7', fontWeight: '800' }}>Watch live →</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Quick Action Buttons */}
           <View style={styles.actionButtonsRow}>
             <TouchableOpacity

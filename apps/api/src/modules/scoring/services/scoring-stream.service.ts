@@ -12,7 +12,7 @@ import { Observable } from 'rxjs';
 import { EventEmitter } from 'events';
 import { RedisService } from '../../../database/redis.service';
 import { MetricsService } from '../../metrics/metrics.service';
-import { ScoreboardProjection } from '@turfhub/scoring-engine';
+import { MatchHighlight, ScoreboardProjection } from '@turfhub/scoring-engine';
 
 export interface ScoringStreamPayload {
   kind: 'SCOREBOARD_UPDATE' | 'LEASE_TAKEOVER';
@@ -21,6 +21,7 @@ export interface ScoringStreamPayload {
   type: string;
   recordedAt: string;
   scoreboard?: ScoreboardProjection;
+  highlights?: MatchHighlight[];
   previousHolderUserId?: string;
   newHolderUserId?: string;
   reason?: string;
@@ -223,6 +224,7 @@ export class ScoringStreamService implements OnModuleDestroy {
             seq: payload.seq,
             type: payload.type,
             scoreboard: payload.scoreboard,
+            ...(payload.highlights ? { highlights: payload.highlights } : {}),
           },
         });
       };

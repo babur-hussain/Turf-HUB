@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportCategory, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -1417,6 +1424,151 @@ export function createRacketNetPack(params: {
           params: { setsWon: st.setsWon, setNumber: currentSet.setNumber },
         },
         milestones: coreState.milestones,
+      };
+    },
+
+    legalActions: (coreState): LegalActionsResult => {
+      const cfg = coreState.setup.ruleset.config as RacketNetConfig;
+      const depth = resolveEffectiveDepth(coreState.setup, {
+        defaultDepth: 'STANDARD',
+        sportId: params.sportId,
+      });
+      const st = coreState.sportState;
+      const availableEvents: LegalActionDescriptor[] = [];
+      const blockedEvents: BlockedActionDescriptor[] = [];
+      const requiredNext: PendingDecisionPrompt[] = [];
+      const warnings: LegalWarningBadge[] = [];
+
+      if (st.matchDecided) {
+        return {
+          depth,
+          status: coreState.status,
+          availableEvents,
+          blockedEvents,
+          requiredNext,
+          warnings,
+        };
+      }
+
+      const currentSet = st.sets[st.currentSetIndex] || st.sets[st.sets.length - 1]!;
+      const [t1, t2] = coreState.setup.teams.map(t => t.teamId);
+
+      availableEvents.push(
+        {
+          eventType: 'POINT',
+          labelKey: 'scoring.racket.actions.point',
+          requiredFields:
+            depth === 'DETAILED' ? ['winnerTeamId', 'participantId'] : ['winnerTeamId'],
+          optionalFields: depth === 'QUICK' ? ['outcome'] : ['participantId', 'outcome'],
+        },
+        {
+          eventType: 'SERVER_SET',
+          labelKey: 'scoring.racket.actions.setServer',
+          requiredFields: ['teamId'],
+          optionalFields: ['participantId', 'serverNumber'],
+        },
+        {
+          eventType: 'SIDE_CHANGE',
+          labelKey: 'scoring.racket.actions.sideChange',
+          requiredFields: [],
+          optionalFields: [],
+        },
+        {
+          eventType: 'WALKOVER',
+          labelKey: 'scoring.racket.actions.walkover',
+          requiredFields: ['winnerTeamId'],
+          optionalFields: [],
+        },
+        {
+          eventType: 'RETIRED',
+          labelKey: 'scoring.racket.actions.retired',
+          requiredFields: ['retiredTeamId'],
+          optionalFields: [],
+        },
+      );
+
+      const canTimeout = coreState.setup.teams.some(
+        t => (st.timeoutsUsed[t.teamId]?.[currentSet.setNumber] || 0) < cfg.timeoutsPerSet,
+      );
+      if (canTimeout) {
+        availableEvents.push({
+          eventType: 'TIMEOUT',
+          labelKey: 'scoring.racket.actions.timeout',
+          requiredFields: ['teamId'],
+          optionalFields: [],
+        });
+      } else {
+        blockedEvents.push({
+          eventType: 'TIMEOUT',
+          code: 'MAX_TIMEOUTS_REACHED',
+          messageKey: 'scoring.racket.maxTimeoutsReached',
+        });
+      }
+
+      if (cfg.sportKind === 'VOLLEYBALL') {
+        availableEvents.push({
+          eventType: 'LINEUP_SET',
+          labelKey: 'scoring.racket.actions.setLineup',
+          requiredFields: ['teamId', 'positions'],
+          optionalFields: [],
+        });
+        const canVbSub = coreState.setup.teams.some(
+          t => (st.volleyballSubsUsed?.[t.teamId]?.[currentSet.setNumber] || 0) < cfg.maxSubsPerSet,
+        );
+        if (canVbSub) {
+          availableEvents.push({
+            eventType: 'VOLLEYBALL_SUB',
+            labelKey: 'scoring.racket.actions.volleyballSub',
+            requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+            optionalFields: [],
+          });
+        }
+        if (cfg.liberoEnabled) {
+          availableEvents.push({
+            eventType: 'LIBERO_REPLACE',
+            labelKey: 'scoring.racket.actions.liberoReplace',
+            requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+            optionalFields: [],
+          });
+        }
+      }
+
+      if (st.sideSwitchRecommended) {
+        requiredNext.push({
+          code: 'SIDE_CHANGE_DUE',
+          messageKey: 'scoring.racket.next.sideChange',
+          blocking: false,
+          suggestedEventType: 'SIDE_CHANGE',
+        });
+      }
+
+      if (st.inTiebreak) {
+        warnings.push({
+          code: 'TIEBREAK_ACTIVE',
+          messageKey: 'scoring.racket.warnings.tiebreakActive',
+          severity: 'info',
+        });
+      } else if (t1 && t2) {
+        const isTennisLike = cfg.sportKind === 'TENNIS' || cfg.sportKind === 'PADEL';
+        const s1 = isTennisLike ? st.gamePoints[t1] || 0 : currentSet.points[t1] || 0;
+        const s2 = isTennisLike ? st.gamePoints[t2] || 0 : currentSet.points[t2] || 0;
+        const threshold = isTennisLike ? 3 : cfg.pointsToWinSet - 1;
+        if (s1 >= threshold && s2 >= threshold) {
+          warnings.push({
+            code: 'DEUCE_ACTIVE',
+            messageKey: 'scoring.racket.warnings.deuce',
+            severity: 'warning',
+          });
+        }
+      }
+
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
       };
     },
   };

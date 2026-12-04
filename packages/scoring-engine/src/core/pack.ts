@@ -90,6 +90,10 @@ export interface SportPack<
   calculateResult(coreState: CoreMatchState<TSportState>): MatchResult | undefined;
 
   project(coreState: CoreMatchState<TSportState>, asOf?: string): PackProjections;
+
+  legalActions?(
+    coreState: CoreMatchState<TSportState>,
+  ): import('./legal-actions').LegalActionsResult;
 }
 
 /**

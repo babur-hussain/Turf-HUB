@@ -71,3 +71,97 @@
 .skip-to-content:focus {
   top: 1rem;
 }
+
+@media print {
+  aside,
+  nav,
+  header,
+  .scoring-no-print,
+  [data-scoring-no-print] {
+    display: none !important;
+  }
+
+  body,
+  [data-scoring-console] {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  [data-scoring-print-scorecard] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* TV Mode 1080p-to-4K Scaling & Gentle Burn-In Drift */
+[data-large-display='true'] .scoring-tv-score {
+  font-size: clamp(2.75rem, 5.2vw, 11rem);
+  line-height: 1.02;
+}
+
+[data-large-display='true'] .scoring-tv-team {
+  font-size: clamp(1.25rem, 2.2vw, 4.5rem);
+  line-height: 1.2;
+}
+
+[data-large-display='true'] .scoring-tv-clock {
+  font-size: clamp(2rem, 3.4vw, 6.8rem);
+  line-height: 1.05;
+}
+
+[data-large-display='true'] .scoring-tv-meta {
+  font-size: clamp(1rem, 1.35vw, 2.75rem);
+  line-height: 1.35;
+}
+
+[data-large-display='true'] .scoring-tv-badge {
+  font-size: clamp(0.85rem, 1.1vw, 2.2rem);
+  padding: clamp(0.25rem, 0.45vw, 0.85rem) clamp(0.6rem, 0.9vw, 1.65rem);
+}
+
+[data-large-display='true'] .scoring-tv-ball {
+  min-width: clamp(2.25rem, 3vw, 6rem);
+  height: clamp(2.25rem, 3vw, 6rem);
+  padding: 0 clamp(0.5rem, 0.7vw, 1.3rem);
+  font-size: clamp(0.95rem, 1.3vw, 2.4rem);
+  border-radius: clamp(0.5rem, 0.75vw, 1.25rem);
+}
+
+[data-large-display='true'] .scoring-tv-rail {
+  width: clamp(0.35rem, 0.45vw, 0.85rem);
+  height: clamp(2rem, 2.7vw, 5rem);
+}
+
+@keyframes tvBurnDrift {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  25% {
+    transform: translate3d(8px, 6px, 0);
+  }
+  50% {
+    transform: translate3d(-6px, 10px, 0);
+  }
+  75% {
+    transform: translate3d(-8px, -6px, 0);
+  }
+}
+
+.scoring-tv-burn-drift {
+  animation: tvBurnDrift 360s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scoring-settle,
+  .scoring-tv-burn-drift {
+    animation: none !important;
+  }
+}
+
+html:has([data-obs-overlay='true']),
+body:has([data-obs-overlay='true']) {
+  background: transparent !important;
+}

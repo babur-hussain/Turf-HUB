@@ -290,5 +290,8 @@ Score Manager events dispatch **Push + Inbox** notifications only (`S1` — no W
 | Event Key                     | Domain Trigger        | Template Key (`en` / `hi`) | Channels        |
 | :---------------------------- | :-------------------- | :------------------------- | :-------------- |
 | `scoring.participant.added`   | `participant.claimed` | `match_participant_added`  | `INBOX`, `PUSH` |
+| `scoring.match.milestone`     | `match.milestone`     | `match_milestone_push`     | `PUSH` only     |
 | `scoring.match.completed`     | `match.completed`     | `match_completed_result`   | `INBOX`, `PUSH` |
 | `scoring.match.resultRevised` | `match.resultRevised` | `match_result_corrected`   | `INBOX`, `PUSH` |
+
+- **Milestone Push Rate-Limiting (`S4`)**: `ScoringNotificationListener.handleMatchMilestone` delivers `PUSH`-only notifications (`live_scores_channel` on mobile) exclusively to unmuted match followers matching granularity (`MILESTONES` vs `ALL_EVENTS`), gated by a **60-second per-`(user, match)` Redis cooldown** (`notif:ms:cool:<userId>:<matchId>`) and a hard cap of **15 pushes per match per user** (`notif:ms:cnt:<userId>:<matchId>`).

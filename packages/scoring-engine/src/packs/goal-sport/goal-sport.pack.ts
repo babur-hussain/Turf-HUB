@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { SportCategory, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -1367,6 +1374,249 @@ export function createGoalSportPack(params: {
           params: { scores: st.scores, minute: clock.displayMinute },
         },
         milestones: coreState.milestones,
+      };
+    },
+
+    legalActions: (coreState): LegalActionsResult => {
+      const cfg = coreState.setup.ruleset.config as GoalSportConfig;
+      const depth = resolveEffectiveDepth(coreState.setup, {
+        defaultDepth: 'STANDARD',
+        sportId: params.sportId,
+      });
+      const st = coreState.sportState;
+      const activePeriod = st.activePeriodIndex >= 0 ? st.periods[st.activePeriodIndex] : undefined;
+      const availableEvents: LegalActionDescriptor[] = [];
+      const blockedEvents: BlockedActionDescriptor[] = [];
+      const requiredNext: PendingDecisionPrompt[] = [];
+      const warnings: LegalWarningBadge[] = [];
+
+      if (st.matchDecided) {
+        return {
+          depth,
+          status: coreState.status,
+          availableEvents,
+          blockedEvents,
+          requiredNext,
+          warnings,
+        };
+      }
+
+      if (st.shootout.active && !st.shootout.completed) {
+        availableEvents.push({
+          eventType: 'PENALTY_SHOOTOUT_KICK',
+          labelKey: 'scoring.goal.actions.shootoutKick',
+          requiredFields: ['teamId', 'scored'],
+          optionalFields: depth === 'QUICK' ? [] : ['takerId'],
+        });
+        requiredNext.push({
+          code: 'SHOOTOUT_KICK',
+          messageKey: 'scoring.goal.next.shootoutKick',
+          blocking: true,
+          suggestedEventType: 'PENALTY_SHOOTOUT_KICK',
+        });
+        blockedEvents.push({
+          eventType: 'GOAL',
+          code: 'SHOOTOUT_IN_PROGRESS',
+          messageKey: 'scoring.goal.noActivePeriod',
+        });
+        return {
+          depth,
+          status: coreState.status,
+          availableEvents,
+          blockedEvents,
+          requiredNext,
+          warnings,
+        };
+      }
+
+      const [t1, t2] = coreState.setup.teams.map(t => t.teamId);
+      const isTied = Boolean(t1 && t2 && (st.scores[t1] || 0) === (st.scores[t2] || 0));
+      const regCount = st.periods.filter(p => p.periodType === 'REGULAR').length;
+      const etCount = st.periods.filter(p => p.periodType === 'EXTRA_TIME').length;
+
+      if (!activePeriod) {
+        const canStartReg = !st.shootout.completed && regCount < cfg.periods;
+        const canStartET =
+          !st.shootout.completed &&
+          cfg.extraTimeEnabled &&
+          regCount >= cfg.periods &&
+          etCount < cfg.extraTimePeriods;
+        const canStartShootout = cfg.penaltyShootoutEnabled && !st.shootout.completed && isTied;
+
+        if (canStartReg || canStartET) {
+          availableEvents.push({
+            eventType: 'PERIOD_STARTED',
+            labelKey: 'scoring.goal.actions.startPeriod',
+            requiredFields: ['periodType'],
+            optionalFields: ['periodNumber'],
+          });
+          requiredNext.push({
+            code: canStartET ? 'START_EXTRA_TIME' : 'START_PERIOD',
+            messageKey: canStartET
+              ? 'scoring.goal.next.startExtraTime'
+              : 'scoring.goal.next.startPeriod',
+            blocking: true,
+            suggestedEventType: 'PERIOD_STARTED',
+          });
+        }
+        if (canStartShootout) {
+          availableEvents.push({
+            eventType: 'PENALTY_SHOOTOUT_STARTED',
+            labelKey: 'scoring.goal.actions.startShootout',
+            requiredFields: ['firstTeamId'],
+            optionalFields: [],
+          });
+          if (!canStartReg && !canStartET) {
+            requiredNext.push({
+              code: 'START_SHOOTOUT',
+              messageKey: 'scoring.goal.next.startShootout',
+              blocking: true,
+              suggestedEventType: 'PENALTY_SHOOTOUT_STARTED',
+            });
+          }
+        }
+
+        availableEvents.push(
+          {
+            eventType: 'CARD',
+            labelKey: 'scoring.goal.actions.card',
+            requiredFields:
+              depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'participantId'],
+            optionalFields: ['reason'],
+          },
+          {
+            eventType: 'SUBSTITUTION',
+            labelKey: 'scoring.goal.actions.substitution',
+            requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+            optionalFields: [],
+          },
+        );
+
+        for (const evType of [
+          'GOAL',
+          'CLOCK_PAUSED',
+          'CLOCK_RESUMED',
+          'STOPPAGE_ADDED',
+          'PERIOD_ENDED',
+          'FOUL',
+        ]) {
+          blockedEvents.push({
+            eventType: evType,
+            code: 'NO_ACTIVE_PERIOD',
+            messageKey: 'scoring.goal.noActivePeriod',
+          });
+        }
+
+        return {
+          depth,
+          status: coreState.status,
+          availableEvents,
+          blockedEvents,
+          requiredNext,
+          warnings,
+        };
+      }
+
+      // Active period running or paused
+      availableEvents.push(
+        {
+          eventType: 'GOAL',
+          labelKey: 'scoring.goal.actions.goal',
+          requiredFields: depth === 'DETAILED' ? ['teamId', 'scorerId'] : ['teamId'],
+          optionalFields: depth === 'QUICK' ? ['goalType'] : ['scorerId', 'assistId', 'goalType'],
+        },
+        {
+          eventType: 'CARD',
+          labelKey: 'scoring.goal.actions.card',
+          requiredFields:
+            depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'participantId'],
+          optionalFields: ['reason'],
+        },
+        {
+          eventType: 'SUBSTITUTION',
+          labelKey: 'scoring.goal.actions.substitution',
+          requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+          optionalFields: [],
+        },
+        {
+          eventType: 'STOPPAGE_ADDED',
+          labelKey: 'scoring.goal.actions.addStoppage',
+          requiredFields: ['minutes'],
+          optionalFields: [],
+        },
+        {
+          eventType: 'PERIOD_ENDED',
+          labelKey: 'scoring.goal.actions.endPeriod',
+          requiredFields: [],
+          optionalFields: [],
+        },
+      );
+
+      if (cfg.foulTrackingEnabled) {
+        availableEvents.push({
+          eventType: 'FOUL',
+          labelKey: 'scoring.goal.actions.foul',
+          requiredFields: depth === 'DETAILED' ? ['teamId', 'participantId'] : ['teamId'],
+          optionalFields: depth === 'QUICK' ? [] : ['participantId', 'notes'],
+        });
+      } else {
+        blockedEvents.push({
+          eventType: 'FOUL',
+          code: 'FOUL_TRACKING_DISABLED',
+          messageKey: 'scoring.goal.noActivePeriod',
+        });
+      }
+
+      if (activePeriod.pausedAt) {
+        availableEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          labelKey: 'scoring.goal.actions.resumeClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          code: 'CLOCK_NOT_RUNNING',
+          messageKey: 'scoring.goal.clockNotRunning',
+        });
+        warnings.push({
+          code: 'CLOCK_PAUSED',
+          messageKey: 'scoring.warnings.clockPaused',
+          severity: 'info',
+        });
+      } else {
+        availableEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          labelKey: 'scoring.goal.actions.pauseClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          code: 'CLOCK_NOT_PAUSED',
+          messageKey: 'scoring.goal.clockNotPaused',
+        });
+      }
+
+      const playersAtRisk = Object.entries(st.yellowCounts).filter(
+        ([pid, count]) => count >= 1 && !st.sentOffIds.includes(pid),
+      );
+      if (playersAtRisk.length > 0) {
+        warnings.push({
+          code: 'SECOND_YELLOW_RISK',
+          messageKey: 'scoring.goal.warnings.secondYellowRisk',
+          params: { count: playersAtRisk.length },
+          severity: 'warning',
+        });
+      }
+
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
       };
     },
   };

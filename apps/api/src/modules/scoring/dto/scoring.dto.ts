@@ -574,3 +574,49 @@ export class OwnerSuggestionsQueryDto {
   @IsMongoId()
   bookingId?: string;
 }
+
+export class OwnerMatchEventsQueryDto {
+  @ApiPropertyOptional({ description: 'Fetch events strictly older than this seq' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  cursor?: number;
+
+  @ApiPropertyOptional({ default: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class RecentParticipantsQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  q?: string;
+
+  @ApiPropertyOptional({ default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
+}
+
+export class BookingsForScoringQueryDto {
+  @ApiPropertyOptional({ description: 'ISO YYYY-MM-DD date in tenant timezone (defaults today)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  venueId?: string;
+}

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -1213,6 +1220,209 @@ export const basketballPack: SportPack<BasketballConfig, BasketballState> = {
         params: { period: String(clock.phase || 'PRE_MATCH'), scores: st.scores },
       },
       milestones: coreState.milestones,
+    };
+  },
+
+  legalActions: (coreState): LegalActionsResult => {
+    const cfg = coreState.setup.ruleset.config as BasketballConfig;
+    const depth = resolveEffectiveDepth(coreState.setup, {
+      defaultDepth: 'STANDARD',
+      sportId: 'BASKETBALL',
+    });
+    const st = coreState.sportState;
+    const activePeriod = st.activePeriodIndex >= 0 ? st.periods[st.activePeriodIndex] : undefined;
+    const availableEvents: LegalActionDescriptor[] = [];
+    const blockedEvents: BlockedActionDescriptor[] = [];
+    const requiredNext: PendingDecisionPrompt[] = [];
+    const warnings: LegalWarningBadge[] = [];
+
+    if (st.matchDecided) {
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    const canTimeout =
+      cfg.format !== '3X3' || coreState.setup.teams.some(t => (st.timeoutsUsed[t.teamId] || 0) < 1);
+    if (canTimeout) {
+      availableEvents.push({
+        eventType: 'TIMEOUT',
+        labelKey: 'scoring.basketball.actions.timeout',
+        requiredFields: ['teamId'],
+        optionalFields: [],
+      });
+    } else {
+      blockedEvents.push({
+        eventType: 'TIMEOUT',
+        code: 'MAX_TIMEOUTS_REACHED',
+        messageKey: 'scoring.basketball.maxTimeoutsReached',
+      });
+    }
+
+    availableEvents.push({
+      eventType: 'SUBSTITUTION',
+      labelKey: 'scoring.basketball.actions.substitution',
+      requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+      optionalFields: [],
+    });
+
+    if (!activePeriod) {
+      const regCount = st.periods.filter(pr => pr.periodType === 'REGULAR').length;
+      const [t1, t2] = coreState.setup.teams.map(t => t.teamId);
+      const isTied = Boolean(t1 && t2 && (st.scores[t1] || 0) === (st.scores[t2] || 0));
+      const canStartReg = regCount < cfg.periods;
+      const canStartOT = regCount >= cfg.periods && isTied;
+
+      if (canStartReg || canStartOT) {
+        availableEvents.push({
+          eventType: 'PERIOD_STARTED',
+          labelKey: 'scoring.basketball.actions.startPeriod',
+          requiredFields: ['periodType'],
+          optionalFields: ['periodNumber'],
+        });
+        requiredNext.push({
+          code: canStartOT ? 'START_OVERTIME' : 'START_PERIOD',
+          messageKey: canStartOT
+            ? 'scoring.basketball.next.startOvertime'
+            : 'scoring.basketball.next.startPeriod',
+          blocking: true,
+          suggestedEventType: 'PERIOD_STARTED',
+        });
+      }
+
+      for (const evType of [
+        'POINTS',
+        'FOUL',
+        'STAT_EVENT',
+        'CLOCK_PAUSED',
+        'CLOCK_RESUMED',
+        'PERIOD_ENDED',
+      ]) {
+        blockedEvents.push({
+          eventType: evType,
+          code: 'NO_ACTIVE_PERIOD',
+          messageKey: 'scoring.basketball.noActivePeriod',
+        });
+      }
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    availableEvents.push(
+      {
+        eventType: 'POINTS',
+        labelKey: 'scoring.basketball.actions.points',
+        requiredFields:
+          depth === 'DETAILED' ? ['teamId', 'points', 'playerId'] : ['teamId', 'points'],
+        optionalFields: depth === 'QUICK' ? ['shotType'] : ['playerId', 'assistId', 'shotType'],
+        presets: cfg.pointValues
+          .filter(v => cfg.format === '5V5' || v !== 3)
+          .map(v => ({
+            id: `pts_${v}`,
+            labelKey: `scoring.basketball.actions.pts_${v}`,
+            payloadPatch: { points: v },
+          })),
+      },
+      {
+        eventType: 'FOUL',
+        labelKey: 'scoring.basketball.actions.foul',
+        requiredFields:
+          depth === 'DETAILED' ? ['teamId', 'foulType', 'playerId'] : ['teamId', 'foulType'],
+        optionalFields: depth === 'QUICK' ? [] : ['playerId'],
+      },
+      {
+        eventType: 'PERIOD_ENDED',
+        labelKey: 'scoring.basketball.actions.endPeriod',
+        requiredFields: [],
+        optionalFields: [],
+      },
+    );
+
+    if (depth !== 'QUICK') {
+      availableEvents.push({
+        eventType: 'STAT_EVENT',
+        labelKey: 'scoring.basketball.actions.statEvent',
+        requiredFields: ['teamId', 'playerId', 'statType'],
+        optionalFields: [],
+      });
+    }
+
+    if (activePeriod.pausedAt) {
+      availableEvents.push({
+        eventType: 'CLOCK_RESUMED',
+        labelKey: 'scoring.basketball.actions.resumeClock',
+        requiredFields: [],
+        optionalFields: [],
+      });
+      blockedEvents.push({
+        eventType: 'CLOCK_PAUSED',
+        code: 'CLOCK_NOT_RUNNING',
+        messageKey: 'scoring.basketball.clockNotRunning',
+      });
+    } else {
+      availableEvents.push({
+        eventType: 'CLOCK_PAUSED',
+        labelKey: 'scoring.basketball.actions.pauseClock',
+        requiredFields: [],
+        optionalFields: [],
+      });
+      blockedEvents.push({
+        eventType: 'CLOCK_RESUMED',
+        code: 'CLOCK_NOT_PAUSED',
+        messageKey: 'scoring.basketball.clockNotPaused',
+      });
+    }
+
+    for (const t of coreState.setup.teams) {
+      const periodFouls = st.teamFoulsByPeriod[t.teamId]?.[st.activeFoulBucket] || 0;
+      if (
+        cfg.teamFoulBonusThreshold !== null &&
+        cfg.teamFoulBonusThreshold !== undefined &&
+        periodFouls >= cfg.teamFoulBonusThreshold
+      ) {
+        warnings.push({
+          code: 'BONUS_FOUL',
+          messageKey: 'scoring.basketball.warnings.bonusFoul',
+          params: { teamId: t.teamId, fouls: periodFouls },
+          severity: 'warning',
+        });
+      }
+    }
+
+    const personalLimit = cfg.personalFoulLimit;
+    const nearFoulOut =
+      personalLimit !== null && personalLimit !== undefined
+        ? Object.entries(st.playerStats).filter(
+            ([, ps]) => !ps.fouledOut && ps.fouls >= personalLimit - 1,
+          )
+        : [];
+    if (nearFoulOut.length > 0) {
+      warnings.push({
+        code: 'FOUL_OUT_RISK',
+        messageKey: 'scoring.basketball.warnings.foulOutRisk',
+        params: { count: nearFoulOut.length },
+        severity: 'danger',
+      });
+    }
+
+    return {
+      depth,
+      status: coreState.status,
+      availableEvents,
+      blockedEvents,
+      requiredNext,
+      warnings,
     };
   },
 };

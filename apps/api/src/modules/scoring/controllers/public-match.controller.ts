@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -31,14 +32,20 @@ export class PublicMatchController {
   @Public()
   @Get('live')
   @ApiOperation({ summary: 'List live & paused public matches (excluding minors, 5s cached)' })
-  async listLive(@Query() query: LiveMatchesQueryDto) {
+  async listLive(@Query() query: LiveMatchesQueryDto, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'public, max-age=5, stale-while-revalidate=10');
     return this.scoringService.listLivePublicMatches(query);
   }
 
   @Public()
   @Get('venues/:venueId/matches')
   @ApiOperation({ summary: 'List public matches for a venue (excluding minors)' })
-  async listVenueMatches(@Param('venueId') venueId: string, @Query('status') status?: string) {
+  async listVenueMatches(
+    @Param('venueId') venueId: string,
+    @Query('status') status: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'public, max-age=5, stale-while-revalidate=10');
     return this.scoringService.listVenuePublicMatches(venueId, status);
   }
 
@@ -48,8 +55,71 @@ export class PublicMatchController {
   @ApiOperation({
     summary: 'Public/shared match view respecting visibility matrix (404 when denied)',
   })
-  async getMatch(@Param('idOrShareToken') idOrShareToken: string, @Req() req: any) {
-    return this.scoringService.getPublicMatch(idOrShareToken, req.user);
+  async getMatch(
+    @Param('idOrShareToken') idOrShareToken: string,
+    @Req() req: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { dto, cacheablePublic } = await this.scoringService.getPublicMatchWithPolicy(
+      idOrShareToken,
+      req.user,
+    );
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('ETag', `"${dto.lastSeq}"`);
+    res.setHeader(
+      'Cache-Control',
+      cacheablePublic
+        ? 'public, max-age=2, s-maxage=2, stale-while-revalidate=5'
+        : 'private, no-store',
+    );
+    return dto;
+  }
+
+  @Public()
+  @UseInterceptors(OptionalAuthInterceptor)
+  @Get('matches/:idOrShareToken/state')
+  @ApiOperation({
+    summary: 'Point-in-time match state projection for live replay scrubber (?atSeq=N)',
+  })
+  async getMatchState(
+    @Param('idOrShareToken') idOrShareToken: string,
+    @Query('atSeq') atSeqRaw: string | undefined,
+    @Headers('if-none-match') ifNoneMatch: string | undefined,
+    @Req() req: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    let atSeq: number | undefined;
+    if (atSeqRaw !== undefined) {
+      if (!/^\d+$/.test(atSeqRaw.trim())) {
+        throw new BadRequestException({
+          code: 'INVALID_AT_SEQ',
+          message: 'atSeq must be a non-negative integer',
+        });
+      }
+      atSeq = parseInt(atSeqRaw.trim(), 10);
+    }
+
+    const { dto, isHistorical, cacheablePublic } = await this.scoringService.getPublicMatchState(
+      idOrShareToken,
+      atSeq,
+      req.user,
+    );
+    const etag = `"${dto.lastSeq}-v${dto.stateVersion}"`;
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('ETag', etag);
+    res.setHeader(
+      'Cache-Control',
+      cacheablePublic && isHistorical
+        ? 'public, max-age=300, s-maxage=300, stale-while-revalidate=600'
+        : cacheablePublic
+          ? 'public, max-age=2, s-maxage=2, stale-while-revalidate=5'
+          : 'private, no-store',
+    );
+    if (ifNoneMatch && ifNoneMatch === etag) {
+      res.status(HttpStatus.NOT_MODIFIED);
+      return;
+    }
+    return dto;
   }
 
   @Public()
@@ -62,9 +132,17 @@ export class PublicMatchController {
     @Req() req: any,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const data = await this.scoringService.getPublicScoreboard(idOrShareToken, req.user);
+    const { payload: data, cacheablePublic } =
+      await this.scoringService.getPublicScoreboardWithPolicy(idOrShareToken, req.user);
     const etag = `"${data.seq}"`;
+    res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('ETag', etag);
+    res.setHeader(
+      'Cache-Control',
+      cacheablePublic
+        ? 'public, max-age=2, s-maxage=2, stale-while-revalidate=5'
+        : 'private, no-store',
+    );
     if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch === String(data.seq))) {
       res.status(HttpStatus.NOT_MODIFIED);
       return;

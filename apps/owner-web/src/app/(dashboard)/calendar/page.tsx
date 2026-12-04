@@ -26,7 +26,9 @@ import { toast } from 'sonner';
 
 export default function OwnerCalendarPage() {
   const client = getBrowserApiClient();
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0] || '');
+  const [selectedDate, setSelectedDate] = useState(
+    () => new Date().toISOString().split('T')[0] || '',
+  );
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
 
   // Fetch owner venues
@@ -88,13 +90,17 @@ export default function OwnerCalendarPage() {
             <span>Slot Schedule & Court Grid</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Supervise court availability, block maintenance slots, and monitor confirmed bookings in real time.
+            Supervise court availability, block maintenance slots, and monitor confirmed bookings in
+            real time.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Link href="/bookings">
-            <Button size="sm" className="gap-1.5 text-xs font-bold bg-primary text-primary-foreground">
+            <Button
+              size="sm"
+              className="gap-1.5 text-xs font-bold bg-primary text-primary-foreground"
+            >
               <Plus className="w-3.5 h-3.5" />
               <span>New Walk-in Booking</span>
             </Button>
@@ -109,7 +115,7 @@ export default function OwnerCalendarPage() {
           <Building2 className="w-4 h-4 text-primary shrink-0" />
           <select
             value={selectedVenueId}
-            onChange={(e) => setSelectedVenueId(e.target.value)}
+            onChange={e => setSelectedVenueId(e.target.value)}
             className="h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold text-foreground focus:ring-2 focus:ring-primary focus:outline-none min-w-[200px]"
           >
             {venues.map((v: any) => (
@@ -128,7 +134,7 @@ export default function OwnerCalendarPage() {
           <Input
             type="date"
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={e => setSelectedDate(e.target.value)}
             className="h-9 w-36 text-center text-xs font-bold"
           />
           <Button variant="outline" size="sm" onClick={handleNextDay} className="h-9 w-9 p-0">
@@ -146,9 +152,14 @@ export default function OwnerCalendarPage() {
         <Card className="p-12 text-center rounded-3xl border-dashed border-2 flex flex-col items-center justify-center space-y-3">
           <Building2 className="w-8 h-8 text-muted-foreground" />
           <p className="text-sm font-bold text-foreground">No Venues Registered</p>
-          <p className="text-xs text-muted-foreground">Register your sports turf first to view the slot schedule.</p>
+          <p className="text-xs text-muted-foreground">
+            Register your sports turf first to view the slot schedule.
+          </p>
           <Link href="/venues/new">
-            <Button size="sm" className="gap-1.5 font-bold bg-primary text-primary-foreground text-xs">
+            <Button
+              size="sm"
+              className="gap-1.5 font-bold bg-primary text-primary-foreground text-xs"
+            >
               <Plus className="w-3.5 h-3.5" />
               <span>Register New Turf</span>
             </Button>
@@ -201,20 +212,30 @@ export default function OwnerCalendarPage() {
                   }`}
                 >
                   <div className="space-y-1">
-                    <span className="text-[11px] font-bold block text-foreground">{timeWindow}</span>
+                    <span className="text-[11px] font-bold block text-foreground">
+                      {timeWindow}
+                    </span>
                     <span className="text-[10px] text-muted-foreground block">
                       {isBooked ? 'Confirmed Booking' : 'Open for Booking'}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between pt-2 border-t border-border/60 text-xs">
+                  <div className="mt-3 flex items-center justify-between pt-2 border-t border-border/60 text-xs gap-1.5">
                     <span className="font-bold text-foreground">₹1,200</span>
-                    <Badge
-                      variant={isBooked ? 'default' : 'success'}
-                      className="text-[9px] uppercase font-bold py-0"
-                    >
-                      {isBooked ? 'BOOKED' : 'OPEN'}
-                    </Badge>
+                    {isBooked ? (
+                      <a
+                        href={`${process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3000'}/owner/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-extrabold hover:bg-primary/90"
+                      >
+                        Score match
+                      </a>
+                    ) : (
+                      <Badge variant="success" className="text-[9px] uppercase font-bold py-0">
+                        OPEN
+                      </Badge>
+                    )}
                   </div>
                 </Card>
               );

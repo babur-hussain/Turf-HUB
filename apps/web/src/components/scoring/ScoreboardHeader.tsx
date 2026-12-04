@@ -45,6 +45,8 @@ export interface ScoreboardHeaderProps {
     foulsSummary?: string;
   };
   scorePulseKey?: string | number;
+  spectatorMode?: boolean;
+  largeDisplay?: boolean;
 }
 
 function getOverDotClasses(kind: OverBallChip['kind'], theme: ScoringThemeMode): string {
@@ -89,6 +91,8 @@ export function ScoreboardHeader({
   cricketMeta,
   clockMeta,
   scorePulseKey,
+  spectatorMode = false,
+  largeDisplay = false,
 }: ScoreboardHeaderProps) {
   const isSunlight = theme === 'sunlight';
   const [t1, t2] = teams;
@@ -117,7 +121,11 @@ export function ScoreboardHeader({
     <section
       aria-label="Live scoreboard"
       data-testid="scoreboard-hero"
-      className={`rounded-2xl p-4 sm:p-5 transition-colors ${heroSurfaceClass}`}
+      data-spectator={spectatorMode ? 'true' : undefined}
+      data-large-display={largeDisplay ? 'true' : undefined}
+      className={`rounded-2xl transition-colors ${
+        largeDisplay ? 'p-6 sm:p-8' : 'p-4 sm:p-5'
+      } ${heroSurfaceClass}`}
     >
       {/* Screen-reader live region for score changes */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -127,15 +135,26 @@ export function ScoreboardHeader({
       {/* Top meta row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-current/15">
         <div className="flex items-center gap-2 min-w-0">
-          <SportIcon sport={sport} className="h-4 w-4 shrink-0" />
-          <span className="text-xs sm:text-sm font-semibold truncate">
+          <SportIcon
+            sport={sport}
+            className={
+              largeDisplay
+                ? 'h-[clamp(1.1rem,1.4vw,2.6rem)] w-[clamp(1.1rem,1.4vw,2.6rem)] shrink-0'
+                : 'h-4 w-4 shrink-0'
+            }
+          />
+          <span
+            className={`font-semibold truncate ${largeDisplay ? 'scoring-tv-meta' : 'text-xs sm:text-sm'}`}
+          >
             {variantLabel} · {venueName} · {groundName}
           </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+            className={`inline-flex items-center gap-1.5 rounded-full font-bold ${
+              largeDisplay ? 'scoring-tv-badge' : 'px-2.5 py-0.5 text-xs'
+            } ${
               status === 'LIVE'
                 ? isSunlight
                   ? 'bg-black text-white'
@@ -154,7 +173,9 @@ export function ScoreboardHeader({
             <span>{status === 'LIVE' ? formatGateMessage(lang, 'liveTab') : status}</span>
           </span>
           <span
-            className={`px-2 py-0.5 rounded-md text-xs font-semibold ${
+            className={`rounded-md font-semibold ${
+              largeDisplay ? 'scoring-tv-badge' : 'px-2 py-0.5 text-xs'
+            } ${
               isSunlight
                 ? 'border border-black bg-slate-100 text-black'
                 : 'bg-white/10 text-slate-200'
@@ -171,18 +192,22 @@ export function ScoreboardHeader({
           <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <span
-                className="w-1.5 h-8 rounded-full shrink-0"
+                className={`rounded-full shrink-0 ${largeDisplay ? 'scoring-tv-rail' : 'w-1.5 h-8'}`}
                 style={{ backgroundColor: tok1.accentHex }}
                 aria-hidden="true"
               />
               <span
-                className="px-2 py-0.5 rounded font-mono text-xs font-bold shrink-0"
+                className={`rounded font-mono font-bold shrink-0 ${largeDisplay ? 'scoring-tv-badge' : 'px-2 py-0.5 text-xs'}`}
                 style={{ backgroundColor: tok1.pillBgHex, color: tok1.pillFgHex }}
               >
                 {t1.shortName}
               </span>
-              <span className="text-base sm:text-lg font-bold truncate">{t1.name}</span>
-              <span className={`text-xs ${mutedHeroText}`}>
+              <span
+                className={`font-bold truncate ${largeDisplay ? 'scoring-tv-team' : 'text-base sm:text-lg'}`}
+              >
+                {t1.name}
+              </span>
+              <span className={`${largeDisplay ? 'scoring-tv-meta' : 'text-xs'} ${mutedHeroText}`}>
                 vs {t2.shortName} ({t2.score})
               </span>
             </div>
@@ -190,19 +215,27 @@ export function ScoreboardHeader({
             <div className="flex items-baseline gap-3">
               <span
                 key={`cric-score-${scorePulseKey}`}
-                className="scoring-tabular scoring-settle text-4xl sm:text-5xl font-black tracking-tight"
+                className={`scoring-tabular scoring-settle font-black tracking-tight ${
+                  largeDisplay ? 'scoring-tv-score' : 'text-4xl sm:text-5xl'
+                }`}
               >
                 {t1.score}
               </span>
               {t1.subScore && (
-                <span className={`scoring-tabular text-base sm:text-lg font-bold ${mutedHeroText}`}>
+                <span
+                  className={`scoring-tabular font-bold ${
+                    largeDisplay ? 'scoring-tv-meta' : 'text-base sm:text-lg'
+                  } ${mutedHeroText}`}
+                >
                   {t1.subScore}
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 ${largeDisplay ? 'scoring-tv-meta' : 'text-xs sm:text-sm'}`}
+          >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="scoring-tabular font-semibold">CRR {cricketMeta.crr}</span>
               {cricketMeta.rrr && (
@@ -221,30 +254,35 @@ export function ScoreboardHeader({
 
             {cricketMeta.freeHitActive && (
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+                className={`inline-flex items-center gap-1.5 rounded-lg font-extrabold ${
+                  largeDisplay ? 'scoring-tv-badge' : 'px-2.5 py-1 text-xs'
+                } ${
                   isSunlight
                     ? 'bg-[#FEF3C7] text-black border-2 border-black'
                     : 'bg-amber-400 text-slate-950'
                 }`}
               >
-                <Zap className="h-3.5 w-3.5" />
+                <Zap className="h-[1em] w-[1em]" />
                 <span>{formatGateMessage(lang, 'freeHitBadge')}</span>
               </span>
             )}
           </div>
 
           {/* Over Strip (Hero Signature Element) */}
-          <div className={`pt-3 border-t ${subtleDivider} flex flex-wrap items-center gap-2`}>
-            <span className={`text-xs font-bold mr-1 ${mutedHeroText}`}>
+          <div className={`pt-3 border-t ${subtleDivider} flex flex-wrap items-center gap-2.5`}>
+            <span
+              className={`font-bold mr-1 ${largeDisplay ? 'scoring-tv-meta' : 'text-xs'} ${mutedHeroText}`}
+            >
               {formatGateMessage(lang, 'thisOver', { over: cricketMeta.currentOverNumber })}:
             </span>
             {cricketMeta.overBalls.map((ball, idx) => (
               <span
                 key={`${idx}-${ball.label}`}
-                className={`scoring-tabular scoring-settle inline-flex items-center justify-center min-w-[36px] h-9 px-2 rounded-lg text-xs sm:text-sm ${getOverDotClasses(
-                  ball.kind,
-                  theme,
-                )}`}
+                className={`scoring-tabular scoring-settle inline-flex items-center justify-center ${
+                  largeDisplay
+                    ? 'scoring-tv-ball'
+                    : 'min-w-[36px] h-9 px-2 rounded-lg text-xs sm:text-sm'
+                } ${getOverDotClasses(ball.kind, theme)}`}
               >
                 {ball.label}
               </span>
@@ -311,23 +349,31 @@ export function ScoreboardHeader({
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-1.5 h-8 rounded-full shrink-0"
+                  className={`rounded-full shrink-0 ${largeDisplay ? 'scoring-tv-rail' : 'w-1.5 h-8'}`}
                   style={{ backgroundColor: tok1.accentHex }}
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
                   <span
-                    className="inline-block px-2 py-0.5 rounded font-mono text-[11px] font-bold mb-0.5"
+                    className={`inline-block rounded font-mono font-bold mb-0.5 ${
+                      largeDisplay ? 'scoring-tv-badge' : 'px-2 py-0.5 text-[11px]'
+                    }`}
                     style={{ backgroundColor: tok1.pillBgHex, color: tok1.pillFgHex }}
                   >
                     {t1.shortName}
                   </span>
-                  <div className="text-sm lg:text-base font-bold leading-snug">{t1.name}</div>
+                  <div
+                    className={`font-bold leading-snug ${largeDisplay ? 'scoring-tv-team' : 'text-sm lg:text-base'}`}
+                  >
+                    {t1.name}
+                  </div>
                 </div>
               </div>
               <span
                 key={`t1-${scorePulseKey}`}
-                className="scoring-tabular scoring-settle text-4xl lg:text-5xl font-black shrink-0"
+                className={`scoring-tabular scoring-settle font-black shrink-0 ${
+                  largeDisplay ? 'scoring-tv-score' : 'text-4xl lg:text-5xl'
+                }`}
               >
                 {t1.score}
               </span>
@@ -342,11 +388,17 @@ export function ScoreboardHeader({
                     : 'bg-white/10 border border-white/15'
                 }`}
               >
-                <span className="scoring-tabular font-mono text-2xl lg:text-3xl font-black tracking-tight">
+                <span
+                  className={`scoring-tabular font-mono font-black tracking-tight ${
+                    largeDisplay ? 'scoring-tv-clock' : 'text-2xl lg:text-3xl'
+                  }`}
+                >
                   {clockMeta.clockFormatted}
                 </span>
                 <span
-                  className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${mutedHeroText}`}
+                  className={`font-semibold whitespace-nowrap ${
+                    largeDisplay ? 'scoring-tv-meta' : 'text-[11px] sm:text-xs'
+                  } ${mutedHeroText}`}
                 >
                   {clockMeta.periodLabel}
                   {clockMeta.stoppageMinutes
@@ -360,22 +412,30 @@ export function ScoreboardHeader({
             <div className="flex items-center justify-between gap-2 min-w-0">
               <span
                 key={`t2-${scorePulseKey}`}
-                className="scoring-tabular scoring-settle text-4xl lg:text-5xl font-black shrink-0"
+                className={`scoring-tabular scoring-settle font-black shrink-0 ${
+                  largeDisplay ? 'scoring-tv-score' : 'text-4xl lg:text-5xl'
+                }`}
               >
                 {t2.score}
               </span>
               <div className="flex items-center gap-2 min-w-0 text-right">
                 <div className="min-w-0">
                   <span
-                    className="inline-block px-2 py-0.5 rounded font-mono text-[11px] font-bold mb-0.5"
+                    className={`inline-block rounded font-mono font-bold mb-0.5 ${
+                      largeDisplay ? 'scoring-tv-badge' : 'px-2 py-0.5 text-[11px]'
+                    }`}
                     style={{ backgroundColor: tok2.pillBgHex, color: tok2.pillFgHex }}
                   >
                     {t2.shortName}
                   </span>
-                  <div className="text-sm lg:text-base font-bold leading-snug">{t2.name}</div>
+                  <div
+                    className={`font-bold leading-snug ${largeDisplay ? 'scoring-tv-team' : 'text-sm lg:text-base'}`}
+                  >
+                    {t2.name}
+                  </div>
                 </div>
                 <span
-                  className="w-1.5 h-8 rounded-full shrink-0"
+                  className={`rounded-full shrink-0 ${largeDisplay ? 'scoring-tv-rail' : 'w-1.5 h-8'}`}
                   style={{ backgroundColor: tok2.accentHex }}
                   aria-hidden="true"
                 />
@@ -385,10 +445,12 @@ export function ScoreboardHeader({
 
           {clockMeta?.foulsSummary && (
             <div
-              className={`pt-2.5 border-t ${subtleDivider} flex items-center justify-between text-xs ${mutedHeroText}`}
+              className={`pt-2.5 border-t ${subtleDivider} flex items-center justify-between ${
+                largeDisplay ? 'scoring-tv-meta' : 'text-xs'
+              } ${mutedHeroText}`}
             >
               <span className="inline-flex items-center gap-1.5">
-                <ShieldAlert className="h-3.5 w-3.5" />
+                <ShieldAlert className={largeDisplay ? 'h-[1em] w-[1em]' : 'h-3.5 w-3.5'} />
                 <span>{clockMeta.foulsSummary}</span>
               </span>
             </div>

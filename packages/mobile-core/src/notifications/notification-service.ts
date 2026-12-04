@@ -26,6 +26,10 @@ export const notificationService: PushNotificationChannels = {
     //   name: 'Offers & Discounts',
     //   importance: Notifications.AndroidImportance.DEFAULT,
     // });
+    // Notifications.setNotificationChannelAsync('live_scores_channel', {
+    //   name: 'Followed Live Match Milestones',
+    //   importance: Notifications.AndroidImportance.DEFAULT,
+    // });
     // Notifications.setNotificationChannelAsync('system', {
     //   name: 'System Alerts & Maintenance',
     //   importance: Notifications.AndroidImportance.MAX,

@@ -12,18 +12,24 @@ export function ConsentBanner() {
   const pathname = usePathname();
   const [showBanner, setShowBanner] = React.useState(false);
 
+  const isSuppressRoute =
+    pathname?.startsWith('/admin') ||
+    pathname?.startsWith('/owner') ||
+    pathname?.startsWith('/tv') ||
+    pathname?.startsWith('/overlay');
+
   React.useEffect(() => {
-    if (pathname?.startsWith('/admin') || pathname?.startsWith('/owner')) {
+    if (isSuppressRoute) {
       setShowBanner(false);
       return;
     }
     const hasConsent = document.cookie
       .split('; ')
-      .find((row) => row.startsWith(`${CONSENT_COOKIE_KEY}=`));
+      .find(row => row.startsWith(`${CONSENT_COOKIE_KEY}=`));
     if (!hasConsent) {
       setShowBanner(true);
     }
-  }, [pathname]);
+  }, [isSuppressRoute]);
 
   const handleAccept = () => {
     document.cookie = `${CONSENT_COOKIE_KEY}=granted;path=/;max-age=31536000;SameSite=Lax`;
@@ -35,7 +41,7 @@ export function ConsentBanner() {
     setShowBanner(false);
   };
 
-  if (!showBanner || pathname?.startsWith('/admin') || pathname?.startsWith('/owner')) return null;
+  if (!showBanner || isSuppressRoute) return null;
 
   return (
     <div
@@ -51,10 +57,12 @@ export function ConsentBanner() {
               Privacy & Data Protection Notice (DPDP Act, 2023)
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              We use necessary session tokens to provide slot booking and verify payments. Optional performance analytics help us improve turf discovery.{' '}
+              We use necessary session tokens to provide slot booking and verify payments. Optional
+              performance analytics help us improve turf discovery.{' '}
               <Link href="/privacy" className="underline hover:text-foreground">
                 Read our Privacy Policy
-              </Link>.
+              </Link>
+              .
             </p>
           </div>
         </div>

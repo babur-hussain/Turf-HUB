@@ -31,6 +31,7 @@ import {
   CorrectionBatchDto,
   CreateMatchDto,
   LifecycleActionDto,
+  OwnerMatchEventsQueryDto,
   OwnerMatchQueryDto,
   OwnerSuggestionsQueryDto,
   RemoveParticipantDto,
@@ -82,6 +83,15 @@ export class OwnerMatchController {
   @ApiOperation({ summary: 'Get match details, current state, and all projections' })
   async getMatch(@Param('id') id: string) {
     return this.scoringService.getOwnerMatch(id);
+  }
+
+  @Get(':id/events')
+  @RequireTenantPermission(TenantPermission.MATCH_VIEW)
+  @ApiOperation({
+    summary: 'Cursor-paginated append-only events for match history & corrections drawer',
+  })
+  async listMatchEvents(@Param('id') id: string, @Query() query: OwnerMatchEventsQueryDto) {
+    return this.scoringService.listOwnerMatchEvents(id, query);
   }
 
   @Patch(':id')

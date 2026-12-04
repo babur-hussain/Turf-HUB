@@ -29,11 +29,13 @@ defaultPackRegistry.register(volleyballPack);
 
 export * from './core/errors';
 export * from './core/types';
+export * from './core/legal-actions';
 export * from './core/pack';
 export * from './core/stats';
 export * from './core/catalogue';
 export * from './core/registry';
 export * from './core/replay';
+export * from './core/highlights';
 export * from './packs/cricket/cricket.pack';
 export * from './packs/goal-sport/goal-sport.pack';
 export * from './packs/football/football.pack';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EngineError, ScoringErrorCode, ValidationResult, fail, ok } from './errors';
+import { deriveMatchHighlights } from './highlights';
 import { SportPack } from './pack';
 import { lowerDepth, resolveEffectiveDepth } from './stats';
 import {
@@ -832,5 +833,21 @@ export function projectMatch<TConfig extends Record<string, unknown>, TSportStat
   if (!proj.scorecard.depth) {
     proj.scorecard.depth = effectiveDepth;
   }
+  proj.highlights = deriveMatchHighlights(coreState, proj);
   return proj;
+}
+
+/**
+ * Deterministically replays a match strictly up to sequence `atSeq` (inclusive) for replay scrubbers.
+ */
+export function replayMatchStateAtSeq<TConfig extends Record<string, unknown>, TSportState>(
+  setup: MatchSetup<TConfig>,
+  allEvents: ReadonlyArray<EventEnvelope>,
+  pack: SportPack<TConfig, TSportState>,
+  atSeq: number,
+  options: Omit<ReplayOptions<TSportState>, 'snapshot'> = {},
+): CoreMatchState<TSportState> {
+  const cutoff = Math.max(0, Math.floor(atSeq));
+  const boundedEvents = allEvents.filter(evt => evt.seq <= cutoff);
+  return replayEvents(setup, boundedEvents, pack, options);
 }

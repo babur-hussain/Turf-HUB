@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   CoreMatchState,
@@ -1342,12 +1349,37 @@ export const cricketPack: SportPack<CricketConfig, CricketState> = {
           p.boundary !== undefined ? p.boundary : runsOffBat === 4 || runsOffBat === 6;
 
         if (strikerCard) {
+          const prevRuns = strikerCard.runs;
           if (!isWide) {
             strikerCard.ballsFaced += 1;
           }
           strikerCard.runs += runsOffBat;
           if (isBoundary && runsOffBat === 4) strikerCard.fours += 1;
           if (isBoundary && runsOffBat === 6) strikerCard.sixes += 1;
+          if (prevRuns < 50 && strikerCard.runs >= 50) {
+            milestones.push({
+              kind: 'match.milestone',
+              data: {
+                milestone: 'fifty',
+                inningsNumber: inn.inningsNumber,
+                batterId: strikerId,
+                runs: strikerCard.runs,
+                balls: strikerCard.ballsFaced,
+              },
+            });
+          }
+          if (prevRuns < 100 && strikerCard.runs >= 100) {
+            milestones.push({
+              kind: 'match.milestone',
+              data: {
+                milestone: 'century',
+                inningsNumber: inn.inningsNumber,
+                batterId: strikerId,
+                runs: strikerCard.runs,
+                balls: strikerCard.ballsFaced,
+              },
+            });
+          }
         }
 
         // Bowler runs conceded: runsOffBat + wides + noBalls (NOT byes/legbyes/penalty)
@@ -1547,6 +1579,27 @@ export const cricketPack: SportPack<CricketConfig, CricketState> = {
               wickets: inn.wickets,
             },
           });
+
+          // Hat-trick detection: 3 consecutive bowler-credited wickets across valid deliveries
+          const nonBowlerDismissals = new Set(['runout', 'retired', 'obstructing', 'timedout']);
+          if (bowlerId && !nonBowlerDismissals.has(p.wicket.type)) {
+            const recentCredited = inn.ballLog
+              .slice(-3)
+              .filter(
+                b =>
+                  b.bowlerId === bowlerId && b.wicketType && !nonBowlerDismissals.has(b.wicketType),
+              );
+            if (recentCredited.length === 3) {
+              milestones.push({
+                kind: 'match.milestone',
+                data: {
+                  milestone: 'hat_trick',
+                  inningsNumber: inn.inningsNumber,
+                  bowlerId,
+                },
+              });
+            }
+          }
 
           // Check all out or Last Man Standing activation
           const maxDismissalsWithoutLMS = inn.isSuperOver ? 2 : cfg.playersPerSide - 1;
@@ -1973,6 +2026,223 @@ export const cricketPack: SportPack<CricketConfig, CricketState> = {
             }
           : { key: 'scoring.status.scheduled', params: {} }),
       milestones: coreState.milestones,
+    };
+  },
+
+  legalActions: (coreState: CoreMatchState<CricketState>): LegalActionsResult => {
+    const cfg = coreState.setup.ruleset.config as CricketConfig;
+    const depth = resolveEffectiveDepth(coreState.setup, cricketPack);
+    const st = coreState.sportState;
+    const inn = getCurrentInnings(st);
+    const availableEvents: LegalActionDescriptor[] = [];
+    const blockedEvents: BlockedActionDescriptor[] = [];
+    const requiredNext: PendingDecisionPrompt[] = [];
+    const warnings: LegalWarningBadge[] = [];
+
+    if (st.matchDecided) {
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    if (st.awaitingSuperOver) {
+      if (cfg.superOverEnabled) {
+        availableEvents.push({
+          eventType: 'SUPER_OVER_STARTED',
+          labelKey: 'scoring.cricket.actions.startSuperOver',
+          requiredFields: [],
+          optionalFields: ['battingFirstTeamId'],
+        });
+      }
+      requiredNext.push({
+        code: 'START_SUPER_OVER',
+        messageKey: 'scoring.cricket.next.startSuperOver',
+        blocking: true,
+        suggestedEventType: 'SUPER_OVER_STARTED',
+      });
+      blockedEvents.push({
+        eventType: 'BALL',
+        code: 'NO_ACTIVE_INNINGS',
+        messageKey: 'scoring.cricket.noActiveInnings',
+      });
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    if (!inn || inn.completed) {
+      if (st.innings.length < 2) {
+        availableEvents.push({
+          eventType: 'INNINGS_STARTED',
+          labelKey: 'scoring.cricket.actions.startInnings',
+          requiredFields: ['battingTeamId', 'bowlingTeamId'],
+          optionalFields: depth === 'QUICK' ? [] : ['strikerId', 'nonStrikerId', 'bowlerId'],
+        });
+        requiredNext.push({
+          code: 'START_INNINGS',
+          messageKey: 'scoring.cricket.next.startInnings',
+          params: { inningsNumber: st.innings.length + 1 },
+          blocking: true,
+          suggestedEventType: 'INNINGS_STARTED',
+        });
+      }
+      availableEvents.push({
+        eventType: 'SUBSTITUTE',
+        labelKey: 'scoring.cricket.actions.substitute',
+        requiredFields: ['outParticipantId', 'inParticipantId'],
+        optionalFields: ['role'],
+      });
+      blockedEvents.push({
+        eventType: 'BALL',
+        code: 'NO_ACTIVE_INNINGS',
+        messageKey: 'scoring.cricket.noActiveInnings',
+      });
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    const needsBatter =
+      depth !== 'QUICK' &&
+      Boolean(
+        inn.pendingBatterSlot || !inn.strikerId || (!inn.nonStrikerId && !inn.lastManModeActive),
+      );
+    const needsBowler = depth !== 'QUICK' && !inn.currentBowlerId;
+
+    if (needsBatter) {
+      availableEvents.push({
+        eventType: 'BATTER_SELECTED',
+        labelKey: 'scoring.cricket.actions.selectBatter',
+        requiredFields: ['batterId'],
+        optionalFields: ['slot'],
+      });
+      requiredNext.push({
+        code: 'SELECT_NEW_BATTER',
+        messageKey: 'scoring.cricket.next.selectNewBatter',
+        blocking: true,
+        suggestedEventType: 'BATTER_SELECTED',
+      });
+    }
+
+    if (needsBowler) {
+      availableEvents.push({
+        eventType: 'BOWLER_SELECTED',
+        labelKey: 'scoring.cricket.actions.selectBowler',
+        requiredFields: ['bowlerId'],
+        optionalFields: [],
+      });
+      requiredNext.push({
+        code: 'SELECT_BOWLER',
+        messageKey: 'scoring.cricket.next.selectBowler',
+        blocking: true,
+        suggestedEventType: 'BOWLER_SELECTED',
+      });
+    }
+
+    if (!needsBatter && !needsBowler) {
+      availableEvents.push({
+        eventType: 'BALL',
+        labelKey: 'scoring.cricket.actions.ball',
+        requiredFields: ['runsOffBat'],
+        optionalFields:
+          depth === 'QUICK'
+            ? ['extras', 'wicket', 'boundary']
+            : depth === 'STANDARD'
+              ? ['extras', 'wicket', 'boundary']
+              : ['extras', 'wicket', 'boundary', 'shotType'],
+        presets: [0, 1, 2, 3, 4, 5, 6].map(r => ({
+          id: `run_${r}`,
+          labelKey: `scoring.cricket.actions.run_${r}`,
+          payloadPatch: { runsOffBat: r, boundary: r === 4 || r === 6 },
+        })),
+      });
+    } else {
+      blockedEvents.push({
+        eventType: 'BALL',
+        code: needsBatter ? 'SELECT_BATTER_FIRST' : 'SELECT_BOWLER_FIRST',
+        messageKey: needsBatter
+          ? 'scoring.cricket.selectBatterFirst'
+          : 'scoring.cricket.selectBowlerFirst',
+      });
+    }
+
+    if (depth === 'QUICK' || (inn.strikerId && inn.nonStrikerId)) {
+      availableEvents.push({
+        eventType: 'STRIKE_SWAP',
+        labelKey: 'scoring.cricket.actions.swapStrike',
+        requiredFields: [],
+        optionalFields: [],
+      });
+    }
+
+    if (depth === 'QUICK' || inn.strikerId || inn.nonStrikerId) {
+      availableEvents.push({
+        eventType: 'RETIRED_HURT',
+        labelKey: 'scoring.cricket.actions.retiredHurt',
+        requiredFields: depth === 'QUICK' ? [] : ['batterId'],
+        optionalFields: ['retiredOut'],
+      });
+    }
+
+    availableEvents.push(
+      {
+        eventType: 'INNINGS_ENDED',
+        labelKey: 'scoring.cricket.actions.endInnings',
+        requiredFields: [],
+        optionalFields: ['reason'],
+      },
+      {
+        eventType: 'TARGET_SET',
+        labelKey: 'scoring.cricket.actions.setTarget',
+        requiredFields: ['target'],
+        optionalFields: ['overs'],
+      },
+      {
+        eventType: 'SUBSTITUTE',
+        labelKey: 'scoring.cricket.actions.substitute',
+        requiredFields: ['outParticipantId', 'inParticipantId'],
+        optionalFields: ['role'],
+      },
+    );
+
+    if (inn.freeHitPending) {
+      warnings.push({
+        code: 'FREE_HIT',
+        messageKey: 'scoring.cricket.warnings.freeHit',
+        severity: 'warning',
+      });
+    }
+
+    if (inn.lastManModeActive) {
+      warnings.push({
+        code: 'LAST_MAN_STANDING',
+        messageKey: 'scoring.cricket.warnings.lastManStanding',
+        severity: 'info',
+      });
+    }
+
+    return {
+      depth,
+      status: coreState.status,
+      availableEvents,
+      blockedEvents,
+      requiredNext,
+      warnings,
     };
   },
 };

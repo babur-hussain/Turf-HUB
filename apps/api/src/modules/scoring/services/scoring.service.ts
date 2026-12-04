@@ -10,7 +10,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Types } from 'mongoose';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
 import {
   BookingStatus,
@@ -49,19 +50,25 @@ import {
   AdminCorrectMatchDto,
   AdminMatchQueryDto,
   AppendEventDto,
+  BookingsForScoringQueryDto,
   ChangeDepthDto,
   CorrectionBatchDto,
   CreateMatchDto,
   LiveMatchesQueryDto,
+  OwnerMatchEventsQueryDto,
   OwnerMatchQueryDto,
   OwnerSuggestionsQueryDto,
+  RecentParticipantsQueryDto,
   UndoMatchDto,
   UpdateMatchDto,
 } from '../dto/scoring.dto';
 import { ClaimStatus, MatchDocument, MatchVisibility } from '../schemas/match.schema';
+import { MatchFollow, MatchFollowDocument } from '../schemas/match-follow.schema';
+import { FollowMatchDto } from '../dto/match-follow.dto';
 import { scanMatchNamesForProfanity } from '../utils/profanity-filter';
 import {
   VenueCityInfo,
+  maskMinorDisplayName,
   toPublicLiveSummaryDto,
   toPublicMatchDto,
 } from '../utils/public-match.serializer';
@@ -115,6 +122,9 @@ export class ScoringService {
     private readonly eventEmitter: EventEmitter2,
     @Optional() private readonly metricsService?: MetricsService,
     @Optional() private readonly adminSettings?: AdminSettingsService,
+    @Optional()
+    @InjectModel(MatchFollow.name)
+    private readonly followModel?: Model<MatchFollowDocument>,
   ) {
     this.correctionWindowDays =
       Number(this.configService.get('SCORING_CORRECTION_WINDOW_DAYS')) || 7;
@@ -198,6 +208,7 @@ export class ScoringService {
 
       const lastDelta = res.delta[res.delta.length - 1];
       if (lastDelta) {
+        const seqHighlights = (res.projections.highlights || []).filter(h => h.seq === res.seq);
         await this.streamService.publishUpdate({
           kind: 'SCOREBOARD_UPDATE',
           matchId,
@@ -205,6 +216,7 @@ export class ScoringService {
           type: lastDelta.type,
           recordedAt: lastDelta.recordedAt,
           scoreboard: res.scoreboard,
+          ...(seqHighlights.length > 0 ? { highlights: seqHighlights } : {}),
         });
       }
 
@@ -255,6 +267,41 @@ export class ScoringService {
               res.match.result,
               String(m.data?.reason || 'Result corrected'),
               participantUserIds,
+            ),
+          );
+        }
+      }
+
+      const sbTeams = (res.scoreboard?.teams || []) as Array<{
+        shortName?: string;
+        primaryText?: string;
+      }>;
+      const scoreText = sbTeams
+        .map(t => `${t.shortName || 'Team'} ${t.primaryText || '0'}`)
+        .join(' vs ');
+      const seqHighlights = (res.projections.highlights || []).filter(h => h.seq === res.seq);
+      for (const hl of seqHighlights) {
+        if (
+          hl.kind === 'BOUNDARY_FOUR' ||
+          hl.kind === 'BOUNDARY_SIX' ||
+          hl.kind === 'THREE_POINTER' ||
+          hl.kind === 'MATCH_POINT'
+        ) {
+          this.eventEmitter.emit(
+            'match.milestone',
+            new MatchMilestoneDomainEvent(
+              matchId,
+              tenantId,
+              res.match.sport,
+              hl.seq,
+              'match.highlight',
+              {
+                milestone: hl.kind.toLowerCase(),
+                highlightKind: hl.kind,
+                scoreText,
+                isBoundaryHighlight: hl.kind === 'BOUNDARY_FOUR' || hl.kind === 'THREE_POINTER',
+                ...(hl.data || {}),
+              },
             ),
           );
         }
@@ -550,8 +597,61 @@ export class ScoringService {
       });
     }
     this.assertVenueAccess(match.venueId.toString());
-    const { projections } = await this.eventStore.loadCurrentState(match);
-    return { match, ...projections };
+    const { projections, legalActions } = await this.eventStore.loadCurrentState(match);
+    return { match, ...projections, legalActions };
+  }
+
+  async listOwnerMatchEvents(matchId: string, query: OwnerMatchEventsQueryDto) {
+    const match = await this.matchRepo.findById(matchId);
+    if (!match) {
+      throw new NotFoundException({
+        code: 'MATCH_NOT_FOUND',
+        messageKey: 'scoring.errors.matchNotFound',
+      });
+    }
+    this.assertVenueAccess(match.venueId.toString());
+
+    const [page, voids] = await Promise.all([
+      this.eventRepo.findPaginatedByMatch(matchId, {
+        cursorSeq: query.cursor,
+        limit: query.limit,
+      }),
+      this.eventRepo.findVoidsByMatch(matchId),
+    ]);
+
+    const voidByTarget = new Map(voids.map(v => [v.targetSeq, v]));
+    const replacementByTarget = new Map<number, number>();
+    for (const ev of page.items) {
+      if (ev.replacesSeq !== undefined) {
+        replacementByTarget.set(ev.replacesSeq, ev.seq);
+      }
+    }
+
+    const data = page.items.map(ev => {
+      const voidEntry = voidByTarget.get(ev.seq);
+      return {
+        seq: ev.seq,
+        eventId: ev.eventId,
+        type: ev.type,
+        payload: ev.payload,
+        recordedAt: ev.recordedAt,
+        actorUserId: ev.actorUserId ? ev.actorUserId.toString() : null,
+        replacesSeq: ev.replacesSeq ?? null,
+        isVoided: Boolean(voidEntry),
+        voidedBySeq: voidEntry?.bySeq ?? null,
+        replacedBySeq: replacementByTarget.get(ev.seq) ?? null,
+        correctionReason: voidEntry?.reason ?? null,
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        limit: query.limit || 30,
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+      },
+    };
   }
 
   async updateOwnerMatch(
@@ -676,6 +776,7 @@ export class ScoringService {
         seq: res.seq,
         stateVersion: res.stateVersion,
         scoreboard: res.scoreboard,
+        legalActions: res.legalActions,
         delta: res.delta,
       };
     } catch (err) {
@@ -736,6 +837,7 @@ export class ScoringService {
       seq: res.seq,
       stateVersion: res.stateVersion,
       scoreboard: res.scoreboard,
+      legalActions: res.legalActions,
       delta: res.delta,
     };
   }
@@ -817,6 +919,7 @@ export class ScoringService {
       seq: res.seq,
       stateVersion: res.stateVersion,
       scoreboard: res.scoreboard,
+      legalActions: res.legalActions,
       delta: res.delta,
     };
   }
@@ -878,6 +981,7 @@ export class ScoringService {
       seq: res.seq,
       status: res.match.status,
       scoreboard: res.scoreboard,
+      legalActions: res.legalActions,
       result: res.match.result || null,
     };
   }
@@ -934,6 +1038,7 @@ export class ScoringService {
       match: res.match,
       scoreboard: res.scoreboard,
       projections: res.projections,
+      legalActions: res.legalActions,
     };
   }
 
@@ -1038,6 +1143,154 @@ export class ScoringService {
           ]
         : [],
     };
+  }
+
+  /**
+   * Returns tenant-scoped display names used in scoring over the last 90 days (max 50).
+   * Privacy: strips all contact info and masks minor full names.
+   */
+  async listRecentParticipants(query: RecentParticipantsQueryDto) {
+    const tenantId = getRequiredTenantId();
+    await this.assertScoringFeatureEnabled(tenantId);
+
+    const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const limit = Math.min(50, Math.max(1, query.limit || 50));
+    const qNorm = query.q?.trim().toLowerCase() || '';
+
+    const matches = await this.matchRepo.findRecentMatchesForParticipants(since, 80);
+    const seen = new Map<
+      string,
+      { displayName: string; role?: string; isMinor: boolean; lastUsedAt: string }
+    >();
+
+    for (const m of matches) {
+      const usedAt = m.scheduledAt
+        ? new Date(m.scheduledAt).toISOString()
+        : new Date().toISOString();
+      for (const p of m.participants || []) {
+        if (p.removed || p.anonymised || !p.displayName) continue;
+        const safeName = p.isMinor ? maskMinorDisplayName(p.displayName) : p.displayName.trim();
+        if (!safeName) continue;
+        if (qNorm && !safeName.toLowerCase().includes(qNorm)) continue;
+        const dedupeKey = `${safeName.toLowerCase()}::${Boolean(p.isMinor)}`;
+        if (!seen.has(dedupeKey)) {
+          seen.set(dedupeKey, {
+            displayName: safeName,
+            role: p.role,
+            isMinor: Boolean(p.isMinor),
+            lastUsedAt: usedAt,
+          });
+          if (seen.size >= limit) break;
+        }
+      }
+      if (seen.size >= limit) break;
+    }
+
+    return {
+      data: Array.from(seen.values()),
+    };
+  }
+
+  /**
+   * Returns confirmed bookings for the requested date alongside any linked match and
+   * suggested pack metadata for quick one-tap "Start scoring" launch.
+   */
+  async listBookingsForScoring(query: BookingsForScoringQueryDto) {
+    const tenantId = getRequiredTenantId();
+    await this.assertScoringFeatureEnabled(tenantId);
+
+    const ctx = getTenantContext();
+    const targetDay =
+      query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)
+        ? query.date
+        : new Date().toISOString().slice(0, 10);
+    const dayStart = new Date(`${targetDay}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+    const filter: Record<string, unknown> = {
+      status: { $in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED] },
+      startTime: { $gte: dayStart, $lt: dayEnd },
+    };
+
+    if (query.venueId) {
+      this.assertVenueAccess(query.venueId);
+      filter.venueId = new Types.ObjectId(query.venueId);
+    } else if (ctx?.role === TenantRole.STAFF && ctx.assignedVenueIds?.length) {
+      filter.venueId = { $in: ctx.assignedVenueIds.map(id => new Types.ObjectId(id)) };
+    }
+
+    const bookings = await this.bookingRepo.find(filter, null, {
+      sort: { startTime: 1 },
+      limit: 50,
+    });
+
+    const bookingIds = bookings.map(b => b._id as Types.ObjectId);
+    const linkedMatches = await this.matchRepo.findByBookingIds(bookingIds);
+    const matchByBooking = new Map<string, MatchDocument>();
+    for (const m of linkedMatches) {
+      if (m.bookingId) matchByBooking.set(m.bookingId.toString(), m);
+    }
+
+    const disabledPacks = this.adminSettings
+      ? await this.adminSettings.getDisabledPacksSet()
+      : new Set<string>();
+
+    const groundIds = Array.from(
+      new Set(bookings.map(b => b.groundId?.toString()).filter((id): id is string => Boolean(id))),
+    );
+    const venueIds = Array.from(
+      new Set(bookings.map(b => b.venueId?.toString()).filter((id): id is string => Boolean(id))),
+    );
+
+    const [grounds, venues] = await Promise.all([
+      groundIds.length
+        ? this.groundRepo.find({ _id: { $in: groundIds.map(id => new Types.ObjectId(id)) } })
+        : Promise.resolve([]),
+      venueIds.length
+        ? this.venueRepo.find({ _id: { $in: venueIds.map(id => new Types.ObjectId(id)) } })
+        : Promise.resolve([]),
+    ]);
+
+    const groundMap = new Map(grounds.map(g => [g._id.toString(), g]));
+    const venueMap = new Map(venues.map(v => [v._id.toString(), v]));
+
+    const data = bookings.map(b => {
+      const ground = b.groundId ? groundMap.get(b.groundId.toString()) : undefined;
+      const venue = b.venueId ? venueMap.get(b.venueId.toString()) : undefined;
+      const linked = matchByBooking.get(b._id.toString());
+      const sport = (ground as any)?.sports?.[0] || (ground as any)?.sport || 'CRICKET';
+      const mapped = venueSportToPack(sport, defaultPackRegistry);
+      const packEnabled = !disabledPacks.has(mapped.packId);
+      const rawCustomerName = b.customer?.name?.trim() || '';
+      const customerFirstName = rawCustomerName ? rawCustomerName.split(/\s+/)[0] : null;
+
+      return {
+        bookingId: b._id.toString(),
+        venueId: b.venueId?.toString() || null,
+        venueName: venue?.name || null,
+        groundId: b.groundId?.toString() || null,
+        groundName: ground?.name || null,
+        sport,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        customerFirstName,
+        suggestedPack: {
+          packId: packEnabled ? mapped.packId : 'CUSTOM_POINTS',
+          variant: packEnabled ? mapped.variant : 'blank',
+          recommendedDepth: packEnabled ? mapped.recommendedDepth : 'QUICK',
+        },
+        linkedMatch: linked
+          ? {
+              matchId: linked._id.toString(),
+              status: linked.status,
+              sport: linked.sport,
+              lastSeq: linked.lastSeq,
+            }
+          : null,
+      };
+    });
+
+    return { date: targetDay, data };
   }
 
   async takeoverLeaseWithNotify(
@@ -1324,7 +1577,7 @@ export class ScoringService {
       if (accessedViaToken) {
         return { match, accessedViaToken };
       }
-      // Also allow claimed participant with authenticated session
+      // Also allow claimed participant or booking holder with authenticated session
       const isParticipant = Boolean(
         requester?.userId &&
         match.participants.some(
@@ -1335,6 +1588,9 @@ export class ScoringService {
         ),
       );
       if (isParticipant) return { match, accessedViaToken };
+      if (requester?.userId && (await this.isBookingHolder(match, requester.userId))) {
+        return { match, accessedViaToken };
+      }
       // Return 404 (not 403) to avoid revealing existence!
       throw new NotFoundException({
         code: 'MATCH_NOT_FOUND',
@@ -1353,6 +1609,9 @@ export class ScoringService {
         ),
       );
       if (isParticipant) return { match, accessedViaToken };
+      if (requester?.userId && (await this.isBookingHolder(match, requester.userId))) {
+        return { match, accessedViaToken };
+      }
       throw new NotFoundException({
         code: 'MATCH_NOT_FOUND',
         messageKey: 'scoring.errors.matchNotFound',
@@ -1366,7 +1625,32 @@ export class ScoringService {
     });
   }
 
+  private async isBookingHolder(match: MatchDocument, userId: string): Promise<boolean> {
+    if (!match.bookingId) return false;
+    try {
+      const booking = await runInTenantContext(
+        { tenantId: match.tenantId.toString(), isSystem: true },
+        () => this.bookingRepo.findById(match.bookingId!.toString()),
+      );
+      return Boolean(booking && booking.userId?.toString() === userId);
+    } catch {
+      return false;
+    }
+  }
+
   async getPublicMatch(
+    idOrShareToken: string,
+    requester?: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+  ) {
+    const { dto } = await this.getPublicMatchWithPolicy(idOrShareToken, requester);
+    return dto;
+  }
+
+  async getPublicMatchWithPolicy(
     idOrShareToken: string,
     requester?: {
       userId: string;
@@ -1384,10 +1668,87 @@ export class ScoringService {
       return loaded.projections;
     });
     const venueInfo = await this.getVenueCityInfo(match.venueId);
-    return toPublicMatchDto(match, projections, venueInfo);
+    return {
+      dto: toPublicMatchDto(match, projections, venueInfo),
+      cacheablePublic: match.visibility === MatchVisibility.PUBLIC && !match.isHidden,
+    };
+  }
+
+  async getPublicMatchState(
+    idOrShareToken: string,
+    atSeq?: number,
+    requester?: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+  ) {
+    const { match } = await this.resolveVisibleMatch(idOrShareToken, requester);
+    const cacheablePublic = match.visibility === MatchVisibility.PUBLIC && !match.isHidden;
+    if (atSeq === undefined) {
+      const projections = await systemContext(async () => {
+        const loaded = await this.eventStore.loadCurrentState(
+          match,
+          undefined,
+          new Date().toISOString(),
+        );
+        return loaded.projections;
+      });
+      const venueInfo = await this.getVenueCityInfo(match.venueId);
+      return {
+        dto: toPublicMatchDto(match, projections, venueInfo),
+        isHistorical: false,
+        cacheablePublic,
+      };
+    }
+
+    const boundedSeq = Math.max(0, Math.min(Math.floor(atSeq), match.lastSeq));
+    const matchId = match._id.toString();
+    const cacheKey = `scoring:replay:${matchId}:${match.stateVersion}:${boundedSeq}`;
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      return {
+        dto: JSON.parse(cached),
+        isHistorical: boundedSeq < match.lastSeq,
+        cacheablePublic,
+      };
+    }
+
+    const projections = await systemContext(async () => {
+      const loaded = await this.eventStore.loadStateAtSeq(
+        match,
+        boundedSeq,
+        new Date().toISOString(),
+      );
+      return loaded.projections;
+    });
+    const venueInfo = await this.getVenueCityInfo(match.venueId);
+    const dto = {
+      ...toPublicMatchDto(match, projections, venueInfo),
+      lastSeq: boundedSeq,
+      maxSeq: match.lastSeq,
+    };
+    await this.redisService.set(cacheKey, JSON.stringify(dto), 300);
+    return {
+      dto,
+      isHistorical: boundedSeq < match.lastSeq,
+      cacheablePublic,
+    };
   }
 
   async getPublicScoreboard(
+    idOrShareToken: string,
+    requester?: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+  ) {
+    const { payload } = await this.getPublicScoreboardWithPolicy(idOrShareToken, requester);
+    return payload;
+  }
+
+  async getPublicScoreboardWithPolicy(
     idOrShareToken: string,
     requester?: {
       userId: string;
@@ -1405,9 +1766,12 @@ export class ScoringService {
       return loaded.projections;
     });
     return {
-      seq: match.lastSeq,
-      stateVersion: match.stateVersion,
-      scoreboard: projections.scoreboard,
+      payload: {
+        seq: match.lastSeq,
+        stateVersion: match.stateVersion,
+        scoreboard: projections.scoreboard,
+      },
+      cacheablePublic: match.visibility === MatchVisibility.PUBLIC && !match.isHidden,
     };
   }
 
@@ -1516,6 +1880,116 @@ export class ScoringService {
     return {
       data: matches.map(m => toPublicLiveSummaryDto(m, venueInfo)),
     };
+  }
+
+  async getFollowStatus(
+    idOrShareToken: string,
+    requester: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+  ) {
+    const { match } = await this.resolveVisibleMatch(idOrShareToken, requester);
+    if (!this.followModel) {
+      return {
+        matchId: match._id.toString(),
+        following: false,
+        granularity: 'MILESTONES',
+        muted: false,
+      };
+    }
+    const existing = await this.followModel
+      .findOne({
+        userId: new Types.ObjectId(requester.userId),
+        matchId: match._id,
+      })
+      .lean()
+      .exec();
+    return {
+      matchId: match._id.toString(),
+      following: Boolean(existing),
+      granularity: existing?.granularity || 'MILESTONES',
+      muted: Boolean(existing?.muted),
+    };
+  }
+
+  async followMatch(
+    idOrShareToken: string,
+    requester: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+    dto: FollowMatchDto,
+  ) {
+    const { match } = await this.resolveVisibleMatch(idOrShareToken, requester);
+    if (!this.followModel) {
+      throw new BadRequestException({
+        code: 'FOLLOW_UNAVAILABLE',
+        message: 'Follow store unavailable',
+      });
+    }
+    const granularity = dto.granularity || 'MILESTONES';
+    const muted = dto.muted ?? false;
+    const saved = await this.followModel
+      .findOneAndUpdate(
+        { userId: new Types.ObjectId(requester.userId), matchId: match._id },
+        { $set: { granularity, muted } },
+        { upsert: true, new: true },
+      )
+      .lean()
+      .exec();
+    return {
+      matchId: match._id.toString(),
+      following: true,
+      granularity: saved.granularity,
+      muted: saved.muted,
+    };
+  }
+
+  async unfollowMatch(
+    idOrShareToken: string,
+    requester: {
+      userId: string;
+      roles: UserRole[];
+      memberships: Array<{ tenantId: string }>;
+    },
+  ) {
+    const { match } = await this.resolveVisibleMatch(idOrShareToken, requester);
+    if (this.followModel) {
+      await this.followModel
+        .deleteOne({ userId: new Types.ObjectId(requester.userId), matchId: match._id })
+        .exec();
+    }
+    return {
+      matchId: match._id.toString(),
+      following: false,
+    };
+  }
+
+  async listFollowingMatches(userId: string) {
+    if (!this.followModel) return { data: [] };
+    const follows = await this.followModel
+      .find({ userId: new Types.ObjectId(userId) })
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .lean()
+      .exec();
+    if (follows.length === 0) return { data: [] };
+
+    const items = [];
+    for (const f of follows) {
+      const m = await this.matchRepo.findByIdPublicSafe(f.matchId.toString());
+      if (!m || m.isHidden) continue;
+      const venueInfo = await this.getVenueCityInfo(m.venueId);
+      items.push({
+        ...toPublicLiveSummaryDto(m, venueInfo),
+        followGranularity: f.granularity,
+        muted: Boolean(f.muted),
+      });
+    }
+    return { data: items };
   }
 
   async claimParticipant(matchId: string, userId: string, code: string, isMinor?: boolean) {

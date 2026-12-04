@@ -12,6 +12,7 @@ import {
   type CancellationPolicy,
 } from '@/components/venue/CancellationPolicyView';
 import { VenueReviews } from '@/components/venue/VenueReviews';
+import { VenueLiveMatchesSection } from '@/components/venue/VenueLiveMatchesSection';
 import { AvailabilitySelector } from '@/components/venue/AvailabilitySelector';
 import { StickyMobileBookingBar } from '@/components/venue/StickyMobileBookingBar';
 import { JsonLd } from '@/components/common/JsonLd';
@@ -195,6 +196,9 @@ export default async function VenueDetailsPage({ params }: Props) {
 
           {/* Grounds & Pitches */}
           <VenueGrounds grounds={grounds} />
+
+          {/* Live & Recent Public Matches at this Arena */}
+          <VenueLiveMatchesSection venueId={venueId} />
 
           {/* Amenities */}
           <VenueAmenities

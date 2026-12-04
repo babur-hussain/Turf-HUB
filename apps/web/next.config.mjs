@@ -3,7 +3,7 @@ const nextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@turfhub/shared', '@turfhub/api-client', '@turfhub/design-tokens'],
+  transpilePackages: ['@turfhub/shared', '@turfhub/api-client', '@turfhub/design-tokens', '@turfhub/scoring-engine'],
   eslint: {
     // Avoid blocking production deployments on minor lint warnings; lint is enforced via pre-commit hooks and CI test suites
     ignoreDuringBuilds: true,

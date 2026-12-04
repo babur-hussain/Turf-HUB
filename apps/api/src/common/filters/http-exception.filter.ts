@@ -18,6 +18,23 @@ export interface ErrorResponseEnvelope {
   requestId?: string;
 }
 
+function sanitizeUrlPathForLogs(rawUrl: string): string {
+  const [rawPath, rawQuery] = rawUrl.split('?');
+  const safePath = (rawPath || '/').replace(
+    /(\/matches\/)([A-Za-z0-9_-]{20,})(?=\/|$)/g,
+    (_, prefix: string, idOrToken: string) =>
+      /^[a-f0-9]{24}$/i.test(idOrToken) ? `${prefix}${idOrToken}` : `${prefix}[TOKEN_REDACTED]`,
+  );
+  if (!rawQuery) return safePath;
+  const params = new URLSearchParams(rawQuery);
+  for (const sensitiveKey of ['deviceToken', 'secret', 'token', 'code', 'claimCode']) {
+    if (params.has(sensitiveKey)) {
+      params.set(sensitiveKey, 'REDACTED');
+    }
+  }
+  return `${safePath}?${params.toString()}`;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -60,7 +77,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: Array.isArray(message) ? message.join(', ') : message,
       details,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: sanitizeUrlPathForLogs(request.url),
       requestId,
     };
 

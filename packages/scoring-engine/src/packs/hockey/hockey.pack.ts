@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -1235,6 +1242,207 @@ export const hockeyPack: SportPack<HockeyConfig, HockeyState> = {
         params: { scores: st.scores, period: activeP ? activeP.periodNumber : st.periods.length },
       },
       milestones: coreState.milestones,
+    };
+  },
+
+  legalActions: (coreState): LegalActionsResult => {
+    const cfg = coreState.setup.ruleset.config as HockeyConfig;
+    const depth = resolveEffectiveDepth(coreState.setup, {
+      defaultDepth: 'STANDARD',
+      sportId: 'HOCKEY',
+    });
+    const st = coreState.sportState;
+    const activePeriod = st.activePeriodIndex >= 0 ? st.periods[st.activePeriodIndex] : undefined;
+    const availableEvents: LegalActionDescriptor[] = [];
+    const blockedEvents: BlockedActionDescriptor[] = [];
+    const requiredNext: PendingDecisionPrompt[] = [];
+    const warnings: LegalWarningBadge[] = [];
+
+    if (st.matchDecided) {
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    if (st.shootout.active && !st.shootout.completed) {
+      availableEvents.push({
+        eventType: 'SHOOTOUT_ATTEMPT',
+        labelKey: 'scoring.hockey.actions.shootoutAttempt',
+        requiredFields:
+          depth === 'DETAILED' ? ['teamId', 'outcome', 'takerId'] : ['teamId', 'outcome'],
+        optionalFields: depth === 'QUICK' ? [] : ['takerId'],
+      });
+      requiredNext.push({
+        code: 'SHOOTOUT_ATTEMPT',
+        messageKey: 'scoring.hockey.next.shootoutAttempt',
+        blocking: true,
+        suggestedEventType: 'SHOOTOUT_ATTEMPT',
+      });
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    const activeSuspCount = Object.values(st.activeSuspensions).reduce(
+      (sum, arr) => sum + arr.length,
+      0,
+    );
+    if (activeSuspCount > 0) {
+      availableEvents.push({
+        eventType: 'SUSPENSION_ENDED',
+        labelKey: 'scoring.hockey.actions.endSuspension',
+        requiredFields: ['teamId', 'participantId'],
+        optionalFields: [],
+      });
+      warnings.push({
+        code: 'SUSPENSION_ACTIVE',
+        messageKey: 'scoring.hockey.warnings.suspensionActive',
+        params: { count: activeSuspCount },
+        severity: 'warning',
+      });
+    }
+
+    if (!activePeriod) {
+      const [t1, t2] = coreState.setup.teams.map(t => t.teamId);
+      const isTied = Boolean(t1 && t2 && (st.scores[t1] || 0) === (st.scores[t2] || 0));
+
+      if (st.periods.length < cfg.periods) {
+        availableEvents.push({
+          eventType: 'PERIOD_STARTED',
+          labelKey: 'scoring.hockey.actions.startPeriod',
+          requiredFields: [],
+          optionalFields: ['periodNumber'],
+        });
+        requiredNext.push({
+          code: 'START_PERIOD',
+          messageKey: 'scoring.hockey.next.startPeriod',
+          blocking: true,
+          suggestedEventType: 'PERIOD_STARTED',
+        });
+      } else if (cfg.penaltyShootoutEnabled && !st.shootout.completed && isTied) {
+        availableEvents.push({
+          eventType: 'SHOOTOUT_STARTED',
+          labelKey: 'scoring.hockey.actions.startShootout',
+          requiredFields: ['firstTeamId'],
+          optionalFields: [],
+        });
+        requiredNext.push({
+          code: 'START_SHOOTOUT',
+          messageKey: 'scoring.hockey.next.startShootout',
+          blocking: true,
+          suggestedEventType: 'SHOOTOUT_STARTED',
+        });
+      }
+
+      availableEvents.push(
+        {
+          eventType: 'CARD',
+          labelKey: 'scoring.hockey.actions.card',
+          requiredFields:
+            depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'participantId'],
+          optionalFields: ['suspensionMinutes'],
+        },
+        {
+          eventType: 'SUBSTITUTION',
+          labelKey: 'scoring.hockey.actions.substitution',
+          requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+          optionalFields: [],
+        },
+      );
+
+      for (const evType of ['GOAL', 'SET_PIECE', 'CLOCK_PAUSED', 'CLOCK_RESUMED', 'PERIOD_ENDED']) {
+        blockedEvents.push({
+          eventType: evType,
+          code: 'NO_ACTIVE_PERIOD',
+          messageKey: 'scoring.hockey.noActivePeriod',
+        });
+      }
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    availableEvents.push(
+      {
+        eventType: 'GOAL',
+        labelKey: 'scoring.hockey.actions.goal',
+        requiredFields: depth === 'DETAILED' ? ['teamId', 'scorerId'] : ['teamId'],
+        optionalFields: depth === 'QUICK' ? ['goalType'] : ['scorerId', 'assistId', 'goalType'],
+      },
+      {
+        eventType: 'SET_PIECE',
+        labelKey: 'scoring.hockey.actions.setPiece',
+        requiredFields: ['teamId', 'kind', 'outcome'],
+        optionalFields: depth === 'QUICK' ? [] : ['playerId'],
+      },
+      {
+        eventType: 'CARD',
+        labelKey: 'scoring.hockey.actions.card',
+        requiredFields: depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'participantId'],
+        optionalFields: ['suspensionMinutes'],
+      },
+      {
+        eventType: 'SUBSTITUTION',
+        labelKey: 'scoring.hockey.actions.substitution',
+        requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+        optionalFields: [],
+      },
+      {
+        eventType: 'PERIOD_ENDED',
+        labelKey: 'scoring.hockey.actions.endPeriod',
+        requiredFields: [],
+        optionalFields: [],
+      },
+    );
+
+    if (activePeriod.pausedAt) {
+      availableEvents.push({
+        eventType: 'CLOCK_RESUMED',
+        labelKey: 'scoring.hockey.actions.resumeClock',
+        requiredFields: [],
+        optionalFields: [],
+      });
+      blockedEvents.push({
+        eventType: 'CLOCK_PAUSED',
+        code: 'CLOCK_NOT_RUNNING',
+        messageKey: 'scoring.hockey.clockNotRunning',
+      });
+    } else {
+      availableEvents.push({
+        eventType: 'CLOCK_PAUSED',
+        labelKey: 'scoring.hockey.actions.pauseClock',
+        requiredFields: [],
+        optionalFields: [],
+      });
+      blockedEvents.push({
+        eventType: 'CLOCK_RESUMED',
+        code: 'CLOCK_NOT_PAUSED',
+        messageKey: 'scoring.hockey.clockNotPaused',
+      });
+    }
+
+    return {
+      depth,
+      status: coreState.status,
+      availableEvents,
+      blockedEvents,
+      requiredNext,
+      warnings,
     };
   },
 };

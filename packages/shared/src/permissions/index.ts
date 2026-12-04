@@ -28,6 +28,7 @@ export enum TenantPermission {
   MATCH_SCORE = 'match:score',
   MATCH_CORRECT = 'match:correct',
   MATCH_DELETE = 'match:delete',
+  DISPLAY_MANAGE = 'display:manage',
 }
 
 /**
@@ -54,6 +55,7 @@ export const RolePermissions: Record<TenantRole, readonly TenantPermission[]> = 
     TenantPermission.MATCH_SCORE,
     TenantPermission.MATCH_CORRECT,
     TenantPermission.MATCH_DELETE,
+    TenantPermission.DISPLAY_MANAGE,
   ],
   [TenantRole.MANAGER]: [
     TenantPermission.VIEW_VENUES,
@@ -71,6 +73,7 @@ export const RolePermissions: Record<TenantRole, readonly TenantPermission[]> = 
     TenantPermission.MATCH_SCORE,
     TenantPermission.MATCH_CORRECT,
     TenantPermission.MATCH_DELETE,
+    TenantPermission.DISPLAY_MANAGE,
   ],
   [TenantRole.STAFF]: [
     TenantPermission.VIEW_VENUES,

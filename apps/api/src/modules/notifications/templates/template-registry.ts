@@ -1135,6 +1135,40 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
       };
     },
   },
+
+  // 25. match_milestone_push (push-only followed live match milestone alert)
+  match_milestone_push: {
+    key: 'match_milestone_push',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_match_milestone_v1',
+    dltTemplateId: '',
+    schema: z.object({
+      matchId: z.string(),
+      sport: z.string(),
+      headlineEn: z.string(),
+      headlineHi: z.string().optional(),
+      scoreText: z.string().optional(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi ? data.headlineHi || data.headlineEn : data.headlineEn;
+      const body = data.scoreText
+        ? isHi
+          ? `${data.sport} लाइव · ${data.scoreText}`
+          : `${data.sport} Live · ${data.scoreText}`
+        : data.sport;
+
+      return {
+        push: {
+          title,
+          body,
+          deepLink: `turfhub://matches/${data.matchId}`,
+          androidChannelId: 'live_scores_channel',
+        },
+      };
+    },
+  },
 };
 
 /**

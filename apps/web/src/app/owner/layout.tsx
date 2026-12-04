@@ -20,6 +20,7 @@ import {
   Building2,
   Trophy,
   Menu,
+  Monitor,
   Plus,
   ShieldCheck,
 } from 'lucide-react';
@@ -27,11 +28,13 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { UserNav } from '@/components/layout/UserNav';
 import { Button } from '@/components/ui/Button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/Sheet';
+import { OwnerCommandPalette } from '@/components/owner/OwnerCommandPalette';
 import { cn } from '@/lib/utils';
 
 const ownerNavItems = [
   { label: 'Overview', href: '/owner', icon: LayoutDashboard },
   { label: 'Matches', href: '/owner/matches', icon: Trophy },
+  { label: 'TV Displays', href: '/owner/displays', icon: Monitor },
   { label: 'Slot Calendar', href: '/owner/calendar', icon: Calendar },
   { label: 'Bookings', href: '/owner/bookings', icon: BookOpen },
   { label: 'Venues & Turfs', href: '/owner/venues', icon: Building2 },
@@ -149,6 +152,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
             </div>
 
             <div className="flex items-center gap-2">
+              <OwnerCommandPalette />
               <ThemeToggle />
               <UserNav />
             </div>

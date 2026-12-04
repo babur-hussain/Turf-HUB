@@ -259,3 +259,22 @@ curl -X POST http://localhost:4000/v1/owner/matches \
     ]
   }'
 ```
+
+---
+
+## S4 Live Display, Replay, Clubhouse TV & Follow Endpoints
+
+- **Historical Replay Snapshot (`?atSeq=N`)**:
+  - `GET /v1/matches/:idOrShareToken/state?atSeq=N`
+  - Returns the projected state and scoreboard at integer sequence `N` (`EventStoreService.loadStateAtSeq`), `Referrer-Policy: no-referrer`, `ETag: "<lastSeq>-v<stateVersion>"`, and historical CDN caching (`public, max-age=300, s-maxage=300, stale-while-revalidate=600`) for `PUBLIC` matches vs `private, no-store` for `LINK`/`PARTICIPANTS`/`PRIVATE`.
+- **Match Follow & Player Notifications**:
+  - `GET /v1/me/following/matches` — List followed matches for current authenticated player.
+  - `GET /v1/me/matches/:idOrShareToken/follow` — Check follow state and granularity (`ALL_EVENTS` / `MILESTONES`).
+  - `POST /v1/me/matches/:idOrShareToken/follow` — Follow a match for push-only milestone/result alerts.
+  - `DELETE /v1/me/matches/:idOrShareToken/follow` — Unfollow a match.
+- **Clubhouse TV Pairing & Display Controls**:
+  - `POST /v1/tv/pair/start` (Public, throttled) — Generate 10-minute 6-char pairing code & secret.
+  - `GET /v1/tv/pair/status?code=...&secret=...` (Public) — Poll pairing status; returns one-time `deviceToken` upon claim.
+  - `GET /v1/tv/display/bootstrap` (`DeviceAuthGuard`) — Sanitized display config, active match projection, and zero-PII idle board.
+  - `SSE /v1/tv/display/stream` (`DeviceAuthGuard`) — Live match updates, config changes, and remote revoke events.
+  - `POST /v1/owner/tv/pair`, `GET /v1/owner/tv/displays`, `PATCH /v1/owner/tv/displays/:id`, `DELETE /v1/owner/tv/displays/:id` (`TenantPermission.DISPLAY_MANAGE`).

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -1816,6 +1823,257 @@ export const kabaddiPack: SportPack<KabaddiConfig, KabaddiState> = {
         params: { phase: st.phase, scores: st.scores },
       },
       milestones: coreState.milestones,
+    };
+  },
+
+  legalActions: (coreState): LegalActionsResult => {
+    const cfg = coreState.setup.ruleset.config as KabaddiConfig;
+    const depth = resolveEffectiveDepth(coreState.setup, {
+      defaultDepth: 'STANDARD',
+      sportId: 'KABADDI',
+    });
+    const st = coreState.sportState;
+    const availableEvents: LegalActionDescriptor[] = [];
+    const blockedEvents: BlockedActionDescriptor[] = [];
+    const requiredNext: PendingDecisionPrompt[] = [];
+    const warnings: LegalWarningBadge[] = [];
+
+    if (st.matchDecided) {
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    const isRegularActive = st.phase === 'HALF_1' || st.phase === 'HALF_2';
+    const inShootout = st.phase === 'FIVE_RAID_SHOOTOUT' || st.phase === 'GOLDEN_RAID';
+
+    if (st.phase === 'AWAITING_TIEBREAK') {
+      availableEvents.push({
+        eventType: 'TIEBREAK_STARTED',
+        labelKey: 'scoring.kabaddi.actions.startTiebreak',
+        requiredFields: ['firstTeamId'],
+        optionalFields: [],
+      });
+      requiredNext.push({
+        code: 'START_TIEBREAK',
+        messageKey: 'scoring.kabaddi.next.startTiebreak',
+        blocking: true,
+        suggestedEventType: 'TIEBREAK_STARTED',
+      });
+      blockedEvents.push({
+        eventType: 'RAID',
+        code: 'NO_ACTIVE_HALF',
+        messageKey: 'scoring.kabaddi.noActiveHalf',
+      });
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    if (st.phase === 'AWAITING_GOLDEN_RAID') {
+      availableEvents.push({
+        eventType: 'GOLDEN_RAID_STARTED',
+        labelKey: 'scoring.kabaddi.actions.startGoldenRaid',
+        requiredFields: ['firstTeamId'],
+        optionalFields: [],
+      });
+      requiredNext.push({
+        code: 'START_GOLDEN_RAID',
+        messageKey: 'scoring.kabaddi.next.startGoldenRaid',
+        blocking: true,
+        suggestedEventType: 'GOLDEN_RAID_STARTED',
+      });
+      blockedEvents.push({
+        eventType: 'RAID',
+        code: 'NO_ACTIVE_HALF',
+        messageKey: 'scoring.kabaddi.noActiveHalf',
+      });
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    if (!isRegularActive && !inShootout) {
+      if (st.halvesCompleted < cfg.halves) {
+        availableEvents.push({
+          eventType: 'HALF_STARTED',
+          labelKey: 'scoring.kabaddi.actions.startHalf',
+          requiredFields: [],
+          optionalFields: ['halfNumber'],
+        });
+        requiredNext.push({
+          code: 'START_HALF',
+          messageKey: 'scoring.kabaddi.next.startHalf',
+          params: { halfNumber: st.halvesCompleted + 1 },
+          blocking: true,
+          suggestedEventType: 'HALF_STARTED',
+        });
+      }
+      availableEvents.push(
+        {
+          eventType: 'CARD',
+          labelKey: 'scoring.kabaddi.actions.card',
+          requiredFields: depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'playerId'],
+          optionalFields: ['suspensionMinutes'],
+        },
+        {
+          eventType: 'SUBSTITUTION',
+          labelKey: 'scoring.kabaddi.actions.substitution',
+          requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+          optionalFields: [],
+        },
+      );
+      for (const evType of [
+        'RAID',
+        'TECHNICAL_POINT',
+        'CLOCK_PAUSED',
+        'CLOCK_RESUMED',
+        'HALF_ENDED',
+      ]) {
+        blockedEvents.push({
+          eventType: evType,
+          code: 'NO_ACTIVE_HALF',
+          messageKey: 'scoring.kabaddi.noActiveHalf',
+        });
+      }
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    availableEvents.push(
+      {
+        eventType: 'RAID',
+        labelKey: 'scoring.kabaddi.actions.raid',
+        requiredFields:
+          depth === 'QUICK'
+            ? ['raidingTeamId', 'outcome']
+            : ['raidingTeamId', 'outcome', 'raiderId'],
+        optionalFields:
+          depth === 'QUICK'
+            ? ['bonus', 'defendersOutCount']
+            : ['bonus', 'defendersOutIds', 'tacklerId', 'assistIds'],
+      },
+      {
+        eventType: 'TECHNICAL_POINT',
+        labelKey: 'scoring.kabaddi.actions.technicalPoint',
+        requiredFields: ['teamId', 'points'],
+        optionalFields: ['reason'],
+      },
+      {
+        eventType: 'CARD',
+        labelKey: 'scoring.kabaddi.actions.card',
+        requiredFields: depth === 'QUICK' ? ['cardType', 'teamId'] : ['cardType', 'playerId'],
+        optionalFields: ['suspensionMinutes'],
+      },
+      {
+        eventType: 'SUBSTITUTION',
+        labelKey: 'scoring.kabaddi.actions.substitution',
+        requiredFields: ['teamId', 'outParticipantId', 'inParticipantId'],
+        optionalFields: [],
+      },
+    );
+
+    if (isRegularActive) {
+      availableEvents.push(
+        {
+          eventType: 'TIMEOUT',
+          labelKey: 'scoring.kabaddi.actions.timeout',
+          requiredFields: ['teamId'],
+          optionalFields: [],
+        },
+        {
+          eventType: 'HALF_ENDED',
+          labelKey: 'scoring.kabaddi.actions.endHalf',
+          requiredFields: [],
+          optionalFields: [],
+        },
+      );
+      if (st.clockPausedAt) {
+        availableEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          labelKey: 'scoring.kabaddi.actions.resumeClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          code: 'CLOCK_NOT_RUNNING',
+          messageKey: 'scoring.kabaddi.clockNotRunning',
+        });
+      } else {
+        availableEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          labelKey: 'scoring.kabaddi.actions.pauseClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          code: 'CLOCK_NOT_PAUSED',
+          messageKey: 'scoring.kabaddi.clockNotPaused',
+        });
+      }
+    }
+
+    const totalSuspended = Object.values(st.yellowSuspended).reduce((s, a) => s + a.length, 0);
+    if (totalSuspended > 0) {
+      availableEvents.push({
+        eventType: 'SUSPENSION_ENDED',
+        labelKey: 'scoring.kabaddi.actions.endSuspension',
+        requiredFields: ['teamId', 'playerId'],
+        optionalFields: [],
+      });
+    }
+
+    for (const t of coreState.setup.teams) {
+      const empties = st.emptyRaidCount[t.teamId] || 0;
+      if (empties >= cfg.emptyRaidLimit - 1) {
+        warnings.push({
+          code: 'DO_OR_DIE',
+          messageKey: 'scoring.kabaddi.warnings.doOrDie',
+          params: { teamId: t.teamId, emptyRaids: empties },
+          severity: 'danger',
+        });
+      }
+      const onMat = st.onMatCount[t.teamId] ?? cfg.playersOnMatMax;
+      if (onMat > 0 && onMat <= cfg.superTackleMinDefenders) {
+        warnings.push({
+          code: 'SUPER_TACKLE_ON',
+          messageKey: 'scoring.kabaddi.warnings.superTackle',
+          params: { teamId: t.teamId, defenders: onMat },
+          severity: 'warning',
+        });
+      }
+    }
+
+    return {
+      depth,
+      status: coreState.status,
+      availableEvents,
+      blockedEvents,
+      requiredNext,
+      warnings,
     };
   },
 };

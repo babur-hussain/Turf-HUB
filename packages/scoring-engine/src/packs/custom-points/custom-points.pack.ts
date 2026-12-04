@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fail, ok, ScoringErrorCode } from '../../core/errors';
 import { PackReduceOutput, SportPack } from '../../core/pack';
+import {
+  BlockedActionDescriptor,
+  LegalActionDescriptor,
+  LegalActionsResult,
+  LegalWarningBadge,
+  PendingDecisionPrompt,
+} from '../../core/legal-actions';
 import { resolveEffectiveDepth } from '../../core/stats';
 import {
   MatchSetup,
@@ -836,6 +843,140 @@ export const customPointsPack: SportPack<CustomPointsConfig, CustomPointsState> 
         params: { sportName: cfg.sportName },
       },
       milestones: coreState.milestones,
+    };
+  },
+
+  legalActions: (coreState): LegalActionsResult => {
+    const cfg = coreState.setup.ruleset.config as CustomPointsConfig;
+    const depth = resolveEffectiveDepth(coreState.setup, {
+      defaultDepth: 'QUICK',
+      sportId: 'CUSTOM_POINTS',
+    });
+    const st = coreState.sportState;
+    const activePeriod = st.activePeriodIndex >= 0 ? st.periods[st.activePeriodIndex] : undefined;
+    const availableEvents: LegalActionDescriptor[] = [];
+    const blockedEvents: BlockedActionDescriptor[] = [];
+    const requiredNext: PendingDecisionPrompt[] = [];
+    const warnings: LegalWarningBadge[] = [];
+
+    if (st.matchDecided) {
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    availableEvents.push({
+      eventType: 'NOTE',
+      labelKey: 'scoring.custom.actions.note',
+      requiredFields: ['text'],
+      optionalFields: ['teamId'],
+    });
+
+    const requiresPeriod = cfg.structure === 'PERIODS' && cfg.clockMode !== 'NONE';
+    if (requiresPeriod && !activePeriod) {
+      const regCount = st.periods.filter(pr => pr.periodType === 'REGULAR').length;
+      const canReg = regCount < cfg.periodsOrSets;
+      const canExtra = regCount >= cfg.periodsOrSets && cfg.tieRule === 'EXTRA_PERIOD';
+      if (canReg || canExtra) {
+        availableEvents.push({
+          eventType: 'PERIOD_STARTED',
+          labelKey: 'scoring.custom.actions.startPeriod',
+          requiredFields: ['periodType'],
+          optionalFields: ['periodNumber'],
+        });
+        requiredNext.push({
+          code: 'START_PERIOD',
+          messageKey: 'scoring.custom.next.startPeriod',
+          blocking: true,
+          suggestedEventType: 'PERIOD_STARTED',
+        });
+      }
+      for (const evType of ['SCORE_ADDED', 'CLOCK_PAUSED', 'CLOCK_RESUMED', 'PERIOD_ENDED']) {
+        blockedEvents.push({
+          eventType: evType,
+          code: 'NO_ACTIVE_PERIOD',
+          messageKey: 'scoring.custom.noActivePeriod',
+        });
+      }
+      return {
+        depth,
+        status: coreState.status,
+        availableEvents,
+        blockedEvents,
+        requiredNext,
+        warnings,
+      };
+    }
+
+    availableEvents.push({
+      eventType: 'SCORE_ADDED',
+      labelKey: 'scoring.custom.actions.scoreAdded',
+      requiredFields:
+        depth === 'DETAILED'
+          ? ['teamId', 'pointTypeId', 'participantId']
+          : ['teamId', 'pointTypeId'],
+      optionalFields: depth === 'QUICK' ? ['multiplier'] : ['participantId', 'multiplier'],
+      presets: cfg.pointTypes.map(pt => ({
+        id: pt.id,
+        labelKey: `scoring.custom.point.${pt.id}`,
+        payloadPatch: { pointTypeId: pt.id },
+      })),
+    });
+
+    if (activePeriod) {
+      availableEvents.push({
+        eventType: 'PERIOD_ENDED',
+        labelKey: 'scoring.custom.actions.endPeriod',
+        requiredFields: [],
+        optionalFields: [],
+      });
+      if (activePeriod.pausedAt) {
+        availableEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          labelKey: 'scoring.custom.actions.resumeClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          code: 'CLOCK_NOT_RUNNING',
+          messageKey: 'scoring.custom.clockNotRunning',
+        });
+      } else {
+        availableEvents.push({
+          eventType: 'CLOCK_PAUSED',
+          labelKey: 'scoring.custom.actions.pauseClock',
+          requiredFields: [],
+          optionalFields: [],
+        });
+        blockedEvents.push({
+          eventType: 'CLOCK_RESUMED',
+          code: 'CLOCK_NOT_PAUSED',
+          messageKey: 'scoring.custom.clockNotPaused',
+        });
+      }
+    }
+
+    if (st.inSuddenDeath) {
+      warnings.push({
+        code: 'SUDDEN_DEATH',
+        messageKey: 'scoring.custom.warnings.suddenDeath',
+        severity: 'danger',
+      });
+    }
+
+    return {
+      depth,
+      status: coreState.status,
+      availableEvents,
+      blockedEvents,
+      requiredNext,
+      warnings,
     };
   },
 };

@@ -154,6 +154,28 @@ export class MatchRepository extends TenantScopedRepository<MatchDocument> {
     return this.model.findOne({ shareTokenHash }, null, this.bypassOptions).exec();
   }
 
+  async findRecentMatchesForParticipants(sinceDate: Date, limit = 80): Promise<MatchDocument[]> {
+    const scopedFilter = this.scopeFilter({
+      scheduledAt: { $gte: sinceDate },
+      status: { $ne: 'CANCELLED' },
+    } as FilterQuery<MatchDocument>);
+    return this.model
+      .find(scopedFilter, { participants: 1, scheduledAt: 1 })
+      .sort({ scheduledAt: -1 })
+      .limit(limit)
+      .lean()
+      .exec() as unknown as Promise<MatchDocument[]>;
+  }
+
+  async findByBookingIds(bookingIds: Types.ObjectId[]): Promise<MatchDocument[]> {
+    if (bookingIds.length === 0) return [];
+    const scopedFilter = this.scopeFilter({
+      bookingId: { $in: bookingIds },
+      status: { $ne: 'CANCELLED' },
+    } as FilterQuery<MatchDocument>);
+    return this.model.find(scopedFilter).lean().exec() as unknown as Promise<MatchDocument[]>;
+  }
+
   async findLivePublicMatches(filter: {
     venueIds?: Types.ObjectId[];
     sport?: string;

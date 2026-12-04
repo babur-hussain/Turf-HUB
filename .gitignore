@@ -18,6 +18,8 @@ pnpm-debug.log*
 .turbo/
 .cache/
 coverage/
+playwright-report/
+test-results/
 
 # Environment files & Secrets (CRITICAL)
 .env

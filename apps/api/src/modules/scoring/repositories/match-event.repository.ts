@@ -100,6 +100,34 @@ export class MatchEventRepository extends TenantScopedRepository<MatchEventDocum
       .exec() as unknown as Promise<MatchEventVoid[]>;
   }
 
+  /**
+   * Cursor-paginated descending event listing for the owner history & corrections drawer.
+   */
+  async findPaginatedByMatch(
+    matchId: string,
+    opts: { cursorSeq?: number; limit?: number } = {},
+  ): Promise<{ items: MatchEvent[]; nextCursor: number | null; hasMore: boolean }> {
+    const limit = Math.min(100, Math.max(1, opts.limit || 30));
+    const filter: Record<string, unknown> = {
+      matchId: new Types.ObjectId(matchId),
+    };
+    if (opts.cursorSeq !== undefined) {
+      filter.seq = { $lt: opts.cursorSeq };
+    }
+    const scopedFilter = this.scopeFilter(filter);
+    const docs = (await this.model
+      .find(scopedFilter)
+      .sort({ seq: -1 })
+      .limit(limit + 1)
+      .lean()
+      .exec()) as unknown as MatchEvent[];
+
+    const hasMore = docs.length > limit;
+    const items = hasMore ? docs.slice(0, limit) : docs;
+    const nextCursor = hasMore ? items[items.length - 1]!.seq : null;
+    return { items, nextCursor, hasMore };
+  }
+
   async insertVoids(
     voids: Array<{
       matchId: Types.ObjectId;

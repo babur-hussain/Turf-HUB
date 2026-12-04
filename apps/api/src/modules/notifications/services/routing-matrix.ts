@@ -250,4 +250,11 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
     defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
     fallbackAllowed: false,
   },
+  // Live Match Follow Milestone Push ONLY (strictly throttled push, never SMS/WhatsApp/Email)
+  'scoring.match.milestone': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.NORMAL,
+    defaultChannels: [NotificationChannel.PUSH],
+    fallbackAllowed: false,
+  },
 };

@@ -55,10 +55,18 @@ export function middleware(request: NextRequest) {
   });
 
   // Attach Security Headers to the response
+  const isSensitiveTokenRoute =
+    pathname.startsWith('/m/') || pathname.startsWith('/tv') || pathname.startsWith('/overlay/');
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set(
+    'Referrer-Policy',
+    isSensitiveTokenRoute ? 'no-referrer' : 'strict-origin-when-cross-origin',
+  );
+  if (isSensitiveTokenRoute) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
 
   return response;

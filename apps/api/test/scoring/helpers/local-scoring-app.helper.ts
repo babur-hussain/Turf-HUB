@@ -89,17 +89,38 @@ import {
   MatchSnapshot,
   MatchSnapshotSchema,
 } from '../../../src/modules/scoring/schemas/match-snapshot.schema';
+import {
+  TvDisplay,
+  TvDisplayDocument,
+  TvDisplaySchema,
+} from '../../../src/modules/scoring/schemas/tv-display.schema';
+import {
+  PairingSession,
+  PairingSessionDocument,
+  PairingSessionSchema,
+} from '../../../src/modules/scoring/schemas/pairing-session.schema';
+import {
+  MatchFollow,
+  MatchFollowDocument,
+  MatchFollowSchema,
+} from '../../../src/modules/scoring/schemas/match-follow.schema';
 import { MatchRepository } from '../../../src/modules/scoring/repositories/match.repository';
 import { MatchEventRepository } from '../../../src/modules/scoring/repositories/match-event.repository';
+import { TvDisplayRepository } from '../../../src/modules/scoring/repositories/tv-display.repository';
 import { EventStoreService } from '../../../src/modules/scoring/services/event-store.service';
 import { ScorerLeaseService } from '../../../src/modules/scoring/services/scorer-lease.service';
 import { ScoringStreamService } from '../../../src/modules/scoring/services/scoring-stream.service';
 import { ScoringArchiveService } from '../../../src/modules/scoring/services/scoring-archive.service';
 import { UserAnonymizationService } from '../../../src/modules/scoring/services/user-anonymization.service';
 import { ScoringService } from '../../../src/modules/scoring/services/scoring.service';
+import { TvDisplayService } from '../../../src/modules/scoring/services/tv-display.service';
+import { DeviceAuthGuard } from '../../../src/modules/scoring/guards/device-auth.guard';
 import { OwnerMatchController } from '../../../src/modules/scoring/controllers/owner-match.controller';
+import { OwnerScoringContextController } from '../../../src/modules/scoring/controllers/owner-scoring-context.controller';
 import { PublicMatchController } from '../../../src/modules/scoring/controllers/public-match.controller';
 import { AdminMatchController } from '../../../src/modules/scoring/controllers/admin-match.controller';
+import { TvDisplayController } from '../../../src/modules/scoring/controllers/tv-display.controller';
+import { PlayerMatchFollowController } from '../../../src/modules/scoring/controllers/player-match-follow.controller';
 import { MetaController } from '../../../src/modules/venues/controllers/meta.controller';
 
 export interface LocalScoringHarness {
@@ -114,6 +135,9 @@ export interface LocalScoringHarness {
     booking: Model<BookingDocument>;
     match: Model<MatchDocument>;
     matchEvent: Model<MatchEventDocument>;
+    tvDisplay: Model<TvDisplayDocument>;
+    pairingSession: Model<PairingSessionDocument>;
+    matchFollow: Model<MatchFollowDocument>;
     approvalRequest: Model<ApprovalRequestDocument>;
     adminSetting: Model<AdminSettingDocument>;
   };
@@ -191,7 +215,20 @@ export async function createLocalScoringHarness(
     EventEmitter2,
     MetricsService,
     AdminSettingsService,
+    Model,
   ]);
+  wire(TvDisplayRepository, [Model, Model]);
+  wire(TvDisplayService, [
+    TvDisplayRepository,
+    MatchRepository,
+    VenueRepository,
+    GroundRepository,
+    EventStoreService,
+    RedisService,
+  ]);
+  wire(DeviceAuthGuard, [TvDisplayRepository, RedisService]);
+  wire(TvDisplayController, [TvDisplayService]);
+  wire(PlayerMatchFollowController, [ScoringService]);
   wire(ApprovalRequestsService, [
     Model,
     AuditLogService,
@@ -293,15 +330,21 @@ export async function createLocalScoringHarness(
         { name: MatchEvent.name, schema: MatchEventSchema },
         { name: MatchEventVoid.name, schema: MatchEventVoidSchema },
         { name: MatchSnapshot.name, schema: MatchSnapshotSchema },
+        { name: TvDisplay.name, schema: TvDisplaySchema },
+        { name: PairingSession.name, schema: PairingSessionSchema },
+        { name: MatchFollow.name, schema: MatchFollowSchema },
       ]),
     ],
     controllers: [
       OwnerMatchController,
+      OwnerScoringContextController,
       PublicMatchController,
       AdminMatchController,
       AdminSettingsController,
       AdminTenantController,
       ApprovalRequestsController,
+      TvDisplayController,
+      PlayerMatchFollowController,
       MetaController,
     ],
     providers: [
@@ -321,12 +364,15 @@ export async function createLocalScoringHarness(
       BookingRepository,
       MatchRepository,
       MatchEventRepository,
+      TvDisplayRepository,
       ScoringArchiveService,
       UserAnonymizationService,
       EventStoreService,
       ScorerLeaseService,
       ScoringStreamService,
       ScoringService,
+      TvDisplayService,
+      DeviceAuthGuard,
       ApprovalRequestsService,
       AdminSettingsService,
       TenantPermissionGuard,
@@ -382,6 +428,9 @@ export async function createLocalScoringHarness(
     booking: app.get<Model<BookingDocument>>(getModelToken(Booking.name)),
     match: app.get<Model<MatchDocument>>(getModelToken(Match.name)),
     matchEvent: app.get<Model<MatchEventDocument>>(getModelToken(MatchEvent.name)),
+    tvDisplay: app.get<Model<TvDisplayDocument>>(getModelToken(TvDisplay.name)),
+    pairingSession: app.get<Model<PairingSessionDocument>>(getModelToken(PairingSession.name)),
+    matchFollow: app.get<Model<MatchFollowDocument>>(getModelToken(MatchFollow.name)),
     approvalRequest: app.get<Model<ApprovalRequestDocument>>(getModelToken(ApprovalRequest.name)),
     adminSetting: app.get<Model<AdminSettingDocument>>(getModelToken(AdminSetting.name)),
   };

@@ -3,6 +3,23 @@
     "status": {
       "scheduled": "मैच निर्धारित है"
     },
+    "highlight": {
+      "four": "चौका! शानदार बाउंड्री।",
+      "six": "छक्का! सीमा रेखा के पार।",
+      "wicket": "विकेट! बल्लेबाज़ आउट।",
+      "fifty": "अर्धशतक! 50 रन पूरे।",
+      "century": "शतक! 100 रन पूरे।",
+      "hatTrick": "हैट-ट्रिक! लगातार तीन विकेट।",
+      "inningsEnd": "पारी समाप्त।",
+      "goal": "गोल! टीम ने स्कोर किया।",
+      "setWon": "सेट जीता!",
+      "matchPoint": "मैच पॉइंट!",
+      "threePointer": "थ्री-पॉइंटर! शानदार बास्केट।",
+      "allOut": "ऑल आउट!",
+      "superRaid": "सुपर रेड! 3+ अंक।",
+      "superTackle": "सुपर टैकल! मज़बूत डिफेंस।",
+      "matchWon": "मैच समाप्त! परिणाम घोषित।"
+    },
     "result": {
       "abandoned": "मैच रद्द किया गया"
     },
@@ -27,7 +44,8 @@
       "unknownEvent": "इस खेल पैक के लिए अज्ञात इवेंट प्रकार",
       "unknownSportPack": "अज्ञात खेल पैक",
       "unknownVariant": "अज्ञात खेल प्रारूप",
-      "unsupportedDepth": "चयनित स्कोरिंग गहराई इस खेल पैक द्वारा समर्थित नहीं है"
+      "unsupportedDepth": "चयनित स्कोरिंग गहराई इस खेल पैक द्वारा समर्थित नहीं है",
+      "matchPaused": "Match is currently paused"
     },
     "cricket": {
       "batterAlreadyOnCrease": "बल्लेबाज़ पहले से क्रीज़ पर है",
@@ -67,6 +85,28 @@
       },
       "status": {
         "inProgress": "{battingTeamId} {runs}/{wickets} ({overs})"
+      },
+      "actions": {
+        "startSuperOver": "Start Super Over",
+        "startInnings": "Start innings",
+        "substitute": "Substitute fielder/concussion sub",
+        "selectBatter": "Select batter",
+        "selectBowler": "Select bowler",
+        "ball": "Record ball",
+        "swapStrike": "Swap strike",
+        "retiredHurt": "Retired hurt",
+        "endInnings": "End innings",
+        "setTarget": "Adjust target (DLS / revised)"
+      },
+      "next": {
+        "startSuperOver": "Scores tied — start a Super Over",
+        "startInnings": "Start innings {inningsNumber}",
+        "selectNewBatter": "Select a batter before the next ball",
+        "selectBowler": "Select a bowler for the over"
+      },
+      "warnings": {
+        "freeHit": "Free hit active on this delivery",
+        "lastManStanding": "Last man standing active"
       }
     },
     "goal": {
@@ -109,6 +149,28 @@
       },
       "status": {
         "scoreSummary": "मैच जारी ({minute}')"
+      },
+      "actions": {
+        "shootoutKick": "Record penalty shootout kick",
+        "startPeriod": "Start period",
+        "startShootout": "Start penalty shootout",
+        "card": "Issue card",
+        "substitution": "Substitution",
+        "goal": "Score goal",
+        "addStoppage": "Add stoppage time",
+        "endPeriod": "End period",
+        "foul": "Record foul",
+        "resumeClock": "Resume clock",
+        "pauseClock": "Pause clock"
+      },
+      "next": {
+        "shootoutKick": "Record next penalty shootout kick",
+        "startExtraTime": "Start extra time period",
+        "startPeriod": "Start next half or period",
+        "startShootout": "Scores level — start penalty shootout"
+      },
+      "warnings": {
+        "secondYellowRisk": "{count} player(s) on a yellow card"
       }
     },
     "racket": {
@@ -131,6 +193,24 @@
       },
       "status": {
         "inProgress": "सेट {setNumber} जारी है"
+      },
+      "actions": {
+        "point": "Award point",
+        "setServer": "Change server",
+        "sideChange": "Switch ends",
+        "walkover": "Award walkover",
+        "retired": "Player retired",
+        "timeout": "Timeout",
+        "setLineup": "Set starting rotation",
+        "volleyballSub": "Substitution",
+        "liberoReplace": "Libero replacement"
+      },
+      "next": {
+        "sideChange": "Switch ends before resuming play"
+      },
+      "warnings": {
+        "tiebreakActive": "Tiebreak active",
+        "deuce": "Deuce — win by 2"
       }
     },
     "basketball": {
@@ -155,6 +235,25 @@
       },
       "status": {
         "inProgress": "जारी ({period})"
+      },
+      "actions": {
+        "timeout": "Timeout",
+        "substitution": "Substitution",
+        "startPeriod": "Start period",
+        "points": "Score points",
+        "foul": "Record foul",
+        "endPeriod": "End period",
+        "statEvent": "Record rebound / assist / steal / block",
+        "resumeClock": "Resume clock",
+        "pauseClock": "Pause clock"
+      },
+      "next": {
+        "startOvertime": "Scores tied — start overtime",
+        "startPeriod": "Start next quarter"
+      },
+      "warnings": {
+        "bonusFoul": "Team in foul bonus ({fouls} fouls)",
+        "foulOutRisk": "{count} player(s) 1 foul from fouling out"
       }
     },
     "kabaddi": {
@@ -192,6 +291,29 @@
       },
       "status": {
         "inProgress": "कबड्डी ({phase})"
+      },
+      "actions": {
+        "startTiebreak": "Start 5-raid tiebreak",
+        "startGoldenRaid": "Start Golden Raid",
+        "startHalf": "Start half",
+        "card": "Issue card",
+        "substitution": "Substitution",
+        "raid": "Record raid",
+        "technicalPoint": "Award technical point",
+        "timeout": "Timeout",
+        "endHalf": "End half",
+        "resumeClock": "Resume clock",
+        "pauseClock": "Pause clock",
+        "endSuspension": "End yellow card suspension"
+      },
+      "next": {
+        "startTiebreak": "Scores level — start 5-raid tiebreak",
+        "startGoldenRaid": "Start Golden Raid decider",
+        "startHalf": "Start half {halfNumber}"
+      },
+      "warnings": {
+        "doOrDie": "Do-or-die raid ahead for {teamId} ({emptyRaids} empty)",
+        "superTackle": "Super tackle on ({defenders} defenders on mat)"
       }
     },
     "hockey": {
@@ -218,6 +340,27 @@
       },
       "status": {
         "inProgress": "हॉकी क्वार्टर {period}"
+      },
+      "actions": {
+        "shootoutAttempt": "Record shootout attempt",
+        "endSuspension": "End card suspension",
+        "startPeriod": "Start period",
+        "startShootout": "Start shootout",
+        "card": "Issue card",
+        "substitution": "Substitution",
+        "goal": "Score goal",
+        "setPiece": "Penalty corner / stroke",
+        "endPeriod": "End period",
+        "resumeClock": "Resume clock",
+        "pauseClock": "Pause clock"
+      },
+      "next": {
+        "shootoutAttempt": "Record next shootout attempt",
+        "startPeriod": "Start next quarter/half",
+        "startShootout": "Scores level — start FIH shootout"
+      },
+      "warnings": {
+        "suspensionActive": "{count} active suspension(s)"
       }
     },
     "custom": {
@@ -239,6 +382,20 @@
       },
       "status": {
         "inProgress": "{sportName} जारी है"
+      },
+      "actions": {
+        "note": "Add match note",
+        "startPeriod": "Start period",
+        "scoreAdded": "Add score",
+        "endPeriod": "End period",
+        "resumeClock": "Resume clock",
+        "pauseClock": "Pause clock"
+      },
+      "next": {
+        "startPeriod": "Start next period"
+      },
+      "warnings": {
+        "suddenDeath": "Sudden death overtime active"
       }
     },
     "stats": {
@@ -398,6 +555,23 @@
         "tiebreakStarted": "5-रेड टाईब्रेकर शुरू ({firstRaiderTeamId} पहली रेड)",
         "timeout": "{teamId} द्वारा टाइमआउट"
       }
+    },
+    "actions": {
+      "startMatch": "Start match",
+      "changeDepth": "Change scoring depth",
+      "cancelMatch": "Cancel match",
+      "resumeMatch": "Resume match",
+      "endMatch": "End match",
+      "abandonMatch": "Abandon match",
+      "pauseMatch": "Pause match"
+    },
+    "next": {
+      "startMatch": "Start match to begin scoring",
+      "resumeMatch": "Resume match to continue scoring"
+    },
+    "warnings": {
+      "matchPaused": "Match paused",
+      "clockPaused": "Game clock is paused"
     }
   },
   "sports": {

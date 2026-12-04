@@ -1349,6 +1349,24 @@
     "handler": "getMatch",
     "path": "/owner/matches/:id"
   },
+  "GET /owner/matches/:id/events": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-match.controller.ts",
+    "handler": "listMatchEvents",
+    "path": "/owner/matches/:id/events"
+  },
+  "GET /owner/participants/recent": {
+    "policy": "STAFF",
+    "controller": "modules/scoring/controllers/owner-scoring-context.controller.ts",
+    "handler": "getRecentParticipants",
+    "path": "/owner/participants/recent"
+  },
+  "GET /owner/bookings/for-scoring": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/owner-scoring-context.controller.ts",
+    "handler": "getBookingsForScoring",
+    "path": "/owner/bookings/for-scoring"
+  },
   "PATCH /owner/matches/:id": {
     "policy": "OWNER",
     "controller": "modules/scoring/controllers/owner-match.controller.ts",

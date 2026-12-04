@@ -176,6 +176,33 @@ export interface PackMilestone {
   data: Record<string, unknown>;
 }
 
+export type HighlightKind =
+  | 'BOUNDARY_FOUR'
+  | 'BOUNDARY_SIX'
+  | 'WICKET'
+  | 'FIFTY'
+  | 'CENTURY'
+  | 'HAT_TRICK'
+  | 'INNINGS_END'
+  | 'GOAL'
+  | 'SET_WON'
+  | 'MATCH_POINT'
+  | 'THREE_POINTER'
+  | 'ALL_OUT'
+  | 'SUPER_RAID'
+  | 'SUPER_TACKLE'
+  | 'MATCH_WON';
+
+export interface MatchHighlight {
+  seq: number;
+  kind: HighlightKind;
+  priority: 1 | 2 | 3;
+  teamId?: string;
+  participantId?: string;
+  message: I18nMessageKey;
+  data?: Record<string, unknown>;
+}
+
 export interface PackProjections {
   scoreboard: ScoreboardProjection;
   scorecard: ScorecardProjection;
@@ -183,6 +210,7 @@ export interface PackProjections {
   participantStats: Record<string, ParticipantMatchStats>;
   summary: I18nMessageKey;
   milestones: PackMilestone[];
+  highlights?: MatchHighlight[];
 }
 
 export interface CoreMatchState<TSportState = Record<string, unknown>> {

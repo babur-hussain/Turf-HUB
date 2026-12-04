@@ -104,6 +104,18 @@ export default function VenueDetailScreen() {
     staleTime: 15 * 1000,
   });
 
+  // 2b. Fetch public live matches playing right now at this venue
+  const { data: venueLiveMatchesData } = useQuery({
+    queryKey: ['venue-live-matches', venueId],
+    queryFn: async () => {
+      if (!venueId) return { data: [] };
+      return mobileApi.get<{ data: any[] }>(`/venues/${venueId}/matches?status=LIVE`);
+    },
+    enabled: !!venueId,
+    staleTime: 10 * 1000,
+  });
+  const venueLiveMatches = venueLiveMatchesData?.data || [];
+
   useFocusEffect(
     useCallback(() => {
       refetchSlots();
@@ -296,6 +308,51 @@ export default function VenueDetailScreen() {
             <ArrowRight size={14} color="#25D366" />
           </TouchableOpacity>
         </Card>
+
+        {/* 2b. Live Matches Strip at this Venue */}
+        {venueLiveMatches.length > 0 && (
+          <Card style={styles.card}>
+            <Text variant="title3" style={{ marginBottom: 8 }}>
+              Live at this venue
+            </Text>
+            <View style={{ gap: 8 }}>
+              {venueLiveMatches.map((m: any) => {
+                const teams = m.scoreboard?.teams || m.teams || [];
+                const t1 = teams[0];
+                const t2 = teams[1];
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      haptic.light();
+                      router.push(`/matches/${encodeURIComponent(m.id)}` as any);
+                    }}
+                    style={{
+                      backgroundColor: '#0F172A',
+                      borderRadius: 12,
+                      padding: 12,
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#6EE7B7', fontSize: 11, fontWeight: '800' }}>
+                        ● LIVE · {m.sport}
+                      </Text>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', marginTop: 2 }}>
+                        {t1?.shortName || 'T1'} {t1?.primaryText ?? String(t1?.score ?? 0)} vs{' '}
+                        {t2?.shortName || 'T2'} {t2?.primaryText ?? String(t2?.score ?? 0)}
+                      </Text>
+                    </View>
+                    <ArrowRight size={16} color="#6EE7B7" />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Card>
+        )}
 
         {/* 3. Date Selector */}
         <Card style={styles.card}>
