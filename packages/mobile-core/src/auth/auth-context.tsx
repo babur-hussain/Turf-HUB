@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import * as WebBrowser from 'expo-web-browser';
 import { tokenStorage, StoredSession } from './auth-tokens';
+import { extractPhoneCallbackVerificationId, normalizeMobilePhone } from './phone-otp-helpers';
 import { haptic } from '../utils/haptics';
-import { auth, getFirebaseAuth, firebaseConfig } from './firebase';
+import { getFirebaseAuth } from './firebase';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -9,6 +11,7 @@ import {
   signInWithCredential,
   GoogleAuthProvider,
   PhoneAuthProvider,
+  ApplicationVerifier,
   signOut as fbSignOut,
   onAuthStateChanged,
 } from 'firebase/auth';
@@ -20,8 +23,16 @@ export interface AuthState {
   activeTenantId: string | null;
 }
 
+export interface SignInWithPhoneOptions {
+  redirectUrl?: string;
+  appVerifier?: ApplicationVerifier;
+}
+
 export interface AuthContextValue extends AuthState {
-  signInWithPhone: (phone: string) => Promise<{ verificationId: string }>;
+  signInWithPhone: (
+    phone: string,
+    options?: SignInWithPhoneOptions,
+  ) => Promise<{ verificationId: string }>;
   confirmOtp: (verificationId: string, code: string) => Promise<boolean>;
   signInWithEmail: (email: string, password: string) => Promise<boolean>;
   signUpWithEmail: (email: string, password: string, name?: string) => Promise<boolean>;
@@ -37,11 +48,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export interface AuthProviderProps {
   children: React.ReactNode;
   apiUrl?: string;
+  phoneVerifyUrl?: string;
+  phoneAuthRedirectUrl?: string;
 }
 
 export function AuthProvider({
   children,
   apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1',
+  phoneVerifyUrl,
+  phoneAuthRedirectUrl,
 }: AuthProviderProps) {
   const [user, setUser] = useState<StoredSession | null>(null);
   const [activeTenantId, setActiveTenantIdState] = useState<string | null>(null);
@@ -96,7 +111,10 @@ export function AuthProvider({
           uid: data.id || data.userId || data.firebaseUid,
           phone: data.phone,
           email: overrideEmail || data.email,
-          name: overrideName || data.name || (auth.currentUser?.displayName ?? 'Turf Host Player'),
+          name:
+            overrideName ||
+            data.name ||
+            (getFirebaseAuth()?.currentUser?.displayName ?? 'Turf Host Player'),
           role: (data.roles?.[0] as any) || 'PLAYER',
           tenantId: data.memberships?.[0]?.tenantId,
         };
@@ -190,14 +208,44 @@ export function AuthProvider({
     };
   }, [establishSession]);
 
-  // Phone OTP Flow (requires configured Firebase AppVerifier / native PhoneAuth)
+  // Phone OTP Flow (real Firebase reCAPTCHA verification + SMS dispatch + credential sign-in)
   const signInWithPhone = useCallback(
-    async (_phone: string): Promise<{ verificationId: string }> => {
-      throw new Error(
-        'Phone OTP verification is not configured on this build. Please sign in with Google or Email.',
-      );
+    async (
+      phone: string,
+      options?: SignInWithPhoneOptions,
+    ): Promise<{ verificationId: string }> => {
+      const e164Phone = normalizeMobilePhone(phone);
+      if (!e164Phone) {
+        throw new Error('Please enter a valid 10-digit Indian mobile number.');
+      }
+
+      if (options?.appVerifier) {
+        const provider = new PhoneAuthProvider(getFirebaseAuth());
+        const verificationId = await provider.verifyPhoneNumber(e164Phone, options.appVerifier);
+        return { verificationId };
+      }
+
+      const cleanApiUrl = apiUrl.replace(/\/+$/, '');
+      const callbackUrl =
+        options?.redirectUrl || phoneAuthRedirectUrl || 'turfhub-player://auth-callback';
+      const defaultVerifyUrl =
+        cleanApiUrl.includes('localhost') || cleanApiUrl.includes('127.0.0.1')
+          ? `${cleanApiUrl}/auth/phone-verify`
+          : 'https://turfhub.in/phone-verify';
+      const verifyBase =
+        phoneVerifyUrl || process.env.EXPO_PUBLIC_PHONE_VERIFY_URL || defaultVerifyUrl;
+      const sep = verifyBase.includes('?') ? '&' : '?';
+      const challengeUrl = `${verifyBase}${sep}phone=${encodeURIComponent(e164Phone)}&redirectUrl=${encodeURIComponent(callbackUrl)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(challengeUrl, callbackUrl);
+      if (result.type !== 'success' || !result.url) {
+        throw new Error('Phone verification was cancelled.');
+      }
+
+      const verificationId = extractPhoneCallbackVerificationId(result.url);
+      return { verificationId };
     },
-    [],
+    [apiUrl, phoneVerifyUrl, phoneAuthRedirectUrl],
   );
 
   const confirmOtp = useCallback(

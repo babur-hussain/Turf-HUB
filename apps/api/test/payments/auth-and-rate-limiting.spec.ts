@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { ThrottlerException } from '@nestjs/throttler';
@@ -123,6 +123,7 @@ describe('API Authentication & Rate Limiting Hardening', () => {
 
       checkThrottle(AuthController.prototype.createSession, 10, 60000);
       checkThrottle(AuthController.prototype.logout, 15, 60000);
+      checkThrottle(AuthController.prototype.getPhoneVerifyPage, 10, 60000);
       checkThrottle(PlayerBookingController.prototype.createBooking, 10, 60000);
       checkThrottle(PlayerBookingController.prototype.cancelBooking, 10, 60000);
       checkThrottle(PlayerBookingController.prototype.sendWhatsAppPass, 5, 60000);
@@ -201,6 +202,42 @@ describe('API Authentication & Rate Limiting Hardening', () => {
         await storage.increment(`ip:attacker-${i}`, 60000, 100, 0, 'default');
       }
       expect((storage as any).memoryFallback.size).toBeLessThanOrEqual(25000);
+    });
+  });
+
+  describe('3. Hosted Mobile Phone OTP Verification Bridge', () => {
+    it('rejects open-redirect callback URLs and invalid phone inputs while serving hardened Firebase Recaptcha HTML', () => {
+      const cfg = new ConfigService({
+        NODE_ENV: 'production',
+        FIREBASE_WEB_API_KEY: 'AIzaSyTestPublicKey123',
+        FIREBASE_PROJECT_ID: 'turfhub-28d92',
+        FIREBASE_AUTH_DOMAIN: 'turfhub-28d92.firebaseapp.com',
+      });
+      const authCtrl = new AuthController({} as any, cfg);
+      const res: any = { setHeader: vi.fn(), send: vi.fn() };
+
+      expect(() =>
+        authCtrl.getPhoneVerifyPage('9876543210', 'https://evil.attacker.com/steal', res),
+      ).toThrow(BadRequestException);
+
+      expect(() =>
+        authCtrl.getPhoneVerifyPage(
+          '<script>alert(1)</script>',
+          'turfhub-player://auth-callback',
+          res,
+        ),
+      ).toThrow(BadRequestException);
+
+      authCtrl.getPhoneVerifyPage('9876543210', 'turfhub-owner://auth-callback', res);
+      expect(res.setHeader).toHaveBeenCalledWith('X-Frame-Options', 'DENY');
+      expect(res.setHeader).toHaveBeenCalledWith(
+        'Content-Security-Policy',
+        expect.stringContaining('https://www.google.com'),
+      );
+      expect(res.send).toHaveBeenCalledWith(
+        expect.stringContaining('firebase.auth.PhoneAuthProvider'),
+      );
+      expect(res.send).toHaveBeenCalledWith(expect.stringContaining('+919876543210'));
     });
   });
 });

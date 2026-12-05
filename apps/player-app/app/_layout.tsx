@@ -32,7 +32,8 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/login" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="venues/[id]/index" options={{ headerShown: false }} />
+        <Stack.Screen name="venues/[id]/slots" options={{ headerShown: false }} />
         <Stack.Screen name="bookings/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="matches/[idOrToken]" options={{ headerShown: false }} />
         {__DEV__ ? (

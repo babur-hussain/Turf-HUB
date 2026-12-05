@@ -75,4 +75,29 @@ describe('Mobile Security Hardening (Storage & Transport)', () => {
       }),
     );
   });
+
+  it('normalizes phone numbers and strictly rejects cancelled/mock OTP callbacks', async () => {
+    const { normalizeMobilePhone, extractPhoneCallbackVerificationId } =
+      await import('../auth/phone-otp-helpers.js');
+
+    expect(normalizeMobilePhone('9876543210')).toBe('+919876543210');
+    expect(normalizeMobilePhone('+919876543210')).toBe('+919876543210');
+    expect(normalizeMobilePhone('12345')).toBeNull();
+
+    expect(
+      extractPhoneCallbackVerificationId(
+        'turfhub-player://auth-callback?verificationId=AM5PThRealFirebaseSessionToken123&status=sent',
+      ),
+    ).toBe('AM5PThRealFirebaseSessionToken123');
+
+    expect(() =>
+      extractPhoneCallbackVerificationId('turfhub-owner://auth-callback?cancelled=1'),
+    ).toThrow(/cancelled/i);
+
+    expect(() =>
+      extractPhoneCallbackVerificationId(
+        'turfhub-player://auth-callback?verificationId=fb-phone-9876543210',
+      ),
+    ).toThrow(/missing valid Firebase session/);
+  });
 });

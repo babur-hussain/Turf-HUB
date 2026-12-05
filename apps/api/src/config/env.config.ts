@@ -15,8 +15,11 @@ export const envSchema = z.object({
   MONGO_DB_NAME: z.string().default('turfhub'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required').default('redis://localhost:6379'),
 
-  // Firebase Admin SDK
+  // Firebase Admin SDK & Public Web Client Config (for hosted mobile OTP verification)
   FIREBASE_PROJECT_ID: z.string().default('turfhub-dev'),
+  FIREBASE_WEB_API_KEY: z.string().optional(),
+  FIREBASE_AUTH_DOMAIN: z.string().optional(),
+  FIREBASE_WEB_APP_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT_BASE64: z.string().optional(),

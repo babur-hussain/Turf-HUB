@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as Linking from 'expo-linking';
 import {
   Screen,
   Header,
@@ -25,8 +26,15 @@ export default function OwnerLoginScreen() {
   const [phone, setPhone] = useState('');
   const [verificationId, setVerificationId] = useState('');
   const [otp, setOtp] = useState('');
+  const [countdown, setCountdown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (step !== 'otp' || countdown <= 0) return;
+    const timer = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [step, countdown]);
 
   const toggleLanguage = () => {
     haptic.selection();
@@ -50,8 +58,11 @@ export default function OwnerLoginScreen() {
     setError('');
     setLoading(true);
     try {
-      const result = await signInWithPhone(cleanPhone);
+      const redirectUrl = Linking.createURL('auth-callback');
+      const result = await signInWithPhone(cleanPhone, { redirectUrl });
       setVerificationId(result.verificationId);
+      setOtp('');
+      setCountdown(30);
       setStep('otp');
       haptic.success();
     } catch (err: any) {
@@ -178,6 +189,30 @@ export default function OwnerLoginScreen() {
               loading={loading}
               style={styles.actionButton}
             />
+            <View style={{ marginTop: 14, flexDirection: 'row', justifyContent: 'space-between' }}>
+              {countdown > 0 ? (
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Resend code in {countdown}s
+                </Text>
+              ) : (
+                <TouchableOpacity onPress={handleSendOtp}>
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    Resend Code
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => {
+                  setStep('phone');
+                  setOtp('');
+                  setError('');
+                }}
+              >
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Change Number
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
       </ScrollView>

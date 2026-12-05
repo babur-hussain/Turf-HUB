@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import {
@@ -160,8 +161,10 @@ export default function LoginScreen() {
     setError('');
     setLoading(true);
     try {
-      const result = await signInWithPhone(cleanNumber);
+      const redirectUrl = Linking.createURL('auth-callback');
+      const result = await signInWithPhone(cleanNumber, { redirectUrl });
       setVerificationId(result.verificationId);
+      setOtp('');
       setStep('otp');
       setCountdown(30);
       haptic.success();
