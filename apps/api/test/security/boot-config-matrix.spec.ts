@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { validateEnv } from '../../src/config/env.config';
 
 describe('Security: Boot-Time Environment Validation Matrix', () => {
@@ -28,13 +28,11 @@ describe('Security: Boot-Time Environment Validation Matrix', () => {
     };
 
     expect(() => validateEnv(prodWithMocks)).toThrow(
-      /Mock modes .* are forbidden in production unless ALLOW_MOCKS_IN_PROD=true/i,
+      /Mock modes .* are strictly forbidden in production/i,
     );
   });
 
-  it('3. Allows mock modes in production when ALLOW_MOCKS_IN_PROD=true with a loud warning', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
+  it('3. Strictly forbids mock modes in production even when ALLOW_MOCKS_IN_PROD=true', () => {
     const prodWithAllowedMocks = {
       ...baseValidDevEnv,
       NODE_ENV: 'production',
@@ -43,10 +41,9 @@ describe('Security: Boot-Time Environment Validation Matrix', () => {
       ALLOW_MOCKS_IN_PROD: 'true',
     };
 
-    const config = validateEnv(prodWithAllowedMocks);
-    expect(config.NODE_ENV).toBe('production');
-    expect(warnSpy).toHaveBeenCalled();
-    warnSpy.mockRestore();
+    expect(() => validateEnv(prodWithAllowedMocks)).toThrow(
+      /Mock modes .* are strictly forbidden in production/i,
+    );
   });
 
   it('4. Fails boot in production if CHECKIN_SECRET is shorter than 32 characters or default', () => {

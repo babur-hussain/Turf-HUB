@@ -436,6 +436,7 @@ describe('Platform Security Hardening Suite', () => {
 
     it('BookingCheckinService throws in production if CHECKIN_SECRET is missing', () => {
       process.env.NODE_ENV = 'production';
+      delete process.env.CHECKIN_SECRET;
       const cfg = new ConfigService({ NODE_ENV: 'production' });
       expect(() => new BookingCheckinService(cfg)).toThrow(/CHECKIN_SECRET/);
     });

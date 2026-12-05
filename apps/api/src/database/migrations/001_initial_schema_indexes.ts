@@ -5,8 +5,16 @@ async function safeCreateIndex(db: Db, collectionName: string, keys: any, option
     await db.collection(collectionName).createIndex(keys, options);
   } catch (err: any) {
     // If index options conflict with an automatically created Mongoose index, drop and recreate
-    if (err.codeName === 'IndexOptionsConflict' || err.code === 85 || err.message?.includes('existing index')) {
-      const indexName = options.name || Object.keys(keys).map(k => `${k}_${keys[k]}`).join('_');
+    if (
+      err.codeName === 'IndexOptionsConflict' ||
+      err.code === 85 ||
+      err.message?.includes('existing index')
+    ) {
+      const indexName =
+        options.name ||
+        Object.keys(keys)
+          .map(k => `${k}_${keys[k]}`)
+          .join('_');
       try {
         await db.collection(collectionName).dropIndex(indexName);
         await db.collection(collectionName).createIndex(keys, options);
@@ -49,12 +57,7 @@ export const migration = {
     await safeCreateIndex(db, 'grounds', { status: 1 });
 
     // 4. Slots compound indexes for fast search and atomicity
-    await safeCreateIndex(
-      db,
-      'slots',
-      { groundId: 1, startTime: 1 },
-      { unique: true },
-    );
+    await safeCreateIndex(db, 'slots', { groundId: 1, startTime: 1 }, { unique: true });
     await safeCreateIndex(db, 'slots', { tenantId: 1, venueId: 1, startTime: 1 });
     await safeCreateIndex(db, 'slots', { groundId: 1, status: 1, startTime: 1 });
     await safeCreateIndex(db, 'slots', { status: 1, heldUntil: 1 });
@@ -71,6 +74,7 @@ export const migration = {
     await safeCreateIndex(db, 'payments', { orderId: 1 });
     await safeCreateIndex(db, 'payments', { razorpayPaymentId: 1 });
     await safeCreateIndex(db, 'payments', { bookingId: 1 });
+    await safeCreateIndex(db, 'webhook_events', { gatewayEventId: 1 }, { unique: true });
 
     // 7. Ledger double-entry indexes
     await safeCreateIndex(db, 'ledger_entries', { bookingId: 1 });
@@ -82,10 +86,22 @@ export const migration = {
   },
 
   async down(db: Db): Promise<void> {
-    await db.collection('tenants').dropIndex('slug_1').catch(() => {});
-    await db.collection('venues').dropIndex('tenantId_1_slug_1').catch(() => {});
-    await db.collection('slots').dropIndex('groundId_1_startTime_1').catch(() => {});
-    await db.collection('bookings').dropIndex('bookingNumber_1').catch(() => {});
+    await db
+      .collection('tenants')
+      .dropIndex('slug_1')
+      .catch(() => {});
+    await db
+      .collection('venues')
+      .dropIndex('tenantId_1_slug_1')
+      .catch(() => {});
+    await db
+      .collection('slots')
+      .dropIndex('groundId_1_startTime_1')
+      .catch(() => {});
+    await db
+      .collection('bookings')
+      .dropIndex('bookingNumber_1')
+      .catch(() => {});
   },
 };
 

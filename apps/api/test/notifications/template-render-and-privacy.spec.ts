@@ -159,6 +159,13 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
       revision: 2,
       reason: 'Umpire verified boundary count',
     },
+    match_milestone_push: {
+      matchId: '507f1f77bcf86cd799439021',
+      sport: 'Cricket',
+      headlineEn: '50* Milestone Reached!',
+      headlineHi: 'अर्धशतक पूरा!',
+      scoreText: 'IND 142/2 (15.4 ov)',
+    },
   };
 
   const ALL_CHANNELS = [
@@ -169,9 +176,9 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
     NotificationChannel.EMAIL,
   ];
 
-  it('should have exactly 24 registered templates in TEMPLATES catalog', () => {
-    expect(Object.keys(TEMPLATES)).toHaveLength(24);
-    expect(Object.keys(sampleData)).toHaveLength(24);
+  it('should have exactly 25 registered templates in TEMPLATES catalog', () => {
+    expect(Object.keys(TEMPLATES)).toHaveLength(25);
+    expect(Object.keys(sampleData)).toHaveLength(25);
   });
 
   it('should render all templates in English (en) without throwing', () => {

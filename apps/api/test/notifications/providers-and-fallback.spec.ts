@@ -87,6 +87,7 @@ describe('Channel Providers, Suppressions & Fallback Ladder', () => {
     });
 
     it('should add bounced email address to suppression list when receiving SNS bounce', async () => {
+      vi.spyOn(sesController as any, 'verifySnsSignature').mockResolvedValueOnce(true);
       const snsEnvelope = {
         Type: 'Notification',
         Message: JSON.stringify({

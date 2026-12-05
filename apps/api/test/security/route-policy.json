@@ -1558,5 +1558,107 @@
     "controller": "modules/scoring/controllers/admin-match.controller.ts",
     "handler": "unhideMatch",
     "path": "/admin/matches/:id/unhide"
+  },
+  "GET /auth/phone-verify": {
+    "policy": "PUBLIC",
+    "controller": "modules/auth/auth.controller.ts",
+    "handler": "renderPhoneVerifyPage",
+    "path": "/auth/phone-verify"
+  },
+  "GET /owner/calendar": {
+    "policy": "OWNER",
+    "controller": "modules/availability/controllers/owner-calendar.controller.ts",
+    "handler": "getCalendar",
+    "path": "/owner/calendar"
+  },
+  "GET /bookings/:id/payment-status": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "getPaymentStatus",
+    "path": "/bookings/:id/payment-status"
+  },
+  "POST /bookings/:id/cancel-pending": {
+    "policy": "PLAYER",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "cancelPending",
+    "path": "/bookings/:id/cancel-pending"
+  },
+  "POST /bookings/:id/payment/cancel-public": {
+    "policy": "PUBLIC",
+    "controller": "modules/bookings/controllers/player-booking.controller.ts",
+    "handler": "cancelPublicPending",
+    "path": "/bookings/:id/payment/cancel-public"
+  },
+  "GET /me/following/matches": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/player-match-follow.controller.ts",
+    "handler": "listFollowingMatches",
+    "path": "/me/following/matches"
+  },
+  "GET /me/matches/:idOrShareToken/follow": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/player-match-follow.controller.ts",
+    "handler": "getFollowStatus",
+    "path": "/me/matches/:idOrShareToken/follow"
+  },
+  "POST /me/matches/:idOrShareToken/follow": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/player-match-follow.controller.ts",
+    "handler": "followMatch",
+    "path": "/me/matches/:idOrShareToken/follow"
+  },
+  "DELETE /me/matches/:idOrShareToken/follow": {
+    "policy": "PLAYER",
+    "controller": "modules/scoring/controllers/player-match-follow.controller.ts",
+    "handler": "unfollowMatch",
+    "path": "/me/matches/:idOrShareToken/follow"
+  },
+  "GET /matches/:idOrShareToken/state": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "getMatchState",
+    "path": "/matches/:idOrShareToken/state"
+  },
+  "POST /tv/pair/start": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "startPairing",
+    "path": "/tv/pair/start"
+  },
+  "GET /tv/pair/status": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "pairStatus",
+    "path": "/tv/pair/status"
+  },
+  "GET /tv/display/bootstrap": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "displayBootstrap",
+    "path": "/tv/display/bootstrap"
+  },
+  "POST /owner/tv/pair": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "pairTv",
+    "path": "/owner/tv/pair"
+  },
+  "GET /owner/tv/displays": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "listDisplays",
+    "path": "/owner/tv/displays"
+  },
+  "PATCH /owner/tv/displays/:id": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "updateDisplay",
+    "path": "/owner/tv/displays/:id"
+  },
+  "DELETE /owner/tv/displays/:id": {
+    "policy": "OWNER",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "deleteDisplay",
+    "path": "/owner/tv/displays/:id"
   }
 }

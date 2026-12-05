@@ -403,6 +403,7 @@ describe('Payment Security, Crash-Recovery, Abandonment & Refund Resilience', ()
     // 4a. Webhook controller crash-safety: fails first attempt -> allows retry -> drops third replay
     const webhookEventModel =
       mongoose.models[WebhookEvent.name] || mongoose.model(WebhookEvent.name, WebhookEventSchema);
+    await webhookEventModel.createIndexes();
     const controller = new RazorpayWebhookController(
       ctx.razorpayService,
       ctx.webhookProcessor,

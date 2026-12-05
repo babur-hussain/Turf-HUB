@@ -29,6 +29,7 @@ describe('Razorpay Webhooks & Lifecycle State Transitions', () => {
     await setupTestDb();
     tenantModel = mongoose.model(Tenant.name, TenantSchema);
     webhookEventModel = mongoose.model(WebhookEvent.name, WebhookEventSchema);
+    await webhookEventModel.createIndexes();
 
     const config = new ConfigService();
     razorpayService = new RazorpayService(config);

@@ -81,7 +81,8 @@ export class RazorpayWebhookController {
       });
       claimedNewOrRetry = true;
     } catch (err: any) {
-      if (err.code === 11000) {
+      const mongoCode = err?.code ?? err?.cause?.code;
+      if (mongoCode === 11000) {
         const existing = await this.webhookEventModel.findOne({ gatewayEventId: eventId });
         if (existing?.status === 'PROCESSED') {
           this.logger.debug(`Duplicate webhook event '${eventId}' already processed`);
