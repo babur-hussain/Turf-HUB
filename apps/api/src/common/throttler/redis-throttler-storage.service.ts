@@ -16,8 +16,26 @@ export class RedisThrottlerStorageService implements ThrottlerStorage {
   private redis: Redis | null = null;
   private isRedisConnected = false;
 
-  // In-memory fallback map if Redis is temporarily unreachable
-  private memoryFallback = new Map<string, { totalHits: number; expiresAt: number; blockExpiresAt: number; isBlocked: boolean }>();
+  // In-memory fallback map if Redis is temporarily unreachable (bounded to prevent OOM DoS)
+  private readonly MAX_MEMORY_KEYS = 25000;
+  private memoryFallback = new Map<
+    string,
+    { totalHits: number; expiresAt: number; blockExpiresAt: number; isBlocked: boolean }
+  >();
+
+  private pruneMemoryFallback(now: number): void {
+    if (this.memoryFallback.size < 5000) return;
+    for (const [k, v] of this.memoryFallback.entries()) {
+      if (v.expiresAt <= now && (!v.isBlocked || v.blockExpiresAt <= now)) {
+        this.memoryFallback.delete(k);
+      }
+    }
+    while (this.memoryFallback.size >= this.MAX_MEMORY_KEYS) {
+      const oldestKey = this.memoryFallback.keys().next().value;
+      if (!oldestKey) break;
+      this.memoryFallback.delete(oldestKey);
+    }
+  }
 
   constructor(private readonly config: ConfigService) {
     const redisUrl = this.config.get<string>('REDIS_URL') || 'redis://localhost:6379';
@@ -27,7 +45,7 @@ export class RedisThrottlerStorageService implements ThrottlerStorage {
         connectTimeout: 2000,
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
-        retryStrategy: (times) => (times > 3 ? null : Math.min(times * 1000, 3000)),
+        retryStrategy: times => (times > 3 ? null : Math.min(times * 1000, 3000)),
       });
 
       this.redis.on('connect', () => {
@@ -35,16 +53,20 @@ export class RedisThrottlerStorageService implements ThrottlerStorage {
         this.logger.log('Connected to Redis throttler storage');
       });
 
-      this.redis.on('error', (err) => {
+      this.redis.on('error', err => {
         if (this.isRedisConnected) {
-          this.logger.warn(`Redis throttler storage connection degraded: ${err.message}. Using in-memory fallback.`);
+          this.logger.warn(
+            `Redis throttler storage connection degraded: ${err.message}. Using in-memory fallback.`,
+          );
         }
         this.isRedisConnected = false;
       });
 
-      this.redis.connect().catch((err) => {
+      this.redis.connect().catch(err => {
         this.isRedisConnected = false;
-        this.logger.warn(`Initial Redis throttler connect failed (${err.message}). Using in-memory rate limiting fallback.`);
+        this.logger.warn(
+          `Initial Redis throttler connect failed (${err.message}). Using in-memory rate limiting fallback.`,
+        );
       });
     } catch (err: unknown) {
       this.logger.error('Failed to instantiate Redis client for rate limiting', err);
@@ -117,12 +139,15 @@ export class RedisThrottlerStorageService implements ThrottlerStorage {
           timeToBlockExpire: Math.ceil(timeToBlockExpire / 1000),
         };
       } catch (err) {
-        this.logger.warn(`Redis throttler increment failed, falling back to memory: ${(err as Error).message}`);
+        this.logger.warn(
+          `Redis throttler increment failed, falling back to memory: ${(err as Error).message}`,
+        );
       }
     }
 
     // In-memory fallback
     const now = Date.now();
+    this.pruneMemoryFallback(now);
     let entry = this.memoryFallback.get(prefixedKey);
 
     if (!entry || entry.expiresAt <= now) {

@@ -1,15 +1,18 @@
 import { Controller, Get, Delete, Query, NotFoundException } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { UserRole, NotificationChannel } from '@turfhub/shared';
+import { Roles } from '../../../common/decorators/roles.decorator';
 import { DevOutboxService } from '../providers/dev-outbox.service';
-import { Public } from '../../../common/decorators/public.decorator';
-import { NotificationChannel } from '@turfhub/shared';
 
 @ApiTags('Dev Outbox')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Throttle({ default: { limit: 30, ttl: 60000 } })
 @Controller('dev/outbox')
 export class DevOutboxController {
   constructor(private readonly outboxService: DevOutboxService) {}
 
-  @Public()
   @Get()
   @ApiOperation({
     summary: 'View recent mock notifications in dev outbox (disabled in production)',
@@ -22,7 +25,6 @@ export class DevOutboxController {
     return this.outboxService.getRecent(Number(limit), channel);
   }
 
-  @Public()
   @Delete()
   @ApiOperation({ summary: 'Clear dev outbox' })
   async clearOutbox() {

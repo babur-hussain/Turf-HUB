@@ -280,23 +280,16 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
   if (data.NODE_ENV === 'production') {
     const errors: string[] = [];
 
-    // 1. Mock checks
+    // 1. Mock modes strictly forbidden in production and staging/dev API servers
     const hasMocks =
       data.PAYMENTS_MODE === 'mock' ||
       data.NOTIFICATIONS_MODE === 'mock' ||
       data.RAZORPAY_MODE === 'mock';
 
     if (hasMocks) {
-      if (!data.ALLOW_MOCKS_IN_PROD) {
-        errors.push(
-          `Mock modes (PAYMENTS_MODE=${data.PAYMENTS_MODE}, NOTIFICATIONS_MODE=${data.NOTIFICATIONS_MODE}, RAZORPAY_MODE=${data.RAZORPAY_MODE}) are forbidden in production unless ALLOW_MOCKS_IN_PROD=true is explicitly set.`,
-        );
-      } else {
-        // Loud warning
-        console.warn(
-          '⚠️ [SECURITY WARNING] TurfHub is running in PRODUCTION with mock adapters enabled (ALLOW_MOCKS_IN_PROD=true)! Do NOT use with live customer funds!',
-        );
-      }
+      errors.push(
+        `Mock modes (PAYMENTS_MODE=${data.PAYMENTS_MODE}, NOTIFICATIONS_MODE=${data.NOTIFICATIONS_MODE}, RAZORPAY_MODE=${data.RAZORPAY_MODE}) are strictly forbidden in production.`,
+      );
     }
 
     // 2. CHECKIN_SECRET check

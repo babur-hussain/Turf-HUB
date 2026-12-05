@@ -7,6 +7,7 @@ import { Venue, VenueDocument } from '../schemas/venue.schema';
 import { Ground, GroundDocument } from '../schemas/ground.schema';
 import { Tenant, TenantDocument } from '../../tenants/schemas/tenant.schema';
 import { RedisService } from '../../../database/redis.service';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import {
   PublicSlotReader,
   CandidateVenueResult,
@@ -111,7 +112,10 @@ export class PublicVenueService {
     };
 
     if (query.city) {
-      matchFilter['address.city'] = new RegExp(`^${query.city}$`, 'i');
+      matchFilter['address.city'] = new RegExp(
+        `^${escapeRegex(query.city.trim().slice(0, 100))}$`,
+        'i',
+      );
     }
 
     if (query.sport) {
@@ -136,10 +140,11 @@ export class PublicVenueService {
 
     const searchTerm = query.q || query.search;
     if (searchTerm) {
+      const safeTerm = escapeRegex(searchTerm.trim().slice(0, 100));
       matchFilter.$or = [
-        { name: new RegExp(searchTerm, 'i') },
-        { description: new RegExp(searchTerm, 'i') },
-        { 'address.city': new RegExp(searchTerm, 'i') },
+        { name: new RegExp(safeTerm, 'i') },
+        { description: new RegExp(safeTerm, 'i') },
+        { 'address.city': new RegExp(safeTerm, 'i') },
       ];
     }
 
@@ -323,9 +328,13 @@ export class PublicVenueService {
 
     if (!venue && Types.ObjectId.isValid(slug)) {
       venue = await this.venueModel
-        .findOne({ _id: new Types.ObjectId(slug), status: VenueStatus.LIVE, deletedAt: null }, null, {
-          bypassTenantGuard: true,
-        } as any)
+        .findOne(
+          { _id: new Types.ObjectId(slug), status: VenueStatus.LIVE, deletedAt: null },
+          null,
+          {
+            bypassTenantGuard: true,
+          } as any,
+        )
         .exec();
     }
 

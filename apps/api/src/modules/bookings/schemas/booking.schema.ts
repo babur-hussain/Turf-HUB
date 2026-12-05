@@ -240,6 +240,9 @@ export class Booking {
   @Prop({ type: String })
   notes?: string;
 
+  @Prop({ type: String, uppercase: true, trim: true, index: true })
+  couponCode?: string;
+
   @Prop({ type: [BookingAddOnSchema], default: [] })
   addOns!: BookingAddOn[];
 

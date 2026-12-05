@@ -44,6 +44,7 @@ export class UsersController {
 
   @Post('fcm-token')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Register FCM device push token' })
   @ApiResponse({ status: 200, description: 'Token registered' })
   async addFcmToken(@CurrentUser('userId') userId: string, @Body() dto: FcmTokenDto) {
@@ -52,6 +53,7 @@ export class UsersController {
 
   @Delete('fcm-token')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Unregister FCM device push token' })
   @ApiResponse({ status: 200, description: 'Token removed' })
   async removeFcmToken(@CurrentUser('userId') userId: string, @Body() dto: FcmTokenDto) {
@@ -60,6 +62,7 @@ export class UsersController {
 
   @Delete()
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
   @ApiOperation({
     summary: 'Request DPDP account deletion',
     description:
@@ -76,6 +79,7 @@ export class UsersController {
 
   @Post('export-data')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
   @ApiOperation({ summary: 'Export user data for DPDP data portability' })
   @ApiResponse({ status: 200, description: 'User data exported' })
   async exportData(@CurrentUser('userId') userId: string) {
@@ -84,6 +88,7 @@ export class UsersController {
 
   @Post('revoke-sessions')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Revoke all active sessions' })
   @ApiResponse({ status: 200, description: 'Sessions revoked' })
   async revokeSessions(@CurrentUser('userId') userId: string) {
@@ -92,6 +97,7 @@ export class UsersController {
 
   @Patch('whatsapp-consent')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Update WhatsApp notification consent preference' })
   @ApiResponse({ status: 200, description: 'WhatsApp consent preference updated' })
   async updateWhatsAppConsent(

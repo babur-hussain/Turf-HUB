@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  UnauthorizedException,
   Inject,
   Logger,
   Optional,
@@ -15,6 +16,9 @@ import {
   BookingStatus,
   BookingSource,
   SlotStatus,
+  RefundStatus,
+  BOOKING_ADDONS_CATALOG,
+  CouponDiscountType,
   calcPlatformFee,
   NotificationChannel,
   NotificationPriority,
@@ -27,10 +31,13 @@ import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
 import { Payment, PaymentDocument } from '../../payments/schemas/payment.schema';
 import { Refund, RefundDocument } from '../../payments/schemas/refund.schema';
+import { Coupon, CouponDocument } from '../../pricing/schemas/coupon.schema';
 import { SlotRepository } from '../../availability/repositories/slot.repository';
 import { BookingQuoteService } from '../../availability/services/booking-quote.service';
 import { BookingStateMachine } from './booking-state-machine.service';
 import { BookingCheckinService } from './booking-checkin.service';
+import { CheckoutTokenService } from './checkout-token.service';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { generateBookingCode } from '../utils/booking-code.generator';
 import {
   PAYMENT_GATEWAY_PORT,
@@ -91,7 +98,79 @@ export class BookingService {
     @Optional()
     @Inject(forwardRef(() => MatchRepository))
     private readonly matchRepo?: MatchRepository,
+    @Optional()
+    private readonly checkoutTokenService?: CheckoutTokenService,
+    @Optional()
+    @InjectModel(Coupon.name)
+    private readonly couponModel?: Model<CouponDocument>,
   ) {}
+
+  private isMockModeActive(): boolean {
+    if (process.env.NODE_ENV !== 'test') {
+      return false;
+    }
+    if (
+      process.env.PAYMENTS_MODE === 'razorpay' ||
+      process.env.RAZORPAY_MODE === 'live' ||
+      process.env.RAZORPAY_MODE === 'test'
+    ) {
+      return false;
+    }
+    const mode = this.paymentGateway.getMode?.();
+    return mode === 'mock';
+  }
+
+  private escapeHtml(value: unknown): string {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private sanitizeRedirectUrl(rawUrl: string | undefined, bookingId: string): string {
+    const fallback = `turfhub-player://bookings/${bookingId}`;
+    if (!rawUrl || typeof rawUrl !== 'string') {
+      return fallback;
+    }
+    try {
+      const parsed = new URL(rawUrl);
+      const allowedCustomSchemes = new Set(['turfhub-player:', 'turfhub:', 'exp:', 'exps:']);
+      if (allowedCustomSchemes.has(parsed.protocol)) {
+        return rawUrl;
+      }
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        const webAppUrl = process.env.WEB_APP_URL;
+        if (webAppUrl) {
+          const allowedOrigin = new URL(webAppUrl).origin;
+          if (parsed.origin === allowedOrigin) {
+            return rawUrl;
+          }
+        }
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+        ) {
+          return rawUrl;
+        }
+      }
+    } catch {
+      // Invalid URL syntax falls through to default
+    }
+    return fallback;
+  }
+
+  private issueCheckoutToken(
+    bookingId: string,
+    userId: string,
+    orderId: string,
+  ): string | undefined {
+    return this.checkoutTokenService?.signToken(
+      { bookingId, userId, orderId },
+      this.SLOT_HOLD_SECONDS + 300,
+    );
+  }
 
   /**
    * 1. PLAYER CHECKOUT FLOW: POST /v1/bookings
@@ -107,11 +186,44 @@ export class BookingService {
     totalPaise: number;
     gatewayOrderId: string;
     razorpayKeyId: string;
+    gateway: string;
+    checkoutToken?: string;
   }> {
     const userOid = new Types.ObjectId(userId);
     const user = await this.userModel.findById(userOid);
     if (!user) {
       throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    // 0. Service-level idempotency replay check (protects even on retries bypassing interceptor)
+    if (idempotencyKey) {
+      const existingBooking = await this.bookingModel.findOne(
+        { userId: userOid, idempotencyKey },
+        null,
+        { bypassTenantGuard: true } as any,
+      );
+      if (existingBooking) {
+        const existingPayment = existingBooking.paymentId
+          ? await this.paymentModel.findById(existingBooking.paymentId, null, {
+              bypassTenantGuard: true,
+            })
+          : null;
+        const existingOrderId = existingPayment?.gatewayOrderId || '';
+        const isMock = this.isMockModeActive();
+        return {
+          bookingId: existingBooking._id.toString(),
+          bookingCode: existingBooking.bookingCode,
+          holdExpiresAt:
+            existingBooking.holdExpiresAt || new Date(Date.now() + this.SLOT_HOLD_SECONDS * 1000),
+          totalPaise: existingBooking.pricing.totalPaise,
+          gatewayOrderId: existingOrderId,
+          razorpayKeyId: this.paymentGateway.getKeyId?.() || '',
+          gateway: isMock ? 'MOCK' : 'RAZORPAY',
+          checkoutToken: existingOrderId
+            ? this.issueCheckoutToken(existingBooking._id.toString(), userId, existingOrderId)
+            : undefined,
+        };
+      }
     }
 
     // 1. Abuse limits: concurrent pending & attempts/hr
@@ -237,27 +349,153 @@ export class BookingService {
       userId,
     );
 
-    // Calculate AddOns total in integer paise
-    const addOnsTotalPaise = (dto.addOns || []).reduce(
-      (sum, a) => sum + Math.round((Number(a.pricePaise) || 0) * (Number(a.quantity) || 1)),
-      0,
-    );
-
-    // Calculate Coupon discount in integer paise
-    let discountPaise = 0;
-    if (dto.couponCode) {
-      const code = dto.couponCode.toUpperCase().trim();
-      const grossPaise = quote.totalPaise + addOnsTotalPaise;
-      if (code === 'TURF100' || code === 'SAVE100') {
-        discountPaise = Math.min(10000, grossPaise);
-      } else if (code === 'FIRSTMATCH' || code === 'WELCOME150') {
-        discountPaise = Math.min(15000, grossPaise);
-      } else if (code === 'TURFHUB20' || code === 'SAVE20') {
-        discountPaise = Math.min(20000, Math.round(grossPaise * 0.2));
+    // 7b. Authoritative AddOns Pricing from Server Catalog (never trust client pricePaise)
+    const resolvedAddOns: Array<{
+      id: string;
+      name: string;
+      pricePaise: number;
+      quantity: number;
+    }> = [];
+    for (const reqAddon of dto.addOns || []) {
+      const catalogItem = BOOKING_ADDONS_CATALOG[reqAddon.id];
+      if (!catalogItem) {
+        throw new BadRequestException({
+          code: 'INVALID_ADDON',
+          message: `Add-on item '${reqAddon.id}' is not supported by platform catalog.`,
+        });
       }
+      if (reqAddon.pricePaise !== undefined && reqAddon.pricePaise !== catalogItem.pricePaise) {
+        this.logger.warn(
+          `SECURITY ALERT: Client add-on price tampering detected for user ${userId} item '${reqAddon.id}': submitted=${reqAddon.pricePaise}, authoritative=${catalogItem.pricePaise}`,
+        );
+        throw new BadRequestException({
+          code: 'PRICE_TAMPERING_DETECTED',
+          message: `Add-on price mismatch detected for '${catalogItem.name}'.`,
+        });
+      }
+      const quantity = Math.max(1, Math.min(20, Math.floor(Number(reqAddon.quantity) || 1)));
+      resolvedAddOns.push({
+        id: catalogItem.id,
+        name: catalogItem.name,
+        pricePaise: catalogItem.pricePaise,
+        quantity,
+      });
     }
 
-    const calculatedTotalPaise = Math.max(0, quote.totalPaise + addOnsTotalPaise - discountPaise);
+    const addOnsTotalPaise = resolvedAddOns.reduce((sum, a) => sum + a.pricePaise * a.quantity, 0);
+    const grossPaise = quote.totalPaise + addOnsTotalPaise;
+
+    // 7c. DB-Backed Single-Use & Eligibility-Checked Coupon Validation (no hardcoded promos)
+    let discountPaise = 0;
+    let appliedCoupon: CouponDocument | null = null;
+    let normalizedCouponCode: string | undefined;
+
+    if (dto.couponCode && dto.couponCode.trim().length > 0) {
+      normalizedCouponCode = dto.couponCode.toUpperCase().trim();
+      appliedCoupon = this.couponModel
+        ? await this.couponModel
+            .findOne({ code: normalizedCouponCode, tenantId: ground.tenantId, active: true })
+            .setOptions({ bypassTenantGuard: true } as any)
+            .exec()
+        : null;
+
+      if (!appliedCoupon) {
+        throw new BadRequestException({
+          code: 'COUPON_INVALID',
+          message: `Coupon '${normalizedCouponCode}' is invalid or unavailable for this venue.`,
+        });
+      }
+
+      if (now < appliedCoupon.validFrom || now > appliedCoupon.validTo) {
+        throw new BadRequestException({
+          code: 'COUPON_EXPIRED',
+          message: 'This coupon has expired.',
+        });
+      }
+
+      if (appliedCoupon.usedCount >= appliedCoupon.usageLimit) {
+        throw new ConflictException({
+          code: 'COUPON_USAGE_LIMIT_REACHED',
+          message: 'This coupon has reached its maximum usage limit.',
+        });
+      }
+
+      if (grossPaise < appliedCoupon.minOrderPaise) {
+        throw new BadRequestException({
+          code: 'MIN_ORDER_NOT_MET',
+          message: `Minimum booking amount of ₹${Math.round(appliedCoupon.minOrderPaise / 100)} required.`,
+        });
+      }
+
+      if (appliedCoupon.firstMatchOnly) {
+        const priorBookings = await this.bookingModel.countDocuments(
+          {
+            userId: userOid,
+            status: {
+              $in: [
+                BookingStatus.PENDING_PAYMENT,
+                BookingStatus.CONFIRMED,
+                BookingStatus.COMPLETED,
+                BookingStatus.NO_SHOW,
+              ],
+            },
+          },
+          { bypassTenantGuard: true } as any,
+        );
+        if (priorBookings > 0) {
+          throw new BadRequestException({
+            code: 'COUPON_FIRST_MATCH_ONLY',
+            message: 'This coupon is valid only on your first match booking.',
+          });
+        }
+      }
+
+      const perUserCap = appliedCoupon.perUserLimit || 1;
+      const userRedemptions = await this.bookingModel.countDocuments(
+        {
+          userId: userOid,
+          couponCode: normalizedCouponCode,
+          status: {
+            $in: [
+              BookingStatus.PENDING_PAYMENT,
+              BookingStatus.CONFIRMED,
+              BookingStatus.COMPLETED,
+              BookingStatus.NO_SHOW,
+            ],
+          },
+        },
+        { bypassTenantGuard: true } as any,
+      );
+      if (userRedemptions >= perUserCap) {
+        throw new BadRequestException({
+          code: 'COUPON_USER_LIMIT_REACHED',
+          message: 'You have already redeemed this coupon the maximum allowed times.',
+        });
+      }
+
+      let rawDiscount = 0;
+      if (appliedCoupon.discountType === CouponDiscountType.FLAT_PAISE) {
+        rawDiscount = Math.min(appliedCoupon.discountValue, grossPaise);
+      } else if (appliedCoupon.discountType === CouponDiscountType.PERCENTAGE) {
+        rawDiscount = Math.round((grossPaise * appliedCoupon.discountValue) / 100);
+        if (appliedCoupon.maxDiscountPaise && appliedCoupon.maxDiscountPaise > 0) {
+          rawDiscount = Math.min(rawDiscount, appliedCoupon.maxDiscountPaise);
+        }
+      }
+
+      // Razorpay orders require minimum 100 paise (₹1) payable
+      discountPaise = grossPaise > 100 ? Math.min(rawDiscount, grossPaise - 100) : 0;
+    }
+
+    const calculatedTotalPaise = Math.max(100, grossPaise - discountPaise);
+    const effectivePlatformFeePaise =
+      addOnsTotalPaise === 0 && discountPaise === 0
+        ? quote.platformFeePaise
+        : calcPlatformFee(calculatedTotalPaise, quote.commissionBps);
+    const effectiveOwnerAmountPaise =
+      addOnsTotalPaise === 0 && discountPaise === 0
+        ? quote.ownerAmountPaise
+        : calculatedTotalPaise - effectivePlatformFeePaise;
 
     if (dto.expectedTotalPaise !== undefined && dto.expectedTotalPaise !== calculatedTotalPaise) {
       throw new ConflictException({
@@ -278,9 +516,9 @@ export class BookingService {
       email: dto.customer?.email || user.email || '',
     };
 
-    // 8. Atomic transaction: Hold slots + Create Booking + Create Gateway Order
-    return withTransaction(this.connection, async session => {
-      // Hold slots atomically
+    // 8. Atomic DB Transaction FIRST: Hold slots + Create Booking + Create pending Payment
+    // Gateway HTTP call runs OUTSIDE the MongoDB transaction to avoid holding locks over network latency
+    const { bookingDoc, paymentDoc } = await withTransaction(this.connection, async session => {
       await this.slotRepo.holdSlots(
         slotIdStrings,
         userId,
@@ -289,7 +527,6 @@ export class BookingService {
         session,
       );
 
-      // Generate unique booking code with retries
       let bookingCode = generateBookingCode();
       for (let attempt = 0; attempt < 5; attempt++) {
         const existingCode = await this.bookingModel.findOne({ bookingCode }, null, {
@@ -300,8 +537,27 @@ export class BookingService {
         bookingCode = generateBookingCode();
       }
 
-      // Create booking in PENDING_PAYMENT
-      const bookingDoc = new this.bookingModel({
+      if (appliedCoupon && this.couponModel) {
+        const incremented = await this.couponModel.findOneAndUpdate(
+          {
+            _id: appliedCoupon._id,
+            usedCount: { $lt: appliedCoupon.usageLimit },
+          },
+          {
+            $inc: { usedCount: 1 },
+            $addToSet: { redeemedByUserIds: userOid },
+          },
+          { session, new: true, bypassTenantGuard: true } as any,
+        );
+        if (!incremented) {
+          throw new ConflictException({
+            code: 'COUPON_USAGE_LIMIT_REACHED',
+            message: 'Coupon limit exhausted concurrently.',
+          });
+        }
+      }
+
+      const newBooking = new this.bookingModel({
         tenantId: ground.tenantId,
         venueId: ground.venueId,
         groundId: ground._id,
@@ -325,10 +581,11 @@ export class BookingService {
           subtotalPaise: quote.subtotalPaise + addOnsTotalPaise,
           discountPaise,
           totalPaise: calculatedTotalPaise,
-          platformFeePaise: quote.platformFeePaise,
+          platformFeePaise: effectivePlatformFeePaise,
           gatewayFeePaise: 0,
-          ownerAmountPaise: quote.ownerAmountPaise + addOnsTotalPaise,
+          ownerAmountPaise: effectiveOwnerAmountPaise,
           commissionBpsApplied: quote.commissionBps,
+          ...(appliedCoupon ? { couponId: appliedCoupon._id as Types.ObjectId } : {}),
         },
         customer,
         idempotencyKey,
@@ -336,68 +593,106 @@ export class BookingService {
         cancellationPolicySnapshot: quote.cancellationPolicy,
         reminders: { sent120m: false, sent30m: false },
         notes: dto.notes,
+        couponCode: normalizedCouponCode,
         teamName: dto.teamName,
-        addOns: dto.addOns || [],
+        addOns: resolvedAddOns,
         players: dto.players || [],
         splitBill: Boolean(dto.splitBill),
       });
 
-      await bookingDoc.save({ session });
+      await newBooking.save({ session });
 
-      // Create payment gateway order
-      let gatewayOrder;
-      try {
-        gatewayOrder = await this.paymentGateway.createOrder({
-          amountPaise: calculatedTotalPaise,
-          currency: 'INR',
-          receipt: bookingDoc._id.toString(),
-          notes: {
-            bookingId: bookingDoc._id.toString(),
-            bookingCode: bookingDoc.bookingCode,
-          },
-        });
-      } catch (err: any) {
-        this.logger.error(`Failed to create gateway order for booking: ${err.message}`);
-        const errCode = err.response?.code || err.code;
-        if (errCode === 'PAYMENT_PROVIDER_UNAVAILABLE' || errCode === 'PAYMENTS_DISABLED') {
-          throw err;
-        }
-        throw new BadRequestException({
-          code: 'PAYMENT_GATEWAY_ERROR',
-          message: 'Unable to initiate payment with gateway. Please try again.',
-        });
-      }
-
-      // Create Payment document
-      const paymentDoc = new this.paymentModel({
+      const newPayment = new this.paymentModel({
         tenantId: ground.tenantId,
-        bookingId: bookingDoc._id,
+        bookingId: newBooking._id,
         userId: userOid,
-        gatewayOrderId: gatewayOrder.orderId,
+        gatewayOrderId: `pending_${newBooking._id.toString()}`,
         amountPaise: calculatedTotalPaise,
         status: 'CREATED',
       });
-      await paymentDoc.save({ session });
+      await newPayment.save({ session });
 
-      bookingDoc.paymentId = paymentDoc._id as Types.ObjectId;
-      await bookingDoc.save({ session });
+      newBooking.paymentId = newPayment._id as Types.ObjectId;
+      await newBooking.save({ session });
 
-      // Emit booking.created
-      this.stateMachine.emitTransitionEvent(bookingDoc);
-
-      const isMock =
-        process.env.RAZORPAY_MODE === 'mock' || process.env.ALLOW_MOCKS_IN_PROD === 'true';
-
-      return {
-        bookingId: bookingDoc._id.toString(),
-        bookingCode: bookingDoc.bookingCode,
-        holdExpiresAt,
-        totalPaise: calculatedTotalPaise,
-        gatewayOrderId: gatewayOrder.orderId,
-        razorpayKeyId: gatewayOrder.keyId,
-        gateway: isMock ? 'MOCK' : 'RAZORPAY',
-      };
+      return { bookingDoc: newBooking, paymentDoc: newPayment };
     });
+
+    // 9. Create payment gateway order outside transaction (with compensating slot release on failure)
+    let gatewayOrder;
+    try {
+      gatewayOrder = await this.paymentGateway.createOrder({
+        amountPaise: calculatedTotalPaise,
+        currency: 'INR',
+        receipt: bookingDoc._id.toString(),
+        notes: {
+          bookingId: bookingDoc._id.toString(),
+          bookingCode: bookingDoc.bookingCode,
+          tenantId: ground.tenantId.toString(),
+        },
+      });
+    } catch (err: any) {
+      this.logger.error(
+        `Failed to create gateway order for booking ${bookingDoc._id}: ${err.message}. Releasing held slots.`,
+      );
+      await this.failBookingPayment(
+        bookingDoc._id.toString(),
+        'GATEWAY_ORDER_CREATION_FAILED',
+      ).catch(compErr =>
+        this.logger.error(`Compensating release failed for ${bookingDoc._id}: ${compErr.message}`),
+      );
+      if (appliedCoupon && this.couponModel) {
+        await this.couponModel
+          .updateOne(
+            { _id: appliedCoupon._id, usedCount: { $gt: 0 } },
+            { $inc: { usedCount: -1 } },
+            { bypassTenantGuard: true } as any,
+          )
+          .catch(() => {});
+      }
+      const errCode = err.response?.code || err.code;
+      if (errCode === 'PAYMENT_PROVIDER_UNAVAILABLE' || errCode === 'PAYMENTS_DISABLED') {
+        throw err;
+      }
+      throw new BadRequestException({
+        code: 'PAYMENT_GATEWAY_ERROR',
+        message: 'Unable to initiate payment with gateway. Please try again.',
+      });
+    }
+
+    // Attach real gatewayOrderId to Payment doc (retry once if transient DB hiccup)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await this.paymentModel.updateOne(
+          { _id: paymentDoc._id },
+          { $set: { gatewayOrderId: gatewayOrder.orderId } },
+          { bypassTenantGuard: true } as any,
+        );
+        break;
+      } catch (dbErr: any) {
+        if (attempt === 1) {
+          this.logger.error(
+            `Failed to persist gatewayOrderId ${gatewayOrder.orderId} for booking ${bookingDoc._id}: ${dbErr.message}`,
+          );
+          throw dbErr;
+        }
+      }
+    }
+
+    this.stateMachine.emitTransitionEvent(bookingDoc);
+    const isMock = this.isMockModeActive();
+    const bookingIdStr = bookingDoc._id.toString();
+
+    return {
+      bookingId: bookingIdStr,
+      bookingCode: bookingDoc.bookingCode,
+      holdExpiresAt,
+      totalPaise: calculatedTotalPaise,
+      gatewayOrderId: gatewayOrder.orderId,
+      razorpayKeyId: gatewayOrder.keyId,
+      gateway: isMock ? 'MOCK' : 'RAZORPAY',
+      checkoutToken: this.issueCheckoutToken(bookingIdStr, userId, gatewayOrder.orderId),
+    };
   }
 
   /**
@@ -430,20 +725,30 @@ export class BookingService {
         return currentBooking; // Idempotent return across retries
       }
 
+      const recoveryReason =
+        currentBooking.status === BookingStatus.EXPIRED ||
+        currentBooking.status === BookingStatus.CANCELLED
+          ? 'PAYMENT_CAPTURE_RECOVERY: Payment captured successfully'
+          : 'Payment captured successfully';
+
       // Transition state
       this.stateMachine.transition(
         currentBooking,
         BookingStatus.CONFIRMED,
-        { userId: currentBooking.userId, role: 'SYSTEM' },
-        'Payment captured successfully',
+        { role: 'SYSTEM', userId: currentBooking.userId },
+        recoveryReason,
       );
 
-      // Confirm slots
+      // Confirm slots with ownership/availability guard
       await this.slotRepo.confirmSlots(
         currentBooking.slotIds,
         currentBooking._id,
         session,
         currentBooking.tenantId,
+        {
+          heldByUserId: currentBooking.userId,
+          allowExpiredOrAvailable: true,
+        },
       );
 
       // Update payment record
@@ -511,7 +816,10 @@ export class BookingService {
         at: new Date(),
       };
 
-      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId, {
+        heldByUserId: currentBooking.userId,
+        bookingId: currentBooking._id,
+      });
       await currentBooking.save({ session });
 
       this.stateMachine.emitTransitionEvent(currentBooking);
@@ -521,6 +829,7 @@ export class BookingService {
 
   /**
    * 4. EXPIRE BOOKING (hold timeout)
+   * Checks gateway order payments first so a captured payment is never lost on hold timeout.
    */
   async expireBooking(bookingId: string): Promise<BookingDocument> {
     const booking = await this.bookingModel.findById(bookingId, null, {
@@ -534,6 +843,60 @@ export class BookingService {
       return booking;
     }
 
+    // Safety check: query Razorpay before expiring hold in case webhook/client sync was dropped
+    if (booking.paymentId && this.paymentGateway.fetchOrderPayments && this.paymentCaptureService) {
+      const payment = await this.paymentModel.findById(booking.paymentId, null, {
+        bypassTenantGuard: true,
+      });
+      if (payment?.gatewayOrderId && !payment.gatewayOrderId.startsWith('pending_')) {
+        try {
+          const orderPayments = await this.paymentGateway.fetchOrderPayments(
+            payment.gatewayOrderId,
+          );
+          const captured = orderPayments.find(p => p.status === 'captured');
+          if (captured) {
+            this.logger.warn(
+              `Detected captured payment ${captured.paymentId} right before expiring booking ${bookingId}. Routing to capture recovery.`,
+            );
+            await this.paymentCaptureService.processPaymentCaptured({
+              paymentId: captured.paymentId,
+              orderId: captured.orderId || payment.gatewayOrderId,
+            });
+            const refreshed = await this.bookingModel.findById(bookingId, null, {
+              bypassTenantGuard: true,
+            });
+            if (refreshed && refreshed.status !== BookingStatus.PENDING_PAYMENT) {
+              return refreshed;
+            }
+          }
+          const authorized = orderPayments.find(p => p.status === 'authorized');
+          if (authorized && this.paymentGateway.capturePayment) {
+            const capturedAuth = await this.paymentGateway.capturePayment(
+              authorized.paymentId,
+              authorized.amountPaise,
+              authorized.currency,
+            );
+            if (capturedAuth.status === 'captured') {
+              await this.paymentCaptureService.processPaymentCaptured({
+                paymentId: capturedAuth.paymentId,
+                orderId: capturedAuth.orderId || payment.gatewayOrderId,
+              });
+              const refreshed = await this.bookingModel.findById(bookingId, null, {
+                bypassTenantGuard: true,
+              });
+              if (refreshed && refreshed.status !== BookingStatus.PENDING_PAYMENT) {
+                return refreshed;
+              }
+            }
+          }
+        } catch (err: any) {
+          this.logger.warn(
+            `Gateway check before expiring booking ${bookingId} encountered error: ${err.message}`,
+          );
+        }
+      }
+    }
+
     return withTransaction(this.connection, async session => {
       const currentBooking = await this.bookingModel
         .findById(bookingId, null, { bypassTenantGuard: true })
@@ -542,7 +905,7 @@ export class BookingService {
         throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
       }
 
-      if (currentBooking.status === BookingStatus.EXPIRED) {
+      if (currentBooking.status !== BookingStatus.PENDING_PAYMENT) {
         return currentBooking;
       }
 
@@ -553,7 +916,10 @@ export class BookingService {
         'Payment hold expired',
       );
 
-      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId, {
+        heldByUserId: currentBooking.userId,
+        bookingId: currentBooking._id,
+      });
       await currentBooking.save({ session });
 
       this.stateMachine.emitTransitionEvent(currentBooking);
@@ -679,25 +1045,80 @@ export class BookingService {
         at: now,
       };
 
-      // 3. Release slots back to AVAILABLE
-      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      // 3. Release slots back to AVAILABLE with booking/hold ownership guard
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId, {
+        bookingId: currentBooking._id,
+        heldByUserId: currentBooking.userId,
+      });
+
+      // 4. Durably queue Refund record inside cancellation transaction so no crash loses refund intent
+      if (calculation.refundPaise > 0 && currentBooking.paymentId) {
+        const existingRefund = await this.refundModel.findOne(
+          { bookingId: currentBooking._id, paymentId: currentBooking.paymentId },
+          null,
+          { bypassTenantGuard: true, session } as any,
+        );
+        if (existingRefund) {
+          currentBooking.refundId = existingRefund._id as Types.ObjectId;
+        } else {
+          const [queuedRefund] = await this.refundModel.create(
+            [
+              {
+                tenantId: currentBooking.tenantId,
+                bookingId: currentBooking._id,
+                paymentId: currentBooking.paymentId,
+                amountPaise: calculation.refundPaise,
+                status: RefundStatus.PENDING,
+                sagaStep: 'QUEUED_PLAYER_CANCEL',
+                reason: dto.reason || 'Cancelled by player',
+              },
+            ],
+            { session },
+          );
+          currentBooking.refundId = queuedRefund!._id as Types.ObjectId;
+        }
+      }
+
       await currentBooking.save({ session });
 
       this.stateMachine.emitTransitionEvent(currentBooking);
       return currentBooking;
     });
 
-    // 4. Process gateway refund saga after transaction commits successfully
+    // 5. Execute gateway refund saga after transaction commits cleanly; failures stay durably queued for retry
     if (calculation.refundPaise > 0 && updatedBooking.paymentId) {
       if (this.refundSagaService) {
-        const sagaResult = await this.refundSagaService.executeRefundSaga({
-          bookingId: updatedBooking._id.toString(),
-          refundPaise: calculation.refundPaise,
-          retainedPaise: calculation.retainedPaise,
-          reason: dto.reason || 'Player cancellation',
-          initiatedBy: 'PLAYER',
-        });
-        updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+        try {
+          const sagaResult = await this.refundSagaService.executeRefundSaga({
+            bookingId: updatedBooking._id.toString(),
+            refundPaise: calculation.refundPaise,
+            retainedPaise: calculation.retainedPaise,
+            reason: dto.reason || 'Player cancellation',
+            initiatedBy: 'PLAYER',
+          });
+          updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+        } catch (err: any) {
+          this.logger.error(
+            `Refund execution deferred to background retry for booking ${bookingId}: ${err.message}`,
+          );
+          if (updatedBooking.refundId) {
+            await this.refundModel
+              .updateOne(
+                { _id: updatedBooking.refundId },
+                {
+                  $set: {
+                    error: {
+                      code: 'REFUND_DEFERRED',
+                      message: err.message,
+                      at: new Date(),
+                    },
+                  },
+                },
+                { bypassTenantGuard: true } as any,
+              )
+              .catch(() => {});
+          }
+        }
       } else {
         const payment = await this.paymentModel.findById(updatedBooking.paymentId, null, {
           bypassTenantGuard: true,
@@ -709,22 +1130,34 @@ export class BookingService {
             notes: { bookingId: updatedBooking._id.toString() },
           });
 
-          const refundDoc = new this.refundModel({
-            tenantId: updatedBooking.tenantId,
-            bookingId: updatedBooking._id,
-            paymentId: payment._id,
-            gatewayRefundId: refundRes.refundId,
-            amountPaise: calculation.refundPaise,
-            status: 'PROCESSED',
-            reason: dto.reason || 'Player cancellation',
-          });
-          await refundDoc.save();
-          updatedBooking.refundId = refundDoc._id as Types.ObjectId;
-          await this.bookingModel.updateOne(
-            { _id: updatedBooking._id },
-            { $set: { refundId: refundDoc._id } },
-            { bypassTenantGuard: true } as any,
-          );
+          const refundDoc = updatedBooking.refundId
+            ? await this.refundModel.findById(updatedBooking.refundId, null, {
+                bypassTenantGuard: true,
+              })
+            : null;
+          if (refundDoc) {
+            refundDoc.gatewayRefundId = refundRes.refundId;
+            refundDoc.status = RefundStatus.PROCESSED;
+            refundDoc.sagaStep = 'COMPLETED';
+            await refundDoc.save();
+          } else {
+            const created = new this.refundModel({
+              tenantId: updatedBooking.tenantId,
+              bookingId: updatedBooking._id,
+              paymentId: payment._id,
+              gatewayRefundId: refundRes.refundId,
+              amountPaise: calculation.refundPaise,
+              status: RefundStatus.PROCESSED,
+              reason: dto.reason || 'Player cancellation',
+            });
+            await created.save();
+            updatedBooking.refundId = created._id as Types.ObjectId;
+            await this.bookingModel.updateOne(
+              { _id: updatedBooking._id },
+              { $set: { refundId: created._id } },
+              { bypassTenantGuard: true } as any,
+            );
+          }
         }
       }
     }
@@ -916,7 +1349,38 @@ export class BookingService {
         at: new Date(),
       };
 
-      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId);
+      await this.slotRepo.releaseSlots(currentBooking.slotIds, session, currentBooking.tenantId, {
+        bookingId: currentBooking._id,
+        heldByUserId: currentBooking.userId,
+      });
+
+      if (refundPaise > 0 && currentBooking.paymentId) {
+        const existingRefund = await this.refundModel.findOne(
+          { bookingId: currentBooking._id, paymentId: currentBooking.paymentId },
+          null,
+          { bypassTenantGuard: true, session } as any,
+        );
+        if (existingRefund) {
+          currentBooking.refundId = existingRefund._id as Types.ObjectId;
+        } else {
+          const [queuedRefund] = await this.refundModel.create(
+            [
+              {
+                tenantId: currentBooking.tenantId,
+                bookingId: currentBooking._id,
+                paymentId: currentBooking.paymentId,
+                amountPaise: refundPaise,
+                status: RefundStatus.PENDING,
+                sagaStep: 'QUEUED_OWNER_CANCEL',
+                reason: dto.reason,
+              },
+            ],
+            { session },
+          );
+          currentBooking.refundId = queuedRefund!._id as Types.ObjectId;
+        }
+      }
+
       await currentBooking.save({ session });
 
       this.stateMachine.emitTransitionEvent(currentBooking);
@@ -927,14 +1391,37 @@ export class BookingService {
       updatedBooking.source === BookingSource.ONLINE ? updatedBooking.pricing.totalPaise : 0;
     if (refundPaise > 0 && updatedBooking.paymentId) {
       if (this.refundSagaService) {
-        const sagaResult = await this.refundSagaService.executeRefundSaga({
-          bookingId: updatedBooking._id.toString(),
-          refundPaise,
-          retainedPaise: 0,
-          reason: dto.reason,
-          initiatedBy: 'OWNER',
-        });
-        updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+        try {
+          const sagaResult = await this.refundSagaService.executeRefundSaga({
+            bookingId: updatedBooking._id.toString(),
+            refundPaise,
+            retainedPaise: 0,
+            reason: dto.reason,
+            initiatedBy: 'OWNER',
+          });
+          updatedBooking.refundId = sagaResult.refund._id as Types.ObjectId;
+        } catch (err: any) {
+          this.logger.error(
+            `Owner cancel refund deferred to retry queue for booking ${bookingId}: ${err.message}`,
+          );
+          if (updatedBooking.refundId) {
+            await this.refundModel
+              .updateOne(
+                { _id: updatedBooking.refundId },
+                {
+                  $set: {
+                    error: {
+                      code: 'REFUND_DEFERRED',
+                      message: err.message,
+                      at: new Date(),
+                    },
+                  },
+                },
+                { bypassTenantGuard: true } as any,
+              )
+              .catch(() => {});
+          }
+        }
       } else {
         const payment = await this.paymentModel.findById(updatedBooking.paymentId, null, {
           bypassTenantGuard: true,
@@ -946,22 +1433,34 @@ export class BookingService {
             notes: { reason: dto.reason },
           });
 
-          const refundDoc = new this.refundModel({
-            tenantId: updatedBooking.tenantId,
-            bookingId: updatedBooking._id,
-            paymentId: payment._id,
-            gatewayRefundId: refundRes.refundId,
-            amountPaise: refundPaise,
-            status: 'PROCESSED',
-            reason: dto.reason,
-          });
-          await refundDoc.save();
-          updatedBooking.refundId = refundDoc._id as Types.ObjectId;
-          await this.bookingModel.updateOne(
-            { _id: updatedBooking._id },
-            { $set: { refundId: refundDoc._id } },
-            { bypassTenantGuard: true } as any,
-          );
+          const existing = updatedBooking.refundId
+            ? await this.refundModel.findById(updatedBooking.refundId, null, {
+                bypassTenantGuard: true,
+              })
+            : null;
+          if (existing) {
+            existing.gatewayRefundId = refundRes.refundId;
+            existing.status = RefundStatus.PROCESSED;
+            existing.sagaStep = 'COMPLETED';
+            await existing.save();
+          } else {
+            const refundDoc = new this.refundModel({
+              tenantId: updatedBooking.tenantId,
+              bookingId: updatedBooking._id,
+              paymentId: payment._id,
+              gatewayRefundId: refundRes.refundId,
+              amountPaise: refundPaise,
+              status: RefundStatus.PROCESSED,
+              reason: dto.reason,
+            });
+            await refundDoc.save();
+            updatedBooking.refundId = refundDoc._id as Types.ObjectId;
+            await this.bookingModel.updateOne(
+              { _id: updatedBooking._id },
+              { $set: { refundId: refundDoc._id } },
+              { bypassTenantGuard: true } as any,
+            );
+          }
         }
       }
     }
@@ -1174,8 +1673,7 @@ export class BookingService {
       });
     }
 
-    const isMock =
-      process.env.RAZORPAY_MODE === 'mock' || process.env.ALLOW_MOCKS_IN_PROD === 'true';
+    const isMock = this.isMockModeActive();
     let gatewayOrderId: string | undefined;
     let paymentDetails: any = undefined;
     if (booking.paymentId) {
@@ -1187,7 +1685,7 @@ export class BookingService {
         paymentDetails = {
           paymentId: payment.gatewayPaymentId,
           orderId: payment.gatewayOrderId,
-          method: payment.method || (isMock ? 'Instant Test Sandbox' : 'Razorpay UPI / Online'),
+          method: payment.method || 'Razorpay UPI / Online',
           status: payment.status,
           amountPaise: payment.amountPaise,
           capturedAt: payment.capturedAt,
@@ -1206,8 +1704,7 @@ export class BookingService {
     bookingObj.gatewayOrderId = gatewayOrderId;
     bookingObj.gateway = isMock ? 'MOCK' : 'RAZORPAY';
     bookingObj.payment = paymentDetails;
-    bookingObj.paymentMethod =
-      paymentDetails?.method || (isMock ? 'Instant Test Sandbox' : 'Razorpay UPI / Online');
+    bookingObj.paymentMethod = paymentDetails?.method || 'Razorpay UPI / Online';
     bookingObj.venueName = venue?.name || bookingObj.venueName || 'Turf Venue';
     bookingObj.groundName = ground?.name || bookingObj.groundName || 'Pitch 1';
 
@@ -1251,7 +1748,8 @@ export class BookingService {
     }
 
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const safeSearch = escapeRegex(query.search.trim().slice(0, 100));
+      const searchRegex = new RegExp(safeSearch, 'i');
       filter.$or = [
         { bookingCode: searchRegex },
         { 'customer.name': searchRegex },
@@ -1374,6 +1872,8 @@ export class BookingService {
 
   /**
    * 11. PLAYER PAYMENT SYNC: POST /v1/bookings/:id/payment/sync
+   * Strictly verifies Razorpay HMAC signature OR queries gateway order payments directly.
+   * Mock bypasses are permanently forbidden when live/test Razorpay gateway is active.
    */
   async syncBookingPayment(
     userId: string,
@@ -1416,33 +1916,102 @@ export class BookingService {
       });
     }
 
-    const paymentId = dto.razorpayPaymentId || dto.paymentId || payment.gatewayPaymentId;
-    const orderId = dto.razorpayOrderId || dto.orderId || payment.gatewayOrderId;
+    const expectedOrderId = payment.gatewayOrderId;
+    let paymentId = dto.razorpayPaymentId || dto.paymentId || payment.gatewayPaymentId;
+    const clientOrderId = dto.razorpayOrderId || dto.orderId || expectedOrderId;
+    const signature = dto.razorpaySignature || dto.signature;
+    const isMock = this.isMockModeActive();
 
-    if (paymentId && (this.paymentGateway as any).setMockPayment) {
-      if (
-        paymentId.startsWith('pay_mock_') ||
-        (this.paymentGateway as any).getMode?.() === 'mock'
-      ) {
-        (this.paymentGateway as any).setMockPayment(paymentId, {
-          paymentId,
-          orderId,
-          amountPaise: booking.pricing.totalPaise,
-          currency: 'INR',
-          status: 'captured',
-          method: 'upi',
-          feePaise: 0,
-          taxPaise: 0,
-          capturedAt: new Date(),
+    if (!isMock) {
+      // Strictly reject any attempt to replay or forge pay_mock_* IDs outside local mock mode
+      if (paymentId && paymentId.startsWith('pay_mock_')) {
+        this.logger.warn(
+          `SECURITY ALERT: Blocked mock payment sync attempt (${paymentId}) for booking ${bookingId} in live/test mode!`,
+        );
+        throw new ForbiddenException({
+          code: 'MOCK_PAYMENT_FORBIDDEN',
+          message: 'Mock payments are strictly disabled when Razorpay gateway is active.',
         });
       }
+
+      if (paymentId) {
+        if (clientOrderId && expectedOrderId && clientOrderId !== expectedOrderId) {
+          throw new ForbiddenException({
+            code: 'ORDER_ID_MISMATCH',
+            message: 'Submitted payment order ID does not match booking order.',
+          });
+        }
+
+        // If client provided checkout signature, verify HMAC-SHA256 strictly
+        if (signature) {
+          const validSig = this.paymentGateway.verifyPaymentSignature?.(
+            expectedOrderId,
+            paymentId,
+            signature,
+          );
+          if (!validSig) {
+            this.logger.warn(
+              `SECURITY ALERT: Invalid Razorpay signature on booking ${bookingId} payment ${paymentId}`,
+            );
+            throw new ForbiddenException({
+              code: 'INVALID_PAYMENT_SIGNATURE',
+              message: 'Payment signature verification failed.',
+            });
+          }
+        } else if (
+          this.paymentGateway.fetchOrderPayments &&
+          !expectedOrderId.startsWith('pending_')
+        ) {
+          // Unsigned sync request cannot claim an arbitrary paymentId — query authoritative order payments
+          const orderPayments = await this.paymentGateway.fetchOrderPayments(expectedOrderId);
+          const captured = orderPayments.find(p => p.status === 'captured');
+          paymentId = captured?.paymentId;
+        }
+      } else if (
+        this.paymentGateway.fetchOrderPayments &&
+        !expectedOrderId.startsWith('pending_')
+      ) {
+        const orderPayments = await this.paymentGateway.fetchOrderPayments(expectedOrderId);
+        const captured = orderPayments.find(p => p.status === 'captured');
+        if (captured) {
+          paymentId = captured.paymentId;
+        } else {
+          const authorized = orderPayments.find(p => p.status === 'authorized');
+          if (authorized && this.paymentGateway.capturePayment) {
+            const capRes = await this.paymentGateway.capturePayment(
+              authorized.paymentId,
+              authorized.amountPaise,
+              authorized.currency,
+            );
+            if (capRes.status === 'captured') {
+              paymentId = capRes.paymentId;
+            }
+          }
+        }
+      }
+    } else if (paymentId && this.paymentGateway.setMockPayment) {
+      // Dev/test mock mode only
+      this.paymentGateway.setMockPayment(paymentId, {
+        paymentId,
+        orderId: expectedOrderId,
+        amountPaise: booking.pricing.totalPaise,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+        feePaise: 0,
+        taxPaise: 0,
+        capturedAt: new Date(),
+      });
     }
 
     if (paymentId && this.paymentCaptureService) {
       await this.paymentCaptureService.processPaymentCaptured({
         paymentId,
-        orderId,
+        orderId: expectedOrderId,
       });
+    } else if (paymentId && isMock && booking.status === BookingStatus.PENDING_PAYMENT) {
+      // Fallback for isolated unit tests without PaymentCaptureService
+      await this.confirmBookingFromPayment(bookingId, { paymentId, method: 'upi' });
     }
 
     const updated = await this.bookingModel.findById(bookingId, null, {
@@ -1459,6 +2028,7 @@ export class BookingService {
 
   /**
    * 11b. PUBLIC PAYMENT SYNC: POST /v1/bookings/:id/payment/sync-public
+   * Protected by short-lived signed checkoutToken + strict gateway verification.
    */
   async syncPublicBookingPayment(
     bookingId: string,
@@ -1470,6 +2040,15 @@ export class BookingService {
     paymentMismatch?: boolean;
     message?: string;
   }> {
+    if (this.checkoutTokenService) {
+      this.checkoutTokenService.verifyToken(dto.checkoutToken, bookingId);
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new UnauthorizedException({
+        code: 'CHECKOUT_TOKEN_REQUIRED',
+        message: 'Signed checkout session token is required.',
+      });
+    }
+
     const booking = await this.bookingModel.findById(bookingId, null, {
       bypassTenantGuard: true,
     });
@@ -1477,76 +2056,294 @@ export class BookingService {
       throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
     }
 
+    return this.syncBookingPayment(booking.userId.toString(), bookingId, dto);
+  }
+
+  /**
+   * 11c. SAFE CANCEL PENDING CHECKOUT: POST /v1/bookings/:id/cancel-pending
+   * Always checks gateway order payments first so an in-flight/captured payment is never stranded.
+   */
+  async cancelPendingBooking(
+    userId: string,
+    bookingId: string,
+    reason = 'USER_CANCELLED_CHECKOUT',
+  ): Promise<{
+    status: BookingStatus;
+    bookingCode: string;
+    outcome: 'CANCELLED' | 'ALREADY_CONFIRMED' | 'PAYMENT_IN_FLIGHT' | 'ALREADY_FINAL';
+    message: string;
+  }> {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot cancel another user booking',
+      });
+    }
+
     if (booking.status === BookingStatus.CONFIRMED) {
       return {
         status: booking.status,
         bookingCode: booking.bookingCode,
-        isConfirmed: true,
+        outcome: 'ALREADY_CONFIRMED',
+        message: 'Payment already completed and your booking is confirmed.',
       };
     }
 
-    const payment = await this.paymentModel.findById(booking.paymentId, null, {
-      bypassTenantGuard: true,
-    });
-    if (!payment) {
-      throw new NotFoundException({
-        code: 'PAYMENT_NOT_FOUND',
-        message: 'Payment record not found',
-      });
+    if (booking.status !== BookingStatus.PENDING_PAYMENT) {
+      return {
+        status: booking.status,
+        bookingCode: booking.bookingCode,
+        outcome: 'ALREADY_FINAL',
+        message: `Booking is already in ${booking.status} state.`,
+      };
     }
 
-    const paymentId = dto.razorpayPaymentId || dto.paymentId || payment.gatewayPaymentId;
-    const orderId = dto.razorpayOrderId || dto.orderId || payment.gatewayOrderId;
+    // Check Razorpay before releasing held slots in case user cancelled tab right after bank debit
+    const payment = booking.paymentId
+      ? await this.paymentModel.findById(booking.paymentId, null, { bypassTenantGuard: true })
+      : null;
 
-    if (!paymentId) {
-      throw new BadRequestException({
-        code: 'PAYMENT_ID_REQUIRED',
-        message: 'Payment ID is required to sync payment',
-      });
-    }
+    if (
+      payment?.gatewayOrderId &&
+      !payment.gatewayOrderId.startsWith('pending_') &&
+      this.paymentGateway.fetchOrderPayments
+    ) {
+      try {
+        const orderPayments = await this.paymentGateway.fetchOrderPayments(payment.gatewayOrderId);
+        const captured = orderPayments.find(p => p.status === 'captured');
+        if (captured) {
+          if (this.paymentCaptureService) {
+            await this.paymentCaptureService.processPaymentCaptured({
+              paymentId: captured.paymentId,
+              orderId: captured.orderId || payment.gatewayOrderId,
+            });
+          } else {
+            await this.confirmBookingFromPayment(bookingId, {
+              paymentId: captured.paymentId,
+              method: captured.method,
+            });
+          }
+          const refreshed = await this.bookingModel.findById(bookingId, null, {
+            bypassTenantGuard: true,
+          });
+          return {
+            status: refreshed?.status || BookingStatus.CONFIRMED,
+            bookingCode: booking.bookingCode,
+            outcome: 'ALREADY_CONFIRMED',
+            message: 'We detected your payment already succeeded! Your booking is confirmed.',
+          };
+        }
 
-    if ((this.paymentGateway as any).setMockPayment) {
-      if (
-        paymentId.startsWith('pay_mock_') ||
-        (this.paymentGateway as any).getMode?.() === 'mock'
-      ) {
-        (this.paymentGateway as any).setMockPayment(paymentId, {
-          paymentId,
-          orderId,
-          amountPaise: booking.pricing.totalPaise,
-          currency: 'INR',
-          status: 'captured',
-          method: 'upi',
-          feePaise: 0,
-          taxPaise: 0,
-          capturedAt: new Date(),
-        });
+        const authorized = orderPayments.find(p => p.status === 'authorized');
+        if (authorized) {
+          return {
+            status: booking.status,
+            bookingCode: booking.bookingCode,
+            outcome: 'PAYMENT_IN_FLIGHT',
+            message:
+              'A payment authorization is currently in progress with your bank. Please wait a moment while we finalize.',
+          };
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `Gateway check during cancel-pending ${bookingId} failed: ${err.message}. Proceeding cautiously.`,
+        );
       }
     }
 
-    if (this.paymentCaptureService) {
-      await this.paymentCaptureService.processPaymentCaptured({
-        paymentId,
-        orderId,
+    const cancelled = await this.failBookingPayment(bookingId, reason || 'USER_CANCELLED_CHECKOUT');
+    if (payment) {
+      await this.paymentModel.updateOne(
+        { _id: payment._id, status: 'CREATED' },
+        { $set: { status: 'FAILED' } },
+        { bypassTenantGuard: true } as any,
+      );
+    }
+
+    return {
+      status: cancelled.status,
+      bookingCode: cancelled.bookingCode,
+      outcome: 'CANCELLED',
+      message: 'Checkout cancelled and slot hold released.',
+    };
+  }
+
+  async cancelPublicPendingBooking(bookingId: string, checkoutToken?: string, reason?: string) {
+    if (this.checkoutTokenService) {
+      this.checkoutTokenService.verifyToken(checkoutToken, bookingId);
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new UnauthorizedException({
+        code: 'CHECKOUT_TOKEN_REQUIRED',
+        message: 'Signed checkout session token is required.',
       });
     }
 
-    const updated = await this.bookingModel.findById(bookingId, null, {
+    const booking = await this.bookingModel.findById(bookingId, null, {
       bypassTenantGuard: true,
     });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+
+    return this.cancelPendingBooking(booking.userId.toString(), bookingId, reason);
+  }
+
+  /**
+   * 11d. LIVE PAYMENT & REFUND STATUS CHECK: GET /v1/bookings/:id/payment-status
+   * Used when user reopens web tab or returns to mobile app after backgrounding/killing.
+   */
+  async getPaymentStatus(userId: string, bookingId: string, refreshFromGateway = true) {
+    const booking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    if (!booking) {
+      throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    }
+    if (booking.userId.toString() !== userId) {
+      throw new ForbiddenException({
+        code: 'ACCESS_DENIED',
+        message: 'Cannot access another user booking payment status',
+      });
+    }
+
+    let payment = booking.paymentId
+      ? await this.paymentModel.findById(booking.paymentId, null, { bypassTenantGuard: true })
+      : null;
+
+    // Query Razorpay order payments if booking is pending OR recently expired/cancelled (within 30m)
+    const recentlyInactive =
+      (booking.status === BookingStatus.EXPIRED || booking.status === BookingStatus.CANCELLED) &&
+      booking.updatedAt &&
+      Date.now() - new Date(booking.updatedAt).getTime() < 30 * 60 * 1000;
+
+    if (
+      refreshFromGateway &&
+      (booking.status === BookingStatus.PENDING_PAYMENT || recentlyInactive) &&
+      payment?.gatewayOrderId &&
+      !payment.gatewayOrderId.startsWith('pending_') &&
+      !this.isMockModeActive() &&
+      this.paymentGateway.fetchOrderPayments &&
+      this.paymentCaptureService
+    ) {
+      try {
+        const orderPayments = await this.paymentGateway.fetchOrderPayments(payment.gatewayOrderId);
+        const captured = orderPayments.find(p => p.status === 'captured');
+        if (captured) {
+          await this.paymentCaptureService.processPaymentCaptured({
+            paymentId: captured.paymentId,
+            orderId: captured.orderId || payment.gatewayOrderId,
+          });
+        } else {
+          const authorized = orderPayments.find(p => p.status === 'authorized');
+          if (
+            authorized &&
+            booking.status === BookingStatus.PENDING_PAYMENT &&
+            this.paymentGateway.capturePayment
+          ) {
+            const cap = await this.paymentGateway.capturePayment(
+              authorized.paymentId,
+              authorized.amountPaise,
+              authorized.currency,
+            );
+            if (cap.status === 'captured') {
+              await this.paymentCaptureService.processPaymentCaptured({
+                paymentId: cap.paymentId,
+                orderId: cap.orderId || payment.gatewayOrderId,
+              });
+            }
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`getPaymentStatus gateway refresh error for ${bookingId}: ${err.message}`);
+      }
+    }
+
+    const freshBooking = await this.bookingModel.findById(bookingId, null, {
+      bypassTenantGuard: true,
+    });
+    payment = freshBooking?.paymentId
+      ? await this.paymentModel.findById(freshBooking.paymentId, null, { bypassTenantGuard: true })
+      : null;
+
+    const refund = freshBooking?.refundId
+      ? await this.refundModel.findById(freshBooking.refundId, null, { bypassTenantGuard: true })
+      : await this.refundModel.findOne({ bookingId: freshBooking?._id }, null, {
+          bypassTenantGuard: true,
+        } as any);
+
+    const holdActive =
+      freshBooking?.status === BookingStatus.PENDING_PAYMENT &&
+      (!freshBooking.holdExpiresAt || new Date(freshBooking.holdExpiresAt).getTime() > Date.now());
+
+    const checkoutToken =
+      holdActive && payment?.gatewayOrderId
+        ? this.issueCheckoutToken(bookingId, userId, payment.gatewayOrderId)
+        : undefined;
 
     return {
-      status: updated!.status,
-      bookingCode: updated!.bookingCode,
-      isConfirmed: updated!.status === BookingStatus.CONFIRMED,
-      paymentMismatch: updated!.paymentMismatch,
+      bookingId,
+      bookingCode: freshBooking!.bookingCode,
+      status: freshBooking!.status,
+      isConfirmed: freshBooking!.status === BookingStatus.CONFIRMED,
+      holdExpiresAt: freshBooking!.holdExpiresAt,
+      holdActive,
+      gatewayOrderId: payment?.gatewayOrderId,
+      paymentStatus: payment?.status,
+      paymentMethod: payment?.method,
+      checkoutToken,
+      cancellation: freshBooking!.cancellation,
+      refund: refund
+        ? {
+            id: refund._id.toString(),
+            status: refund.status,
+            amountPaise: refund.amountPaise,
+            arn: refund.arn,
+            reason: refund.reason,
+            updatedAt: refund.updatedAt,
+          }
+        : undefined,
     };
   }
 
   /**
-   * 11c. HOSTED RAZORPAY CHECKOUT HTML: GET /v1/bookings/:id/checkout-page
+   * 11e. HOSTED RAZORPAY CHECKOUT HTML: GET /v1/bookings/:id/checkout-page
+   * Requires a valid signed checkoutToken, prevents HTML/JS XSS, sanitizes redirectUrl,
+   * and omits sandbox test button completely in live/production environments.
    */
-  async getCheckoutPageHtml(bookingId: string, redirectUrl?: string): Promise<string> {
+  async getCheckoutPageHtml(
+    bookingId: string,
+    redirectUrl?: string,
+    checkoutToken?: string,
+  ): Promise<string> {
+    const safeRedirect = this.sanitizeRedirectUrl(redirectUrl, bookingId);
+    const targetUrlWithSep = safeRedirect.includes('?') ? `${safeRedirect}&` : `${safeRedirect}?`;
+
+    if (this.checkoutTokenService) {
+      try {
+        this.checkoutTokenService.verifyToken(checkoutToken, bookingId);
+      } catch {
+        return this.renderHtmlMessage(
+          'Checkout Session Expired',
+          'For your security, checkout links expire automatically. Please reopen payment from the TurfHub app.',
+          '#EF4444',
+          `${targetUrlWithSep}status=cancelled`,
+          'Return to TurfHub App',
+        );
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      return this.renderHtmlMessage(
+        'Security Verification Required',
+        'Checkout token service unavailable. Please retry from the TurfHub app.',
+        '#EF4444',
+      );
+    }
+
     const booking = await this.bookingModel.findById(bookingId, null, {
       bypassTenantGuard: true,
     });
@@ -1571,7 +2368,7 @@ export class BookingService {
     const keyId =
       this.paymentGateway && typeof this.paymentGateway.getKeyId === 'function'
         ? this.paymentGateway.getKeyId()
-        : 'rzp_test_placeholder';
+        : '';
 
     const gatewayOrderId = payment?.gatewayOrderId || '';
     const totalPaise = booking.pricing?.totalPaise || 0;
@@ -1604,19 +2401,27 @@ export class BookingService {
     const holdRemainingSec = Math.max(0, Math.floor((holdExpiresAtMs - Date.now()) / 1000));
     const isConfirmed =
       booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED;
-    const isExpired = !isConfirmed && holdRemainingSec <= 0 && holdExpiresAtMs > 0;
-
-    const targetRedirect = redirectUrl || `turfhub-player://bookings/${bookingId}`;
-    const targetUrlWithSep = targetRedirect.includes('?')
-      ? `${targetRedirect}&`
-      : `${targetRedirect}?`;
+    const isCancelled = booking.status === BookingStatus.CANCELLED;
+    const isExpired =
+      !isConfirmed &&
+      (booking.status === BookingStatus.EXPIRED || (holdRemainingSec <= 0 && holdExpiresAtMs > 0));
 
     if (isConfirmed) {
       return this.renderHtmlMessage(
         'Booking Confirmed!',
-        `Your slot is locked in. Match Pass Code: <strong>${booking.bookingCode}</strong>`,
+        `Your slot is locked in. Match Pass Code: <strong>${this.escapeHtml(booking.bookingCode)}</strong>`,
         '#10B981',
-        `${targetUrlWithSep}status=success&code=${booking.bookingCode}`,
+        `${targetUrlWithSep}status=success&code=${encodeURIComponent(booking.bookingCode)}`,
+        'Return to TurfHub App',
+      );
+    }
+
+    if (isCancelled) {
+      return this.renderHtmlMessage(
+        'Booking Cancelled',
+        'This checkout session was cancelled and the slot hold has been released.',
+        '#EF4444',
+        `${targetUrlWithSep}status=cancelled`,
         'Return to TurfHub App',
       );
     }
@@ -1624,7 +2429,7 @@ export class BookingService {
     if (isExpired) {
       return this.renderHtmlMessage(
         'Slot Hold Expired',
-        'The 10-minute hold window for this slot has expired. Please select a slot again in the app.',
+        'The 10-minute hold window for this slot has expired. If payment was debited, it will auto-confirm or refund cleanly.',
         '#EF4444',
         `${targetUrlWithSep}status=expired`,
         'Return to TurfHub App',
@@ -1634,16 +2439,30 @@ export class BookingService {
     const addOnsHtml = (booking.addOns || [])
       .map(
         (a: any) =>
-          `<div class="bill-row"><span>${a.name} (x${a.quantity || 1})</span><span>₹${((a.pricePaise * (a.quantity || 1)) / 100).toLocaleString('en-IN')}</span></div>`,
+          `<div class="bill-row"><span>${this.escapeHtml(a.name)} (x${Number(a.quantity) || 1})</span><span>₹${(((Number(a.pricePaise) || 0) * (Number(a.quantity) || 1)) / 100).toLocaleString('en-IN')}</span></div>`,
       )
       .join('');
+
+    const jsConfig = JSON.stringify({
+      bookingId,
+      bookingCode: booking.bookingCode,
+      checkoutToken: checkoutToken || '',
+      targetUrlWithSep,
+      keyId,
+      totalPaise,
+      groundDescription: `${groundName} (${slotTimeStr})`,
+      gatewayOrderId,
+      customerName,
+      customerPhone,
+      customerEmail,
+    }).replace(/</g, '\\u003c');
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>TurfHub Secure Checkout - ${booking.bookingCode}</title>
+  <title>TurfHub Secure Checkout - ${this.escapeHtml(booking.bookingCode)}</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1747,7 +2566,7 @@ export class BookingService {
     .btn-test:hover { border-color: #6EE7B7; color: #6EE7B7; }
     .btn-cancel {
       background: transparent;
-      color: #6B7280;
+      color: #9CA3AF;
       font-size: 13px;
       padding: 10px;
     }
@@ -1781,9 +2600,9 @@ export class BookingService {
       <div id="statusBanner" class="status-banner"></div>
 
       <div class="info-box">
-        <div class="venue-name">${venueName}</div>
-        <div class="ground-time">${groundName} &bull; ${dateFormatted}</div>
-        <div class="ground-time" style="color: #6EE7B7; font-weight: 600;">${slotTimeStr}</div>
+        <div class="venue-name">${this.escapeHtml(venueName)}</div>
+        <div class="ground-time">${this.escapeHtml(groundName)} &bull; ${this.escapeHtml(dateFormatted)}</div>
+        <div class="ground-time" style="color: #6EE7B7; font-weight: 600;">${this.escapeHtml(slotTimeStr)}</div>
         <div class="timer-pill" id="holdTimer">Hold expires in --:--</div>
       </div>
 
@@ -1801,21 +2620,17 @@ export class BookingService {
         <div class="bill-divider"></div>
         <div class="total-row">
           <span>Total Payable</span>
-          <span>₹${totalRupees}</span>
+          <span>₹${this.escapeHtml(totalRupees)}</span>
         </div>
       </div>
 
       <button id="rzpBtn" class="btn btn-rzp" onclick="payWithRazorpay()">
-        Pay ₹${totalRupees} with Razorpay
+        Pay ₹${this.escapeHtml(totalRupees)} with Razorpay
       </button>
 
-      <button id="testBtn" class="btn btn-test" onclick="payTestSandbox()">
-        ⚡ Instant Sandbox Payment (Test Mode)
+      <button id="cancelBtn" class="btn btn-cancel" onclick="cancelCheckoutAndReturn()">
+        Cancel Booking &amp; Release Slot
       </button>
-
-      <a href="${targetUrlWithSep}status=cancelled" class="btn btn-cancel">
-        Cancel &amp; Return to TurfHub App
-      </a>
 
       <div class="badge-upi">
         <span>🔒 256-bit SSL</span> &bull; <span>UPI &bull; Cards &bull; NetBanking</span>
@@ -1824,19 +2639,27 @@ export class BookingService {
   </div>
 
   <script>
+    var CFG = ${jsConfig};
     var remainingSeconds = ${holdRemainingSec};
     var timerEl = document.getElementById('holdTimer');
     var statusBanner = document.getElementById('statusBanner');
     var rzpBtn = document.getElementById('rzpBtn');
-    var testBtn = document.getElementById('testBtn');
+    var cancelBtn = document.getElementById('cancelBtn');
+    var paymentInProgress = false;
+
+    window.addEventListener('beforeunload', function(e) {
+      if (paymentInProgress) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     function updateTimer() {
       if (remainingSeconds <= 0) {
         timerEl.innerText = "Hold expired";
         timerEl.style.color = "#EF4444";
         timerEl.style.background = "rgba(239, 68, 68, 0.15)";
-        rzpBtn.disabled = true;
-        rzpBtn.style.opacity = '0.5';
+        if (rzpBtn) { rzpBtn.disabled = true; rzpBtn.style.opacity = '0.5'; }
         return;
       }
       var m = Math.floor(remainingSeconds / 60);
@@ -1851,12 +2674,13 @@ export class BookingService {
       statusBanner.style.display = 'block';
       statusBanner.style.background = bg;
       statusBanner.style.color = color;
-      statusBanner.innerHTML = text;
+      statusBanner.textContent = text;
     }
 
     function handlePaymentSuccess(bookingCode) {
-      var code = bookingCode || '${booking.bookingCode}';
-      var finalUrl = "${targetUrlWithSep}status=success&code=" + encodeURIComponent(code);
+      paymentInProgress = false;
+      var code = bookingCode || CFG.bookingCode;
+      var finalUrl = CFG.targetUrlWithSep + "status=success&code=" + encodeURIComponent(code);
       var contentEl = document.querySelector('.content');
       if (contentEl) {
         contentEl.innerHTML = '<div style="text-align: center; padding: 24px 10px;">' +
@@ -1864,70 +2688,85 @@ export class BookingService {
             '<span style="font-size: 38px; color: #10B981;">✓</span>' +
           '</div>' +
           '<h2 style="color: #10B981; font-size: 22px; font-weight: 800; margin-bottom: 6px;">Payment Successful!</h2>' +
-          '<p style="color: #FFFFFF; font-size: 16px; font-weight: 700; margin-bottom: 4px;">Pass Code: ' + code + '</p>' +
+          '<p id="passCodeLabel" style="color: #FFFFFF; font-size: 16px; font-weight: 700; margin-bottom: 4px;"></p>' +
           '<p style="color: #9CA3AF; font-size: 14px; margin-bottom: 24px;">Your slot is locked in. Returning to TurfHub app...</p>' +
-          '<a id="autoReturnAppBtn" href="' + finalUrl + '" class="btn" style="background: #10B981; color: #FFFFFF; font-size: 16px; font-weight: 800; padding: 16px; border-radius: 14px; text-decoration: none; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); display: block;">' +
-            '👉 Tap to Open Match Pass in App' +
+          '<a id="autoReturnAppBtn" href="#" class="btn" style="background: #10B981; color: #FFFFFF; font-size: 16px; font-weight: 800; padding: 16px; border-radius: 14px; text-decoration: none; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4); display: block;">' +
+            'Open Match Pass in App' +
           '</a>' +
         '</div>';
+        var passLabel = document.getElementById('passCodeLabel');
+        if (passLabel) passLabel.textContent = 'Pass Code: ' + code;
+        var retBtn = document.getElementById('autoReturnAppBtn');
+        if (retBtn) retBtn.setAttribute('href', finalUrl);
       }
 
-      try {
-        var btn = document.getElementById('autoReturnAppBtn');
-        if (btn) btn.click();
-      } catch (e) {}
+      try { window.location.replace(finalUrl); } catch (e) {}
+    }
 
-      try {
-        window.location.replace(finalUrl);
-      } catch (e) {}
-
-      try {
-        var intentUrl = "intent://bookings/${bookingId}?status=success&code=" + encodeURIComponent(code) + "#Intent;scheme=turfhub-player;package=com.turfhub.com;end";
-        setTimeout(function() {
-          try { window.location.href = intentUrl; } catch (e) {}
-        }, 500);
-      } catch (e) {}
+    function cancelCheckoutAndReturn() {
+      if (cancelBtn) { cancelBtn.disabled = true; cancelBtn.textContent = 'Releasing slot...'; }
+      fetch('/v1/bookings/' + encodeURIComponent(CFG.bookingId) + '/payment/cancel-public', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          checkoutToken: CFG.checkoutToken,
+          reason: 'USER_CANCELLED_CHECKOUT'
+        })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data && data.outcome === 'ALREADY_CONFIRMED') {
+          handlePaymentSuccess(data.bookingCode);
+          return;
+        }
+        window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+      })
+      .catch(function() {
+        window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+      });
     }
 
     function payWithRazorpay() {
       if (typeof Razorpay === 'undefined') {
-        showStatus('Razorpay script loading failed. Please use Sandbox Test mode.', '#EF444422', '#EF4444');
+        showStatus('Razorpay checkout script failed to load. Please check your connection and retry.', '#EF444422', '#EF4444');
         return;
       }
 
-      var key = "${keyId}";
-      if (!key || key === 'rzp_test_placeholder') {
-        payTestSandbox();
+      if (!CFG.keyId || CFG.keyId === 'rzp_test_placeholder') {
+        showStatus('Payment gateway configuration missing. Please return to the app.', '#EF444422', '#EF4444');
         return;
       }
 
+      paymentInProgress = true;
       var options = {
-        key: key,
-        amount: ${totalPaise},
+        key: CFG.keyId,
+        amount: CFG.totalPaise,
         currency: "INR",
         name: "TurfHub",
-        description: "${groundName} (${slotTimeStr})",
-        order_id: "${gatewayOrderId}",
+        description: CFG.groundDescription,
+        order_id: CFG.gatewayOrderId,
         prefill: {
-          name: "${customerName}",
-          contact: "${customerPhone}",
-          email: "${customerEmail}"
+          name: CFG.customerName,
+          contact: CFG.customerPhone,
+          email: CFG.customerEmail
         },
         theme: { color: "#10B981" },
         modal: {
           ondismiss: function() {
-            showStatus('Payment cancelled. You can retry before your hold expires.', '#374151', '#9CA3AF');
+            paymentInProgress = false;
+            showStatus('Payment paused. Your slot hold is still active — retry anytime before expiry or click Cancel below.', '#374151', '#E5E7EB');
           }
         },
         handler: function(response) {
-          showStatus('Verifying payment &amp; confirming booking...', '#064E3B', '#6EE7B7');
-          rzpBtn.disabled = true;
-          testBtn.disabled = true;
+          paymentInProgress = false;
+          showStatus('Verifying payment & confirming booking...', '#064E3B', '#6EE7B7');
+          if (rzpBtn) rzpBtn.disabled = true;
 
-          fetch('/v1/bookings/${bookingId}/payment/sync-public', {
+          fetch('/v1/bookings/' + encodeURIComponent(CFG.bookingId) + '/payment/sync-public', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              checkoutToken: CFG.checkoutToken,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpayOrderId: response.razorpay_order_id,
               razorpaySignature: response.razorpay_signature
@@ -1935,14 +2774,17 @@ export class BookingService {
           })
           .then(function(res) { return res.json(); })
           .then(function(data) {
-            if (data.isConfirmed || data.status === 'CONFIRMED') {
+            if (data && (data.isConfirmed || data.status === 'CONFIRMED')) {
               handlePaymentSuccess(data.bookingCode);
             } else {
-              showStatus('Payment received but verification pending. Please check app.', '#F59E0B22', '#FBBF24');
+              showStatus('Payment verification in progress. Do not repay — returning to app...', '#F59E0B22', '#FBBF24');
+              setTimeout(function() {
+                window.location.replace(CFG.targetUrlWithSep + 'status=verifying');
+              }, 1800);
             }
           })
-          .catch(function(err) {
-            showStatus('Error confirming booking. Please return to app.', '#EF444422', '#EF4444');
+          .catch(function() {
+            showStatus('Connection interrupted while confirming. If money was debited, your booking will auto-confirm shortly.', '#F59E0B22', '#FBBF24');
           });
         }
       };
@@ -1950,43 +2792,19 @@ export class BookingService {
       try {
         var rzpInstance = new Razorpay(options);
         rzpInstance.on('payment.failed', function(resp) {
-          showStatus('Payment failed: ' + (resp.error ? resp.error.description : 'Failed'), '#EF444422', '#EF4444');
+          paymentInProgress = false;
+          var desc = (resp && resp.error && resp.error.description) ? resp.error.description : 'Transaction unsuccessful';
+          showStatus('Payment failed: ' + desc + '. Your hold is still active — you can try another method.', '#EF444422', '#EF4444');
         });
         rzpInstance.open();
       } catch (e) {
+        paymentInProgress = false;
         showStatus('Error launching Razorpay: ' + e.message, '#EF444422', '#EF4444');
       }
     }
 
-    function payTestSandbox() {
-      showStatus('Processing sandbox test payment...', '#064E3B', '#6EE7B7');
-      rzpBtn.disabled = true;
-      testBtn.disabled = true;
-
-      fetch('/v1/bookings/${bookingId}/payment/sync-public', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpayPaymentId: 'pay_mock_' + Date.now(),
-          razorpayOrderId: '${gatewayOrderId}',
-          signature: 'dev_sandbox_signature'
-        })
-      })
-      .then(function(res) { return res.json(); })
-      .then(function(data) {
-        handlePaymentSuccess(data.bookingCode);
-      })
-      .catch(function() {
-        showStatus('Error processing sandbox test payment.', '#EF444422', '#EF4444');
-        rzpBtn.disabled = false;
-        testBtn.disabled = false;
-      });
-    }
-
-    // Auto-launch if key configured
     window.addEventListener('DOMContentLoaded', function() {
-      var key = "${keyId}";
-      if (key && key !== 'rzp_test_placeholder') {
+      if (CFG.keyId && CFG.keyId !== 'rzp_test_placeholder') {
         setTimeout(payWithRazorpay, 600);
       }
     });
@@ -1997,17 +2815,20 @@ export class BookingService {
 
   private renderHtmlMessage(
     title: string,
-    message: string,
+    safeHtmlBody: string,
     accentColor: string,
     actionUrl?: string,
     actionLabel?: string,
   ): string {
+    const safeTitle = this.escapeHtml(title);
+    const safeAction = actionUrl ? this.sanitizeRedirectUrl(actionUrl, 'unknown') : undefined;
+    const safeLabel = this.escapeHtml(actionLabel || 'Open App');
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title} - TurfHub</title>
+  <title>${safeTitle} - TurfHub</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -2029,11 +2850,11 @@ export class BookingService {
       max-width: 400px;
       width: 100%;
     }
-    .title { font-size: 24px; font-weight: 800; color: ${accentColor}; margin-bottom: 12px; }
+    .title { font-size: 24px; font-weight: 800; color: ${this.escapeHtml(accentColor)}; margin-bottom: 12px; }
     .msg { font-size: 15px; color: #9CA3AF; line-height: 1.5; margin-bottom: 24px; }
     .btn {
       display: inline-block;
-      background: ${accentColor};
+      background: ${this.escapeHtml(accentColor)};
       color: #FFFFFF;
       font-weight: 700;
       font-size: 15px;
@@ -2045,11 +2866,11 @@ export class BookingService {
 </head>
 <body>
   <div class="card">
-    <div class="title">${title}</div>
-    <div class="msg">${message}</div>
-    ${actionUrl ? `<a href="${actionUrl}" class="btn">${actionLabel || 'Open App'}</a>` : ''}
+    <div class="title">${safeTitle}</div>
+    <div class="msg">${safeHtmlBody}</div>
+    ${safeAction ? `<a href="${this.escapeHtml(safeAction)}" class="btn">${safeLabel}</a>` : ''}
   </div>
-  ${actionUrl ? `<script>setTimeout(function(){ window.location.href = "${actionUrl}"; }, 2000);</script>` : ''}
+  ${safeAction ? `<script>setTimeout(function(){ window.location.href = ${JSON.stringify(safeAction).replace(/</g, '\\u003c')}; }, 2000);</script>` : ''}
 </body>
 </html>`;
   }

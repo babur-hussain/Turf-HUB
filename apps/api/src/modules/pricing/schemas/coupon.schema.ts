@@ -37,6 +37,15 @@ export class Coupon {
   @Prop({ type: Number, default: 0 })
   usedCount!: number;
 
+  @Prop({ type: Number, default: 1 })
+  perUserLimit!: number;
+
+  @Prop({ type: Boolean, default: false })
+  firstMatchOnly!: boolean;
+
+  @Prop({ type: [Types.ObjectId], default: [] })
+  redeemedByUserIds!: Types.ObjectId[];
+
   @Prop({ type: Boolean, default: true, index: true })
   active!: boolean;
 

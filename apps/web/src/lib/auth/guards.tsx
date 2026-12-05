@@ -22,26 +22,14 @@ export function RequireAuth({ children, fallback }: GuardProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const isMockAdmin =
-    process.env.NEXT_PUBLIC_MOCK_ADMIN === 'true' ||
-    process.env.NODE_ENV !== 'production' ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.sessionStorage.getItem('turfhub_mock_admin') === 'true'));
-
   React.useEffect(() => {
-    if (isMockAdmin) return;
     if (!isLoading && !user) {
       const fullPath = searchParams?.toString()
         ? `${pathname}?${searchParams.toString()}`
         : pathname;
       router.replace(`/login?next=${encodeURIComponent(fullPath)}`);
     }
-  }, [isLoading, user, router, pathname, searchParams, isMockAdmin]);
-
-  if (isMockAdmin) {
-    return <>{children}</>;
-  }
+  }, [isLoading, user, router, pathname, searchParams]);
 
   if (isLoading) {
     return (
@@ -61,22 +49,8 @@ export function RequireAuth({ children, fallback }: GuardProps) {
 /**
  * Route guard requiring one of the specified system roles (e.g. ['ADMIN', 'SUPER_ADMIN']).
  */
-export function RequireRole({
-  roles,
-  children,
-  fallback,
-}: GuardProps & { roles: string[] }) {
+export function RequireRole({ roles, children, fallback }: GuardProps & { roles: string[] }) {
   const { profile, isLoading } = useAuth();
-
-  if (
-    process.env.NEXT_PUBLIC_MOCK_ADMIN === 'true' ||
-    process.env.NODE_ENV !== 'production' ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.sessionStorage.getItem('turfhub_mock_admin') === 'true'))
-  ) {
-    return <>{children}</>;
-  }
 
   if (isLoading) {
     return (
@@ -86,7 +60,7 @@ export function RequireRole({
     );
   }
 
-  const hasRequiredRole = profile?.roles?.some((r) => roles.includes(r));
+  const hasRequiredRole = profile?.roles?.some(r => roles.includes(r));
 
   if (!hasRequiredRole) {
     return (

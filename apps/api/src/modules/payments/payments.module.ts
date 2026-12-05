@@ -30,13 +30,13 @@ import { RefundSagaService } from './services/refund-saga.service';
 import { InvoiceGeneratorService } from './services/invoice-generator.service';
 import { StatementService } from './services/statement.service';
 import { ReconciliationService } from './services/reconciliation.service';
-import {
-  PAYMENT_GATEWAY_PORT,
-  REFUND_PORT,
-  TRANSFER_PORT,
-} from './ports/payment-gateway.port';
+import { PAYMENT_GATEWAY_PORT, REFUND_PORT, TRANSFER_PORT } from './ports/payment-gateway.port';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const allowPaymentSimulation =
+  process.env.NODE_ENV !== 'production' &&
+  process.env.PAYMENTS_MODE !== 'razorpay' &&
+  process.env.RAZORPAY_MODE !== 'live' &&
+  process.env.ENABLE_PAYMENT_SIMULATION === 'true';
 
 @Global()
 @Module({
@@ -62,7 +62,7 @@ const isProduction = process.env.NODE_ENV === 'production';
   ],
   controllers: [
     RazorpayWebhookController,
-    ...(!isProduction ? [DevRazorpaySimulationController] : []),
+    ...(allowPaymentSimulation ? [DevRazorpaySimulationController] : []),
     OwnerPayoutsController,
     AdminFinanceController,
   ],
@@ -132,4 +132,4 @@ const isProduction = process.env.NODE_ENV === 'production';
     MongooseModule,
   ],
 })
-export class PaymentsModule { }
+export class PaymentsModule {}

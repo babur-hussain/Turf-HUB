@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  ForbiddenException,
   InternalServerErrorException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -239,11 +240,20 @@ export class RazorpayService {
   async fetchPayment(paymentId: string): Promise<GatewayPaymentResult> {
     this.checkCircuitBreaker();
 
-    if (this.mockPayments.has(paymentId)) {
+    const isMockAllowed = this.mode === 'mock' && process.env.NODE_ENV !== 'production';
+
+    if (paymentId.startsWith('pay_mock_') && !isMockAllowed) {
+      throw new ForbiddenException({
+        code: 'MOCK_PAYMENT_FORBIDDEN',
+        message: 'Mock payment IDs are forbidden when live/test Razorpay gateway is active.',
+      });
+    }
+
+    if (isMockAllowed && this.mockPayments.has(paymentId)) {
       return this.mockPayments.get(paymentId)!;
     }
 
-    if (this.mode === 'mock' || paymentId.startsWith('pay_mock_')) {
+    if (isMockAllowed) {
       return {
         paymentId,
         orderId: `order_mock_${paymentId}`,
@@ -281,6 +291,55 @@ export class RazorpayService {
     } catch (err: any) {
       this.recordFailure();
       this.logger.error(`Razorpay fetchPayment failed: ${err.message}`);
+      throw err;
+    }
+  }
+
+  async capturePayment(
+    paymentId: string,
+    amountPaise: number,
+    currency = 'INR',
+  ): Promise<GatewayPaymentResult> {
+    this.checkCircuitBreaker();
+
+    if (this.mode === 'mock' && process.env.NODE_ENV !== 'production') {
+      const existing = this.mockPayments.get(paymentId);
+      const updated: GatewayPaymentResult = {
+        paymentId,
+        orderId: existing?.orderId || `order_mock_${paymentId}`,
+        amountPaise: existing?.amountPaise ?? amountPaise,
+        currency: existing?.currency || currency,
+        status: 'captured',
+        method: existing?.method || 'upi',
+        feePaise: existing?.feePaise ?? 0,
+        taxPaise: existing?.taxPaise ?? 0,
+        capturedAt: new Date(),
+      };
+      this.mockPayments.set(paymentId, updated);
+      return updated;
+    }
+
+    try {
+      const data = await this.liveApiRequest<any>(`/v1/payments/${paymentId}/capture`, {
+        method: 'POST',
+        body: JSON.stringify({ amount: amountPaise, currency }),
+      });
+      return {
+        paymentId: data.id,
+        orderId: data.order_id,
+        amountPaise: data.amount,
+        currency: data.currency,
+        status: data.status,
+        method: data.method,
+        feePaise: data.fee,
+        taxPaise: data.tax,
+        capturedAt: data.captured_at ? new Date(data.captured_at * 1000) : new Date(),
+        email: data.email,
+        contact: data.contact,
+      };
+    } catch (err: any) {
+      this.recordFailure();
+      this.logger.error(`Razorpay capturePayment failed: ${err.message}`);
       throw err;
     }
   }

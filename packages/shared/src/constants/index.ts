@@ -135,6 +135,9 @@ export enum RefundStatus {
   PENDING = 'PENDING',
   PROCESSED = 'PROCESSED',
   FAILED = 'FAILED',
+  BLOCKED_REVERSAL = 'BLOCKED_REVERSAL',
+  ACTION_REQUIRED = 'ACTION_REQUIRED',
+  CANCELLED = 'CANCELLED',
 }
 
 export enum LedgerAccount {
@@ -386,6 +389,59 @@ export const CANCELLATION_PRESETS: Record<CancellationPresetType, CancellationPr
     name: 'Strict',
     description: '50% refund up to 24 hours before start, non-refundable within 24 hours.',
     tiers: [{ hoursBeforeStart: 24, refundPercent: 50 }],
+  },
+};
+
+export interface BookingAddonCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  pricePaise: number;
+  icon: string;
+}
+
+export const BOOKING_ADDONS_CATALOG: Record<string, BookingAddonCatalogItem> = {
+  ball: {
+    id: 'ball',
+    name: 'Match Ball Rental',
+    description: 'Pro tournament match-grade football / cricket ball',
+    pricePaise: 10000,
+    icon: '⚽',
+  },
+  bibs: {
+    id: 'bibs',
+    name: 'Team Bibs Set (10 pcs)',
+    description: 'Fresh sanitized bibs (5 Neon Green vs 5 Electric Orange)',
+    pricePaise: 15000,
+    icon: '🎽',
+  },
+  water: {
+    id: 'water',
+    name: 'Chilled Mineral Water (20L)',
+    description: 'Fresh sealed dispenser drum with paper cups',
+    pricePaise: 10000,
+    icon: '💧',
+  },
+  video: {
+    id: 'video',
+    name: 'Full HD Match Recording',
+    description: 'Elevated wide-angle tripod setup + cloud highlights link',
+    pricePaise: 25000,
+    icon: '🎥',
+  },
+  referee: {
+    id: 'referee',
+    name: 'Certified Referee / Umpire',
+    description: 'Official whistle, cards, scorekeeping & fair play management',
+    pricePaise: 40000,
+    icon: '🏁',
+  },
+  firstaid: {
+    id: 'firstaid',
+    name: 'First Aid & Pain Relief Kit',
+    description: 'Instant freeze spray, crepe bandages & antiseptic wipes',
+    pricePaise: 8000,
+    icon: '🩹',
   },
 };
 

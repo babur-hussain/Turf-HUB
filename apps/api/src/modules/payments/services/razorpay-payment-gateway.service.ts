@@ -43,6 +43,22 @@ export class RazorpayPaymentGatewayService implements PaymentGatewayPort, Refund
     return this.razorpayService.fetchPayment(paymentId);
   }
 
+  async fetchOrderPayments(orderId: string): Promise<GatewayPaymentResult[]> {
+    return this.razorpayService.fetchOrderPayments(orderId);
+  }
+
+  async capturePayment(
+    paymentId: string,
+    amountPaise: number,
+    currency = 'INR',
+  ): Promise<GatewayPaymentResult> {
+    return this.razorpayService.capturePayment(paymentId, amountPaise, currency);
+  }
+
+  verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
+    return this.razorpayService.verifyPaymentSignature(orderId, paymentId, signature);
+  }
+
   verifyWebhookSignature(body: string, signature: string): boolean {
     return this.razorpayService.verifyWebhookSignature(body, signature);
   }
@@ -70,7 +86,19 @@ export class RazorpayPaymentGatewayService implements PaymentGatewayPort, Refund
   }
 
   setMockPayment(paymentId: string, payment: GatewayPaymentResult): void {
+    if (this.getMode() !== 'mock') {
+      throw new ServiceUnavailableException({
+        code: 'MOCK_PAYMENT_FORBIDDEN',
+        message: 'setMockPayment is disallowed outside mock mode.',
+      });
+    }
     this.razorpayService.setMockPayment(paymentId, payment);
+  }
+
+  getMode(): 'mock' | 'live' {
+    return this.razorpayService.getMode() === 'mock' && process.env.NODE_ENV !== 'production'
+      ? 'mock'
+      : 'live';
   }
 
   getKeyId(): string {

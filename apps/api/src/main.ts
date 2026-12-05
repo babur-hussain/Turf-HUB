@@ -43,6 +43,19 @@ async function bootstrap() {
   // HTTP Parameter Pollution protection
   app.use(hpp());
 
+  // Enforce bounded JSON/request body size against memory exhaustion DoS
+  expressApp.use((req: Request, res: Response, next: () => void) => {
+    const contentLength = Number(req.headers['content-length'] || 0);
+    if (contentLength > 1024 * 1024) {
+      res.status(413).json({
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body exceeds 1 MB limit.',
+      });
+      return;
+    }
+    next();
+  });
+
   // CORS configuration
   const rawOrigins = configService.get<string>('CORS_ALLOWED_ORIGINS') || '';
   const allowedOrigins = rawOrigins
@@ -65,23 +78,20 @@ async function bootstrap() {
       try {
         const parsed = new URL(origin);
         const host = parsed.hostname;
+        const isProd = process.env.NODE_ENV === 'production';
 
-        // Local development & loopbacks
+        // Local development & loopbacks ONLY outside production
         if (
-          host === 'localhost' ||
-          host === '127.0.0.1' ||
-          host === '0.0.0.0' ||
-          host.endsWith('.local')
+          !isProd &&
+          (host === 'localhost' ||
+            host === '127.0.0.1' ||
+            host === '0.0.0.0' ||
+            host.endsWith('.local'))
         ) {
           return callback(null, true);
         }
 
-        // Vercel deployments (production, previews, branch deploys)
-        if (host === 'vercel.app' || host.endsWith('.vercel.app')) {
-          return callback(null, true);
-        }
-
-        // Official platform domains
+        // Official platform domains only (no wildcard vercel.app)
         if (
           host === 'turfhub.in' ||
           host.endsWith('.turfhub.in') ||
@@ -121,8 +131,39 @@ async function bootstrap() {
     exclude: ['docs', 'docs-json', 'version'],
   });
 
-  // Public Build Metadata Endpoint
-  expressApp.get('/version', (_req: Request, res: Response) => {
+  // Public Build Metadata Endpoint (rate-limited + stripped internal commit/env info in prod)
+  const versionRateMap = new Map<string, { count: number; resetAt: number }>();
+  expressApp.get('/version', (req: Request, res: Response) => {
+    const now = Date.now();
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+    if (versionRateMap.size > 5000) {
+      for (const [k, v] of versionRateMap.entries()) {
+        if (v.resetAt <= now) versionRateMap.delete(k);
+      }
+      if (versionRateMap.size >= 5000) versionRateMap.clear();
+    }
+    const existing = versionRateMap.get(clientIp);
+    const bucket =
+      existing && existing.resetAt > now ? existing : { count: 0, resetAt: now + 60000 };
+    bucket.count += 1;
+    versionRateMap.set(clientIp, bucket);
+    if (bucket.count > 60) {
+      res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+      res.status(429).json({
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests. Please try again shortly.',
+      });
+      return;
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      res.json({
+        name: 'turfhub-api',
+        version: process.env.npm_package_version || '0.1.0',
+        status: 'ok',
+      });
+      return;
+    }
     res.json({
       name: 'turfhub-api',
       version: process.env.npm_package_version || '0.1.0',

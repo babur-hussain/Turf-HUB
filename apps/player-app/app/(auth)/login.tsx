@@ -188,10 +188,17 @@ export default function LoginScreen() {
     setError('');
     setLoading(true);
     try {
-      const success = await confirmOtp(
-        verificationId || `fb-phone-${phoneNumber.replace(/\D/g, '')}`,
-        finalCode,
-      );
+      if (!verificationId) {
+        setError(
+          locale === 'hi'
+            ? 'सत्यापन सत्र समाप्त हो गया है। कृपया नया OTP मंगाएं।'
+            : 'Verification session missing. Please request a new OTP.',
+        );
+        haptic.error();
+        setLoading(false);
+        return;
+      }
+      const success = await confirmOtp(verificationId, finalCode);
       if (success) {
         haptic.success();
         router.back();

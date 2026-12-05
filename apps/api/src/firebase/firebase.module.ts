@@ -1,4 +1,11 @@
-import { Global, Injectable, Logger, Module, OnModuleInit } from '@nestjs/common';
+import {
+  Global,
+  Injectable,
+  Logger,
+  Module,
+  OnModuleInit,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as admin from 'firebase-admin';
 import * as fs from 'fs';
@@ -117,13 +124,14 @@ export class FirebaseAdminService implements OnModuleInit {
    * Verifies a Firebase ID token.
    */
   async verifyIdToken(idToken: string, checkRevoked = false): Promise<VerifiedFirebaseUser> {
-    const isProd = this.config.get('NODE_ENV') === 'production';
-    const allowMocks =
-      !isProd ||
-      this.config.get('ALLOW_MOCKS_IN_PROD') === true ||
-      this.config.get('ALLOW_MOCKS_IN_PROD') === 'true';
+    const isTestEnv = this.config.get('NODE_ENV') === 'test' || process.env.NODE_ENV === 'test';
+    const allowMocks = isTestEnv;
 
-    // Development/testing/mock fallback support
+    // Mock tokens are permitted ONLY in automated Vitest suites (NODE_ENV=test)
+    if (!allowMocks && idToken.startsWith('mock_')) {
+      throw new UnauthorizedException('Mock authentication tokens are disabled.');
+    }
+
     if (allowMocks) {
       if (
         idToken === 'mock_dev_admin_token' ||

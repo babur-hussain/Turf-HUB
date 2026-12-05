@@ -42,6 +42,7 @@ export class TvDisplayController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   @Get('tv/pair/status')
   @ApiOperation({
     summary: 'Poll pairing claim status (returns one-time device token when claimed)',
@@ -52,6 +53,7 @@ export class TvDisplayController {
 
   @Public()
   @UseGuards(DeviceAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Get('tv/display/bootstrap')
   @ApiOperation({
     summary: 'Paired Clubhouse TV bootstrap payload (config + active match + idle board)',
@@ -62,6 +64,7 @@ export class TvDisplayController {
 
   @Public()
   @UseGuards(DeviceAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Sse('tv/display/stream')
   @ApiOperation({
     summary: 'Paired Clubhouse TV live SSE stream for score + remote config updates',

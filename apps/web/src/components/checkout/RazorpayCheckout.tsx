@@ -132,8 +132,16 @@ export function RazorpayCheckout({
 
     if (isInAppBrowser) {
       // In-app browsers require redirect mode to survive OS app-switching to UPI apps
+      let storedToken = '';
+      try {
+        const cached = sessionStorage.getItem(`checkout_${bookingId}`);
+        if (cached) storedToken = JSON.parse(cached)?.checkoutToken || '';
+      } catch {
+        // ignore storage access issues
+      }
+      const tokenParam = storedToken ? `&token=${encodeURIComponent(storedToken)}` : '';
       options.redirect = true;
-      options.callback_url = `${appUrl}/api/payments/razorpay/callback?bookingId=${bookingId}`;
+      options.callback_url = `${appUrl}/api/payments/razorpay/callback?bookingId=${encodeURIComponent(bookingId)}${tokenParam}`;
     } else {
       // Standard browsers use popup modal with javascript callbacks
       options.handler = (response: {

@@ -7,9 +7,11 @@ import {
   NotFoundException,
   Post,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { Public } from '../../../common/decorators/public.decorator';
+import { Throttle } from '@nestjs/throttler';
+import { UserRole } from '@turfhub/shared';
+import { Roles } from '../../../common/decorators/roles.decorator';
 import { RazorpayService } from './razorpay.service';
 import { RazorpayWebhookProcessor } from '../webhooks/razorpay-webhook.processor';
 
@@ -19,7 +21,9 @@ export class SimulateWebhookDto {
 }
 
 @ApiTags('dev')
-@Public()
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Throttle({ default: { limit: 20, ttl: 60000 } })
 @Controller('dev/razorpay')
 export class DevRazorpaySimulationController {
   constructor(

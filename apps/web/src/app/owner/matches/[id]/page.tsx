@@ -4,7 +4,6 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AlertCircle, ArrowLeft, ShieldOff } from 'lucide-react';
-import { DesignGateDemoPads } from '@/components/scoring/DesignGateDemoPads';
 import {
   ScoringConsoleToolbar,
   useDesignGatePreferences,
@@ -207,10 +206,6 @@ function LiveScoringPadInner({ matchId }: { matchId: string }) {
 export default function MatchScoringConsolePage() {
   const params = useParams<{ id: string }>();
   const matchId = params?.id || '';
-
-  if (matchId === 'demo-cricket' || matchId === 'demo-football') {
-    return <DesignGateDemoPads matchId={matchId} />;
-  }
 
   return <LiveScoringPadInner matchId={matchId} />;
 }

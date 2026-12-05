@@ -10,7 +10,6 @@ import {
   ConfirmationResult,
   UserCredential,
   ApplicationVerifier,
-  IdTokenResult,
 } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,8 +34,14 @@ export interface AuthContextValue {
   setCurrentTenantId: (tenantId: string | null) => void;
   setCurrentVenueId: (venueId: string | null) => void;
   getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
-  sendPhoneOtp: (phoneNumber: string, appVerifier: ApplicationVerifier) => Promise<ConfirmationResult>;
-  verifyPhoneOtp: (confirmation: ConfirmationResult, verificationCode: string) => Promise<UserCredential>;
+  sendPhoneOtp: (
+    phoneNumber: string,
+    appVerifier: ApplicationVerifier,
+  ) => Promise<ConfirmationResult>;
+  verifyPhoneOtp: (
+    confirmation: ConfirmationResult,
+    verificationCode: string,
+  ) => Promise<UserCredential>;
   signInWithGoogle: () => Promise<UserCredential>;
   signOut: () => Promise<void>;
 }
@@ -46,49 +51,10 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 const STORAGE_KEY_TENANT = 'turfhub_active_tenant';
 const STORAGE_KEY_VENUE = 'turfhub_active_venue';
 
-const isMockAdminEnv =
-  process.env.NEXT_PUBLIC_MOCK_ADMIN === 'true' ||
-  process.env.NODE_ENV !== 'production' ||
-  (typeof window !== 'undefined' &&
-    (window.sessionStorage.getItem('turfhub_mock_admin') === 'true' ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1'));
-
-const mockAdminUser: User | null = isMockAdminEnv
-  ? ({
-      uid: 'usr_admin_mock_01',
-      email: 'admin.ops@turfhub.in',
-      displayName: 'Admin Supervisor',
-      phoneNumber: '+919876543210',
-      getIdToken: async () => 'mock_dev_admin_token',
-      getIdTokenResult: async () =>
-        ({
-          claims: { roles: ['SUPER_ADMIN', 'ADMIN'] },
-          token: 'mock_dev_admin_token',
-          authTime: new Date().toISOString(),
-          issuedAtTime: new Date().toISOString(),
-          expirationTime: new Date(Date.now() + 3600000).toISOString(),
-          signInProvider: 'custom',
-          signInSecondFactor: null,
-        }) as IdTokenResult,
-    } as unknown as User)
-  : null;
-
-const mockAdminProfile: UserProfile | null = isMockAdminEnv
-  ? {
-      id: 'usr_admin_mock_01',
-      phone: '+91 98765 43210',
-      email: 'admin.ops@turfhub.in',
-      displayName: 'Admin Supervisor',
-      roles: ['SUPER_ADMIN', 'ADMIN'],
-      status: 'ACTIVE',
-    }
-  : null;
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = React.useState<User | null>(mockAdminUser);
-  const [profile, setProfile] = React.useState<UserProfile | null>(mockAdminProfile);
-  const [isLoading, setIsLoading] = React.useState(!isMockAdminEnv);
+  const [user, setUser] = React.useState<User | null>(null);
+  const [profile, setProfile] = React.useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [currentTenantId, setCurrentTenantIdState] = React.useState<string | null>(null);
   const [currentVenueId, setCurrentVenueIdState] = React.useState<string | null>(null);
 
@@ -128,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Sync token changes with Firebase
   React.useEffect(() => {
-    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+    const unsubscribe = onIdTokenChanged(auth, async currentUser => {
       setUser(currentUser);
 
       if (currentUser) {
@@ -163,16 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } else {
-        if (
-          isMockAdminEnv ||
-          (typeof window !== 'undefined' && window.sessionStorage.getItem('turfhub_mock_admin') === 'true')
-        ) {
-          setUser(mockAdminUser);
-          setProfile(mockAdminProfile);
-        } else {
-          setUser(null);
-          setProfile(null);
-        }
+        setUser(null);
+        setProfile(null);
       }
 
       setIsLoading(false);
@@ -181,28 +139,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [currentTenantId, setCurrentTenantId]);
 
-  const getIdToken = React.useCallback(async (forceRefresh = false): Promise<string | null> => {
-    if (user?.getIdToken) {
-      try {
-        const t = await user.getIdToken(forceRefresh);
-        if (t) return t;
-      } catch {
-        // ignore
+  const getIdToken = React.useCallback(
+    async (forceRefresh = false): Promise<string | null> => {
+      if (user?.getIdToken) {
+        try {
+          const t = await user.getIdToken(forceRefresh);
+          if (t) return t;
+        } catch {
+          // ignore
+        }
       }
-    }
-    if (auth.currentUser) {
-      try {
-        const t = await auth.currentUser.getIdToken(forceRefresh);
-        if (t) return t;
-      } catch {
-        // ignore
+      if (auth.currentUser) {
+        try {
+          const t = await auth.currentUser.getIdToken(forceRefresh);
+          if (t) return t;
+        } catch {
+          // ignore
+        }
       }
-    }
-    if (isMockAdminEnv) {
-      return 'mock_dev_admin_token';
-    }
-    return null;
-  }, [user]);
+      return null;
+    },
+    [user],
+  );
 
   React.useEffect(() => {
     setAuthTokenProvider(getIdToken);
@@ -212,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (phoneNumber: string, appVerifier: ApplicationVerifier): Promise<ConfirmationResult> => {
       return await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
     },
-    []
+    [],
   );
 
   const verifyPhoneOtp = React.useCallback(
@@ -220,7 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const cred = await confirmation.confirm(verificationCode);
       return cred;
     },
-    []
+    [],
   );
 
   const signInWithGoogle = React.useCallback(async (): Promise<UserCredential> => {
@@ -264,7 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verifyPhoneOtp,
       signInWithGoogle,
       signOut,
-    ]
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

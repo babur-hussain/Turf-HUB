@@ -72,6 +72,8 @@ export interface WebhookEventPayload {
         payment_id: string;
         amount: number;
         status: string;
+        error_code?: string;
+        error_reason?: string;
         acquirer_data?: {
           arn?: string;
         };
@@ -126,8 +128,9 @@ export class RazorpayWebhookProcessor {
     private readonly paymentCaptureService?: PaymentCaptureService,
     @Optional()
     @Inject(forwardRef(() => BookingService))
-    private readonly bookingService?: BookingService,
+    bookingService?: BookingService,
   ) {
+    void bookingService;
     this.registerAccountLifecycleHandlers();
     this.registerPaymentLifecycleHandlers();
   }
@@ -181,12 +184,14 @@ export class RazorpayWebhookProcessor {
     });
 
     // 3. Payment Failed
+    // NOTE: Do NOT cancel the booking or release slot holds on a single failed attempt!
+    // Players frequently retry UPI -> Card inside the same Razorpay order session before holdExpiresAt.
     this.registerHandler('payment.failed', async payload => {
       const paymentEntity = payload.payload.payment?.entity;
       if (!paymentEntity) return;
 
       this.logger.warn(
-        `Payment ${paymentEntity.id} failed on gateway: ${paymentEntity.error_description}`,
+        `Payment ${paymentEntity.id} failed attempt for order ${paymentEntity.order_id}: ${paymentEntity.error_description}`,
       );
 
       const payment = await this.paymentModel.findOne(
@@ -195,17 +200,29 @@ export class RazorpayWebhookProcessor {
         { bypassTenantGuard: true } as any,
       );
 
-      if (payment) {
-        payment.status = PaymentStatus.FAILED;
-        payment.gatewayPaymentId = paymentEntity.id;
-        await payment.save();
-
-        if (this.bookingService && payment.bookingId) {
-          await this.bookingService.failBookingPayment(
-            payment.bookingId.toString(),
-            paymentEntity.error_description || 'Payment failed on gateway',
-          );
-        }
+      if (payment && payment.status !== PaymentStatus.CAPTURED) {
+        await this.paymentModel.updateOne(
+          { _id: payment._id },
+          {
+            $set: {
+              mismatchDetails:
+                `Last attempt failed: ${paymentEntity.error_code || ''} ${paymentEntity.error_description || 'Payment failed'}`.trim(),
+            },
+            $push: {
+              rawEvents: {
+                event: 'payment.failed',
+                payload: {
+                  paymentId: paymentEntity.id,
+                  orderId: paymentEntity.order_id,
+                  errorCode: paymentEntity.error_code,
+                  errorDescription: paymentEntity.error_description,
+                },
+                receivedAt: new Date(),
+              },
+            },
+          },
+          { bypassTenantGuard: true } as any,
+        );
       }
     });
 
@@ -324,9 +341,14 @@ export class RazorpayWebhookProcessor {
         { bypassTenantGuard: true } as any,
       );
       if (payment) {
-        refund = await this.refundModel.findOne({ paymentId: payment._id }, null, {
-          bypassTenantGuard: true,
-        } as any);
+        refund = await this.refundModel.findOne(
+          {
+            paymentId: payment._id,
+            ...(refundEntity.amount ? { amountPaise: refundEntity.amount } : {}),
+          },
+          null,
+          { bypassTenantGuard: true } as any,
+        );
       }
     }
 
@@ -336,6 +358,19 @@ export class RazorpayWebhookProcessor {
         refund.arn = refundEntity.acquirer_data.arn;
       }
       refund.gatewayRefundId = refundEntity.id;
+      if (status === RefundStatus.FAILED) {
+        refund.sagaStep = 'GATEWAY_REFUND_FAILED';
+        refund.error = {
+          code: refundEntity.error_code || 'GATEWAY_REFUND_FAILED',
+          message: refundEntity.error_reason || 'Refund failed at gateway; manual/retry required',
+          at: new Date(),
+        };
+        this.logger.error(
+          `ALERT: Refund ${refund._id} (${refundEntity.id}) FAILED on gateway: ${refund.error.message}`,
+        );
+      } else if (status === RefundStatus.PROCESSED) {
+        refund.sagaStep = 'COMPLETED';
+      }
       await refund.save();
       this.logger.log(`Refund ${refund._id} status updated to ${status}`);
     }

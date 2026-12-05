@@ -41,7 +41,9 @@ export default function OwnerLoginScreen() {
   const handleSendOtp = async () => {
     const cleanPhone = phone.trim().replace(/\D/g, '');
     if (cleanPhone.length !== 10) {
-      setError(locale === 'hi' ? 'कृपया 10-अंकीय वैध नंबर दर्ज करें' : 'Please enter a valid 10-digit number');
+      setError(
+        locale === 'hi' ? 'कृपया 10-अंकीय वैध नंबर दर्ज करें' : 'Please enter a valid 10-digit number',
+      );
       haptic.warning();
       return;
     }
@@ -63,14 +65,22 @@ export default function OwnerLoginScreen() {
   const handleVerifyOtp = async (codeToVerify?: string) => {
     const finalCode = (codeToVerify || otp).trim();
     if (finalCode.length !== 6) {
-      setError(locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code');
+      setError(
+        locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code',
+      );
       haptic.warning();
       return;
     }
     setError('');
     setLoading(true);
     try {
-      const success = await confirmOtp(verificationId || `mock-verif-${phone.replace(/\D/g, '')}`, finalCode);
+      if (!verificationId) {
+        setError('Verification session missing. Please request a new OTP.');
+        haptic.error();
+        setLoading(false);
+        return;
+      }
+      const success = await confirmOtp(verificationId, finalCode);
       if (success) {
         haptic.success();
         router.replace('/(tabs)');
@@ -105,7 +115,11 @@ export default function OwnerLoginScreen() {
               onPress={toggleTheme}
               style={[styles.controlIcon, { borderColor: colors.border }]}
             >
-              {isDark ? <Sun size={16} color={colors.foreground} /> : <Moon size={16} color={colors.foreground} />}
+              {isDark ? (
+                <Sun size={16} color={colors.foreground} />
+              ) : (
+                <Moon size={16} color={colors.foreground} />
+              )}
             </TouchableOpacity>
           </View>
         }
@@ -134,7 +148,7 @@ export default function OwnerLoginScreen() {
             <PhoneInput
               label="Registered mobile number"
               value={phone}
-              onChangeText={(text) => {
+              onChangeText={text => {
                 setPhone(text);
                 if (error) setError('');
               }}
@@ -151,11 +165,11 @@ export default function OwnerLoginScreen() {
           <View style={styles.formSection}>
             <OtpInput
               value={otp}
-              onChangeOtp={(code) => {
+              onChangeOtp={code => {
                 setOtp(code);
                 if (error) setError('');
               }}
-              onComplete={(code) => handleVerifyOtp(code)}
+              onComplete={code => handleVerifyOtp(code)}
               error={error}
             />
             <Button

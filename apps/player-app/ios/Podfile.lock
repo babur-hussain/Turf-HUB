@@ -55,6 +55,8 @@ PODS:
     - ExpoModulesCore
   - ExpoAsset (58.0.21):
     - ExpoModulesCore
+  - ExpoClipboard (58.0.4):
+    - ExpoModulesCore
   - ExpoCrypto (58.0.8):
     - ExpoModulesCore
   - ExpoDomWebView (58.0.2):
@@ -2625,6 +2627,7 @@ DEPENDENCIES:
   - "ExpoAdapterGoogleSignIn (from `../../../node_modules/.pnpm/@react-native-google-signin+google-signin@17.0.0_expo@58.0.26_react-native@0.89.0-rc.3_patch__y5rpdypn34ynzsz6l3jtrp4sna/node_modules/@react-native-google-signin/google-signin/expo/ios`)"
   - "ExpoApplication (from `../../../node_modules/.pnpm/expo-application@58.1.2_expo@58.0.26/node_modules/expo-application/ios`)"
   - "ExpoAsset (from `../../../node_modules/.pnpm/expo-asset@58.0.21_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42puxtqze_k472ktgwtz6whqh7xwrg4tlwzy/node_modules/expo-asset/ios`)"
+  - "ExpoClipboard (from `../../../node_modules/.pnpm/expo-clipboard@58.0.4_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42puxt_vl5z5ouybw4pe7czbf2ufx2pf4/node_modules/expo-clipboard/ios`)"
   - "ExpoCrypto (from `../../../node_modules/.pnpm/expo-crypto@58.0.8_expo@58.0.26/node_modules/expo-crypto/ios`)"
   - "ExpoDomWebView (from `../../../node_modules/.pnpm/@expo+dom-webview@58.0.2_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42p_6p5acver4juwuibv3zh7cqqxmm/node_modules/@expo/dom-webview/ios`)"
   - "ExpoFileSystem (from `../../../node_modules/.pnpm/expo-file-system@58.0.14_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42p_3illkxxssi2dc5fjcmcfprx6ue/node_modules/expo-file-system/ios`)"
@@ -2777,6 +2780,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/.pnpm/expo-application@58.1.2_expo@58.0.26/node_modules/expo-application/ios"
   ExpoAsset:
     :path: "../../../node_modules/.pnpm/expo-asset@58.0.21_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42puxtqze_k472ktgwtz6whqh7xwrg4tlwzy/node_modules/expo-asset/ios"
+  ExpoClipboard:
+    :path: "../../../node_modules/.pnpm/expo-clipboard@58.0.4_expo@58.0.26_react-native@0.89.0-rc.3_patch_hash=ajsq5nknskcj7lus42puxt_vl5z5ouybw4pe7czbf2ufx2pf4/node_modules/expo-clipboard/ios"
   ExpoCrypto:
     :path: "../../../node_modules/.pnpm/expo-crypto@58.0.8_expo@58.0.26/node_modules/expo-crypto/ios"
   ExpoDomWebView:
@@ -3021,6 +3026,7 @@ SPEC CHECKSUMS:
   ExpoAdapterGoogleSignIn: e5abf01cd2c3a281b8e44a2d93efb6649fcc5e99
   ExpoApplication: c83355b2f69f996b5d26b64fef39228e7f1e1208
   ExpoAsset: eda9e4844b55b78d4e71a0e2de767a038f3a0806
+  ExpoClipboard: 244adf0a38b60ec7105e217042dd266a722f5a5e
   ExpoCrypto: f9eb48ae9cda6a90357a693b44cc0bda89f6af4a
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
   ExpoFileSystem: 3f4f423755d1ed5ef084caeb3a62c4a3fca0bf12

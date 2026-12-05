@@ -13,8 +13,23 @@ import {
   Pressable,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import * as ExpoLinking from 'expo-linking';
 import QRCode from 'react-native-qrcode-svg';
-import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
+
+function copyToClipboardSafe(text: string): Promise<boolean> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const clip = require('expo-clipboard');
+    if (clip?.setStringAsync) {
+      return clip.setStringAsync(text).then(() => true);
+    }
+  } catch {
+    // Native ExpoClipboard module unavailable in this build
+  }
+  return Promise.resolve(false);
+}
 import {
   BottomSheet,
   Screen,
@@ -73,6 +88,9 @@ export default function BookingPassScreen() {
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
+  const [resumingPayment, setResumingPayment] = useState(false);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [cancellingPending, setCancellingPending] = useState(false);
 
   // 1. Fetch live booking details
   const {
@@ -91,8 +109,118 @@ export default function BookingPassScreen() {
   });
 
   const isConfirmed = booking?.status === 'CONFIRMED';
+  const isPendingPayment = booking?.status === 'PENDING_PAYMENT';
+  const isCancelledOrExpired = booking?.status === 'CANCELLED' || booking?.status === 'EXPIRED';
   const isPassAvailable =
     isConfirmed || booking?.status === 'COMPLETED' || booking?.status === 'CHECKED_IN';
+
+  // Fetch live payment & refund status when pending, expired, or cancelled
+  const { data: livePaymentStatus, refetch: refetchPaymentStatus } = useQuery({
+    queryKey: ['booking-payment-status', id],
+    queryFn: async () => {
+      return mobileApi.get<{
+        status: string;
+        isConfirmed: boolean;
+        holdActive?: boolean;
+        holdExpiresAt?: string;
+        checkoutToken?: string;
+        refund?: {
+          id: string;
+          status: string;
+          amountPaise: number;
+          arn?: string;
+          reason?: string;
+        };
+      }>(`/bookings/${id}/payment-status?refresh=true`);
+    },
+    enabled: !!id && (isPendingPayment || isCancelledOrExpired),
+    staleTime: 10 * 1000,
+  });
+
+  const handleResumePendingPayment = async () => {
+    if (!id) return;
+    setResumingPayment(true);
+    haptic.selection();
+    try {
+      const statusRes = await mobileApi.get<{
+        status: string;
+        isConfirmed?: boolean;
+        checkoutToken?: string;
+        holdActive?: boolean;
+      }>(`/bookings/${id}/payment-status?refresh=true`);
+
+      if (statusRes.isConfirmed || statusRes.status === 'CONFIRMED') {
+        haptic.success();
+        queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+        await refetch();
+        Alert.alert('Payment Confirmed!', 'Your match pass is now active.');
+        return;
+      }
+
+      if (!statusRes.holdActive) {
+        await refetch();
+        Alert.alert(
+          'Hold Expired',
+          'Your 10-minute slot hold has expired. Please select a slot again.',
+        );
+        return;
+      }
+
+      const apiBase = (
+        process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
+      ).replace(/\/+$/, '');
+      const redirectUrl = ExpoLinking.createURL(`bookings/${id}`);
+      const tokenQuery = statusRes.checkoutToken
+        ? `&token=${encodeURIComponent(statusRes.checkoutToken)}`
+        : '';
+      const checkoutUrl = `${apiBase}/bookings/${id}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
+
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
+      await mobileApi.get(`/bookings/${id}/payment-status?refresh=true`).catch(() => {});
+      await refetch();
+      queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+    } catch (err: any) {
+      haptic.error();
+      Alert.alert('Payment Error', err?.message || 'Unable to resume payment.');
+    } finally {
+      setResumingPayment(false);
+    }
+  };
+
+  const handleVerifyPaymentNow = async () => {
+    if (!id) return;
+    setVerifyingPayment(true);
+    try {
+      const res = await refetchPaymentStatus();
+      await refetch();
+      if (res.data?.isConfirmed || res.data?.status === 'CONFIRMED') {
+        haptic.success();
+        Alert.alert('Confirmed', 'Your payment cleared and booking is confirmed!');
+      } else {
+        Alert.alert('Status Checked', `Current status: ${res.data?.status || booking?.status}`);
+      }
+    } finally {
+      setVerifyingPayment(false);
+    }
+  };
+
+  const handleReleasePendingHold = async () => {
+    if (!id) return;
+    setCancellingPending(true);
+    try {
+      const res = await mobileApi.post<{ outcome: string; message: string }>(
+        `/bookings/${id}/cancel-pending`,
+        { reason: 'USER_CANCELLED_DETAIL_SCREEN' },
+      );
+      await refetch();
+      queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+      Alert.alert('Checkout Update', res.message || 'Slot hold released.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not cancel pending checkout.');
+    } finally {
+      setCancellingPending(false);
+    }
+  };
 
   // 2. Fetch live QR Token for check-in
   const { data: qrData } = useQuery({
@@ -133,9 +261,15 @@ export default function BookingPassScreen() {
   const handleCopyCode = async () => {
     if (!booking?.bookingCode) return;
     haptic.selection();
-    await Clipboard.setStringAsync(booking.bookingCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2500);
+    const copied = await copyToClipboardSafe(booking.bookingCode);
+    if (copied) {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2500);
+    } else {
+      await Share.share({ message: booking.bookingCode }).catch(() => {
+        Alert.alert('Booking Code', booking.bookingCode);
+      });
+    }
   };
 
   // Computed breakdown numbers ensuring mathematical consistency:
@@ -852,6 +986,83 @@ export default function BookingPassScreen() {
             </View>
           )}
         </Card>
+
+        {/* Pending Payment Recovery & Resume Section */}
+        {isPendingPayment && (
+          <Card style={[styles.card, { borderColor: '#F59E0B55', borderWidth: 1 }]}>
+            <Text variant="title3" style={[styles.sectionHeader, { color: '#D97706' }]}>
+              Payment Pending
+            </Text>
+            <Text variant="body" color={colors.mutedForeground} style={{ marginBottom: 12 }}>
+              Complete payment before your slot hold expires, or verify if your bank transfer
+              already completed.
+            </Text>
+            <View style={{ gap: 10 }}>
+              <Button
+                title={resumingPayment ? 'Opening Checkout...' : 'Complete Payment Now'}
+                variant="primary"
+                loading={resumingPayment}
+                onPress={handleResumePendingPayment}
+              />
+              <Button
+                title={verifyingPayment ? 'Checking Gateway...' : 'I Already Paid — Verify Status'}
+                variant="outline"
+                loading={verifyingPayment}
+                onPress={handleVerifyPaymentNow}
+              />
+              <Button
+                title={cancellingPending ? 'Releasing Slot...' : 'Cancel & Release Slot Hold'}
+                variant="outline"
+                loading={cancellingPending}
+                style={{ borderColor: '#DC2626' }}
+                onPress={handleReleasePendingHold}
+              />
+            </View>
+          </Card>
+        )}
+
+        {/* Refund Status Tracking Card */}
+        {livePaymentStatus?.refund && (
+          <Card style={styles.card}>
+            <Text variant="title3" style={styles.sectionHeader}>
+              Refund Status
+            </Text>
+            <View style={styles.billRow}>
+              <Text variant="body" color={colors.mutedForeground}>
+                Refund Amount
+              </Text>
+              <MoneyText
+                paise={livePaymentStatus.refund.amountPaise}
+                variant="bodyBold"
+                color="#10B981"
+              />
+            </View>
+            <View style={styles.billRow}>
+              <Text variant="body" color={colors.mutedForeground}>
+                Current State
+              </Text>
+              <Text variant="bodyBold" color={colors.foreground}>
+                {livePaymentStatus.refund.status}
+              </Text>
+            </View>
+            {livePaymentStatus.refund.arn ? (
+              <View style={styles.billRow}>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Bank Reference (ARN)
+                </Text>
+                <Text variant="caption" color={colors.foreground} style={styles.monoIdText}>
+                  {livePaymentStatus.refund.arn}
+                </Text>
+              </View>
+            ) : (
+              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+                {livePaymentStatus.refund.status === 'PROCESSED'
+                  ? 'Credited to original payment method within 5-7 business days.'
+                  : 'Your refund is actively queued and monitored automatically.'}
+              </Text>
+            )}
+          </Card>
+        )}
 
         {/* Cancellation Section */}
         {isConfirmed && (

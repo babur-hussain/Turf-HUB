@@ -448,24 +448,10 @@ export default function OwnerMatchesListPage() {
               </h3>
               <p className="text-sm text-muted-foreground">
                 {isHttpStatusError(matchesQuery.error, 404)
-                  ? 'The live backend at server.turfhub.lfvs.in does not have the latest /v1/owner/matches scoring module deployed yet. Deploy the updated apps/api service to persist matches, or test the interactive Cricket & Football sideline pads below.'
-                  : 'Verify your network or API server connection, or preview the interactive sideline scoring pads below.'}
+                  ? 'Scoring endpoints are not available on this API deployment.'
+                  : 'Verify your network or API server connection and retry.'}
               </p>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link
-              href="/matches/demo-cricket"
-              className="inline-flex items-center min-h-[42px] px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
-            >
-              Preview Cricket Pad
-            </Link>
-            <Link
-              href="/matches/demo-football"
-              className="inline-flex items-center min-h-[42px] px-4 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-sm font-bold"
-            >
-              Preview Football Pad
-            </Link>
           </div>
         </div>
       ) : visibleMatches.length === 0 ? (
@@ -489,12 +475,6 @@ export default function OwnerMatchesListPage() {
                 <span>Create match</span>
               </Link>
             )}
-            <Link
-              href="/matches/demo-cricket"
-              className="inline-flex items-center min-h-[44px] px-4 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-sm font-semibold"
-            >
-              Try Cricket Demo Pad
-            </Link>
           </div>
         </div>
       ) : (

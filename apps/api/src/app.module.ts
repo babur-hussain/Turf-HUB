@@ -1,7 +1,7 @@
 import './common/utils/suppress-aws-warning';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { LoggerModule } from 'nestjs-pino';
@@ -29,6 +29,8 @@ import { pinoLoggerOptions } from './common/logger/pino-logger.config';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { AdminSecurityGuard } from './common/guards/admin-security.guard';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
+import { UserRateLimitGuard } from './common/guards/user-rate-limit.guard';
 import { TenantContextInterceptor } from './common/tenant/tenant-context.interceptor';
 import { AdminAuditLogInterceptor } from './common/interceptors/admin-audit-log.interceptor';
 import { RedisThrottlerStorageService } from './common/throttler/redis-throttler-storage.service';
@@ -57,9 +59,14 @@ import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-
       useFactory: (config: ConfigService, redisStorage: RedisThrottlerStorageService) => ({
         throttlers: [
           {
+            name: 'burst',
+            ttl: 10000,
+            limit: config.get<number>('THROTTLE_BURST_LIMIT') || 50,
+          },
+          {
             name: 'default',
             ttl: config.get<number>('THROTTLE_TTL') || 60000,
-            limit: config.get<number>('THROTTLE_LIMIT') || 100,
+            limit: config.get<number>('THROTTLE_LIMIT') || 150,
           },
         ],
         storage: redisStorage,
@@ -90,7 +97,7 @@ import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AppThrottlerGuard,
     },
     {
       provide: APP_GUARD,
@@ -103,6 +110,10 @@ import { RedisThrottlerStorageModule } from './common/throttler/redis-throttler-
     {
       provide: APP_GUARD,
       useClass: AdminSecurityGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: UserRateLimitGuard,
     },
     {
       provide: APP_INTERCEPTOR,

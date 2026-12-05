@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query, Header, Res, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import crypto from 'crypto';
 import { Public } from '../../../common/decorators/public.decorator';
@@ -7,6 +8,7 @@ import { PublicVenueService } from '../services/public-venue.service';
 import { PublicVenueQueryDto } from '../dto/public-venue.dto';
 
 @ApiTags('Public Venues')
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 @Controller('venues')
 export class PublicVenueController {
   constructor(private readonly publicVenueService: PublicVenueService) {}
@@ -24,6 +26,7 @@ export class PublicVenueController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Get('sitemap')
   @ApiOperation({ summary: 'Get live venue slugs and updated timestamps for SEO sitemap' })
   @ApiResponse({ status: 200, description: 'Sitemap entries' })

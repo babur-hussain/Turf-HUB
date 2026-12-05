@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <!-- Release traffic policy: block cleartext HTTP and reject user-installed MITM/Burp CAs -->
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="true">turfhub.in</domain>
+    <domain includeSubdomains="true">lfvs.in</domain>
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+    <!--
+      Optional SPKI Pinning: add your production leaf + intermediate/backup SHA-256 SPKI hashes before Play Store upload:
+      <pin-set expiration="2027-12-31">
+        <pin digest="SHA-256">PRIMARY_BASE64_SPKI_HASH=</pin>
+        <pin digest="SHA-256">BACKUP_BASE64_SPKI_HASH=</pin>
+      </pin-set>
+    -->
+  </domain-config>
+
+  <!-- Only debug builds (never signed releases) permit user CAs & Metro localhost -->
+  <debug-overrides>
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="user" />
+    </trust-anchors>
+  </debug-overrides>
+</network-security-config>

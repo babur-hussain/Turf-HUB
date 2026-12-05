@@ -17,6 +17,23 @@ export class WebhookEvent {
   @Prop({ type: Object, required: true })
   payload!: Record<string, any>;
 
+  @Prop({
+    type: String,
+    enum: ['PROCESSING', 'PROCESSED', 'FAILED'],
+    default: 'PROCESSING',
+    index: true,
+  })
+  status!: 'PROCESSING' | 'PROCESSED' | 'FAILED';
+
+  @Prop({ type: Number, default: 1 })
+  attempts!: number;
+
+  @Prop({ type: Date, default: () => new Date() })
+  lockedAt?: Date;
+
+  @Prop({ type: String })
+  lastError?: string;
+
   @Prop({ type: Date, default: () => new Date(), index: true })
   processedAt!: Date;
 

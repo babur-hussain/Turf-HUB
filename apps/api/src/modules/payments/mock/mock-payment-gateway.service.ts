@@ -65,6 +65,39 @@ export class MockPaymentGatewayService implements PaymentGatewayPort, RefundPort
     return signature !== 'invalid_signature';
   }
 
+  verifyPaymentSignature(_orderId: string, _paymentId: string, signature: string): boolean {
+    return Boolean(signature) && signature !== 'invalid_signature';
+  }
+
+  getMode(): 'mock' | 'live' {
+    return 'mock';
+  }
+
+  async fetchOrderPayments(orderId: string): Promise<GatewayPaymentResult[]> {
+    return Array.from(this.payments.values()).filter(p => p.orderId === orderId);
+  }
+
+  async capturePayment(
+    paymentId: string,
+    amountPaise: number,
+    currency = 'INR',
+  ): Promise<GatewayPaymentResult> {
+    const existing = this.payments.get(paymentId);
+    const updated: GatewayPaymentResult = {
+      paymentId,
+      orderId: existing?.orderId || `order_mock_${paymentId}`,
+      amountPaise: existing?.amountPaise ?? amountPaise,
+      currency: existing?.currency || currency,
+      status: 'captured',
+      method: existing?.method || 'upi',
+      feePaise: existing?.feePaise ?? 0,
+      taxPaise: existing?.taxPaise ?? 0,
+      capturedAt: new Date(),
+    };
+    this.payments.set(paymentId, updated);
+    return updated;
+  }
+
   async createRefund(params: CreateRefundParams): Promise<GatewayRefundResult> {
     const refundId = `rfnd_mock_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     const result: GatewayRefundResult = {

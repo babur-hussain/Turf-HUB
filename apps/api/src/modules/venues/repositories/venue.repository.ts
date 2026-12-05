@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Venue, VenueDocument } from '../schemas/venue.schema';
 import { TenantScopedRepository } from '../../../common/database/tenant-scoped.repository';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { VenueStatus, SportType } from '@turfhub/shared';
 
 @Injectable()
@@ -21,7 +22,7 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
     excludeId?: string | Types.ObjectId,
   ): Promise<boolean> {
     const filter: Record<string, any> = {
-      'address.city': new RegExp(`^${city}$`, 'i'),
+      'address.city': new RegExp(`^${escapeRegex(city.trim().slice(0, 100))}$`, 'i'),
       slug: slug.toLowerCase(),
     };
     if (excludeId) {
@@ -150,7 +151,8 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
   }): Promise<{ venues: VenueDocument[]; total: number }> {
     const q: Record<string, any> = { deletedAt: null };
     if (filter.status) q.status = filter.status;
-    if (filter.city) q['address.city'] = new RegExp(filter.city, 'i');
+    if (filter.city)
+      q['address.city'] = new RegExp(escapeRegex(filter.city.trim().slice(0, 100)), 'i');
     if (filter.tenantId) q.tenantId = new Types.ObjectId(filter.tenantId);
 
     const [venues, total] = await Promise.all([

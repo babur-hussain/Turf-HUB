@@ -68,6 +68,10 @@ target 'TurfHubDev' do
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |config|
         config.build_settings['ENABLE_USER_SCRIPT_SANDBOXING'] = 'NO'
+        deployment_target = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f
+        if deployment_target > 0 && deployment_target < 16.4
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
+        end
       end
     end
   end

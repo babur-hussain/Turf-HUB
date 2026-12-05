@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { Tenant, TenantDocument, KycDocumentItem } from '../schemas/tenant.schema';
 import { TenantStatus, KycStatus, RazorpayOnboardingStatus } from '@turfhub/shared';
+import { escapeRegex } from '../../../common/utils/regex.util';
 
 @Injectable()
 export class TenantRepository {
@@ -186,12 +187,13 @@ export class TenantRepository {
     if (status) filter.status = status;
     if (kycStatus) filter['kyc.status'] = kycStatus;
     if (razorpayStatus) filter['razorpay.onboardingStatus'] = razorpayStatus;
-    if (city) filter['address.city'] = new RegExp(city, 'i');
+    if (city) filter['address.city'] = new RegExp(escapeRegex(city.trim().slice(0, 100)), 'i');
     if (search) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       filter.$or = [
-        { businessName: { $regex: search, $options: 'i' } },
-        { contactPhone: { $regex: search, $options: 'i' } },
-        { slug: { $regex: search, $options: 'i' } },
+        { businessName: { $regex: safeSearch, $options: 'i' } },
+        { contactPhone: { $regex: safeSearch, $options: 'i' } },
+        { slug: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 

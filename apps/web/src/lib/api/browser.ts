@@ -51,28 +51,11 @@ export function getBrowserApiClient(): ApiClient {
         }
       }
 
-      // 3. Dev mock admin fallback support
-      if (
-        process.env.NEXT_PUBLIC_MOCK_ADMIN === 'true' ||
-        process.env.NODE_ENV !== 'production' ||
-        (typeof window !== 'undefined' &&
-          (window.sessionStorage.getItem('turfhub_mock_admin') === 'true' ||
-           window.location.pathname.startsWith('/admin') ||
-           window.location.pathname.startsWith('/owner') ||
-           window.location.hostname === 'localhost' ||
-           window.location.hostname === '127.0.0.1'))
-      ) {
-        return 'mock_dev_admin_token';
-      }
-
       return null;
     },
     getTenantId: () => {
-      if (typeof window === 'undefined') return '6b0346225ff3426f0756a843';
-      return (
-        sessionStorage.getItem('turfhub_active_tenant') ||
-        (process.env.NODE_ENV !== 'production' ? '6b0346225ff3426f0756a843' : null)
-      );
+      if (typeof window === 'undefined') return null;
+      return sessionStorage.getItem('turfhub_active_tenant');
     },
     onUnauthorized: async (): Promise<void> => {
       if (auth.currentUser) {

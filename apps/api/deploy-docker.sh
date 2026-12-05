@@ -51,7 +51,8 @@ chmod 400 "$PEM_KEY"
 echo -e "${YELLOW}📦 [1/5] Building latest TypeScript packages locally...${NC}"
 cd "$PROJECT_ROOT"
 if command -v pnpm >/dev/null 2>&1; then
-  pnpm --filter @turfhub/shared build || true
+  pnpm --filter @turfhub/shared build
+  pnpm --filter @turfhub/scoring-engine build
 fi
 
 if [ -f "$PROJECT_ROOT/node_modules/.bin/nest" ]; then
@@ -78,6 +79,8 @@ tar --no-xattrs -czf "$TMP_ARCHIVE" \
   patches \
   packages/shared/package.json \
   packages/shared/dist \
+  packages/scoring-engine/package.json \
+  packages/scoring-engine/dist \
   apps/api/package.json \
   apps/api/dist \
   apps/api/Dockerfile \
@@ -126,7 +129,7 @@ echo -e "${GREEN}✓ Docker container deployed on EC2.${NC}"
 # 6. Verify Healthcheck
 echo -e "${YELLOW}🩺 [5/5] Verifying live HTTPS deployment ($HEALTH_URL)...${NC}"
 ATTEMPTS=0
-MAX_ATTEMPTS=15
+MAX_ATTEMPTS=25
 HEALTH_OK=false
 
 while [ $ATTEMPTS -lt $MAX_ATTEMPTS ]; do

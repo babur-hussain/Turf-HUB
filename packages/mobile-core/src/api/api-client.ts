@@ -4,6 +4,7 @@ import { getFirebaseAuth } from '../auth/firebase';
 export interface MobileApiConfig {
   baseUrl: string;
   getTenantId?: () => Promise<string | null>;
+  getAppCheckToken?: () => Promise<string | null>;
 }
 
 function generateIdempotencyKey(): string {
@@ -17,10 +18,16 @@ function generateIdempotencyKey(): string {
 
 export class MobileApiClient {
   private baseUrl: string;
+  private getAppCheckToken?: () => Promise<string | null>;
 
   constructor(config?: Partial<MobileApiConfig>) {
     this.baseUrl =
       config?.baseUrl || process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+    this.getAppCheckToken = config?.getAppCheckToken;
+  }
+
+  setAppCheckProvider(provider: () => Promise<string | null>) {
+    this.getAppCheckToken = provider;
   }
 
   async fetchWithAuth<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -56,6 +63,17 @@ export class MobileApiClient {
       headers['X-Tenant-Id'] = activeTenantId;
     }
 
+    if (this.getAppCheckToken) {
+      try {
+        const appCheckToken = await this.getAppCheckToken();
+        if (appCheckToken) {
+          headers['x-firebase-appcheck'] = appCheckToken;
+        }
+      } catch {
+        // Proceed without blocking if provider temporarily unavailable
+      }
+    }
+
     // Auto-inject Idempotency-Key on mutating methods if not already set
     const method = (options.method || 'GET').toUpperCase();
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers['Idempotency-Key']) {
@@ -71,6 +89,12 @@ export class MobileApiClient {
     }
 
     const url = endpoint.startsWith('http') ? endpoint : `${cleanBase}${cleanEndpoint}`;
+
+    // Refuse cleartext HTTP downgrade in release builds
+    const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
+    if (!isDev && url.startsWith('http://')) {
+      throw new Error('Cleartext HTTP connections are forbidden in production builds.');
+    }
 
     let response = await fetch(url, {
       ...options,

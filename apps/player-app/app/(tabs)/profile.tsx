@@ -118,6 +118,15 @@ export default function ProfileScreen() {
 
   const displayName = profile?.name || user?.name || profile?.phone || user?.phone || 'Player';
   const displayPhone = profile?.phone || user?.phone || '';
+  const avatarInitials =
+    (displayName && displayName !== displayPhone
+      ? displayName
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((part: string) => part[0]?.toUpperCase() || '')
+          .join('')
+      : '') || 'TH';
 
   return (
     <Screen edges={['top']}>
@@ -154,7 +163,7 @@ export default function ProfileScreen() {
             <View style={styles.userHeader}>
               <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
                 <Text variant="title2" style={{ color: '#FFFFFF', fontWeight: '800' }}>
-                  {displayPhone ? displayPhone.slice(-2) : 'TH'}
+                  {avatarInitials}
                 </Text>
               </View>
               <View style={styles.userInfo}>
@@ -221,7 +230,7 @@ export default function ProfileScreen() {
               <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
                 <Globe size={18} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.rowTextWrap}>
                 <Text variant="bodyBold">Language</Text>
                 <Text variant="caption" color={colors.mutedForeground}>
                   App display language
@@ -247,7 +256,7 @@ export default function ProfileScreen() {
                   <Sun size={18} color={colors.primary} />
                 )}
               </View>
-              <View>
+              <View style={styles.rowTextWrap}>
                 <Text variant="bodyBold">Appearance</Text>
                 <Text variant="caption" color={colors.mutedForeground}>
                   Dark or light theme
@@ -284,7 +293,7 @@ export default function ProfileScreen() {
                   <View style={[styles.settingIconBg, { backgroundColor: '#25D36620' }]}>
                     <MessageCircle size={18} color="#25D366" />
                   </View>
-                  <View style={{ flex: 1, marginRight: 8 }}>
+                  <View style={styles.rowTextWrap}>
                     <Text variant="bodyBold">WhatsApp Match Passes</Text>
                     <Text variant="caption" color={colors.mutedForeground}>
                       Instant QR passes & match reminders
@@ -295,6 +304,7 @@ export default function ProfileScreen() {
                   value={isWhatsAppActive}
                   onValueChange={toggleWhatsAppConsent}
                   trackColor={{ false: colors.border, true: '#25D366' }}
+                  style={styles.switchControl}
                 />
               </View>
 
@@ -311,7 +321,7 @@ export default function ProfileScreen() {
               <View style={[styles.settingIconBg, { backgroundColor: '#25D36620' }]}>
                 <MessageCircle size={18} color="#25D366" />
               </View>
-              <View>
+              <View style={styles.rowTextWrap}>
                 <Text variant="bodyBold">TurfHub Support on WhatsApp</Text>
                 <Text variant="caption" color={colors.mutedForeground}>
                   Chat directly with our support team
@@ -482,12 +492,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 14,
   },
   rowLeft: {
+    flex: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  rowTextWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
+  switchControl: {
+    flexShrink: 0,
   },
   settingIconBg: {
     width: 38,
@@ -495,11 +515,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   divider: {
     height: 1,

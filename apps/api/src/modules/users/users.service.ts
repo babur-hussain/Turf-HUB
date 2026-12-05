@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -69,6 +70,13 @@ export class UsersService {
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     if (dto.phone) {
+      const currentUser = await this.userRepo.findById(userId);
+      if (currentUser?.phone && currentUser.phone !== dto.phone.trim()) {
+        throw new ForbiddenException({
+          code: 'PHONE_CHANGE_REQUIRES_OTP',
+          message: 'Existing verified phone number cannot be overwritten without OTP verification.',
+        });
+      }
       const cleanPhone = dto.phone.trim();
       const existing = await this.userRepo.findByPhone(cleanPhone);
       if (existing && existing.id.toString() !== userId) {

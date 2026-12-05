@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, MapPin, Radio, RefreshCw } from 'lucide-react';
+import { MapPin, Radio, RefreshCw } from 'lucide-react';
 import { createScoringApi } from '@turfhub/api-client';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import type { PublicLiveSummaryDto } from './live-match-adapter';
@@ -127,23 +127,8 @@ export function LiveDiscoveryClient({ initialMatches }: LiveDiscoveryClientProps
           <div className="rounded-2xl border border-border bg-card p-8 text-center space-y-4">
             <h2 className="text-lg font-extrabold">No public matches live right now</h2>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Want to preview the TurfHub live scoreboard experience right now?
+              Paste a live match share link or check back once turf games kick off.
             </p>
-            <div className="flex flex-wrap gap-2 justify-center">
-              <Link
-                href="/m/demo-cricket"
-                className="min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-xs font-extrabold inline-flex items-center gap-1.5"
-              >
-                <span>Preview live cricket</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/m/demo-football"
-                className="min-h-[44px] px-4 rounded-xl border border-border bg-background text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <span>Preview live football</span>
-              </Link>
-            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

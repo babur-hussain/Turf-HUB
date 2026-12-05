@@ -1,8 +1,4 @@
 import { ImageResponse } from 'next/og';
-import {
-  DESIGN_GATE_CRICKET,
-  DESIGN_GATE_FOOTBALL,
-} from '@/components/scoring/design-gate-fixtures';
 
 export const alt = 'TurfHub Live Match Scoreboard';
 export const size = { width: 1200, height: 630 };
@@ -40,43 +36,6 @@ async function loadDevanagariFont(): Promise<ArrayBuffer | undefined> {
 }
 
 async function fetchPublicMatchForOg(token: string): Promise<OgMatchPayload | null> {
-  if (token === 'demo-cricket' || token === 'cricket') {
-    const c = DESIGN_GATE_CRICKET;
-    return {
-      sport: 'CRICKET',
-      status: 'LIVE',
-      venue: { venueName: c.venueName, city: 'Bengaluru' },
-      scoreboard: {
-        teams: [
-          {
-            shortName: c.battingTeam.shortName,
-            name: c.battingTeam.name,
-            primaryText: `${c.runs}/${c.wickets} (${c.oversText})`,
-          },
-          {
-            shortName: c.bowlingTeam.shortName,
-            name: c.bowlingTeam.name,
-            primaryText: `${c.target - 1}/6`,
-          },
-        ],
-      },
-    };
-  }
-  if (token === 'demo-football' || token === 'football') {
-    const f = DESIGN_GATE_FOOTBALL;
-    return {
-      sport: 'FOOTBALL',
-      status: 'LIVE',
-      venue: { venueName: f.venueName, city: 'Bengaluru' },
-      scoreboard: {
-        teams: [
-          { shortName: f.home.shortName, name: f.home.name, primaryText: String(f.home.score) },
-          { shortName: f.away.shortName, name: f.away.name, primaryText: String(f.away.score) },
-        ],
-      },
-    };
-  }
-
   try {
     const base =
       process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';

@@ -16,9 +16,15 @@ export class BookingCheckinService {
   private readonly checkinOpenMinutes: number;
 
   constructor(@Optional() private readonly configService?: ConfigService) {
-    this.checkinSecret =
-      this.configService?.get<string>('CHECKIN_SECRET') ||
-      'turfhub_super_secret_checkin_key_default_32chars';
+    const configured = this.configService?.get<string>('CHECKIN_SECRET');
+    if (configured && configured.length >= 16) {
+      this.checkinSecret = configured;
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new Error('CHECKIN_SECRET env variable (>= 16 chars) is required in production.');
+    } else {
+      // Ephemeral per-process fallback for non-production/tests without env secret
+      this.checkinSecret = crypto.randomBytes(32).toString('hex');
+    }
     this.checkinOpenMinutes = Number(this.configService?.get('CHECKIN_OPEN_MINUTES')) || 30;
   }
 

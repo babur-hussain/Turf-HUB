@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
+import { Throttle } from '@nestjs/throttler';
 import { Model } from 'mongoose';
 import { Request } from 'express';
 import * as crypto from 'crypto';
@@ -21,6 +22,7 @@ import { LoomiFlowWebhookProcessor } from './loomiflow-webhook.processor';
 import { Public } from '../../../common/decorators/public.decorator';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 
+@Throttle({ default: { limit: 300, ttl: 60000 }, burst: { limit: 60, ttl: 10000 } })
 @Controller('webhooks/loomiflow')
 export class LoomiFlowWebhookController {
   private readonly logger = new Logger(LoomiFlowWebhookController.name);
@@ -71,6 +73,12 @@ export class LoomiFlowWebhookController {
         this.logger.warn(`LoomiFlow webhook signature mismatch for venue ${venueId}`);
         throw new ForbiddenException('Invalid LoomiFlow webhook signature');
       }
+    } else if (
+      process.env.NODE_ENV === 'production' ||
+      this.config.get('NODE_ENV') === 'production'
+    ) {
+      this.logger.error(`LoomiFlow webhook secret missing for venue ${venueId} in production.`);
+      throw new ForbiddenException('Webhook signature secret required');
     }
 
     // Process payload asynchronously in context of this venue
@@ -124,9 +132,17 @@ export class LoomiFlowWebhookController {
         this.logger.warn('LoomiFlow webhook signature mismatch or missing signature.');
         throw new ForbiddenException('Invalid LoomiFlow webhook signature');
       }
+    } else if (
+      process.env.NODE_ENV === 'production' ||
+      this.config.get('NODE_ENV') === 'production'
+    ) {
+      this.logger.error(
+        'LOOMIFLOW_WEBHOOK_SECRET missing in production; rejecting global webhook.',
+      );
+      throw new ForbiddenException('Webhook signature secret required');
     } else {
       this.logger.debug(
-        'LOOMIFLOW_WEBHOOK_SECRET not configured. Skipping HMAC signature check in dev mode.',
+        'LOOMIFLOW_WEBHOOK_SECRET not configured. Skipping HMAC signature check in dev/test mode.',
       );
     }
 

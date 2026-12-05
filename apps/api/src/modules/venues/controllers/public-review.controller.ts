@@ -1,9 +1,11 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../common/decorators/public.decorator';
 import { ReviewService } from '../services/review.service';
 
 @ApiTags('Public Reviews')
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 @Controller('v1/venues')
 export class PublicReviewController {
   constructor(private readonly reviewService: ReviewService) {}

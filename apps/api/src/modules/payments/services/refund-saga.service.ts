@@ -80,15 +80,36 @@ export class RefundSagaService {
       });
     }
 
-    const tenant = await this.tenantModel.findById(booking.tenantId);
+    const tenant: any = await this.tenantModel.findById(booking.tenantId, null, {
+      bypassTenantGuard: true,
+    } as any);
     const policy = tenant?.gatewayFeePolicy || GatewayFeePolicy.OWNER_BEARS;
 
     // 1. Initialize or find existing Refund document
-    let refundDoc: any = await this.refundModel.findOne({
-      tenantId: booking.tenantId,
-      bookingId: booking._id,
-      paymentId: payment._id,
-    });
+    let refundDoc: any = await this.refundModel.findOne(
+      {
+        tenantId: booking.tenantId,
+        bookingId: booking._id,
+        paymentId: payment._id,
+      },
+      null,
+      { bypassTenantGuard: true } as any,
+    );
+
+    if (refundDoc && refundDoc.status === RefundStatus.PROCESSED && refundDoc.gatewayRefundId) {
+      // Idempotent guard: ensure ledger posted too in case crash occurred after gatewayRefundId write
+      await this.ledgerService.postRefund({
+        tenantId: booking.tenantId.toString(),
+        bookingId: booking._id.toString(),
+        paymentId: payment._id.toString(),
+        refundId: refundDoc._id.toString(),
+        refundPaise: refundDoc.amountPaise,
+        retainedPaise: params.retainedPaise,
+        recalculatedPlatformFeePaise: booking.pricing.platformFeePaise || 0,
+        gatewayFeePolicy: policy,
+      });
+      return { refund: refundDoc, success: true };
+    }
 
     if (!refundDoc) {
       refundDoc = new this.refundModel({
@@ -240,12 +261,9 @@ export class RefundSagaService {
       });
 
       refundDoc.gatewayRefundId = gatewayRefund.refundId;
-      refundDoc.status = RefundStatus.PROCESSED;
-      refundDoc.sagaStep = 'COMPLETED';
       refundDoc.arn = gatewayRefund.arn;
-      await refundDoc.save();
 
-      // 5. Post to Double-Entry Ledger
+      // 5. Post to Double-Entry Ledger BEFORE marking refundDoc as PROCESSED
       await this.ledgerService.postRefund({
         tenantId: booking.tenantId.toString(),
         bookingId: booking._id.toString(),
@@ -256,6 +274,11 @@ export class RefundSagaService {
         recalculatedPlatformFeePaise: booking.pricing.platformFeePaise || 0,
         gatewayFeePolicy: policy,
       });
+
+      refundDoc.status = RefundStatus.PROCESSED;
+      refundDoc.sagaStep = 'COMPLETED';
+      refundDoc.error = undefined;
+      await refundDoc.save();
 
       this.logger.log(
         `Refund saga completed successfully for booking ${booking._id}: refunded ${params.refundPaise} paise`,
@@ -279,6 +302,63 @@ export class RefundSagaService {
   }
 
   /**
+   * Background Worker: Retries PENDING / deferred / FAILED / BLOCKED_REVERSAL refunds
+   * so no customer cancellation refund or late-payment refund gets stranded after gateway outages.
+   */
+  async retryPendingAndBlockedRefunds(): Promise<{
+    checked: number;
+    succeeded: number;
+    failed: number;
+  }> {
+    const candidates = await this.refundModel.find(
+      {
+        status: {
+          $in: [
+            RefundStatus.PENDING,
+            RefundStatus.FAILED,
+            RefundStatus.BLOCKED_REVERSAL,
+            'REFUND_BLOCKED_REVERSAL',
+          ],
+        },
+        createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+      },
+      null,
+      { bypassTenantGuard: true } as any,
+    );
+
+    let succeeded = 0;
+    let failed = 0;
+
+    for (const r of candidates) {
+      try {
+        const booking: any = await this.bookingModel.findById(r.bookingId, null, {
+          bypassTenantGuard: true,
+        } as any);
+        if (!booking || !r.amountPaise) continue;
+
+        const retainedPaise = Math.max(0, (booking.pricing?.totalPaise || 0) - r.amountPaise);
+        const res = await this.executeRefundSaga({
+          bookingId: booking._id.toString(),
+          refundPaise: r.amountPaise,
+          retainedPaise,
+          reason: r.reason || 'Automated refund retry',
+          initiatedBy: 'ADMIN',
+        });
+        if (res.success) {
+          succeeded++;
+        } else {
+          failed++;
+        }
+      } catch (err: any) {
+        failed++;
+        this.logger.warn(`Refund retry failed for refund ${r._id}: ${err.message}`);
+      }
+    }
+
+    return { checked: candidates.length, succeeded, failed };
+  }
+
+  /**
    * Admin fallback: Forces refund from platform funds when Case C reversal is blocked.
    */
   async forceAdminRefund(bookingId: string, actor: string): Promise<RefundDocument> {
@@ -289,10 +369,14 @@ export class RefundSagaService {
       throw new NotFoundException('Booking not found');
     }
 
-    const refundDoc: any = await this.refundModel.findOne({
-      tenantId: booking.tenantId,
-      bookingId: booking._id,
-    });
+    const refundDoc: any = await this.refundModel.findOne(
+      {
+        tenantId: booking.tenantId,
+        bookingId: booking._id,
+      },
+      null,
+      { bypassTenantGuard: true } as any,
+    );
     if (!refundDoc) {
       throw new NotFoundException('No refund record found for booking');
     }

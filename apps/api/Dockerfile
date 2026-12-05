@@ -12,9 +12,11 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY patches ./patches/
 
-# 2. Copy shared workspace package (pre-built)
+# 2. Copy shared workspace packages (pre-built)
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/shared/dist ./packages/shared/dist/
+COPY packages/scoring-engine/package.json ./packages/scoring-engine/
+COPY packages/scoring-engine/dist ./packages/scoring-engine/dist/
 
 # 3. Copy API package & assets
 COPY apps/api/package.json ./apps/api/

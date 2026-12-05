@@ -11,6 +11,7 @@ import { PlayerBookingController } from './controllers/player-booking.controller
 import { OwnerBookingController } from './controllers/owner-booking.controller';
 import { AdminBookingController } from './controllers/admin-booking.controller';
 import { DevSimulationController } from './controllers/dev-simulation.controller';
+import { CheckoutTokenService } from './services/checkout-token.service';
 import { AvailabilityModule } from '../availability/availability.module';
 import { VenuesModule } from '../venues/venues.module';
 import { TenantsModule } from '../tenants/tenants.module';
@@ -19,13 +20,22 @@ import { PaymentsModule } from '../payments/payments.module';
 import { AdminModule } from '../admin/admin.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ScoringModule } from '../scoring/scoring.module';
+import { PricingModule } from '../pricing/pricing.module';
+import { Coupon, CouponSchema } from '../pricing/schemas/coupon.schema';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const allowPaymentSimulation =
+  process.env.NODE_ENV !== 'production' &&
+  process.env.PAYMENTS_MODE !== 'razorpay' &&
+  process.env.RAZORPAY_MODE !== 'live' &&
+  process.env.ENABLE_PAYMENT_SIMULATION === 'true';
 
 @Module({
   imports: [
     ConfigModule,
-    MongooseModule.forFeature([{ name: Booking.name, schema: BookingSchema }]),
+    MongooseModule.forFeature([
+      { name: Booking.name, schema: BookingSchema },
+      { name: Coupon.name, schema: CouponSchema },
+    ]),
     forwardRef(() => AvailabilityModule),
     forwardRef(() => VenuesModule),
     forwardRef(() => TenantsModule),
@@ -34,12 +44,13 @@ const isProduction = process.env.NODE_ENV === 'production';
     forwardRef(() => AdminModule),
     forwardRef(() => NotificationsModule),
     forwardRef(() => ScoringModule),
+    forwardRef(() => PricingModule),
   ],
   controllers: [
     PlayerBookingController,
     OwnerBookingController,
     AdminBookingController,
-    ...(!isProduction ? [DevSimulationController] : []),
+    ...(allowPaymentSimulation ? [DevSimulationController] : []),
   ],
   providers: [
     BookingRepository,
@@ -47,6 +58,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     BookingStateMachine,
     BookingCheckinService,
     BookingJobsService,
+    CheckoutTokenService,
   ],
   exports: [
     BookingRepository,
@@ -54,6 +66,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     BookingStateMachine,
     BookingCheckinService,
     BookingJobsService,
+    CheckoutTokenService,
     MongooseModule,
   ],
 })

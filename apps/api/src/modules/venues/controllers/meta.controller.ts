@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Optional } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../common/decorators/public.decorator';
 import { SportType, VENUE_AMENITIES, CANCELLATION_PRESETS } from '@turfhub/shared';
 import { buildSportCatalogue, defaultPackRegistry } from '@turfhub/scoring-engine';
@@ -7,6 +8,7 @@ import { AdminSettingsService } from '../../admin/services/admin-settings.servic
 import { VenueRepository } from '../repositories/venue.repository';
 
 @ApiTags('Meta')
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 @Controller('meta')
 export class MetaController {
   constructor(

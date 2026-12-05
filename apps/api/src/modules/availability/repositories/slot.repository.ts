@@ -413,31 +413,75 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
   }
 
   /**
-   * Confirms held slots for a completed booking.
+   * Confirms held/available slots for a completed booking with optimistic state & ownership guard.
    */
   async confirmSlots(
     slotIds: (string | Types.ObjectId)[],
     bookingId: string | Types.ObjectId,
     session?: ClientSession,
     tenantIdOverride?: string | Types.ObjectId,
+    guard?: {
+      heldByUserId?: string | Types.ObjectId;
+      allowExpiredOrAvailable?: boolean;
+    },
   ): Promise<{ modifiedCount: number }> {
     const oids = slotIds.map(id => new Types.ObjectId(id));
     const bookingOid = new Types.ObjectId(bookingId);
     const tenantId = tenantIdOverride ? new Types.ObjectId(tenantIdOverride) : this.getTenantId();
+    const now = new Date();
+
+    const filter: any = {
+      _id: { $in: oids },
+      tenantId,
+    };
+
+    if (guard) {
+      const orConditions: any[] = [{ status: SlotStatus.BOOKED, bookingId: bookingOid }];
+      if (guard.heldByUserId) {
+        orConditions.push(
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: new Types.ObjectId(guard.heldByUserId),
+          },
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: null,
+          },
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: { $exists: false },
+          },
+        );
+      }
+      if (guard.allowExpiredOrAvailable) {
+        orConditions.push(
+          { status: SlotStatus.AVAILABLE },
+          { status: SlotStatus.HELD, heldUntil: { $lte: now } },
+        );
+      }
+      filter.$or = orConditions;
+    }
 
     const res = await this.model.updateMany(
-      {
-        _id: { $in: oids },
-        tenantId,
-      },
+      filter,
       {
         $set: {
           status: SlotStatus.BOOKED,
           bookingId: bookingOid,
         },
+        $unset: {
+          heldByUserId: '',
+          heldUntil: '',
+        },
       },
       { session, bypassTenantGuard: true } as any,
     );
+
+    if (guard && res.matchedCount !== oids.length) {
+      throw new SlotUnavailableError(
+        `Cannot confirm slots: expected ${oids.length} available/held slots, matched ${res.matchedCount}.`,
+      );
+    }
 
     // Immediately broadcast transition to invalidate cache and update live viewers
     await this.notifyStream(oids, 'UNAVAILABLE');
@@ -446,29 +490,65 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
   }
 
   /**
-   * Releases slots back to AVAILABLE.
+   * Releases slots back to AVAILABLE with optional booking/holder ownership guard.
    */
   async releaseSlots(
     slotIds: (string | Types.ObjectId)[],
     session?: ClientSession,
     tenantIdOverride?: string | Types.ObjectId,
+    guard?: {
+      bookingId?: string | Types.ObjectId;
+      heldByUserId?: string | Types.ObjectId;
+    },
   ): Promise<{ modifiedCount: number }> {
     const oids = slotIds.map(id => new Types.ObjectId(id));
     const tenantId = tenantIdOverride ? new Types.ObjectId(tenantIdOverride) : this.getTenantId();
 
+    const filter: any = {
+      _id: { $in: oids },
+      tenantId,
+    };
+
+    if (guard && (guard.bookingId || guard.heldByUserId)) {
+      const orConditions: any[] = [];
+      if (guard.bookingId) {
+        orConditions.push(
+          { bookingId: new Types.ObjectId(guard.bookingId) },
+          { status: SlotStatus.BOOKED, bookingId: null },
+          { status: SlotStatus.BOOKED, bookingId: { $exists: false } },
+        );
+      }
+      if (guard.heldByUserId) {
+        orConditions.push(
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: new Types.ObjectId(guard.heldByUserId),
+          },
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: null,
+          },
+          {
+            status: SlotStatus.HELD,
+            heldByUserId: { $exists: false },
+          },
+        );
+      }
+      filter.$or = orConditions;
+    }
+
     const res = await this.model.updateMany(
-      {
-        _id: { $in: oids },
-        tenantId,
-      },
+      filter,
       {
         $set: {
           status: SlotStatus.AVAILABLE,
-          heldByUserId: undefined,
-          heldUntil: undefined,
-          bookingId: undefined,
-          blockReason: undefined,
-          blockId: undefined,
+        },
+        $unset: {
+          heldByUserId: '',
+          heldUntil: '',
+          bookingId: '',
+          blockReason: '',
+          blockId: '',
         },
       },
       { session, bypassTenantGuard: true } as any,

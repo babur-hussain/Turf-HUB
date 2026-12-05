@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ description: 'Display name', example: 'Rahul Sharma' })
@@ -8,9 +8,11 @@ export class UpdateProfileDto {
   @MaxLength(60)
   name?: string;
 
-  @ApiPropertyOptional({ description: 'Phone number', example: '+919876543210' })
+  @ApiPropertyOptional({ description: 'Initial mobile number (E.164)', example: '+919876543210' })
   @IsOptional()
   @IsString()
+  @MaxLength(20)
+  @Matches(/^\+91[6-9]\d{9}$/, { message: 'Phone must be a valid +91 mobile number.' })
   phone?: string;
 
   @ApiPropertyOptional({

@@ -332,36 +332,15 @@ export default function ScoresTabScreen() {
               <Text variant="bodyBold" style={{ marginTop: 8 }}>
                 {isHi ? 'अभी कोई सार्वजनिक मैच लाइव नहीं है' : 'No public matches live right now'}
               </Text>
-              <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+              <Text
+                variant="subheadline"
+                color={colors.mutedForeground}
+                style={{ marginTop: 4, textAlign: 'center' }}
+              >
                 {isHi
-                  ? 'डेमो स्कोरबोर्ड देखें या ऊपर शेयर लिंक पेस्ट करें।'
-                  : 'Preview a live scoreboard below or paste a match share link above.'}
+                  ? 'लाइव स्कोर देखने के लिए ऊपर मैच शेयर लिंक पेस्ट करें या किसी टर्फ को फ़ॉलो करें।'
+                  : 'Paste a match share link above or follow a venue to watch live scores here.'}
               </Text>
-              <View style={styles.demoRow}>
-                <TactilePressable
-                  onPress={() => router.push('/matches/demo-cricket')}
-                  style={[styles.demoBtn, { backgroundColor: colors.primary }]}
-                >
-                  <Text
-                    variant="subheadline"
-                    color={colors.primaryForeground}
-                    style={{ fontWeight: '700' }}
-                  >
-                    {isHi ? 'क्रिकेट डेमो' : 'Live Cricket demo'}
-                  </Text>
-                </TactilePressable>
-                <TactilePressable
-                  onPress={() => router.push('/matches/demo-football')}
-                  style={[
-                    styles.demoBtn,
-                    { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted },
-                  ]}
-                >
-                  <Text variant="subheadline" style={{ fontWeight: '600' }}>
-                    {isHi ? 'फ़ुटबॉल डेमो' : 'Football demo'}
-                  </Text>
-                </TactilePressable>
-              </View>
             </Card>
           )
         }

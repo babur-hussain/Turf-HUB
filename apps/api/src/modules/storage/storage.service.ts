@@ -27,22 +27,33 @@ export class StorageService {
   constructor(private readonly config: ConfigService) {
     const region = this.config.get<string>('AWS_REGION') || 'ap-southeast-2';
     const endpoint = this.config.get<string>('S3_ENDPOINT');
-    const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID') || 'minioadmin';
-    const secretAccessKey = this.config.get<string>('AWS_SECRET_ACCESS_KEY') || 'minioadmin';
-    const nodeEnv = this.config.get<string>('NODE_ENV');
+    const nodeEnv = this.config.get<string>('NODE_ENV') || process.env.NODE_ENV;
+    const isProd = nodeEnv === 'production';
+
+    const accessKeyId =
+      this.config.get<string>('AWS_ACCESS_KEY_ID') || (isProd ? '' : 'minioadmin');
+    const secretAccessKey =
+      this.config.get<string>('AWS_SECRET_ACCESS_KEY') || (isProd ? '' : 'minioadmin');
 
     // In test environment without an explicit S3_ENDPOINT, allow mock fallback
     this.isMock = nodeEnv === 'test' && !endpoint;
 
     if (!this.isMock) {
+      if (isProd && (!accessKeyId || !secretAccessKey)) {
+        this.logger.warn('AWS S3 credentials missing in production StorageService configuration.');
+      }
       this.s3Client = new S3Client({
         region,
         endpoint: endpoint || undefined,
         forcePathStyle: Boolean(endpoint), // Required for MinIO
-        credentials: {
-          accessKeyId,
-          secretAccessKey,
-        },
+        ...(accessKeyId && secretAccessKey
+          ? {
+              credentials: {
+                accessKeyId,
+                secretAccessKey,
+              },
+            }
+          : {}),
       });
       this.logger.log(
         `StorageService initialized with S3 (region: ${region}, endpoint: ${endpoint || 'AWS S3 standard'})`,

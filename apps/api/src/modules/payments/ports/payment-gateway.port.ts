@@ -91,8 +91,16 @@ export const TRANSFER_PORT = 'TRANSFER_PORT';
 export interface PaymentGatewayPort {
   createOrder(params: CreateOrderParams): Promise<GatewayOrderResult>;
   fetchPayment(paymentId: string): Promise<GatewayPaymentResult>;
+  fetchOrderPayments?(orderId: string): Promise<GatewayPaymentResult[]>;
+  capturePayment?(
+    paymentId: string,
+    amountPaise: number,
+    currency?: string,
+  ): Promise<GatewayPaymentResult>;
+  verifyPaymentSignature?(orderId: string, paymentId: string, signature: string): boolean;
   verifyWebhookSignature(body: string, signature: string): boolean;
   getKeyId?(): string;
+  getMode?(): 'mock' | 'live';
   setMockPayment?(paymentId: string, payment: GatewayPaymentResult): void;
 }
 

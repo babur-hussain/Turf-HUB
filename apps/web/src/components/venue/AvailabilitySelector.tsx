@@ -23,7 +23,6 @@ import {
   CreditCard,
   Smartphone,
   Building2,
-  Flame,
   Check,
   type LucideIcon,
 } from 'lucide-react';
@@ -274,7 +273,7 @@ export function AvailabilitySelector({
   const [whatsAppConsent, setWhatsAppConsent] = useState(true);
 
   // Payment Method Selection
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking' | 'mock'>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
 
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
@@ -541,7 +540,7 @@ export function AvailabilitySelector({
   const discountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
   const quoteTotalPaise = Math.max(0, subtotalPaise - discountPaise);
 
-  // Apply Coupon with App Presets + API fallback
+  // Validate coupon strictly against server catalog
   const handleApplyCoupon = async (codeToApply: string) => {
     const clean = codeToApply.trim().toUpperCase();
     if (!clean) return;
@@ -552,48 +551,24 @@ export function AvailabilitySelector({
 
     setIsValidatingCoupon(true);
     try {
-      if (clean === 'FIRSTMATCH') {
-        setAppliedCoupon({
-          code: 'FIRSTMATCH',
-          discountPaise: 15000, // ₹150 OFF
-          description: 'First Match Special: ₹150 OFF applied',
-        });
-        toast.success('First Match Special applied! ₹150 OFF');
-      } else if (clean === 'TURF100') {
-        setAppliedCoupon({
-          code: 'TURF100',
-          discountPaise: 10000, // ₹100 OFF
-          description: 'Flat ₹100 OFF applied',
-        });
-        toast.success('Flat ₹100 OFF applied!');
-      } else if (clean === 'TURFHUB20') {
-        const discount = Math.min(30000, Math.round(slotsBasePricePaise * 0.2));
-        setAppliedCoupon({
-          code: 'TURFHUB20',
-          discountPaise: discount,
-          description: '20% Mega Match Discount applied',
-        });
-        toast.success(`20% Discount applied! Saved ₹${(discount / 100).toFixed(0)}`);
-      } else {
-        const res = await client.coupons.validate({
-          code: clean,
-          groundId: activeGroundId,
-          totalPaise: subtotalPaise,
-        });
+      const res = await client.coupons.validate({
+        code: clean,
+        groundId: activeGroundId,
+        totalPaise: subtotalPaise,
+      });
 
-        if (res.valid) {
-          setAppliedCoupon({
-            code: res.code,
-            discountPaise: res.discountPaise,
-            description: `Coupon "${res.code}" applied`,
-          });
-          toast.success(`Coupon "${res.code}" applied!`);
-        } else {
-          toast.error('Invalid or expired coupon code. Try FIRSTMATCH or TURF100.');
-        }
+      if (res.valid) {
+        setAppliedCoupon({
+          code: res.code,
+          discountPaise: res.discountPaise,
+          description: `Coupon "${res.code}" applied`,
+        });
+        toast.success(`Coupon "${res.code}" applied!`);
+      } else {
+        toast.error('Invalid or expired coupon code.');
       }
-    } catch {
-      toast.error('Invalid coupon code. Try FIRSTMATCH or TURF100.');
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message || 'Invalid or expired coupon code.');
     } finally {
       setIsValidatingCoupon(false);
     }
@@ -656,16 +631,11 @@ export function AvailabilitySelector({
         sessionStorage.setItem(`idemp_${intentKey}`, idempotencyKey);
       }
 
-      // Build addOns payload
-      const addOnsPayload = Object.entries(selectedAmenities).map(([id, qty]) => {
-        const item = AVAILABLE_AMENITIES.find(a => a.id === id);
-        return {
-          id,
-          name: item?.name || id,
-          pricePaise: item?.pricePaise || 0,
-          quantity: qty,
-        };
-      });
+      // Build addOns payload (id + quantity only; authoritative prices live on the server)
+      const addOnsPayload = Object.entries(selectedAmenities).map(([id, qty]) => ({
+        id,
+        quantity: qty,
+      }));
 
       // Build players payload
       const validPlayers =
@@ -679,9 +649,16 @@ export function AvailabilitySelector({
               }))
           : undefined;
 
+      const resolvedPhone = profile?.phone || user.phoneNumber;
+      if (!resolvedPhone) {
+        toast.error('Please add a verified mobile number to your profile before booking.');
+        setIsCreatingBooking(false);
+        return;
+      }
+
       const customerInfo = {
-        name: profile?.displayName || user.displayName || 'Turf Host Player',
-        phone: profile?.phone || user.phoneNumber || '+919876543210',
+        name: profile?.displayName || user.displayName || 'TurfHost Player',
+        phone: resolvedPhone,
         email: user.email || undefined,
       };
 
@@ -715,20 +692,6 @@ export function AvailabilitySelector({
           notes: matchNotes.trim(),
         }),
       );
-
-      // Instant Mock / Test Payment auto-confirmation
-      if (paymentMethod === 'mock' || res.isMock) {
-        try {
-          await client.bookings.syncPayment(bookingId, {
-            orderId: res.gatewayOrderId || `ord_mock_${Date.now()}`,
-            paymentId: `pay_mock_${Date.now()}`,
-            signature: 'dev_mock_signature',
-          });
-          toast.success('Instant Test Payment verified! Match booked.');
-        } catch {
-          // background sync fallback
-        }
-      }
 
       router.push(`/checkout/${bookingId}`);
     } catch (err: unknown) {
@@ -1162,32 +1125,6 @@ export function AvailabilitySelector({
               </Button>
             </div>
 
-            {/* Quick Coupon Chips */}
-            {!appliedCoupon && (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {[
-                  { code: 'FIRSTMATCH', text: '₹150 OFF • New Players' },
-                  { code: 'TURF100', text: '₹100 OFF • Flat' },
-                  { code: 'TURFHUB20', text: '20% OFF • Mega Match' },
-                ].map(c => (
-                  <button
-                    key={c.code}
-                    type="button"
-                    onClick={() => {
-                      setCouponCode(c.code);
-                      handleApplyCoupon(c.code);
-                    }}
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-muted/60 text-muted-foreground hover:bg-primary/10 hover:text-primary transition-all cursor-pointer flex items-center gap-1 border border-border"
-                  >
-                    <Flame className="w-3 h-3 text-amber-500" />
-                    <span>
-                      {c.code} ({c.text})
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
             {appliedCoupon && (
               <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
                 <span className="flex items-center gap-1.5">
@@ -1217,12 +1154,11 @@ export function AvailabilitySelector({
               <span>Choose Payment Method</span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
                 { id: 'upi', name: 'UPI', desc: 'GPay / PhonePe / Paytm', icon: Smartphone },
                 { id: 'card', name: 'Cards', desc: 'Visa / Master / RuPay', icon: CreditCard },
                 { id: 'netbanking', name: 'NetBanking', desc: 'All Major Banks', icon: Building2 },
-                { id: 'mock', name: 'Test Pay', desc: 'Instant 1-Click Pay', icon: Flame },
               ].map(method => {
                 const IconComponent = method.icon;
                 const isSelected = paymentMethod === method.id;
@@ -1230,9 +1166,7 @@ export function AvailabilitySelector({
                   <button
                     key={method.id}
                     type="button"
-                    onClick={() =>
-                      setPaymentMethod(method.id as 'upi' | 'card' | 'netbanking' | 'mock')
-                    }
+                    onClick={() => setPaymentMethod(method.id as 'upi' | 'card' | 'netbanking')}
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       isSelected
                         ? 'bg-primary/10 border-primary ring-1 ring-primary text-foreground'
@@ -1325,16 +1259,10 @@ export function AvailabilitySelector({
             className="w-full font-bold text-sm shadow-md rounded-xl py-6 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 mr-2" />
-            <span>
-              {paymentMethod === 'mock'
-                ? 'Pay & Confirm Slot (Instant Test Mode)'
-                : `Proceed to Pay • `}
+            <span>Proceed to Pay • </span>
+            <span className="ml-1">
+              <MoneyText amountPaise={quoteTotalPaise} />
             </span>
-            {paymentMethod !== 'mock' && (
-              <span className="ml-1">
-                <MoneyText amountPaise={quoteTotalPaise} />
-              </span>
-            )}
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </div>

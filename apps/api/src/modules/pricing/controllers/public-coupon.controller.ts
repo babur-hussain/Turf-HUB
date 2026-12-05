@@ -2,6 +2,7 @@ import { Controller, Post, Body, BadRequestException, NotFoundException } from '
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../common/decorators/public.decorator';
 import { Coupon, CouponDocument } from '../schemas/coupon.schema';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
@@ -10,7 +11,7 @@ import { ValidateCouponDto } from '../dto/validate-coupon.dto';
 import { CouponDiscountType } from '@turfhub/shared';
 
 @ApiTags('Coupons')
-@Controller('v1/coupons')
+@Controller('coupons')
 export class PublicCouponController {
   constructor(
     @InjectModel(Coupon.name) private readonly couponModel: Model<CouponDocument>,
@@ -19,13 +20,16 @@ export class PublicCouponController {
   ) {}
 
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('validate')
   @ApiOperation({ summary: 'Validate coupon and calculate integer paise discount' })
   @ApiResponse({ status: 200, description: 'Coupon is valid and discount calculated' })
   async validateCoupon(@Body() dto: ValidateCouponDto) {
     let tenantId: Types.ObjectId | null = null;
     if (dto.groundId) {
-      const ground = await this.groundModel.findById(dto.groundId, null, { bypassTenantGuard: true });
+      const ground = await this.groundModel.findById(dto.groundId, null, {
+        bypassTenantGuard: true,
+      });
       if (ground) tenantId = ground.tenantId;
     } else if (dto.venueId) {
       const venue = await this.venueModel.findById(dto.venueId, null, { bypassTenantGuard: true });

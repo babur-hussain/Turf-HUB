@@ -459,24 +459,9 @@ export default function OwnerMatchesListPage() {
             <div className="space-y-1">
               <h3 className="font-extrabold text-base">Unable to reach scoring server</h3>
               <p className="text-sm text-muted-foreground">
-                Start the API server (`apps/api`) to manage live matches, or preview the interactive
-                sideline scoring pads below.
+                Verify your network or API server connection and retry.
               </p>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link
-              href={`/owner/matches/demo-cricket${querySuffix}`}
-              className="inline-flex items-center min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
-            >
-              Preview Cricket Pad
-            </Link>
-            <Link
-              href={`/owner/matches/demo-football${querySuffix}`}
-              className="inline-flex items-center min-h-[44px] px-4 rounded-xl border border-border bg-background hover:bg-muted text-sm font-bold"
-            >
-              Preview Football Pad
-            </Link>
           </div>
         </div>
       ) : visibleMatches.length === 0 ? (

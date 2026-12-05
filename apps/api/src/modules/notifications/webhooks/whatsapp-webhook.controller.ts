@@ -13,11 +13,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import * as crypto from 'crypto';
 import { WhatsAppWebhookProcessor } from './whatsapp-webhook.processor';
 import { Public } from '../../../common/decorators/public.decorator';
 
+@Throttle({ default: { limit: 300, ttl: 60000 }, burst: { limit: 60, ttl: 10000 } })
 @Controller('webhooks/whatsapp')
 export class WhatsAppWebhookController {
   private readonly logger = new Logger(WhatsAppWebhookController.name);
@@ -38,7 +40,11 @@ export class WhatsAppWebhookController {
     @Query('hub.challenge') challenge: string,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const expectedToken = this.config.get<string>('WA_VERIFY_TOKEN') || 'turfhub_wa_verify_token';
+    const expectedToken = this.config.get<string>('WA_VERIFY_TOKEN');
+    if (!expectedToken) {
+      this.logger.error('WA_VERIFY_TOKEN is not configured; rejecting WhatsApp webhook handshake.');
+      throw new ForbiddenException('Webhook verification token not configured');
+    }
 
     if (mode === 'subscribe' && token === expectedToken) {
       this.logger.log('Meta WhatsApp webhook handshake verified successfully.');
@@ -65,7 +71,14 @@ export class WhatsAppWebhookController {
     @Headers('x-hub-signature-256') signature: string | undefined,
     @Req() req: Request,
   ) {
-    const appSecret = this.config.get<string>('WA_APP_SECRET') || 'mock_wa_app_secret';
+    const appSecret = this.config.get<string>('WA_APP_SECRET');
+    if (!appSecret) {
+      if (this.config.get('NODE_ENV') === 'production' || process.env.NODE_ENV === 'production') {
+        this.logger.error('WA_APP_SECRET missing in production; rejecting WhatsApp webhook.');
+        throw new ForbiddenException('Webhook secret not configured');
+      }
+      throw new ForbiddenException('WA_APP_SECRET not configured');
+    }
 
     // 1. Verify X-Hub-Signature-256
     const payloadObj = body || (req as any)?.body || {};

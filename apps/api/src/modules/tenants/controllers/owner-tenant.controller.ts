@@ -10,6 +10,7 @@ import {
   Headers,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { OwnerTenantService } from '../services/owner-tenant.service';
 import { TenantReadinessService } from '../services/tenant-readiness.service';
 import { RegisterTenantDto } from '../dto/register-tenant.dto';
@@ -30,6 +31,7 @@ export class OwnerTenantController {
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } }) // 5 registrations per hour
   @ApiOperation({
     summary: 'Self-register a new sports turf business',
     description:

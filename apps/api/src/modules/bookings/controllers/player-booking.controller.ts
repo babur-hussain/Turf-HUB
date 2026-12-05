@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../common/decorators/public.decorator';
 import { BookingService } from '../services/booking.service';
 import { CreateBookingDto } from '../dto/create-booking.dto';
@@ -35,6 +36,7 @@ export class PlayerBookingController {
 
   @Post()
   @Idempotent({ required: true })
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Create online booking checkout (requires Idempotency-Key)' })
   @ApiHeader({
     name: IDEMPOTENCY_HEADER,
@@ -77,6 +79,7 @@ export class PlayerBookingController {
   }
 
   @Post(':id/cancel')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Cancel booking by player with expected refund verification' })
   async cancelBooking(
     @Req() req: any,
@@ -89,6 +92,7 @@ export class PlayerBookingController {
   }
 
   @Get(':id/qr')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @ApiOperation({ summary: 'Get signed HMAC-SHA256 QR check-in payload' })
   async getQrCheckin(@Req() req: any, @Param('id') id: string) {
     const userId = req.user.userId;
@@ -96,32 +100,80 @@ export class PlayerBookingController {
   }
 
   @Post(':id/payment/sync')
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Sync booking payment status with gateway after client checkout' })
   async syncPayment(@Req() req: any, @Param('id') id: string, @Body() dto: SyncPaymentDto) {
     const userId = req.user.userId;
     return this.bookingService.syncBookingPayment(userId, id, dto);
   }
 
+  @Get(':id/payment-status')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Live payment & refund status check (queries gateway if still pending)',
+  })
+  async getPaymentStatus(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Query('refresh') refresh?: string,
+  ) {
+    const userId = req.user.userId;
+    return this.bookingService.getPaymentStatus(userId, id, refresh !== 'false');
+  }
+
+  @Post(':id/cancel-pending')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Cancel an unpaid PENDING_PAYMENT booking after verifying no gateway capture exists',
+  })
+  async cancelPending(@Req() req: any, @Param('id') id: string, @Body('reason') reason?: string) {
+    const userId = req.user.userId;
+    return this.bookingService.cancelPendingBooking(userId, id, reason);
+  }
+
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Get(':id/checkout-page')
   @ApiOperation({ summary: 'Hosted Razorpay checkout page for web and mobile webview' })
   async getCheckoutPage(
     @Param('id') id: string,
     @Query('redirectUrl') redirectUrl: string,
+    @Query('token') token: string,
     @Res() res: any,
   ) {
-    const html = await this.bookingService.getCheckoutPageHtml(id, redirectUrl);
+    const html = await this.bookingService.getCheckoutPageHtml(id, redirectUrl, token);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self';",
+    );
     return res.send(html);
   }
 
   @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(':id/payment/sync-public')
   @ApiOperation({
-    summary: 'Public sync endpoint called by hosted checkout page on payment completion',
+    summary: 'Public sync endpoint called by hosted checkout page with signed checkout token',
   })
   async syncPublicPayment(@Param('id') id: string, @Body() dto: SyncPaymentDto) {
     return this.bookingService.syncPublicBookingPayment(id, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  @Post(':id/payment/cancel-public')
+  @ApiOperation({
+    summary: 'Public cancel-pending endpoint called by hosted checkout page with signed token',
+  })
+  async cancelPublicPending(
+    @Param('id') id: string,
+    @Body() body: { checkoutToken?: string; reason?: string },
+  ) {
+    return this.bookingService.cancelPublicPendingBooking(id, body?.checkoutToken, body?.reason);
   }
 
   @Patch(':id/players')
@@ -137,6 +189,7 @@ export class PlayerBookingController {
   }
 
   @Post(':id/send-whatsapp')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Send or re-send booking pass & ticket directly to player WhatsApp' })
   async sendWhatsAppPass(@Req() req: any, @Param('id') id: string) {
     const userId = req.user.userId;

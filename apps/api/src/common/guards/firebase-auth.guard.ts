@@ -58,20 +58,23 @@ export class FirebaseAuthGuard implements CanActivate {
       }
     }
 
-    // 2. Extract Bearer token (from Authorization header or query param for SSE)
+    // 2. Extract Bearer token (allow ?token= strictly on SSE stream endpoints only)
     const authHeader = request.headers.authorization;
+    const rawPath = (request.originalUrl || request.url || '').split('?')[0] || '';
+    const isSseEndpoint =
+      rawPath.endsWith('/sse') || rawPath.includes('/sse/') || rawPath.includes('/stream');
     let idToken: string | undefined;
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
       idToken = authHeader.split('Bearer ')[1]?.trim();
-    } else if (typeof request.query?.token === 'string') {
+    } else if (isSseEndpoint && typeof request.query?.token === 'string') {
       idToken = request.query.token.trim();
     }
 
     if (!idToken) {
       throw new UnauthorizedException({
         code: 'AUTH_TOKEN_MISSING',
-        message: 'Missing or malformed Authorization Bearer header or token query parameter',
+        message: 'Missing or malformed Authorization Bearer header',
       });
     }
 
@@ -107,9 +110,7 @@ export class FirebaseAuthGuard implements CanActivate {
     request.firebaseUser = decoded;
 
     const isDevOrMock =
-      this.config.get('NODE_ENV') !== 'production' ||
-      this.config.get('ALLOW_MOCKS_IN_PROD') === true ||
-      this.config.get('ALLOW_MOCKS_IN_PROD') === 'true';
+      this.config.get('NODE_ENV') !== 'production' && process.env.NODE_ENV !== 'production';
 
     // 4. Check User in Cache / Database
     const cached = await this.userCache.get(decoded.uid);
@@ -127,8 +128,15 @@ export class FirebaseAuthGuard implements CanActivate {
       }
 
       if (!dbUser && decoded.email) {
-        dbUser = await this.userRepo.findByEmail(decoded.email);
-        if (dbUser) {
+        const existingByEmail = await this.userRepo.findByEmail(decoded.email);
+        if (existingByEmail) {
+          if (decoded.email_verified !== true) {
+            throw new ForbiddenException({
+              code: 'EMAIL_VERIFICATION_REQUIRED',
+              message: 'Please verify your email address before linking this account.',
+            });
+          }
+          dbUser = existingByEmail;
           dbUser.firebaseUid = decoded.uid;
           await dbUser.save();
         }
@@ -140,7 +148,7 @@ export class FirebaseAuthGuard implements CanActivate {
           const { user: createdUser } = await this.userRepo.upsertFirebaseUser({
             firebaseUid: decoded.uid,
             phone: decoded.phone_number,
-            email: decoded.email,
+            email: decoded.email_verified === true ? decoded.email : undefined,
             name: decoded.name || 'TurfHub Player',
             avatarUrl: decoded.picture,
           });
@@ -160,26 +168,22 @@ export class FirebaseAuthGuard implements CanActivate {
           if (!dbUser && decoded.phone_number) {
             dbUser = await this.userRepo.findByPhone(decoded.phone_number);
           }
-          if (!dbUser && decoded.email) {
+          if (!dbUser && decoded.email && decoded.email_verified === true) {
             dbUser = await this.userRepo.findByEmail(decoded.email);
           }
         }
       }
 
       if (dbUser) {
-        const adminEmails = [
-          'growbharatvyapaar@gmail.com',
-          'admin@turfhub.in',
-          'admin.ops@turfhub.in',
-          ...(this.config.get<string>('ADMIN_EMAILS') || '')
-            .toLowerCase()
-            .split(',')
-            .map(e => e.trim())
-            .filter(Boolean),
-        ];
+        const adminEmails = (this.config.get<string>('ADMIN_EMAILS') || '')
+          .toLowerCase()
+          .split(',')
+          .map(e => e.trim())
+          .filter(Boolean);
 
         const userEmail = (decoded.email || dbUser.email || '').toLowerCase();
-        const isAdminEmail = Boolean(userEmail && adminEmails.includes(userEmail));
+        const emailVerified = Boolean(decoded.email_verified) || isDevOrMock;
+        const isAdminEmail = Boolean(userEmail && emailVerified && adminEmails.includes(userEmail));
 
         // Ensure configured platform admins and dev admin always have ADMIN role
         if (

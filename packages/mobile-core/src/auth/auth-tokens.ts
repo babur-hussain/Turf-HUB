@@ -25,7 +25,7 @@ export const tokenStorage = {
 
   async setAccessToken(token: string): Promise<void> {
     await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token, {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
   },
 
@@ -39,7 +39,7 @@ export const tokenStorage = {
 
   async setRefreshToken(token: string): Promise<void> {
     await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token, {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
   },
 
@@ -55,7 +55,9 @@ export const tokenStorage = {
     if (!tenantId) {
       await SecureStore.deleteItemAsync(TENANT_ID_KEY);
     } else {
-      await SecureStore.setItemAsync(TENANT_ID_KEY, tenantId);
+      await SecureStore.setItemAsync(TENANT_ID_KEY, tenantId, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
     }
   },
 
@@ -70,7 +72,7 @@ export const tokenStorage = {
 
   async setSession(session: StoredSession): Promise<void> {
     await SecureStore.setItemAsync(USER_DATA_KEY, JSON.stringify(session), {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
   },
 

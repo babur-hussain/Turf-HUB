@@ -35,7 +35,9 @@ function RootLayoutNav() {
         <Stack.Screen name="venues/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="bookings/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="matches/[idOrToken]" options={{ headerShown: false }} />
-        <Stack.Screen name="design-gate/profile-s5" options={{ headerShown: false }} />
+        {__DEV__ ? (
+          <Stack.Screen name="design-gate/profile-s5" options={{ headerShown: false }} />
+        ) : null}
       </Stack>
       <CityPickerModal />
     </>

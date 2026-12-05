@@ -68,7 +68,9 @@ export default function OwnerMoreScreen() {
           <TouchableOpacity style={styles.menuRow}>
             <View style={styles.rowLeft}>
               <CreditCard size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.menuText}>Slot Pricing Rules</Text>
+              <Text variant="body" style={styles.menuText}>
+                Slot Pricing Rules
+              </Text>
             </View>
             <ChevronRight size={18} color={colors.mutedForeground} />
           </TouchableOpacity>
@@ -78,7 +80,9 @@ export default function OwnerMoreScreen() {
           <TouchableOpacity style={styles.menuRow}>
             <View style={styles.rowLeft}>
               <Percent size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.menuText}>Promotions & Coupons</Text>
+              <Text variant="body" style={styles.menuText}>
+                Promotions & Coupons
+              </Text>
             </View>
             <ChevronRight size={18} color={colors.mutedForeground} />
           </TouchableOpacity>
@@ -88,7 +92,9 @@ export default function OwnerMoreScreen() {
           <TouchableOpacity style={styles.menuRow}>
             <View style={styles.rowLeft}>
               <Users size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.menuText}>Staff Roles & Permissions</Text>
+              <Text variant="body" style={styles.menuText}>
+                Staff Roles & Permissions
+              </Text>
             </View>
             <ChevronRight size={18} color={colors.mutedForeground} />
           </TouchableOpacity>
@@ -102,7 +108,9 @@ export default function OwnerMoreScreen() {
           <TouchableOpacity style={styles.menuRow} onPress={toggleLanguage}>
             <View style={styles.rowLeft}>
               <Globe size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.menuText}>Language</Text>
+              <Text variant="body" style={styles.menuText}>
+                Language
+              </Text>
             </View>
             <Text variant="bodyBold" color={colors.accent}>
               {locale === 'en' ? 'English (EN)' : 'हिन्दी (HI)'}
@@ -113,8 +121,14 @@ export default function OwnerMoreScreen() {
 
           <TouchableOpacity style={styles.menuRow} onPress={toggleTheme}>
             <View style={styles.rowLeft}>
-              {isDark ? <Moon size={20} color={colors.foreground} /> : <Sun size={20} color={colors.foreground} />}
-              <Text variant="body" style={styles.menuText}>Appearance</Text>
+              {isDark ? (
+                <Moon size={20} color={colors.foreground} />
+              ) : (
+                <Sun size={20} color={colors.foreground} />
+              )}
+              <Text variant="body" style={styles.menuText}>
+                Appearance
+              </Text>
             </View>
             <Text variant="bodyBold" color={colors.accent}>
               {isDark ? 'Dark Mode' : 'Light Mode'}
@@ -126,9 +140,13 @@ export default function OwnerMoreScreen() {
           <TouchableOpacity style={styles.menuRow} onPress={() => lockNow()}>
             <View style={styles.rowLeft}>
               <Lock size={20} color={colors.foreground} />
-              <Text variant="body" style={styles.menuText}>Lock App Now</Text>
+              <Text variant="body" style={styles.menuText}>
+                Lock App Now
+              </Text>
             </View>
-            <Text variant="caption" color={colors.mutedForeground}>Secured</Text>
+            <Text variant="caption" color={colors.mutedForeground}>
+              Secured
+            </Text>
           </TouchableOpacity>
         </Card>
 
@@ -151,12 +169,30 @@ const styles = StyleSheet.create({
   container: { padding: 16, gap: 16 },
   tenantCard: { padding: 16 },
   tenantHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  tenantIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  tenantIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tenantInfo: { flex: 1 },
   sectionTitle: { marginTop: 8, marginBottom: -4, fontWeight: '600' },
   menuCard: { paddingHorizontal: 16, paddingVertical: 6 },
-  menuRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  menuRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    flexShrink: 1,
+    marginRight: 12,
+  },
   menuText: { fontWeight: '500' },
   divider: { height: 1 },
   signOutButton: { marginTop: 12 },

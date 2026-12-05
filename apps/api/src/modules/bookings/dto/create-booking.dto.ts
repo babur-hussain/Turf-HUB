@@ -4,8 +4,12 @@ import {
   IsOptional,
   IsArray,
   IsNumber,
+  IsInt,
   IsBoolean,
   Min,
+  Max,
+  MaxLength,
+  ArrayMaxSize,
   ValidateNested,
   Matches,
 } from 'class-validator';
@@ -16,38 +20,48 @@ export class CustomerInfoDto {
   @ApiProperty({ example: 'Rahul Sharma' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(80)
   name!: string;
 
   @ApiProperty({ example: '+919876543210' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(20)
   phone!: string;
 
   @ApiPropertyOptional({ example: 'rahul@example.com' })
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   email?: string;
 }
 
 export class AddOnItemDto {
-  @ApiProperty({ example: 'addon_ball' })
+  @ApiProperty({ example: 'ball' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   id!: string;
 
-  @ApiProperty({ example: 'Match Football (FIFA Pro)' })
+  @ApiPropertyOptional({ example: 'Match Football (FIFA Pro)' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  name!: string;
+  @MaxLength(120)
+  name?: string;
 
-  @ApiProperty({ example: 10000, description: 'Price in integer paise' })
-  @IsNumber()
+  @ApiPropertyOptional({
+    example: 10000,
+    description: 'Ignored server-side; authoritative catalog price used',
+  })
+  @IsOptional()
+  @IsInt()
   @Min(0)
-  pricePaise!: number;
+  pricePaise?: number;
 
   @ApiProperty({ example: 1, default: 1 })
-  @IsNumber()
+  @IsInt()
   @Min(1)
+  @Max(20)
   quantity!: number;
 }
 
@@ -55,16 +69,19 @@ export class PlayerItemDto {
   @ApiProperty({ example: 'Rohit Sharma' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(80)
   name!: string;
 
   @ApiPropertyOptional({ example: '+919876543211' })
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   phone?: string;
 
   @ApiPropertyOptional({ example: 'Striker' })
   @IsOptional()
   @IsString()
+  @MaxLength(40)
   role?: string;
 }
 
@@ -108,14 +125,19 @@ export class CreateBookingDto {
   @Type(() => CustomerInfoDto)
   customer?: CustomerInfoDto;
 
-  @ApiPropertyOptional({ example: 200000, description: 'Expected total in integer paise for price-race detection' })
+  @ApiPropertyOptional({
+    example: 200000,
+    description: 'Expected total in integer paise for price-race detection',
+  })
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(0)
   expectedTotalPaise?: number;
 
   @ApiPropertyOptional({ example: 'SAVE20', description: 'Coupon code' })
   @IsOptional()
   @IsString()
+  @MaxLength(32)
   couponCode?: string;
 
   @ApiPropertyOptional({ example: true, description: 'WhatsApp booking updates consent' })
@@ -125,6 +147,7 @@ export class CreateBookingDto {
   @ApiPropertyOptional({ type: [AddOnItemDto], description: 'Selected add-on amenities' })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => AddOnItemDto)
   addOns?: AddOnItemDto[];
@@ -132,6 +155,7 @@ export class CreateBookingDto {
   @ApiPropertyOptional({ type: [PlayerItemDto], description: 'Squad roster or player list' })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @ValidateNested({ each: true })
   @Type(() => PlayerItemDto)
   players?: PlayerItemDto[];
@@ -139,11 +163,13 @@ export class CreateBookingDto {
   @ApiPropertyOptional({ example: 'Mumbai Warriors FC' })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   teamName?: string;
 
   @ApiPropertyOptional({ example: 'Need extra stumps & ball' })
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   notes?: string;
 
   @ApiPropertyOptional({ example: false })

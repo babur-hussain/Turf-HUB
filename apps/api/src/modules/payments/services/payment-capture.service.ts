@@ -1,9 +1,16 @@
-import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Injectable, Logger, Inject, NotFoundException, Optional } from '@nestjs/common';
+import { InjectModel, getConnectionToken } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
-import { BookingStatus, PaymentStatus, PlatformFeeGstMode, SlotStatus } from '@turfhub/shared';
+import {
+  BookingStatus,
+  PaymentStatus,
+  PlatformFeeGstMode,
+  RefundStatus,
+  SlotStatus,
+} from '@turfhub/shared';
 import { Payment, PaymentDocument } from '../schemas/payment.schema';
+import { Refund, RefundDocument } from '../schemas/refund.schema';
 import {
   PAYMENT_GATEWAY_PORT,
   PaymentGatewayPort,
@@ -17,6 +24,7 @@ import { calculatePlatformFeeSplit } from '../utils/payment-math.helper';
 import { Slot, SlotDocument } from '../../availability/schemas/slot.schema';
 import { Booking } from '../../bookings/schemas/booking.schema';
 import { Tenant } from '../../tenants/schemas/tenant.schema';
+import { withTransaction } from '../../../database/database.module';
 
 export interface ProcessPaymentCapturedParams {
   paymentId: string;
@@ -50,11 +58,17 @@ export class PaymentCaptureService {
     private readonly ledgerService: LedgerService,
     private readonly transferService: TransferService,
     private readonly configService: ConfigService,
+    @Optional()
+    @InjectModel(Refund.name)
+    private readonly refundModel?: Model<RefundDocument>,
+    @Optional()
+    @Inject(getConnectionToken())
+    private readonly connection?: Connection,
   ) {}
 
   /**
-   * Processes a captured payment (from webhook or client sync endpoint).
-   * Verified, idempotent, and handles mismatches, duplicates, and late payments.
+   * Processes a captured payment (from webhook, recovery job, or verified client sync).
+   * Never confirms a booking unless Razorpay confirms status === 'captured' with exact amount & INR currency.
    */
   async processPaymentCaptured(params: ProcessPaymentCapturedParams): Promise<{
     success: boolean;
@@ -65,12 +79,28 @@ export class PaymentCaptureService {
     latePaymentRefunded?: boolean;
   }> {
     // 1. Fetch source of truth from gateway
-    const gatewayPayment = await this.paymentGateway.fetchPayment(params.paymentId);
+    let gatewayPayment = await this.paymentGateway.fetchPayment(params.paymentId);
     if (!gatewayPayment) {
       throw new NotFoundException({
         code: 'GATEWAY_PAYMENT_NOT_FOUND',
         message: `Payment ${params.paymentId} not found on gateway`,
       });
+    }
+
+    // Never proceed with non-captured payments (attempt capture only if still 'authorized')
+    if (gatewayPayment.status === 'authorized' && this.paymentGateway.capturePayment) {
+      gatewayPayment = await this.paymentGateway.capturePayment(
+        gatewayPayment.paymentId,
+        gatewayPayment.amountPaise,
+        gatewayPayment.currency || 'INR',
+      );
+    }
+
+    if (gatewayPayment.status !== 'captured') {
+      this.logger.warn(
+        `Refusing capture processing for ${params.paymentId}: gateway status is '${gatewayPayment.status}' (expected 'captured').`,
+      );
+      return { success: false };
     }
 
     const orderId = gatewayPayment.orderId || params.orderId;
@@ -120,14 +150,24 @@ export class PaymentCaptureService {
       payment.gatewayPaymentId &&
       payment.gatewayPaymentId !== gatewayPayment.paymentId
     ) {
+      // Idempotency guard against retried duplicate-payment webhooks
+      const existingDup = await this.paymentModel.findOne(
+        { gatewayPaymentId: gatewayPayment.paymentId },
+        null,
+        { bypassTenantGuard: true } as any,
+      );
+      if (existingDup) {
+        return { success: true, duplicateRefunded: true };
+      }
+
       this.logger.warn(
         `DUPLICATE PAYMENT DETECTED for booking ${booking._id}: initial payment was ${payment.gatewayPaymentId}, duplicate is ${gatewayPayment.paymentId}. Auto-refunding 100%.`,
       );
 
-      await this.refundPort.createRefund({
+      const dupRefundRes = await this.refundPort.createRefund({
         paymentId: gatewayPayment.paymentId,
         amountPaise: gatewayPayment.amountPaise,
-        receipt: `dup_${booking.bookingCode}`,
+        receipt: `dup_${booking.bookingCode}_${gatewayPayment.paymentId.slice(-6)}`,
         notes: {
           reason: 'DUPLICATE_PAYMENT',
           bookingId: booking._id.toString(),
@@ -135,8 +175,7 @@ export class PaymentCaptureService {
         },
       });
 
-      // Track duplicate payment record
-      await this.paymentModel.create({
+      const dupPayment = await this.paymentModel.create({
         tenantId: payment.tenantId,
         bookingId: payment.bookingId,
         userId: payment.userId,
@@ -152,15 +191,41 @@ export class PaymentCaptureService {
         capturedAt: gatewayPayment.capturedAt,
       });
 
+      let dupRefundDocId: Types.ObjectId | undefined;
+      if (this.refundModel) {
+        const dupRefundDoc = await this.refundModel.create({
+          tenantId: payment.tenantId,
+          bookingId: payment.bookingId,
+          paymentId: dupPayment._id,
+          gatewayRefundId: dupRefundRes.refundId,
+          amountPaise: gatewayPayment.amountPaise,
+          status: RefundStatus.PROCESSED,
+          sagaStep: 'DUPLICATE_PAYMENT_REFUNDED',
+          reason: 'DUPLICATE_PAYMENT',
+        });
+        dupRefundDocId = dupRefundDoc._id as Types.ObjectId;
+      }
+
+      await this.ledgerService.postRefund({
+        tenantId: booking.tenantId.toString(),
+        bookingId: booking._id.toString(),
+        paymentId: dupPayment._id.toString(),
+        refundId: dupRefundDocId?.toString(),
+        refundPaise: gatewayPayment.amountPaise,
+        retainedPaise: 0,
+        recalculatedPlatformFeePaise: 0,
+      });
+
       return { success: true, duplicateRefunded: true };
     }
 
-    // 4. Idempotency Check: already confirmed with this payment
+    // 4. Idempotency Check: already confirmed with this payment — repair any missed ledger/transfer after crash
     if (
       booking.status === BookingStatus.CONFIRMED &&
       payment.status === PaymentStatus.CAPTURED &&
       payment.gatewayPaymentId === gatewayPayment.paymentId
     ) {
+      await this.ensureCapturePostProcessing(booking, payment);
       this.logger.debug(
         `Payment ${gatewayPayment.paymentId} for booking ${booking._id} already confirmed (idempotent)`,
       );
@@ -194,7 +259,7 @@ export class PaymentCaptureService {
       return { success: false, mismatch: true };
     }
 
-    // 6. Late Payment Handling (Payment captured after hold expired)
+    // 6. Late Payment Handling (Payment captured after hold expired or user cancelled)
     if (booking.status === BookingStatus.EXPIRED || booking.status === BookingStatus.CANCELLED) {
       this.logger.warn(
         `Late payment arrived for booking ${booking._id} with status ${booking.status}. Checking slot availability...`,
@@ -213,12 +278,12 @@ export class PaymentCaptureService {
         );
 
       if (!slotsAvailable) {
-        // Slots taken by someone else -> Issue 100% refund immediately
+        // Slots taken by someone else -> Issue 100% refund immediately with full audit + ledger
         this.logger.warn(
           `Slots taken for late payment on booking ${booking._id}. Issuing immediate 100% refund.`,
         );
 
-        await this.refundPort.createRefund({
+        const lateRefundRes = await this.refundPort.createRefund({
           paymentId: gatewayPayment.paymentId,
           amountPaise: gatewayPayment.amountPaise,
           receipt: `late_${booking.bookingCode}`,
@@ -233,8 +298,62 @@ export class PaymentCaptureService {
         payment.method = gatewayPayment.method;
         payment.feePaise = gatewayPayment.feePaise || 0;
         payment.taxPaise = gatewayPayment.taxPaise || 0;
-        payment.capturedAt = gatewayPayment.capturedAt;
+        payment.capturedAt = gatewayPayment.capturedAt || new Date();
         await payment.save();
+
+        let lateRefundId: Types.ObjectId | undefined;
+        if (this.refundModel) {
+          const existingLateRefund = await this.refundModel.findOne(
+            { bookingId: booking._id, paymentId: payment._id },
+            null,
+            { bypassTenantGuard: true } as any,
+          );
+          if (existingLateRefund) {
+            existingLateRefund.gatewayRefundId = lateRefundRes.refundId;
+            existingLateRefund.status = RefundStatus.PROCESSED;
+            existingLateRefund.sagaStep = 'LATE_PAYMENT_REFUNDED';
+            await existingLateRefund.save();
+            lateRefundId = existingLateRefund._id as Types.ObjectId;
+          } else {
+            const refundDoc = await this.refundModel.create({
+              tenantId: payment.tenantId,
+              bookingId: booking._id,
+              paymentId: payment._id,
+              gatewayRefundId: lateRefundRes.refundId,
+              amountPaise: gatewayPayment.amountPaise,
+              status: RefundStatus.PROCESSED,
+              sagaStep: 'LATE_PAYMENT_REFUNDED',
+              reason: 'LATE_PAYMENT_SLOT_UNAVAILABLE',
+            });
+            lateRefundId = refundDoc._id as Types.ObjectId;
+          }
+        }
+
+        await this.bookingModel.updateOne(
+          { _id: booking._id },
+          {
+            $set: {
+              ...(lateRefundId ? { refundId: lateRefundId } : {}),
+              cancellation: {
+                by: 'SYSTEM',
+                reason: 'LATE_PAYMENT_SLOT_UNAVAILABLE',
+                refundPaise: gatewayPayment.amountPaise,
+                at: new Date(),
+              },
+            },
+          },
+          { bypassTenantGuard: true } as any,
+        );
+
+        await this.ledgerService.postRefund({
+          tenantId: booking.tenantId.toString(),
+          bookingId: booking._id.toString(),
+          paymentId: payment._id.toString(),
+          refundId: lateRefundId?.toString(),
+          refundPaise: gatewayPayment.amountPaise,
+          retainedPaise: 0,
+          recalculatedPlatformFeePaise: 0,
+        });
 
         return { success: true, latePaymentRefunded: true };
       }
@@ -244,56 +363,57 @@ export class PaymentCaptureService {
       );
     }
 
-    // 7. Confirm Booking & Update Payment
+    // 7. Confirm Booking + Update Payment + Post Ledger atomically
     await this.bookingService.confirmBookingFromPayment(booking._id.toString(), {
       paymentId: gatewayPayment.paymentId,
       method: gatewayPayment.method,
     });
 
-    // Update payment record details
-    payment.gatewayPaymentId = gatewayPayment.paymentId;
-    payment.status = PaymentStatus.CAPTURED;
-    payment.method = gatewayPayment.method;
-    payment.feePaise = gatewayPayment.feePaise || 0;
-    payment.taxPaise = gatewayPayment.taxPaise || 0;
-    payment.capturedAt = gatewayPayment.capturedAt || new Date();
-    await payment.save();
+    const persistPaymentAndLedger = async (session?: any) => {
+      await this.paymentModel.updateOne(
+        { _id: payment._id },
+        {
+          $set: {
+            gatewayPaymentId: gatewayPayment.paymentId,
+            status: PaymentStatus.CAPTURED,
+            method: gatewayPayment.method,
+            feePaise: gatewayPayment.feePaise || 0,
+            taxPaise: gatewayPayment.taxPaise || 0,
+            capturedAt: gatewayPayment.capturedAt || new Date(),
+          },
+        },
+        { session, bypassTenantGuard: true } as any,
+      );
 
-    // Reload booking to get confirmed status
-    const confirmedBooking: any = await this.bookingModel.findById(booking._id, null, {
-      bypassTenantGuard: true,
-    } as any);
+      const confirmedBooking: any = await this.bookingModel.findById(booking._id, null, {
+        session,
+        bypassTenantGuard: true,
+      } as any);
+      const freshPayment = await this.paymentModel.findById(payment._id, null, {
+        session,
+        bypassTenantGuard: true,
+      } as any);
 
-    // 8. Platform Fee GST Split
-    const gstMode =
-      this.configService.get<PlatformFeeGstMode>('PLATFORM_FEE_GST_MODE') ||
-      PlatformFeeGstMode.INCLUSIVE;
-    const gstRateBps = this.configService.get<number>('GST_RATE_BPS') || 1800;
-    const platformFeePaise = confirmedBooking.pricing?.platformFeePaise || 0;
+      await this.ensureLedgerPosted(confirmedBooking, freshPayment!, session);
+      return { confirmedBooking, freshPayment: freshPayment! };
+    };
 
-    const { taxableValuePaise, gstPaise } = calculatePlatformFeeSplit(
-      platformFeePaise,
-      gstMode,
-      gstRateBps,
-    );
+    const { confirmedBooking, freshPayment } = this.connection
+      ? await withTransaction(this.connection, persistPaymentAndLedger)
+      : await persistPaymentAndLedger();
 
-    // 9. Post to Double-Entry Money Ledger
-    await this.ledgerService.postPaymentCapture({
-      tenantId: confirmedBooking.tenantId.toString(),
-      bookingId: confirmedBooking._id.toString(),
-      paymentId: payment._id.toString(),
-      totalPaise: confirmedBooking.pricing.totalPaise,
-      platformFeePaise,
-      taxablePlatformFeePaise: taxableValuePaise,
-      platformFeeGstPaise: gstPaise,
-      gatewayFeePaise: (payment.feePaise || 0) + (payment.taxPaise || 0),
-      gstMode,
-    });
-
-    // 10. Route Split Transfer to Owner
-    const tenant = await this.tenantModel.findById(confirmedBooking.tenantId);
-    if (tenant) {
-      await this.transferService.createTransferForBooking(confirmedBooking, payment, tenant);
+    // 8. Route Split Transfer to Owner (non-blocking failure: retry worker handles parked/failed transfers)
+    try {
+      const tenant = await this.tenantModel.findById(confirmedBooking.tenantId, null, {
+        bypassTenantGuard: true,
+      } as any);
+      if (tenant) {
+        await this.transferService.createTransferForBooking(confirmedBooking, freshPayment, tenant);
+      }
+    } catch (transferErr: any) {
+      this.logger.error(
+        `Post-capture transfer creation failed for booking ${confirmedBooking._id} (payment is confirmed; recovery worker will retry): ${transferErr.message}`,
+      );
     }
 
     return {
@@ -301,6 +421,51 @@ export class PaymentCaptureService {
       bookingId: confirmedBooking._id.toString(),
       paymentId: payment._id.toString(),
     };
+  }
+
+  private async ensureLedgerPosted(booking: any, payment: any, session?: any): Promise<void> {
+    const gstMode =
+      this.configService.get<PlatformFeeGstMode>('PLATFORM_FEE_GST_MODE') ||
+      PlatformFeeGstMode.INCLUSIVE;
+    const gstRateBps = this.configService.get<number>('GST_RATE_BPS') || 1800;
+    const platformFeePaise = booking.pricing?.platformFeePaise || 0;
+
+    const { taxableValuePaise, gstPaise } = calculatePlatformFeeSplit(
+      platformFeePaise,
+      gstMode,
+      gstRateBps,
+    );
+
+    await this.ledgerService.postPaymentCapture({
+      tenantId: booking.tenantId.toString(),
+      bookingId: booking._id.toString(),
+      paymentId: payment._id.toString(),
+      totalPaise: booking.pricing.totalPaise,
+      platformFeePaise,
+      taxablePlatformFeePaise: taxableValuePaise,
+      platformFeeGstPaise: gstPaise,
+      gatewayFeePaise: (payment.feePaise || 0) + (payment.taxPaise || 0),
+      gstMode,
+      session,
+    });
+  }
+
+  private async ensureCapturePostProcessing(booking: any, payment: any): Promise<void> {
+    try {
+      await this.ensureLedgerPosted(booking, payment);
+      if (!booking.transferId) {
+        const tenant = await this.tenantModel.findById(booking.tenantId, null, {
+          bypassTenantGuard: true,
+        } as any);
+        if (tenant) {
+          await this.transferService.createTransferForBooking(booking, payment, tenant);
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `ensureCapturePostProcessing error for booking ${booking._id}: ${err.message}`,
+      );
+    }
   }
 
   private sanitizePayload(payload: any): any {

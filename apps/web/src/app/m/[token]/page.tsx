@@ -2,7 +2,6 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createScoringApi } from '@turfhub/api-client';
-import { PublicLiveDesignView } from '@/components/live/PublicLiveDesignView';
 import { LivePublicMatchClient } from '@/components/live/LivePublicMatchClient';
 import type { LiveLang, LiveTheme } from '@/components/live/LiveGateCopy';
 import type { PublicMatchDto } from '@/components/live/live-match-adapter';
@@ -43,17 +42,6 @@ export default async function PublicMatchLivePage({
       : searchParams?.theme === 'high-contrast' || searchParams?.theme === 'sunlight'
         ? 'high-contrast'
         : 'light';
-
-  if (
-    token === 'demo-cricket' ||
-    token === 'demo-football' ||
-    token === 'cricket' ||
-    token === 'football'
-  ) {
-    return (
-      <PublicLiveDesignView token={token} initialLang={initialLang} initialTheme={initialTheme} />
-    );
-  }
 
   let match: PublicMatchDto | null = null;
   try {

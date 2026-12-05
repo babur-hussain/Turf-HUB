@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  AppState,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +35,7 @@ import {
   mobileApi,
   haptic,
 } from '@turfhub/mobile-core';
+import { BOOKING_ADDONS_CATALOG } from '@turfhub/shared';
 import {
   Clock,
   Calendar,
@@ -55,58 +57,7 @@ import {
   X,
 } from 'lucide-react-native';
 
-interface AmenityOption {
-  id: string;
-  name: string;
-  description: string;
-  pricePaise: number;
-  icon: string;
-}
-
-const AVAILABLE_AMENITIES: AmenityOption[] = [
-  {
-    id: 'ball',
-    name: 'Match Ball Rental',
-    description: 'Pro tournament match-grade football / cricket ball',
-    pricePaise: 10000, // ₹100
-    icon: '⚽',
-  },
-  {
-    id: 'bibs',
-    name: 'Team Bibs Set (10 pcs)',
-    description: 'Fresh sanitized bibs (5 Neon Green vs 5 Electric Orange)',
-    pricePaise: 15000, // ₹150
-    icon: '🎽',
-  },
-  {
-    id: 'water',
-    name: 'Chilled Mineral Water (20L)',
-    description: 'Fresh sealed dispenser drum with paper cups',
-    pricePaise: 10000, // ₹100
-    icon: '💧',
-  },
-  {
-    id: 'video',
-    name: 'Full HD Match Recording',
-    description: 'Elevated wide-angle tripod setup + cloud highlights link',
-    pricePaise: 25000, // ₹250
-    icon: '🎥',
-  },
-  {
-    id: 'referee',
-    name: 'Certified Referee / Umpire',
-    description: 'Official whistle, cards, scorekeeping & fair play management',
-    pricePaise: 40000, // ₹400
-    icon: '🏁',
-  },
-  {
-    id: 'firstaid',
-    name: 'First Aid & Pain Relief Kit',
-    description: 'Instant freeze spray, crepe bandages & antiseptic wipes',
-    pricePaise: 8000, // ₹80
-    icon: '🩹',
-  },
-];
+const AVAILABLE_AMENITIES = Object.values(BOOKING_ADDONS_CATALOG);
 
 interface PlayerEntry {
   name: string;
@@ -226,6 +177,192 @@ export default function BookingCheckoutScreen() {
   const endTime = params.endTime || '08:00 PM';
   const slotPricePaise = parseInt(params.pricePaise || '120000', 10);
 
+  // Track active pending booking so retries & app-resume never double-book or strand slots
+  const [activePendingBooking, setActivePendingBooking] = useState<{
+    bookingId: string;
+    bookingCode: string;
+    checkoutToken?: string;
+    gateway?: string;
+  } | null>(null);
+  const pendingBookingRef = useRef(activePendingBooking);
+  pendingBookingRef.current = activePendingBooking;
+
+  const idempotencyKeyRef = useRef(
+    `mob_bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+  );
+
+  const apiBase = useMemo(
+    () =>
+      (process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1').replace(/\/+$/, ''),
+    [],
+  );
+
+  const navigateToConfirmedBooking = useCallback(
+    (bookingId: string) => {
+      setActivePendingBooking(null);
+      pendingBookingRef.current = null;
+      queryClient.invalidateQueries({ queryKey: ['active-booking'] });
+      queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['booking-detail', bookingId] });
+      queryClient.invalidateQueries({ queryKey: ['venue-availability'] });
+      haptic.success();
+      router.replace(`/bookings/${bookingId}` as any);
+    },
+    [queryClient, router],
+  );
+
+  // Sync payment status immediately if user returns from UPI app / Safari / backgrounding
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', async nextState => {
+      const pending = pendingBookingRef.current;
+      if (nextState === 'active' && pending?.bookingId) {
+        try {
+          const statusRes = await mobileApi.get<{ isConfirmed?: boolean; status: string }>(
+            `/bookings/${pending.bookingId}/payment-status?refresh=true`,
+          );
+          if (statusRes?.isConfirmed || statusRes?.status === 'CONFIRMED') {
+            try {
+              WebBrowser.dismissAuthSession();
+            } catch {
+              // ignore
+            }
+            navigateToConfirmedBooking(pending.bookingId);
+          }
+        } catch {
+          // ignore background sync error
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [navigateToConfirmedBooking]);
+
+  const launchHostedCheckout = useCallback(
+    async (bookingId: string, checkoutToken?: string) => {
+      const redirectUrl = Linking.createURL(`bookings/${bookingId}`);
+      const tokenQuery = checkoutToken ? `&token=${encodeURIComponent(checkoutToken)}` : '';
+      const checkoutUrl = `${apiBase}/bookings/${bookingId}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
+
+      let isConfirmedAndNavigated = false;
+      const pollTimer = setInterval(async () => {
+        if (isConfirmedAndNavigated) return;
+        try {
+          const pollRes = await mobileApi.get<{ status: string }>(
+            `/bookings/${bookingId}/payment-status?refresh=false`,
+          );
+          if (pollRes.status === 'CONFIRMED') {
+            isConfirmedAndNavigated = true;
+            clearInterval(pollTimer);
+            try {
+              WebBrowser.dismissAuthSession();
+            } catch {
+              // ignore session dismiss error
+            }
+            navigateToConfirmedBooking(bookingId);
+          }
+        } catch {
+          // background poll ignore
+        }
+      }, 1500);
+
+      try {
+        await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
+      } finally {
+        clearInterval(pollTimer);
+      }
+
+      if (!isConfirmedAndNavigated) {
+        // Verify live status directly against backend + gateway after sheet closes
+        try {
+          const verifyRes = await mobileApi.get<{
+            status: string;
+            isConfirmed?: boolean;
+            checkoutToken?: string;
+          }>(`/bookings/${bookingId}/payment-status?refresh=true`);
+          if (verifyRes.isConfirmed || verifyRes.status === 'CONFIRMED') {
+            isConfirmedAndNavigated = true;
+            navigateToConfirmedBooking(bookingId);
+            return;
+          }
+
+          const latestToken = verifyRes.checkoutToken || checkoutToken;
+
+          if (verifyRes.status === 'EXPIRED' || verifyRes.status === 'CANCELLED') {
+            setActivePendingBooking(null);
+            Alert.alert(
+              'Checkout Ended',
+              'This booking hold expired or was cancelled. Any debited amount will be refunded automatically.',
+              [
+                {
+                  text: 'View Details',
+                  onPress: () => router.replace(`/bookings/${bookingId}` as any),
+                },
+              ],
+            );
+            return;
+          }
+
+          Alert.alert(
+            'Payment Incomplete',
+            'Your payment is still pending and your slot hold remains active. You can retry now, cancel to release the slot, or check details later.',
+            [
+              {
+                text: 'Retry Payment',
+                onPress: () => launchHostedCheckout(bookingId, latestToken),
+              },
+              {
+                text: 'Cancel & Release Slot',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    const cancelRes = await mobileApi.post<{
+                      outcome: string;
+                      message: string;
+                    }>(`/bookings/${bookingId}/cancel-pending`, {
+                      reason: 'USER_CANCELLED_MOBILE_CHECKOUT',
+                    });
+                    if (cancelRes.outcome === 'ALREADY_CONFIRMED') {
+                      navigateToConfirmedBooking(bookingId);
+                      return;
+                    }
+                    setActivePendingBooking(null);
+                    queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+                    Alert.alert('Slot Released', cancelRes.message || 'Hold released.');
+                    router.back();
+                  } catch (e: any) {
+                    Alert.alert('Notice', e?.message || 'Unable to release slot right now.');
+                  }
+                },
+              },
+              {
+                text: 'View Booking',
+                onPress: () => router.replace(`/bookings/${bookingId}` as any),
+              },
+            ],
+          );
+          return;
+        } catch {
+          // Fall back cleanly if offline
+        }
+
+        Alert.alert(
+          'Payment Status Unknown',
+          'Could not verify payment status over the network. If money was debited, your booking will sync automatically once online.',
+          [
+            {
+              text: 'Retry Checkout',
+              onPress: () => launchHostedCheckout(bookingId, checkoutToken),
+            },
+            {
+              text: 'View Booking',
+              onPress: () => router.replace(`/bookings/${bookingId}` as any),
+            },
+          ],
+        );
+      }
+    },
+    [apiBase, navigateToConfirmedBooking, queryClient, router],
+  );
+
   // 1. Slot Hold Timer (10 minutes countdown)
   const [secondsRemaining, setSecondsRemaining] = useState(600);
   useEffect(() => {
@@ -331,36 +468,41 @@ export default function BookingCheckoutScreen() {
   } | null>(null);
   const [couponError, setCouponError] = useState('');
 
-  const applyCouponCode = (codeToApply: string) => {
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+  const applyCouponCode = async (codeToApply: string) => {
     haptic.selection();
     const clean = codeToApply.trim().toUpperCase();
     setCouponError('');
-
-    if (clean === 'FIRSTMATCH') {
-      setAppliedCoupon({
-        code: 'FIRSTMATCH',
-        discountPaise: 15000, // ₹150 OFF
-        description: 'First Match Special: ₹150 OFF applied',
-      });
-      haptic.success();
-    } else if (clean === 'TURF100') {
-      setAppliedCoupon({
-        code: 'TURF100',
-        discountPaise: 10000, // ₹100 OFF
-        description: 'Flat ₹100 OFF applied',
-      });
-      haptic.success();
-    } else if (clean === 'TURFHUB20') {
-      const discount = Math.min(30000, Math.round(slotPricePaise * 0.2));
-      setAppliedCoupon({
-        code: 'TURFHUB20',
-        discountPaise: discount,
-        description: '20% Mega Match Discount applied',
-      });
-      haptic.success();
-    } else {
-      setCouponError('Invalid coupon code. Try FIRSTMATCH or TURF100.');
+    if (!clean) {
+      setCouponError('Please enter a promo code.');
       haptic.error();
+      return;
+    }
+
+    setValidatingCoupon(true);
+    try {
+      const res = await mobileApi.post<{
+        valid: boolean;
+        code: string;
+        discountPaise: number;
+      }>('/coupons/validate', {
+        code: clean,
+        groundId: params.groundId,
+        venueId: params.venueId,
+        totalPaise: slotPricePaise + addOnsTotalPaise,
+      });
+      setAppliedCoupon({
+        code: res.code,
+        discountPaise: res.discountPaise,
+        description: `Coupon ${res.code} applied (₹${Math.round(res.discountPaise / 100)} OFF)`,
+      });
+      haptic.success();
+    } catch (err: any) {
+      setCouponError(err?.message || 'Coupon code is invalid or expired.');
+      haptic.error();
+    } finally {
+      setValidatingCoupon(false);
     }
   };
 
@@ -376,7 +518,7 @@ export default function BookingCheckoutScreen() {
   const [whatsAppUpdates, setWhatsAppUpdates] = useState(true);
 
   // 6. Payment Method
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking' | 'mock'>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
 
   // 7. Calculations (All Integer Paise)
   const couponDiscountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
@@ -427,16 +569,11 @@ export default function BookingCheckoutScreen() {
     }
 
     try {
-      // Build addOns payload
-      const addOnsPayload = Object.entries(selectedAmenities).map(([id, qty]) => {
-        const item = AVAILABLE_AMENITIES.find(a => a.id === id);
-        return {
-          id,
-          name: item?.name || id,
-          pricePaise: item?.pricePaise || 0,
-          quantity: qty,
-        };
-      });
+      // Build addOns payload with ID + quantity only; authoritative prices live on the server
+      const addOnsPayload = Object.entries(selectedAmenities).map(([id, qty]) => ({
+        id,
+        quantity: qty,
+      }));
 
       // Build players payload (if custom roster filled)
       const validPlayers =
@@ -466,13 +603,32 @@ export default function BookingCheckoutScreen() {
         couponCode: appliedCoupon?.code || undefined,
       };
 
+      // Reuse existing pending booking checkout instead of creating duplicate booking on retry
+      if (activePendingBooking?.bookingId) {
+        await launchHostedCheckout(
+          activePendingBooking.bookingId,
+          activePendingBooking.checkoutToken,
+        );
+        return;
+      }
+
       const bookingRes = await mobileApi.post<{
         bookingId: string;
         bookingCode: string;
         totalPaise: number;
         gatewayOrderId?: string;
-        isMock?: boolean;
-      }>('/bookings', bookingPayload);
+        gateway?: string;
+        checkoutToken?: string;
+      }>('/bookings', bookingPayload, {
+        'Idempotency-Key': idempotencyKeyRef.current,
+      });
+
+      setActivePendingBooking({
+        bookingId: bookingRes.bookingId,
+        bookingCode: bookingRes.bookingCode,
+        checkoutToken: bookingRes.checkoutToken,
+        gateway: bookingRes.gateway,
+      });
 
       // Sync WhatsApp notification preferences if enabled
       if (whatsAppUpdates) {
@@ -481,98 +637,8 @@ export default function BookingCheckoutScreen() {
           .catch(() => {});
       }
 
-      // Handle immediate mock / test payment auto-sync
-      if (bookingRes.isMock || paymentMethod === 'mock') {
-        await mobileApi
-          .post(`/bookings/${bookingRes.bookingId}/payment/sync`, {
-            orderId: bookingRes.gatewayOrderId || `ord_mock_${Date.now()}`,
-            paymentId: `pay_mock_${Date.now()}`,
-            signature: 'dev_mock_signature',
-          })
-          .catch(() => {});
-
-        queryClient.invalidateQueries({ queryKey: ['active-booking'] });
-        queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
-        queryClient.invalidateQueries({ queryKey: ['booking-detail', bookingRes.bookingId] });
-
-        haptic.success();
-        router.replace(`/bookings/${bookingRes.bookingId}` as any);
-        return;
-      }
-
-      // Handle Razorpay (UPI, Cards, NetBanking) checkout via secure hosted session
-      const redirectUrl = Linking.createURL(`bookings/${bookingRes.bookingId}`);
-      const checkoutUrl = `https://server.turfhub.lfvs.in/v1/bookings/${bookingRes.bookingId}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}`;
-
-      let isConfirmedAndNavigated = false;
-      const pollTimer = setInterval(async () => {
-        if (isConfirmedAndNavigated) return;
-        try {
-          const pollRes = await mobileApi.get<{ status: string }>(
-            `/bookings/${bookingRes.bookingId}`,
-          );
-          if (pollRes.status === 'CONFIRMED') {
-            isConfirmedAndNavigated = true;
-            clearInterval(pollTimer);
-            try {
-              WebBrowser.dismissAuthSession();
-            } catch {
-              // ignore session dismiss error
-            }
-
-            queryClient.invalidateQueries({ queryKey: ['active-booking'] });
-            queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
-            queryClient.invalidateQueries({ queryKey: ['booking-detail', bookingRes.bookingId] });
-            queryClient.invalidateQueries({ queryKey: ['venue-availability'] });
-
-            haptic.success();
-            router.replace(`/bookings/${bookingRes.bookingId}` as any);
-          }
-        } catch {
-          // background poll ignore
-        }
-      }, 1500);
-
-      try {
-        await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
-      } finally {
-        clearInterval(pollTimer);
-      }
-
-      if (!isConfirmedAndNavigated) {
-        // Verify confirmed status from backend
-        try {
-          const verifyRes = await mobileApi.get<{ status: string }>(
-            `/bookings/${bookingRes.bookingId}`,
-          );
-          if (verifyRes.status === 'CONFIRMED') {
-            isConfirmedAndNavigated = true;
-            queryClient.invalidateQueries({ queryKey: ['active-booking'] });
-            queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
-            queryClient.invalidateQueries({ queryKey: ['booking-detail', bookingRes.bookingId] });
-            queryClient.invalidateQueries({ queryKey: ['venue-availability'] });
-
-            haptic.success();
-            router.replace(`/bookings/${bookingRes.bookingId}` as any);
-            return;
-          }
-        } catch {
-          // Continue to fallback alert
-        }
-
-        // If user closed or payment is still pending
-        Alert.alert(
-          'Payment Incomplete',
-          'Your payment has not completed yet. Your slot hold is still active for a few minutes. You can retry paying or select another payment option.',
-          [
-            { text: 'Try Again' },
-            {
-              text: 'View Booking',
-              onPress: () => router.replace(`/bookings/${bookingRes.bookingId}` as any),
-            },
-          ],
-        );
-      }
+      // Launch signed Razorpay hosted session with polling + app-state recovery
+      await launchHostedCheckout(bookingRes.bookingId, bookingRes.checkoutToken);
     } catch (err: any) {
       haptic.error();
       Alert.alert(
@@ -1157,29 +1223,6 @@ export default function BookingCheckoutScreen() {
                   {couponError}
                 </Text>
               ) : null}
-
-              {/* Quick Coupon Chips */}
-              <View style={styles.chipsRow}>
-                {['FIRSTMATCH', 'TURF100', 'TURFHUB20'].map(code => (
-                  <TouchableOpacity
-                    key={code}
-                    onPress={() => {
-                      setCouponInput(code);
-                      applyCouponCode(code);
-                    }}
-                    style={[styles.couponChip, { borderColor: `${colors.primary}60` }]}
-                  >
-                    <Sparkles size={12} color={colors.primary} />
-                    <Text
-                      variant="caption"
-                      color={colors.primary}
-                      style={{ marginLeft: 4, fontWeight: '700' }}
-                    >
-                      {code}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
             </View>
           )}
         </Card>
@@ -1258,10 +1301,10 @@ export default function BookingCheckoutScreen() {
               icon: CreditCard,
             },
             {
-              id: 'mock',
-              label: 'Instant Test / Sandbox Pay',
-              desc: 'Simulate instant confirmed booking for testing',
-              icon: Check,
+              id: 'netbanking',
+              label: 'NetBanking',
+              desc: 'All major Indian banks supported',
+              icon: ShieldCheck,
             },
           ].map(opt => {
             const isSelected = paymentMethod === opt.id;

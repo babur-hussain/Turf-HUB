@@ -17,6 +17,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Delivery, DeliveryDocument } from '../schemas/delivery.schema';
 import { WhatsAppTemplate, WhatsAppTemplateDocument } from '../schemas/whatsapp-template.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { QueryAdminNotificationsDto } from '../dto/query-admin-notifications.dto';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
 import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provider';
@@ -24,7 +25,12 @@ import { WhatsAppAutomationDto } from '../../venues/dto/venue-whatsapp.dto';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { FirebaseAuthGuard } from '../../../common/guards/firebase-auth.guard';
-import { DeliveryStatus, NotificationPriority, UserRole, WhatsAppTemplateStatus } from '@turfhub/shared';
+import {
+  DeliveryStatus,
+  NotificationPriority,
+  UserRole,
+  WhatsAppTemplateStatus,
+} from '@turfhub/shared';
 
 @ApiTags('Admin Notifications')
 @ApiBearerAuth('firebase-auth')
@@ -61,7 +67,7 @@ export class AdminNotificationsController {
       filter.status = query.status;
     }
     if (query.eventKey) {
-      filter.templateKey = new RegExp(query.eventKey, 'i');
+      filter.templateKey = new RegExp(escapeRegex(query.eventKey.trim().slice(0, 100)), 'i');
     }
     if (query.fromDate || query.toDate) {
       filter.createdAt = {};
@@ -147,7 +153,9 @@ export class AdminNotificationsController {
   }
 
   @Get('whatsapp/venues')
-  @ApiOperation({ summary: 'List venues with WhatsApp approved templates and admin automation rules' })
+  @ApiOperation({
+    summary: 'List venues with WhatsApp approved templates and admin automation rules',
+  })
   async getWhatsAppVenuesConfig() {
     if (!this.venueModel) {
       return { venues: [] };
@@ -199,7 +207,9 @@ export class AdminNotificationsController {
   }
 
   @Post('whatsapp/venues/:venueId/sync')
-  @ApiOperation({ summary: 'Sync live Meta/LoomiFlow WhatsApp template approval status for a venue' })
+  @ApiOperation({
+    summary: 'Sync live Meta/LoomiFlow WhatsApp template approval status for a venue',
+  })
   async syncVenueTemplatesAsAdmin(@Param('venueId') venueId: string) {
     if (!this.venueModel || !this.loomiFlowProvider) {
       throw new BadRequestException('Venue or LoomiFlow service unavailable');

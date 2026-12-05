@@ -62,6 +62,16 @@ export class LedgerService {
     const paymentId = new Types.ObjectId(params.paymentId);
     const now = new Date();
 
+    const existing = await this.ledgerModel
+      .find({ paymentId, type: LedgerEntryType.PAYMENT_CAPTURE }, null, {
+        session: params.session,
+        bypassTenantGuard: true,
+      } as any)
+      .exec();
+    if (existing.length > 0) {
+      return existing as unknown as LedgerEntryDocument[];
+    }
+
     const entries: Partial<LedgerEntry>[] = [];
 
     // 1. Inflow from Player (Gross booking value)
@@ -304,6 +314,18 @@ export class LedgerService {
     const paymentId = new Types.ObjectId(params.paymentId);
     const refundId = params.refundId ? new Types.ObjectId(params.refundId) : undefined;
     const now = new Date();
+
+    if (refundId) {
+      const existing = await this.ledgerModel
+        .find({ refundId, type: LedgerEntryType.REFUND }, null, {
+          session: params.session,
+          bypassTenantGuard: true,
+        } as any)
+        .exec();
+      if (existing.length > 0) {
+        return existing as unknown as LedgerEntryDocument[];
+      }
+    }
 
     const entries: Partial<LedgerEntry>[] = [];
 

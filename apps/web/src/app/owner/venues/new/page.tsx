@@ -27,30 +27,6 @@ import { FormattedText } from '@/components/common/FormattedText';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
-// Default curated sports ground photography for instant preview
-const PRESET_PHOTOS = [
-  {
-    url: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018',
-    title: 'Floodlit 5-a-side Turf Arena',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e',
-    title: 'Box Cricket Netted Pitch',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2',
-    title: 'Tournament Night Lighting',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67',
-    title: 'High-Grip Pickleball Court',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1551958219-acbc608c6377',
-    title: 'Multi-Sport Campus Pavilion',
-  },
-];
-
 const AVAILABLE_SPORTS = [
   { id: 'CRICKET', label: 'Box Cricket' },
   { id: 'FOOTBALL', label: 'Football (5/7-a-side)' },
@@ -113,10 +89,8 @@ export default function NewTurfRegistrationPage() {
 
   // Form State - Step 1: Profile
   const [name, setName] = useState('');
-  const [description, setDescription] = useState(
-    'Premier sports ground featuring floodlit international-grade synthetic turf, modern changing rooms, and box cricket arena.',
-  );
-  const [contactPhone, setContactPhone] = useState('+919876543210');
+  const [description, setDescription] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [selectedSports, setSelectedSports] = useState<string[]>(['FOOTBALL', 'CRICKET']);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
     'FLOODLIGHTS',
@@ -159,11 +133,7 @@ export default function NewTurfRegistrationPage() {
 
   // Form State - Step 4: Policy & Photos
   const [policyPreset, setPolicyPreset] = useState<'STANDARD' | 'FLEXIBLE' | 'STRICT'>('STANDARD');
-  const [photoUrls, setPhotoUrls] = useState<string[]>(
-    [PRESET_PHOTOS[0]?.url || '', PRESET_PHOTOS[1]?.url || '', PRESET_PHOTOS[2]?.url || ''].filter(
-      Boolean,
-    ),
-  );
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
 
   const steps = [
@@ -275,15 +245,6 @@ export default function NewTurfRegistrationPage() {
 
   const handleRemovePhoto = (index: number) => {
     setPhotoUrls(photoUrls.filter((_, i) => i !== index));
-  };
-
-  const handleAddPresetPhoto = (presetUrl: string) => {
-    if (photoUrls.includes(presetUrl)) {
-      toast.info('Photo already in your gallery.');
-      return;
-    }
-    setPhotoUrls([...photoUrls, presetUrl]);
-    toast.success('Sample photo added to gallery.');
   };
 
   // Step Validation
@@ -1170,25 +1131,6 @@ export default function NewTurfRegistrationPage() {
               >
                 Add Photo
               </Button>
-            </div>
-
-            {/* Quick Sample Presets */}
-            <div>
-              <span className="text-[11px] font-bold text-muted-foreground block mb-2">
-                Or add curated arena photos with 1-click:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {PRESET_PHOTOS.map((pr, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    onClick={() => handleAddPresetPhoto(pr.url)}
-                    className="text-[11px] px-2.5 py-1 rounded-lg bg-muted/40 border border-border text-foreground hover:bg-muted font-medium transition-colors"
-                  >
-                    + {pr.title}
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* Photo Thumbnails Grid */}

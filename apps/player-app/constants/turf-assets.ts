@@ -15,7 +15,7 @@ export const SPORTS_LIST = [
 
 export const DEFAULT_TURF_IMAGES: Record<string, string> = {
   FOOTBALL:
-    'https://images.unsplash.com/photo-1529900241469-705709207142?auto=format&fit=crop&w=900&q=80',
+    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=900&q=80',
   CRICKET:
     'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=900&q=80',
   BADMINTON:
@@ -27,17 +27,21 @@ export const DEFAULT_TURF_IMAGES: Record<string, string> = {
   HOCKEY:
     'https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=900&q=80',
   DEFAULT:
-    'https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=900&q=80',
+    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=900&q=80',
 };
 
 export function getTurfImage(turf?: {
+  coverUrl?: string;
   imageUrl?: string;
   images?: string[];
+  photos?: string[];
   sports?: string[];
 }): string {
-  if (turf?.imageUrl) return turf.imageUrl;
-  if (turf?.images && turf.images.length > 0 && turf.images[0]) {
-    return turf.images[0];
+  const candidates = [turf?.coverUrl, turf?.imageUrl, turf?.images?.[0], turf?.photos?.[0]];
+  for (const url of candidates) {
+    if (typeof url === 'string' && url.trim().length > 0) {
+      return url.trim();
+    }
   }
   const firstSport = (turf?.sports?.[0] || '').toUpperCase();
   return DEFAULT_TURF_IMAGES[firstSport] || DEFAULT_TURF_IMAGES.DEFAULT;

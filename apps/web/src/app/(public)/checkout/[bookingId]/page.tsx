@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, RotateCcw, XCircle, HelpCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MoneyText } from '@/components/common/MoneyText';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
 import { RazorpayCheckout } from '@/components/checkout/RazorpayCheckout';
-import { MockPaymentPanel } from '@/components/checkout/MockPaymentPanel';
 import { BookingPass } from '@/components/checkout/BookingPass';
 import { getBrowserApiClient, getServerClockSkewMs } from '@/lib/api/browser';
 import { queryKeys } from '@/lib/api/query-keys';
@@ -36,6 +35,7 @@ interface CachedCheckoutData {
 export default function CheckoutPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const bookingId = params?.bookingId as string;
   const client = getBrowserApiClient();
 
@@ -43,6 +43,7 @@ export default function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [pollInterval, setPollInterval] = useState<number | false>(false);
   const [pollCount, setPollCount] = useState(0);
+  const [isCancellingPending, setIsCancellingPending] = useState(false);
 
   // Read checkout session cache if available
   const [cachedCheckout, setCachedCheckout] = useState<CachedCheckoutData | null>(null);
@@ -53,10 +54,23 @@ export default function CheckoutPage() {
       if (stored) {
         setCachedCheckout(JSON.parse(stored));
       }
+      sessionStorage.setItem('turfhub_active_pending_booking', bookingId);
     } catch {
       // ignore
     }
   }, [bookingId]);
+
+  // Handle redirect callback parameters (e.g. from in-app browser redirect or reload)
+  useEffect(() => {
+    const callbackStatus = searchParams?.get('callback');
+    const paymentErr = searchParams?.get('payment_error');
+    if (callbackStatus === 'verifying' || callbackStatus === 'confirmed') {
+      setCheckoutState('VERIFYING');
+    } else if (paymentErr) {
+      setErrorMessage(paymentErr);
+      setCheckoutState('FAILED');
+    }
+  }, [searchParams]);
 
   // Fetch booking details
   const {
@@ -90,7 +104,17 @@ export default function CheckoutPage() {
     if (booking.status === 'CONFIRMED') {
       setCheckoutState('CONFIRMED');
       setPollInterval(false);
+      try {
+        sessionStorage.removeItem('turfhub_active_pending_booking');
+      } catch {
+        // ignore
+      }
     } else if (booking.status === 'CANCELLED') {
+      try {
+        sessionStorage.removeItem('turfhub_active_pending_booking');
+      } catch {
+        // ignore
+      }
       if (booking.cancellation?.reason?.includes('LATE_PAYMENT')) {
         setErrorMessage(
           'Your hold expired and the slot was taken. A full refund has been issued to your original payment method.',
@@ -101,10 +125,68 @@ export default function CheckoutPage() {
       }
       setPollInterval(false);
     } else if (booking.status === 'EXPIRED') {
+      try {
+        sessionStorage.removeItem('turfhub_active_pending_booking');
+      } catch {
+        // ignore
+      }
       setCheckoutState('EXPIRED');
       setPollInterval(false);
     }
   }, [booking]);
+
+  // Recover payment on tab reload / return if money was captured while tab was closed
+  const verifyPaymentWithGateway = useCallback(async () => {
+    if (!bookingId) return;
+    setCheckoutState('VERIFYING');
+    try {
+      const statusRes = await client.bookings.getPaymentStatus(bookingId, true);
+      if (statusRes?.isConfirmed || statusRes?.status === 'CONFIRMED') {
+        await refetchBooking();
+        setCheckoutState('CONFIRMED');
+      } else if (statusRes?.status === 'EXPIRED' || statusRes?.status === 'CANCELLED') {
+        await refetchBooking();
+      } else {
+        setCheckoutState('READY');
+        toast.info('No completed payment found yet. You can complete checkout below.');
+      }
+    } catch {
+      setCheckoutState('READY');
+      refetchBooking();
+    }
+  }, [bookingId, client, refetchBooking]);
+
+  const handleCancelCheckout = useCallback(async () => {
+    if (!bookingId || isCancellingPending) return;
+    setIsCancellingPending(true);
+    try {
+      const res = await client.bookings.cancelPending(bookingId, {
+        reason: 'USER_CANCELLED_CHECKOUT',
+      });
+      if (res?.outcome === 'ALREADY_CONFIRMED') {
+        toast.success('Payment already received! Confirming your match pass.');
+        await refetchBooking();
+        setCheckoutState('CONFIRMED');
+        return;
+      }
+      if (res?.outcome === 'PAYMENT_IN_FLIGHT') {
+        toast.info(res.message || 'Bank payment is finalizing. Checking status...');
+        setCheckoutState('VERIFYING');
+        return;
+      }
+      try {
+        sessionStorage.removeItem('turfhub_active_pending_booking');
+      } catch {
+        // ignore
+      }
+      toast.info('Checkout cancelled and slot hold released.');
+      router.push(booking?.venueId ? `/venues/${booking.venueId}` : '/venues');
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message || 'Unable to cancel checkout right now.');
+    } finally {
+      setIsCancellingPending(false);
+    }
+  }, [bookingId, isCancellingPending, client, refetchBooking, router, booking?.venueId]);
 
   // Exponential polling backoff during VERIFYING state
   useEffect(() => {
@@ -186,10 +268,10 @@ export default function CheckoutPage() {
   const bookingCode = booking?.bookingCode || cachedCheckout?.bookingCode || 'TH-PENDING';
   const gatewayOrderId = booking?.gatewayOrderId || cachedCheckout?.gatewayOrderId || '';
   const razorpayKeyId =
+    booking?.razorpayKeyId ||
     cachedCheckout?.razorpayKeyId ||
     process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-    'rzp_test_placeholder';
-  const gateway = booking?.gateway || cachedCheckout?.gateway || 'MOCK';
+    '';
 
   if (isLoadingBooking && !cachedCheckout) {
     return (
@@ -392,40 +474,9 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Payment Launcher: Real Razorpay vs Mock Dev Panel */}
+            {/* Payment Launcher: Razorpay Checkout */}
             <div className="pt-2">
-              {gateway === 'MOCK' ? (
-                <div className="space-y-4">
-                  <MockPaymentPanel
-                    bookingId={bookingId}
-                    onSimulateSuccess={() => {
-                      setCheckoutState('CONFIRMED');
-                      refetchBooking();
-                    }}
-                    onSimulateFailure={() => {
-                      setErrorMessage('Simulated bank card decline');
-                      setCheckoutState('FAILED');
-                    }}
-                    onSimulateExpiry={() => {
-                      setCheckoutState('EXPIRED');
-                    }}
-                    onSimulateLatePayment={action => {
-                      if (action === 'recover') {
-                        setCheckoutState('CONFIRMED');
-                        refetchBooking();
-                      } else {
-                        setErrorMessage(
-                          'Your hold expired and the slot was taken. A full refund has been issued to your original payment method.',
-                        );
-                        setCheckoutState('FAILED');
-                      }
-                    }}
-                    onSimulateMismatch={() => {
-                      setCheckoutState('NEEDS_REVIEW');
-                    }}
-                  />
-                </div>
-              ) : (
+              <div className="space-y-3">
                 <RazorpayCheckout
                   bookingId={bookingId}
                   bookingCode={bookingCode}
@@ -438,7 +489,24 @@ export default function CheckoutPage() {
                   onPaymentDismissed={handlePaymentDismissed}
                   onPaymentFailed={handlePaymentFailed}
                 />
-              )}
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={verifyPaymentWithGateway}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Already paid? Verify payment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelCheckout}
+                    disabled={isCancellingPending}
+                    className="text-xs font-medium text-muted-foreground hover:text-destructive disabled:opacity-50"
+                  >
+                    {isCancellingPending ? 'Releasing slot...' : 'Cancel & release slot'}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

@@ -185,60 +185,84 @@ export default function OwnerCalendarPage() {
           </div>
 
           {/* Slots Table/Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-            {[
-              '06:00 - 07:00',
-              '07:00 - 08:00',
-              '08:00 - 09:00',
-              '09:00 - 10:00',
-              '10:00 - 11:00',
-              '11:00 - 12:00',
-              '16:00 - 17:00',
-              '17:00 - 18:00',
-              '18:00 - 19:00',
-              '19:00 - 20:00',
-              '20:00 - 21:00',
-              '21:00 - 22:00',
-            ].map((timeWindow, idx) => {
-              const isMorning = idx < 6;
-              const isBooked = idx === 8 || idx === 9; // sample visual state for interactive demo
-              return (
-                <Card
-                  key={timeWindow}
-                  className={`p-3.5 rounded-xl border flex flex-col justify-between transition-all ${
-                    isBooked
-                      ? 'border-primary/40 bg-primary/5 text-foreground'
-                      : 'border-border bg-card hover:border-emerald-500/50'
-                  }`}
-                >
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold block text-foreground">
-                      {timeWindow}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground block">
-                      {isBooked ? 'Confirmed Booking' : 'Open for Booking'}
-                    </span>
-                  </div>
+          {calendarSlots.length === 0 ? (
+            <Card className="p-8 text-center rounded-2xl border-dashed border">
+              <p className="text-sm font-bold text-foreground">No slots scheduled for this date</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Configure ground operating hours and pricing rules to publish bookable slots.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+              {calendarSlots.map((slot: any, idx: number) => {
+                const startLabel = slot.startTime
+                  ? new Date(slot.startTime).toLocaleTimeString('en-IN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })
+                  : slot.timeWindow || `Slot ${idx + 1}`;
+                const endLabel = slot.endTime
+                  ? new Date(slot.endTime).toLocaleTimeString('en-IN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })
+                  : '';
+                const timeWindow = endLabel ? `${startLabel} - ${endLabel}` : startLabel;
+                const isBooked = slot.status === 'BOOKED' || slot.status === 'HELD';
+                const isBlocked = slot.status === 'BLOCKED';
+                const pricePaise = typeof slot.pricePaise === 'number' ? slot.pricePaise : 0;
+                return (
+                  <Card
+                    key={slot._id || slot.id || timeWindow}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between transition-all ${
+                      isBooked
+                        ? 'border-primary/40 bg-primary/5 text-foreground'
+                        : isBlocked
+                          ? 'border-border bg-muted/50 text-muted-foreground'
+                          : 'border-border bg-card hover:border-emerald-500/50'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-bold block text-foreground">
+                        {timeWindow}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {isBooked
+                          ? 'Confirmed Booking'
+                          : isBlocked
+                            ? 'Blocked'
+                            : 'Open for Booking'}
+                      </span>
+                    </div>
 
-                  <div className="mt-3 flex items-center justify-between pt-2 border-t border-border/60 text-xs gap-1.5">
-                    <span className="font-bold text-foreground">₹1,200</span>
-                    {isBooked ? (
-                      <Link
-                        href={`/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`}
-                        className="inline-flex items-center px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-extrabold hover:bg-primary/90"
-                      >
-                        Score match
-                      </Link>
-                    ) : (
-                      <Badge variant="success" className="text-[9px] uppercase font-bold py-0">
-                        OPEN
-                      </Badge>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-border/60 text-xs gap-1.5">
+                      <span className="font-bold text-foreground">
+                        {pricePaise > 0 ? formatPaise(pricePaise) : '—'}
+                      </span>
+                      {isBooked ? (
+                        <Link
+                          href={`/matches/new${selectedVenueId ? `?venueId=${encodeURIComponent(selectedVenueId)}` : ''}`}
+                          className="inline-flex items-center px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-extrabold hover:bg-primary/90"
+                        >
+                          Score match
+                        </Link>
+                      ) : isBlocked ? (
+                        <Badge variant="default" className="text-[9px] uppercase font-bold py-0">
+                          BLOCKED
+                        </Badge>
+                      ) : (
+                        <Badge variant="success" className="text-[9px] uppercase font-bold py-0">
+                          OPEN
+                        </Badge>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -12,23 +7,28 @@ export class AdminSecurityGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest();
-    const path = req.path || '';
+    const path: string = (req.path || '').split('?')[0];
 
-    // Only apply to /admin/* routes
-    if (!path.includes('/admin')) {
+    // Apply to /admin*, /dev/*, and /health/deep administrative endpoints
+    const isAdminRoute =
+      path.startsWith('/v1/admin') ||
+      path.startsWith('/admin') ||
+      path.startsWith('/v1/dev') ||
+      path.startsWith('/dev') ||
+      path === '/v1/health/deep' ||
+      path === '/health/deep';
+
+    if (!isAdminRoute) {
       return true;
     }
 
-    // 1. IP Whitelist check
+    // 1. IP Whitelist check (uses Express trust-proxy-resolved req.ip only — never raw spoofable header)
     const allowedIpsStr = this.config.get<string>('ADMIN_ALLOWED_IPS');
     if (allowedIpsStr && allowedIpsStr.trim()) {
-      const allowedIps = allowedIpsStr.split(',').map((ip) => ip.trim());
-      const clientIp =
-        req.ip ||
-        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-        req.socket.remoteAddress;
+      const allowedIps = allowedIpsStr.split(',').map(ip => ip.trim());
+      const clientIp = req.ip || req.socket?.remoteAddress || '';
 
-      const isAllowed = allowedIps.some((allowed) => {
+      const isAllowed = allowedIps.some(allowed => {
         if (allowed === clientIp) return true;
         if (allowed === '127.0.0.1' && (clientIp === '::1' || clientIp === '::ffff:127.0.0.1')) {
           return true;

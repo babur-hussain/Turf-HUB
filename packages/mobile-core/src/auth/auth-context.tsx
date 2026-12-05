@@ -8,6 +8,7 @@ import {
   updateProfile,
   signInWithCredential,
   GoogleAuthProvider,
+  PhoneAuthProvider,
   signOut as fbSignOut,
   onAuthStateChanged,
 } from 'firebase/auth';
@@ -83,27 +84,22 @@ export function AuthProvider({
           }
         }
 
-        let sessionUser: StoredSession;
-        if (res.ok) {
-          const data = await res.json();
-          sessionUser = {
-            uid: data.id || data.userId || data.firebaseUid,
-            phone: data.phone,
-            email: overrideEmail || data.email,
-            name:
-              overrideName || data.name || (auth.currentUser?.displayName ?? 'Turf Host Player'),
-            role: (data.roles?.[0] as any) || 'PLAYER',
-            tenantId: data.memberships?.[0]?.tenantId,
-          };
-        } else {
-          sessionUser = {
-            uid: auth.currentUser?.uid || `user_${Date.now()}`,
-            phone: auth.currentUser?.phoneNumber || undefined,
-            email: overrideEmail || auth.currentUser?.email || undefined,
-            name: overrideName || auth.currentUser?.displayName || 'Turf Host Player',
-            role: 'PLAYER',
-          };
+        if (!res.ok) {
+          // Fail closed: never create a fake authenticated session if backend rejects/errors
+          await tokenStorage.clearAll();
+          setUser(null);
+          return false;
         }
+
+        const data = await res.json();
+        const sessionUser: StoredSession = {
+          uid: data.id || data.userId || data.firebaseUid,
+          phone: data.phone,
+          email: overrideEmail || data.email,
+          name: overrideName || data.name || (auth.currentUser?.displayName ?? 'Turf Host Player'),
+          role: (data.roles?.[0] as any) || 'PLAYER',
+          tenantId: data.memberships?.[0]?.tenantId,
+        };
 
         await tokenStorage.setAccessToken(currentToken);
         await tokenStorage.setSession(sessionUser);
@@ -194,29 +190,42 @@ export function AuthProvider({
     };
   }, [establishSession]);
 
-  // Phone OTP Flow
-  const signInWithPhone = useCallback(async (phone: string) => {
-    try {
-      const cleanPhone = phone.replace(/\D/g, '');
-      return { verificationId: `fb-phone-${cleanPhone}-${Date.now()}` };
-    } catch (err: any) {
-      throw new Error(err?.message || 'Failed to initialize phone verification.');
-    }
-  }, []);
+  // Phone OTP Flow (requires configured Firebase AppVerifier / native PhoneAuth)
+  const signInWithPhone = useCallback(
+    async (_phone: string): Promise<{ verificationId: string }> => {
+      throw new Error(
+        'Phone OTP verification is not configured on this build. Please sign in with Google or Email.',
+      );
+    },
+    [],
+  );
 
   const confirmOtp = useCallback(
     async (verificationId: string, code: string): Promise<boolean> => {
       try {
-        const parts = verificationId.split('-');
-        const rawPhone = parts[2] || '9876543210';
-        const cleanPhone = rawPhone.replace(/\D/g, '');
+        const trimmedCode = (code || '').trim();
+        if (!/^\d{6}$/.test(trimmedCode)) {
+          throw new Error('Please enter a valid 6-digit verification code.');
+        }
 
-        const token = `mock_token_${cleanPhone}`;
-        return await establishSession(token);
+        if (
+          !verificationId ||
+          verificationId.startsWith('fb-phone-') ||
+          verificationId.startsWith('mock-')
+        ) {
+          throw new Error('Missing valid Firebase phone verification session.');
+        }
+
+        // Verify real Firebase PhoneAuthProvider credential
+        const a = getFirebaseAuth();
+        const credential = PhoneAuthProvider.credential(verificationId, trimmedCode);
+        const result = await signInWithCredential(a, credential);
+        const idToken = await result.user.getIdToken();
+        return await establishSession(idToken);
       } catch (err) {
         console.error('confirmOtp error:', err);
         haptic.error();
-        return false;
+        throw err;
       }
     },
     [establishSession],

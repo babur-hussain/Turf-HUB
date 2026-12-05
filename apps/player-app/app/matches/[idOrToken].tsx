@@ -61,73 +61,6 @@ interface MobilePublicMatch {
   }>;
 }
 
-const DEMO_FALLBACK: MobilePublicMatch = {
-  id: 'demo-cricket',
-  sport: 'CRICKET',
-  variant: 'Box Cricket · 8 overs',
-  depth: 'STANDARD',
-  status: 'LIVE',
-  venue: { venueName: 'Apex Sports Arena · Pitch 1', city: 'Bengaluru' },
-  teams: [
-    { teamId: 't1', shortName: 'ALP', name: 'Alpha XI', colour: '#15803D' },
-    { teamId: 't2', shortName: 'BET', name: 'Beta Warriors', colour: '#B45309' },
-  ],
-  participants: [
-    { participantId: 'p1', displayName: 'Arjun K.', teamId: 't1', role: 'Batter' },
-    { participantId: 'p2', displayName: 'Vikram P.', teamId: 't2', role: 'Bowler' },
-  ],
-  lastSeq: 42,
-  scoreboard: {
-    status: 'LIVE',
-    seq: 42,
-    teams: [
-      {
-        teamId: 't1',
-        shortName: 'ALP',
-        name: 'Alpha XI',
-        primaryText: '118/3',
-        secondaryText: '6.4/8 ov',
-        colour: '#15803D',
-      },
-      {
-        teamId: 't2',
-        shortName: 'BET',
-        name: 'Beta Warriors',
-        primaryText: '141/6',
-        colour: '#B45309',
-      },
-    ],
-    liveDetails: {
-      runRate: 17.7,
-      requiredRunRate: 18.0,
-      target: 142,
-      runsNeeded: 24,
-      ballsRemaining: 8,
-      freeHitPending: true,
-    },
-  },
-  scorecard: { sections: [] },
-  timeline: [
-    {
-      seq: 42,
-      type: 'BALL',
-      message: { key: 'Vikram P. to Arjun K., no-ball + 1 leg bye', params: {} },
-    },
-    {
-      seq: 41,
-      type: 'WICKET',
-      message: { key: 'Neha R. caught by Akash S. off Vikram P. (21 off 11)', params: {} },
-    },
-  ],
-  highlights: [
-    {
-      seq: 40,
-      kind: 'BOUNDARY_SIX',
-      message: { key: 'SIX! Arjun K. strikes it clean (44* off 19)', params: {} },
-    },
-  ],
-};
-
 export default function PlayerLiveMatchScreen() {
   const { idOrToken, lang: qLang } = useLocalSearchParams<{ idOrToken: string; lang?: string }>();
   const router = useRouter();
@@ -148,9 +81,8 @@ export default function PlayerLiveMatchScreen() {
   const lineHeightBody = isHi ? 25 : 20;
 
   const loadMatch = useCallback(async () => {
-    const token = idOrToken || 'demo-cricket';
-    if (token === 'demo-cricket' || token === 'cricket') {
-      setMatch(DEMO_FALLBACK);
+    const token = idOrToken;
+    if (!token) {
       setLoading(false);
       return;
     }
@@ -158,7 +90,7 @@ export default function PlayerLiveMatchScreen() {
       const res = await mobileApi.get<MobilePublicMatch>(`/matches/${encodeURIComponent(token)}`);
       setMatch(res);
     } catch {
-      if (token.startsWith('demo-')) setMatch(DEMO_FALLBACK);
+      setMatch(null);
     } finally {
       setLoading(false);
     }
@@ -169,7 +101,7 @@ export default function PlayerLiveMatchScreen() {
   }, [loadMatch]);
 
   useEffect(() => {
-    if (!isAuthenticated || !match?.id || match.id.startsWith('demo-')) return;
+    if (!isAuthenticated || !match?.id) return;
     mobileApi
       .get<{ following: boolean; granularity: FollowGranularity }>(
         `/me/matches/${encodeURIComponent(match.id)}/follow`,
@@ -183,7 +115,7 @@ export default function PlayerLiveMatchScreen() {
 
   // Adaptive live poll (5s regular, 12s Data Saver)
   useEffect(() => {
-    if (!match || match.id.startsWith('demo-') || match.status !== 'LIVE') return;
+    if (!match || match.status !== 'LIVE') return;
     const ms = dataSaver ? 12000 : 5000;
     const id = setInterval(() => {
       mobileApi
@@ -209,20 +141,14 @@ export default function PlayerLiveMatchScreen() {
     }
     if (next === 'UNFOLLOW') {
       setFollowing(false);
-      if (!match.id.startsWith('demo-')) {
-        await mobileApi
-          .delete(`/me/matches/${encodeURIComponent(match.id)}/follow`)
-          .catch(() => {});
-      }
+      await mobileApi.delete(`/me/matches/${encodeURIComponent(match.id)}/follow`).catch(() => {});
       return;
     }
     setFollowing(true);
     setGranularity(next);
-    if (!match.id.startsWith('demo-')) {
-      await mobileApi
-        .post(`/me/matches/${encodeURIComponent(match.id)}/follow`, { granularity: next })
-        .catch(() => {});
-    }
+    await mobileApi
+      .post(`/me/matches/${encodeURIComponent(match.id)}/follow`, { granularity: next })
+      .catch(() => {});
   };
 
   const handleShare = async () => {

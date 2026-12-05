@@ -1,4 +1,12 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+  Optional,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -8,6 +16,8 @@ import { BookingService } from './booking.service';
 import { BookingStateMachine } from './booking-state-machine.service';
 import { isRedisAvailable } from '../../../common/utils/redis-check';
 import { BookingReminderEvent } from '../../../common/events/booking.events';
+import { ReconciliationService } from '../../payments/services/reconciliation.service';
+import { RefundSagaService } from '../../payments/services/refund-saga.service';
 
 @Injectable()
 export class BookingJobsService implements OnModuleInit, OnModuleDestroy {
@@ -22,12 +32,20 @@ export class BookingJobsService implements OnModuleInit, OnModuleDestroy {
     private readonly stateMachine: BookingStateMachine,
     private readonly eventEmitter: EventEmitter2,
     @Optional() private readonly configService?: ConfigService,
+    @Optional()
+    @Inject(forwardRef(() => ReconciliationService))
+    private readonly reconciliationService?: ReconciliationService,
+    @Optional()
+    @Inject(forwardRef(() => RefundSagaService))
+    private readonly refundSagaService?: RefundSagaService,
   ) {}
 
   async onModuleInit() {
     const processType = this.configService?.get<string>('PROCESS_TYPE') || 'all';
     if (processType === 'api') {
-      this.logger.log('PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in BookingJobsService');
+      this.logger.log(
+        'PROCESS_TYPE=api: skipping background BullMQ worker and schedulers in BookingJobsService',
+      );
       return;
     }
 
@@ -56,6 +74,12 @@ export class BookingJobsService implements OnModuleInit, OnModuleDestroy {
             return this.runAutoCompleteJob();
           } else if (job.name === 'booking-reminders') {
             return this.runRemindersJob();
+          } else if (job.name === 'recover-missed-payments') {
+            return this.reconciliationService?.runMissedWebhookRecovery();
+          } else if (job.name === 'retry-pending-refunds') {
+            return this.refundSagaService?.retryPendingAndBlockedRefunds();
+          } else if (job.name === 'nightly-reconciliation-audit') {
+            return this.reconciliationService?.runNightlyAudit();
           }
           return null;
         },
@@ -70,6 +94,39 @@ export class BookingJobsService implements OnModuleInit, OnModuleDestroy {
           repeat: { pattern: '* * * * *' },
           removeOnComplete: true,
           removeOnFail: 50,
+        },
+      );
+
+      // Repeatable every minute: crash & missed-webhook payment recovery (fetchOrderPayments)
+      await this.queue.add(
+        'recover-missed-payments',
+        {},
+        {
+          repeat: { pattern: '* * * * *' },
+          removeOnComplete: true,
+          removeOnFail: 50,
+        },
+      );
+
+      // Repeatable every 10 minutes: retry deferred/failed/blocked refunds
+      await this.queue.add(
+        'retry-pending-refunds',
+        {},
+        {
+          repeat: { pattern: '*/10 * * * *' },
+          removeOnComplete: true,
+          removeOnFail: 50,
+        },
+      );
+
+      // Repeatable nightly audit at 03:00 IST (21:30 UTC)
+      await this.queue.add(
+        'nightly-reconciliation-audit',
+        {},
+        {
+          repeat: { pattern: '30 21 * * *' },
+          removeOnComplete: true,
+          removeOnFail: 20,
         },
       );
 

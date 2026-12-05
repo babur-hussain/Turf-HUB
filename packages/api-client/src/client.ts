@@ -232,8 +232,19 @@ export class ApiClient {
     getQr: (id: string) => this.get(`/bookings/${id}/qr`),
     syncPayment: (
       id: string,
-      payload: { paymentId?: string; orderId?: string; signature?: string },
+      payload: {
+        paymentId?: string;
+        orderId?: string;
+        signature?: string;
+        checkoutToken?: string;
+      },
     ) => this.post(`/bookings/${id}/payment/sync`, payload),
+    getPaymentStatus: (id: string, refresh = true) =>
+      this.get(`/bookings/${id}/payment-status`, {
+        params: { refresh: refresh ? 'true' : 'false' },
+      }),
+    cancelPending: (id: string, payload?: { reason?: string }) =>
+      this.post(`/bookings/${id}/cancel-pending`, payload || {}),
     createReview: (id: string, payload: { rating: number; comment?: string; photos?: string[] }) =>
       this.post(`/bookings/${id}/reviews`, payload),
     updateReview: (id: string, payload: { rating?: number; comment?: string; photos?: string[] }) =>

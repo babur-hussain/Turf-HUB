@@ -30,17 +30,20 @@ export class ReconciliationService {
   ) {}
 
   /**
-   * Hourly Job: Missed-webhook recovery.
-   * Finds pending payments in the last 2 hours and syncs their status from Razorpay.
+   * Missed-webhook & crash recovery job:
+   * Scans unresolved CREATED / AUTHORIZED / FAILED payments across last 24h and checks
+   * authoritative Razorpay order payments via fetchOrderPayments(orderId).
    */
   async runMissedWebhookRecovery(): Promise<ReconciliationRunDocument> {
     const startedAt = new Date();
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
     const pendingPayments = await this.paymentModel.find(
       {
-        status: PaymentStatus.CREATED,
-        createdAt: { $gte: twoHoursAgo },
+        status: {
+          $in: [PaymentStatus.CREATED, PaymentStatus.AUTHORIZED, PaymentStatus.FAILED],
+        },
+        createdAt: { $gte: oneDayAgo },
       },
       null,
       { bypassTenantGuard: true } as any,
@@ -50,25 +53,53 @@ export class ReconciliationService {
     const discrepancies: ReconciliationDiscrepancy[] = [];
 
     for (const payment of pendingPayments) {
-      try {
-        const gatewayPayment = await this.paymentGateway.fetchPayment(
-          payment.gatewayPaymentId || payment.gatewayOrderId,
-        );
+      if (!payment.gatewayOrderId || payment.gatewayOrderId.startsWith('pending_')) {
+        continue;
+      }
 
-        if (gatewayPayment && gatewayPayment.status === 'captured') {
+      try {
+        let capturedPayment = null;
+
+        if (this.paymentGateway.fetchOrderPayments) {
+          const orderPayments = await this.paymentGateway.fetchOrderPayments(
+            payment.gatewayOrderId,
+          );
+          capturedPayment = orderPayments.find(p => p.status === 'captured') || null;
+
+          if (!capturedPayment) {
+            const authorized = orderPayments.find(p => p.status === 'authorized');
+            if (authorized && this.paymentGateway.capturePayment) {
+              const capRes = await this.paymentGateway.capturePayment(
+                authorized.paymentId,
+                authorized.amountPaise,
+                authorized.currency,
+              );
+              if (capRes.status === 'captured') {
+                capturedPayment = capRes;
+              }
+            }
+          }
+        } else if (payment.gatewayPaymentId) {
+          const gp = await this.paymentGateway.fetchPayment(payment.gatewayPaymentId);
+          if (gp?.status === 'captured') {
+            capturedPayment = gp;
+          }
+        }
+
+        if (capturedPayment && capturedPayment.status === 'captured') {
           await this.paymentCaptureService.processPaymentCaptured({
-            paymentId: gatewayPayment.paymentId,
+            paymentId: capturedPayment.paymentId,
             orderId: payment.gatewayOrderId,
-            amountPaise: gatewayPayment.amountPaise,
-            currency: gatewayPayment.currency,
-            feePaise: gatewayPayment.feePaise,
-            taxPaise: gatewayPayment.taxPaise,
+            amountPaise: capturedPayment.amountPaise,
+            currency: capturedPayment.currency,
+            feePaise: capturedPayment.feePaise,
+            taxPaise: capturedPayment.taxPaise,
           });
           recoveredCount++;
           discrepancies.push({
             type: 'RECOVERED_MISSED_WEBHOOK',
             referenceId: payment.gatewayOrderId,
-            details: `Recovered captured payment ${gatewayPayment.paymentId}`,
+            details: `Recovered captured payment ${capturedPayment.paymentId}`,
           });
         }
       } catch (err: any) {

@@ -25,6 +25,7 @@ import { ScoringService } from '../services/scoring.service';
 import { ClaimParticipantDto, LiveMatchesQueryDto } from '../dto/scoring.dto';
 
 @ApiTags('Public & Player Matches')
+@Throttle({ default: { limit: 60, ttl: 60000 } })
 @Controller()
 export class PublicMatchController {
   constructor(private readonly scoringService: ScoringService) {}
@@ -152,6 +153,7 @@ export class PublicMatchController {
 
   @Public()
   @UseInterceptors(OptionalAuthInterceptor)
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Sse('matches/:idOrShareToken/stream')
   @ApiOperation({ summary: 'Realtime SSE scoreboard stream with Last-Event-ID resume & heartbeat' })
   async streamMatch(

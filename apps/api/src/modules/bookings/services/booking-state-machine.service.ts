@@ -58,7 +58,13 @@ export class BookingStateMachine {
   ): void {
     const from = booking.status;
 
-    if (!this.canTransition(from, to)) {
+    const isAuthorizedSystemRecovery =
+      from === BookingStatus.CANCELLED &&
+      to === BookingStatus.CONFIRMED &&
+      actor.role === 'SYSTEM' &&
+      Boolean(reason?.startsWith('PAYMENT_CAPTURE_RECOVERY'));
+
+    if (!this.canTransition(from, to) && !isAuthorizedSystemRecovery) {
       throw new BadRequestException({
         code: 'INVALID_STATUS_TRANSITION',
         message: `Cannot transition booking ${booking.bookingCode || booking._id} from ${from} to ${to}.`,
