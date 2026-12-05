@@ -7,6 +7,7 @@ vi.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
   return {
     AFTER_FIRST_UNLOCK: 0,
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
     setItemAsync: vi.fn(async (key: string, value: string) => {
       store.set(key, value);
     }),
