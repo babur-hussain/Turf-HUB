@@ -40,12 +40,31 @@ echo -e "Live URL      : ${BOLD}https://server.turfhub.lfvs.in/v1${NC}"
 echo -e "Identity Key  : ${BOLD}$PEM_KEY${NC}"
 echo ""
 
-# 1. Check Identity Key
+# 1. Check Identity Key (copy to a private temp key if chmod on the original is not permitted)
 if [ ! -f "$PEM_KEY" ]; then
   echo -e "${RED}❌ Error: Identity key not found at $PEM_KEY${NC}"
   exit 1
 fi
-chmod 400 "$PEM_KEY"
+
+ORIG_PEM_KEY="$PEM_KEY"
+TMP_PEM=""
+TMP_ARCHIVE=""
+cleanup() {
+  if [ -n "$TMP_PEM" ] && [ -f "$TMP_PEM" ]; then
+    rm -f "$TMP_PEM"
+  fi
+  if [ -n "$TMP_ARCHIVE" ] && [ -f "$TMP_ARCHIVE" ]; then
+    rm -f "$TMP_ARCHIVE"
+  fi
+}
+trap cleanup EXIT
+
+if ! chmod 400 "$PEM_KEY" 2>/dev/null; then
+  TMP_PEM="$(mktemp /tmp/turfhub-pem.XXXXXX)"
+  cp "$PEM_KEY" "$TMP_PEM"
+  chmod 400 "$TMP_PEM"
+  PEM_KEY="$TMP_PEM"
+fi
 
 # 2. Local Build
 echo -e "${YELLOW}📦 [1/5] Building latest TypeScript packages locally...${NC}"
@@ -152,5 +171,5 @@ if [ "$HEALTH_OK" = true ]; then
   echo -e "Docs          : ${CYAN}https://server.turfhub.lfvs.in/docs${NC}"
 else
   echo -e "${RED}⚠️ Warning: Health check did not return HTTP 200 within 30 seconds.${NC}"
-  echo -e "Check remote logs with: ssh -i \"$PEM_KEY\" $EC2_USER@$EC2_HOST 'docker logs turfhub-api --tail 50'"
+  echo -e "Check remote logs with: ssh -i \"$ORIG_PEM_KEY\" $EC2_USER@$EC2_HOST 'docker logs turfhub-api --tail 50'"
 fi
