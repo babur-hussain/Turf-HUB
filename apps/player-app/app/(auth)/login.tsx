@@ -25,14 +25,14 @@ import {
   useAuth,
   haptic,
 } from '@turfhub/mobile-core';
-import { Globe, Sun, Moon, Phone, Mail, Lock, User as UserIcon } from 'lucide-react-native';
+import { X, Phone, Mail, Lock, User as UserIcon } from 'lucide-react-native';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors, isDark, setThemeMode } = useTheme();
-  const { t, locale, setLocale } = useTranslation();
+  const { colors } = useTheme();
+  const { t, locale } = useTranslation();
   const {
     user,
     isAuthenticated,
@@ -136,14 +136,13 @@ export default function LoginScreen() {
     }
   }, [isAuthenticated, router]);
 
-  const toggleLanguage = () => {
+  const handleClose = () => {
     haptic.selection();
-    setLocale(locale === 'en' ? 'hi' : 'en');
-  };
-
-  const toggleTheme = () => {
-    haptic.selection();
-    setThemeMode(isDark ? 'light' : 'dark');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)' as any);
+    }
   };
 
   // 1. Phone OTP Handlers
@@ -381,27 +380,18 @@ export default function LoginScreen() {
       <Header
         title="Turf Host"
         rightAction={
-          <View style={styles.headerControls}>
-            <TouchableOpacity
-              onPress={toggleLanguage}
-              style={[styles.controlPill, { borderColor: colors.border }]}
-            >
-              <Globe size={14} color={colors.foreground} />
-              <Text variant="caption" style={styles.controlText}>
-                {locale === 'en' ? 'हिन्दी' : 'English'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={toggleTheme}
-              style={[styles.controlIcon, { borderColor: colors.border }]}
-            >
-              {isDark ? (
-                <Sun size={16} color={colors.foreground} />
-              ) : (
-                <Moon size={16} color={colors.foreground} />
-              )}
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={handleClose}
+            accessibilityLabel="Close"
+            accessibilityRole="button"
+            hitSlop={8}
+            style={[
+              styles.closeButton,
+              { borderColor: colors.border, backgroundColor: colors.card },
+            ]}
+          >
+            <X size={18} color={colors.foreground} />
+          </TouchableOpacity>
         }
       />
 
@@ -693,27 +683,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'space-between',
   },
-  headerControls: {
-    flexDirection: 'row',
+  closeButton: {
+    width: 34,
+    height: 34,
     alignItems: 'center',
-    gap: 8,
-  },
-  controlPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  controlIcon: {
-    padding: 6,
-    borderWidth: 1,
-    borderRadius: 20,
-  },
-  controlText: {
-    fontWeight: '600',
+    borderRadius: 17,
   },
   heroSection: {
     marginTop: 16,

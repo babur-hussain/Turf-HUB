@@ -15,8 +15,11 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+import {
+  InAppRazorpayModal,
+  type CheckoutDismissOutcome,
+} from '../../components/bookings/InAppRazorpayModal';
 import {
   BottomSheet,
   Screen,
@@ -48,7 +51,8 @@ import {
   Trash2,
   Users,
   CreditCard,
-  Smartphone,
+  Wallet,
+  Banknote,
   Check,
   MessageCircle,
   Phone,
@@ -58,6 +62,42 @@ import {
 } from 'lucide-react-native';
 
 const AVAILABLE_AMENITIES = Object.values(BOOKING_ADDONS_CATALOG);
+
+function formatMatchDate(rawDate: string): string {
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(rawDate.trim());
+  let parsed: Date;
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    parsed = new Date(Number(y), Number(m) - 1, Number(d));
+  } else {
+    parsed = new Date(rawDate);
+  }
+  if (Number.isNaN(parsed.getTime())) {
+    return rawDate;
+  }
+  return parsed.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatSlotTime(rawTime: string): string {
+  const trimmed = rawTime.trim();
+  if (/^\d{1,2}:\d{2}\s?(AM|PM)$/i.test(trimmed)) {
+    return trimmed.toUpperCase();
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return trimmed;
+  }
+  const hours = parsed.getHours();
+  const mins = String(parsed.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const h12 = hours % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${mins} ${ampm}`;
+}
 
 interface PlayerEntry {
   name: string;
@@ -175,6 +215,11 @@ export default function BookingCheckoutScreen() {
   const dateStr = params.date || new Date().toISOString().split('T')[0];
   const startTime = params.startTime || '07:00 PM';
   const endTime = params.endTime || '08:00 PM';
+  const formattedDate = useMemo(() => formatMatchDate(dateStr), [dateStr]);
+  const formattedTimeRange = useMemo(
+    () => `${formatSlotTime(startTime)} – ${formatSlotTime(endTime)}`,
+    [startTime, endTime],
+  );
   const slotPricePaise = parseInt(params.pricePaise || '120000', 10);
 
   // Track active pending booking so retries & app-resume never double-book or strand slots
@@ -183,6 +228,11 @@ export default function BookingCheckoutScreen() {
     bookingCode: string;
     checkoutToken?: string;
     gateway?: string;
+  } | null>(null);
+  const [inAppCheckout, setInAppCheckout] = useState<{
+    bookingId: string;
+    checkoutUrl: string;
+    checkoutToken?: string;
   } | null>(null);
   const pendingBookingRef = useRef(activePendingBooking);
   pendingBookingRef.current = activePendingBooking;
@@ -199,6 +249,7 @@ export default function BookingCheckoutScreen() {
 
   const navigateToConfirmedBooking = useCallback(
     (bookingId: string) => {
+      setInAppCheckout(null);
       setActivePendingBooking(null);
       pendingBookingRef.current = null;
       queryClient.invalidateQueries({ queryKey: ['active-booking'] });
@@ -211,7 +262,7 @@ export default function BookingCheckoutScreen() {
     [queryClient, router],
   );
 
-  // Sync payment status immediately if user returns from UPI app / Safari / backgrounding
+  // Sync payment status immediately if user returns from UPI app / backgrounding
   useEffect(() => {
     const sub = AppState.addEventListener('change', async nextState => {
       const pending = pendingBookingRef.current;
@@ -221,11 +272,6 @@ export default function BookingCheckoutScreen() {
             `/bookings/${pending.bookingId}/payment-status?refresh=true`,
           );
           if (statusRes?.isConfirmed || statusRes?.status === 'CONFIRMED') {
-            try {
-              WebBrowser.dismissAuthSession();
-            } catch {
-              // ignore
-            }
             navigateToConfirmedBooking(pending.bookingId);
           }
         } catch {
@@ -241,116 +287,89 @@ export default function BookingCheckoutScreen() {
       const redirectUrl = Linking.createURL(`bookings/${bookingId}`);
       const tokenQuery = checkoutToken ? `&token=${encodeURIComponent(checkoutToken)}` : '';
       const checkoutUrl = `${apiBase}/bookings/${bookingId}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
+      setInAppCheckout({ bookingId, checkoutUrl, checkoutToken });
+    },
+    [apiBase],
+  );
 
-      let isConfirmedAndNavigated = false;
-      const pollTimer = setInterval(async () => {
-        if (isConfirmedAndNavigated) return;
-        try {
-          const pollRes = await mobileApi.get<{ status: string }>(
-            `/bookings/${bookingId}/payment-status?refresh=false`,
-          );
-          if (pollRes.status === 'CONFIRMED') {
-            isConfirmedAndNavigated = true;
-            clearInterval(pollTimer);
-            try {
-              WebBrowser.dismissAuthSession();
-            } catch {
-              // ignore session dismiss error
-            }
-            navigateToConfirmedBooking(bookingId);
-          }
-        } catch {
-          // background poll ignore
-        }
-      }, 1500);
+  const handleInAppCheckoutDismiss = useCallback(
+    async (outcome: CheckoutDismissOutcome) => {
+      const session = inAppCheckout;
+      setInAppCheckout(null);
+      if (!session?.bookingId) return;
 
+      const { bookingId, checkoutToken } = session;
+
+      // Verify live status directly against backend + gateway after in-app modal closes
       try {
-        await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
-      } finally {
-        clearInterval(pollTimer);
-      }
+        const verifyRes = await mobileApi.get<{
+          status: string;
+          isConfirmed?: boolean;
+          checkoutToken?: string;
+        }>(`/bookings/${bookingId}/payment-status?refresh=true`);
+        if (verifyRes.isConfirmed || verifyRes.status === 'CONFIRMED') {
+          navigateToConfirmedBooking(bookingId);
+          return;
+        }
 
-      if (!isConfirmedAndNavigated) {
-        // Verify live status directly against backend + gateway after sheet closes
-        try {
-          const verifyRes = await mobileApi.get<{
-            status: string;
-            isConfirmed?: boolean;
-            checkoutToken?: string;
-          }>(`/bookings/${bookingId}/payment-status?refresh=true`);
-          if (verifyRes.isConfirmed || verifyRes.status === 'CONFIRMED') {
-            isConfirmedAndNavigated = true;
-            navigateToConfirmedBooking(bookingId);
-            return;
-          }
+        const latestToken = verifyRes.checkoutToken || checkoutToken;
 
-          const latestToken = verifyRes.checkoutToken || checkoutToken;
-
-          if (verifyRes.status === 'EXPIRED' || verifyRes.status === 'CANCELLED') {
-            setActivePendingBooking(null);
-            Alert.alert(
-              'Checkout Ended',
-              'This booking hold expired or was cancelled. Any debited amount will be refunded automatically.',
-              [
-                {
-                  text: 'View Details',
-                  onPress: () => router.replace(`/bookings/${bookingId}` as any),
-                },
-              ],
-            );
-            return;
-          }
-
+        if (
+          outcome === 'cancelled' ||
+          outcome === 'expired' ||
+          verifyRes.status === 'EXPIRED' ||
+          verifyRes.status === 'CANCELLED'
+        ) {
+          setActivePendingBooking(null);
+          queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
           Alert.alert(
-            'Payment Incomplete',
-            'Your payment is still pending and your slot hold remains active. You can retry now, cancel to release the slot, or check details later.',
+            outcome === 'cancelled' || verifyRes.status === 'CANCELLED'
+              ? 'Slot Released'
+              : 'Checkout Ended',
+            outcome === 'cancelled' || verifyRes.status === 'CANCELLED'
+              ? 'Your pending booking was cancelled and the slot hold has been released.'
+              : 'This booking hold expired or was cancelled. Any debited amount will be refunded automatically.',
             [
               {
-                text: 'Retry Payment',
-                onPress: () => launchHostedCheckout(bookingId, latestToken),
-              },
-              {
-                text: 'Cancel & Release Slot',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    const cancelRes = await mobileApi.post<{
-                      outcome: string;
-                      message: string;
-                    }>(`/bookings/${bookingId}/cancel-pending`, {
-                      reason: 'USER_CANCELLED_MOBILE_CHECKOUT',
-                    });
-                    if (cancelRes.outcome === 'ALREADY_CONFIRMED') {
-                      navigateToConfirmedBooking(bookingId);
-                      return;
-                    }
-                    setActivePendingBooking(null);
-                    queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
-                    Alert.alert('Slot Released', cancelRes.message || 'Hold released.');
-                    router.back();
-                  } catch (e: any) {
-                    Alert.alert('Notice', e?.message || 'Unable to release slot right now.');
-                  }
-                },
-              },
-              {
-                text: 'View Booking',
+                text: 'View Details',
                 onPress: () => router.replace(`/bookings/${bookingId}` as any),
               },
             ],
           );
           return;
-        } catch {
-          // Fall back cleanly if offline
         }
 
         Alert.alert(
-          'Payment Status Unknown',
-          'Could not verify payment status over the network. If money was debited, your booking will sync automatically once online.',
+          'Payment Incomplete',
+          'Your payment is still pending and your slot hold remains active. You can retry now, cancel to release the slot, or check details later.',
           [
             {
-              text: 'Retry Checkout',
-              onPress: () => launchHostedCheckout(bookingId, checkoutToken),
+              text: 'Retry Payment',
+              onPress: () => launchHostedCheckout(bookingId, latestToken),
+            },
+            {
+              text: 'Cancel & Release Slot',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  const cancelRes = await mobileApi.post<{
+                    outcome: string;
+                    message: string;
+                  }>(`/bookings/${bookingId}/cancel-pending`, {
+                    reason: 'USER_CANCELLED_MOBILE_CHECKOUT',
+                  });
+                  if (cancelRes.outcome === 'ALREADY_CONFIRMED') {
+                    navigateToConfirmedBooking(bookingId);
+                    return;
+                  }
+                  setActivePendingBooking(null);
+                  queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+                  Alert.alert('Slot Released', cancelRes.message || 'Hold released.');
+                  router.back();
+                } catch (e: any) {
+                  Alert.alert('Notice', e?.message || 'Unable to release slot right now.');
+                }
+              },
             },
             {
               text: 'View Booking',
@@ -358,9 +377,27 @@ export default function BookingCheckoutScreen() {
             },
           ],
         );
+        return;
+      } catch {
+        // Fall back cleanly if offline
       }
+
+      Alert.alert(
+        'Payment Status Unknown',
+        'Could not verify payment status over the network. If money was debited, your booking will sync automatically once online.',
+        [
+          {
+            text: 'Retry Checkout',
+            onPress: () => launchHostedCheckout(bookingId, checkoutToken),
+          },
+          {
+            text: 'View Booking',
+            onPress: () => router.replace(`/bookings/${bookingId}` as any),
+          },
+        ],
+      );
     },
-    [apiBase, navigateToConfirmedBooking, queryClient, router],
+    [inAppCheckout, launchHostedCheckout, navigateToConfirmedBooking, queryClient, router],
   );
 
   // 1. Slot Hold Timer (10 minutes countdown)
@@ -518,7 +555,7 @@ export default function BookingCheckoutScreen() {
   const [whatsAppUpdates, setWhatsAppUpdates] = useState(true);
 
   // 6. Payment Method
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'wallet' | 'cash'>('online');
 
   // 7. Calculations (All Integer Paise)
   const couponDiscountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
@@ -529,6 +566,38 @@ export default function BookingCheckoutScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleConfirmAndPay = async () => {
+    if (paymentMethod === 'wallet') {
+      haptic.warning();
+      Alert.alert(
+        'Wallet Payment Coming Soon',
+        'Turf Host Wallet is not active yet. Please select Online Payment (includes UPI, Cards, NetBanking & Razorpay Wallets) to confirm your slot.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Use Online Payment',
+            onPress: () => setPaymentMethod('online'),
+          },
+        ],
+      );
+      return;
+    }
+
+    if (paymentMethod === 'cash') {
+      haptic.warning();
+      Alert.alert(
+        'Online Prepayment Required',
+        'Cash payment at the turf is not enabled for booking holds right now. Please select Online Payment to lock your slot.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Use Online Payment',
+            onPress: () => setPaymentMethod('online'),
+          },
+        ],
+      );
+      return;
+    }
+
     // 1. Ensure at least one valid mobile number of the host is provided
     const digits = hostPhone.replace(/\D/g, '');
     if (!isValidIndianMobile(digits)) {
@@ -675,11 +744,17 @@ export default function BookingCheckoutScreen() {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* 2. Match Details Card */}
         <Card variant="outlined" style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, marginRight: 10 }}>
               <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
                 {groundName}
               </Text>
@@ -694,27 +769,37 @@ export default function BookingCheckoutScreen() {
             </View>
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
           <View style={styles.matchMetaRow}>
-            <View style={styles.metaItem}>
-              <Calendar size={16} color={colors.mutedForeground} />
+            <View
+              style={[
+                styles.metaPill,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+            >
+              <Calendar size={15} color={colors.primary} />
               <Text
-                variant="body"
+                variant="subheadline"
                 color={colors.foreground}
-                style={{ marginLeft: 6, fontWeight: '600' }}
+                style={{ marginLeft: 7, fontWeight: '600' }}
               >
-                {dateStr}
+                {formattedDate}
               </Text>
             </View>
-            <View style={styles.metaItem}>
-              <Clock size={16} color={colors.mutedForeground} />
+            <View
+              style={[
+                styles.metaPill,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+            >
+              <Clock size={15} color={colors.primary} />
               <Text
-                variant="body"
+                variant="subheadline"
                 color={colors.foreground}
-                style={{ marginLeft: 6, fontWeight: '600' }}
+                style={{ marginLeft: 7, fontWeight: '600' }}
               >
-                {startTime} - {endTime}
+                {formattedTimeRange}
               </Text>
             </View>
           </View>
@@ -722,10 +807,14 @@ export default function BookingCheckoutScreen() {
 
         {/* 2b. Host Contact Details (At least one mobile number is required!) */}
         <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+          <Text
+            variant="title3"
+            color={colors.foreground}
+            style={{ fontWeight: '700', flexShrink: 1 }}
+          >
             Host Contact & WhatsApp Pass
           </Text>
-          <Text variant="caption" color={colors.mutedForeground}>
+          <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
             Required for gate entry
           </Text>
         </View>
@@ -736,9 +825,14 @@ export default function BookingCheckoutScreen() {
               <View style={[styles.hostAvatar, { backgroundColor: `${colors.primary}20` }]}>
                 <User size={20} color={colors.primary} />
               </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text variant="bodyBold" color={colors.foreground}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.hostNameBadgeRow}>
+                  <Text
+                    variant="bodyBold"
+                    color={colors.foreground}
+                    numberOfLines={1}
+                    style={{ flexShrink: 1 }}
+                  >
                     {hostDisplayName}
                   </Text>
                   <View style={[styles.verifiedBadge, { backgroundColor: '#10B98120' }]}>
@@ -752,10 +846,10 @@ export default function BookingCheckoutScreen() {
                     </Text>
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
                   <Phone size={13} color={colors.mutedForeground} />
                   <Text
-                    variant="body"
+                    variant="subheadline"
                     color={colors.foreground}
                     style={{ marginLeft: 6, fontWeight: '600' }}
                   >
@@ -768,20 +862,21 @@ export default function BookingCheckoutScreen() {
                   haptic.selection();
                   setIsEditingPhone(true);
                 }}
+                hitSlop={6}
                 style={[styles.editPhoneBtn, { borderColor: colors.border }]}
               >
-                <Text variant="caption" color={colors.primary} style={{ fontWeight: '600' }}>
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
                   Change
                 </Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.hostNoteRow}>
+            <View style={[styles.hostNoteRow, { borderTopColor: colors.border }]}>
               <MessageCircle size={14} color="#25D366" />
               <Text
                 variant="caption"
                 color={colors.mutedForeground}
-                style={{ marginLeft: 6, flex: 1 }}
+                style={{ marginLeft: 8, flex: 1, lineHeight: 18 }}
               >
                 Match pass, venue directions & booking ID will be delivered to this number.
               </Text>
@@ -894,7 +989,7 @@ export default function BookingCheckoutScreen() {
             ) : null}
 
             {!initialHostDigits && (
-              <View style={styles.saveProfileRow}>
+              <View style={[styles.saveProfileRow, { borderTopColor: colors.border }]}>
                 <View style={{ flex: 1, marginRight: 10 }}>
                   <Text
                     variant="subheadline"
@@ -919,10 +1014,14 @@ export default function BookingCheckoutScreen() {
 
         {/* 3. Add-on Amenities */}
         <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+          <Text
+            variant="title3"
+            color={colors.foreground}
+            style={{ fontWeight: '700', flexShrink: 1 }}
+          >
             Add-on Amenities & Equipment
           </Text>
-          <Text variant="caption" color={colors.mutedForeground}>
+          <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
             Optional match gear
           </Text>
         </View>
@@ -945,7 +1044,7 @@ export default function BookingCheckoutScreen() {
                   },
                 ]}
               >
-                <View style={styles.amenityIconContainer}>
+                <View style={[styles.amenityIconContainer, { backgroundColor: colors.muted }]}>
                   <Text style={{ fontSize: 24 }}>{amenity.icon}</Text>
                 </View>
 
@@ -991,7 +1090,7 @@ export default function BookingCheckoutScreen() {
                       }}
                       style={[styles.qtyBtn, { backgroundColor: colors.primary }]}
                     >
-                      <Plus size={14} color="#000" />
+                      <Plus size={14} color={colors.primaryForeground} />
                     </TouchableOpacity>
                   </View>
                 ) : (
@@ -1047,9 +1146,9 @@ export default function BookingCheckoutScreen() {
               }}
               style={[
                 styles.rosterOption,
+                { borderColor: rosterMode === 'later' ? colors.primary : colors.border },
                 rosterMode === 'later' && {
                   backgroundColor: `${colors.primary}20`,
-                  borderColor: colors.primary,
                 },
                 { borderRadius: radii.sm },
               ]}
@@ -1080,9 +1179,9 @@ export default function BookingCheckoutScreen() {
               }}
               style={[
                 styles.rosterOption,
+                { borderColor: rosterMode === 'now' ? colors.primary : colors.border },
                 rosterMode === 'now' && {
                   backgroundColor: `${colors.primary}20`,
-                  borderColor: colors.primary,
                 },
                 { borderRadius: radii.sm, marginTop: 8 },
               ]}
@@ -1252,7 +1351,7 @@ export default function BookingCheckoutScreen() {
             onChangeText={setMatchNotes}
           />
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1, marginRight: 12 }}>
@@ -1288,33 +1387,40 @@ export default function BookingCheckoutScreen() {
         <Card variant="outlined" style={styles.card}>
           {[
             {
-              id: 'upi',
-              label: 'UPI (GPay / PhonePe / Paytm / BHIM)',
-              desc: 'Instant 0% fee payment with any UPI app',
-              icon: Smartphone,
-              recommended: true,
-            },
-            {
-              id: 'card',
-              label: 'Credit / Debit Card',
-              desc: 'Visa, MasterCard, RuPay, Maestro',
+              id: 'online' as const,
+              label: 'Online Payment',
+              desc: 'UPI (GPay, PhonePe, Paytm), Cards, NetBanking & more',
               icon: CreditCard,
+              badge: 'INSTANT',
+              badgeColor: '#10B981',
+              badgeBg: '#10B98122',
             },
             {
-              id: 'netbanking',
-              label: 'NetBanking',
-              desc: 'All major Indian banks supported',
-              icon: ShieldCheck,
+              id: 'wallet' as const,
+              label: 'Wallet',
+              desc: 'Pay using Turf Host Wallet balance',
+              icon: Wallet,
+              badge: 'SOON',
+              badgeColor: '#F59E0B',
+              badgeBg: '#F59E0B22',
             },
-          ].map(opt => {
+            {
+              id: 'cash' as const,
+              label: 'Cash at Turf',
+              desc: 'Pay cash directly at the turf reception desk',
+              icon: Banknote,
+            },
+          ].map((opt, idx, arr) => {
             const isSelected = paymentMethod === opt.id;
             const IconComp = opt.icon;
+            const isLast = idx === arr.length - 1;
             return (
               <TouchableOpacity
                 key={opt.id}
+                activeOpacity={0.85}
                 onPress={() => {
                   haptic.selection();
-                  setPaymentMethod(opt.id as any);
+                  setPaymentMethod(opt.id);
                 }}
                 style={[
                   styles.paymentOption,
@@ -1322,39 +1428,87 @@ export default function BookingCheckoutScreen() {
                     borderColor: isSelected ? colors.primary : colors.border,
                     backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
                     borderRadius: radii.sm,
+                    marginBottom: isLast ? 0 : 10,
                   },
                 ]}
               >
-                <IconComp size={20} color={isSelected ? colors.primary : colors.mutedForeground} />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
+                <View
+                  style={[
+                    styles.paymentIconBox,
+                    { backgroundColor: isSelected ? `${colors.primary}20` : colors.muted },
+                  ]}
+                >
+                  <IconComp
+                    size={20}
+                    color={isSelected ? colors.primary : colors.mutedForeground}
+                  />
+                </View>
+
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.paymentTitleRow}>
+                    <Text
+                      variant="body"
+                      color={colors.foreground}
+                      style={{ fontWeight: '700', flexShrink: 1 }}
+                    >
                       {opt.label}
                     </Text>
-                    {opt.recommended && (
-                      <View style={[styles.recBadge, { backgroundColor: '#10B98122' }]}>
-                        <Text variant="caption" color="#10B981" style={{ fontWeight: '700' }}>
-                          FASTEST
+                    {opt.badge && (
+                      <View style={[styles.recBadge, { backgroundColor: opt.badgeBg }]}>
+                        <Text
+                          variant="caption"
+                          color={opt.badgeColor}
+                          style={{ fontWeight: '700', fontSize: 10 }}
+                        >
+                          {opt.badge}
                         </Text>
                       </View>
                     )}
                   </View>
-                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                  <Text
+                    variant="caption"
+                    color={colors.mutedForeground}
+                    style={{ marginTop: 3, lineHeight: 16 }}
+                  >
                     {opt.desc}
                   </Text>
                 </View>
+
                 <View
                   style={[
                     styles.radioCircle,
                     {
                       borderColor: isSelected ? colors.primary : colors.border,
-                      backgroundColor: isSelected ? colors.primary : 'transparent',
                     },
                   ]}
-                />
+                >
+                  {isSelected && (
+                    <View style={[styles.radioInnerDot, { backgroundColor: colors.primary }]} />
+                  )}
+                </View>
               </TouchableOpacity>
             );
           })}
+
+          {paymentMethod !== 'online' && (
+            <View
+              style={[
+                styles.paymentNoticeBox,
+                { backgroundColor: '#F59E0B15', borderColor: '#F59E0B45', borderRadius: radii.sm },
+              ]}
+            >
+              <AlertCircle size={15} color="#F59E0B" />
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ marginLeft: 8, flex: 1, lineHeight: 17 }}
+              >
+                {paymentMethod === 'wallet'
+                  ? 'Turf Host Wallet is coming soon. Use Online Payment (supports UPI, Cards, NetBanking & third-party wallets).'
+                  : 'Instant slot locks currently require Online Payment. Cash at Turf will be enabled per venue soon.'}
+              </Text>
+            </View>
+          )}
         </Card>
 
         {/* 8. Itemized Price Breakdown */}
@@ -1386,9 +1540,12 @@ export default function BookingCheckoutScreen() {
               <Text variant="body" color="#10B981">
                 Coupon Discount ({appliedCoupon?.code})
               </Text>
-              <Text variant="bodyBold" color="#10B981">
-                - ₹{(couponDiscountPaise / 100).toFixed(0)}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text variant="bodyBold" color="#10B981">
+                  -{' '}
+                </Text>
+                <MoneyText paise={couponDiscountPaise} variant="bodyBold" color="#10B981" />
+              </View>
             </View>
           )}
 
@@ -1408,7 +1565,7 @@ export default function BookingCheckoutScreen() {
             </Text>
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
           <View style={styles.billRow}>
             <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
@@ -1431,9 +1588,6 @@ export default function BookingCheckoutScreen() {
             </Text>
           </View>
         </Card>
-
-        {/* Space for bottom checkout bar */}
-        <View style={{ height: 100 }} />
       </ScrollView>
 
       {/* 9. Sticky Bottom Checkout Bar */}
@@ -1581,6 +1735,14 @@ export default function BookingCheckoutScreen() {
           style={{ marginTop: 20 }}
         />
       </BottomSheet>
+
+      <InAppRazorpayModal
+        visible={Boolean(inAppCheckout)}
+        bookingId={inAppCheckout?.bookingId ?? null}
+        checkoutUrl={inAppCheckout?.checkoutUrl ?? null}
+        onConfirmed={navigateToConfirmedBooking}
+        onDismiss={handleInAppCheckoutDismiss}
+      />
     </Screen>
   );
 }
@@ -1617,21 +1779,27 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#ffffff15',
     marginVertical: 12,
   },
   matchMetaRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  metaItem: {
+  metaPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 8,
     marginTop: 4,
   },
@@ -1763,22 +1931,49 @@ const styles = StyleSheet.create({
   paymentOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderWidth: 1,
-    marginBottom: 8,
+    gap: 12,
+    padding: 14,
+    borderWidth: 1.5,
+  },
+  paymentIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  paymentTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   radioCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 2,
-    marginLeft: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radioInnerDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   recBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 6,
+    borderRadius: 6,
+  },
+  paymentNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderWidth: 1,
+    marginTop: 10,
   },
   billRow: {
     flexDirection: 'row',
@@ -1806,16 +2001,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderTopWidth: 1,
   },
   payBtn: {
-    minWidth: 180,
+    minWidth: 156,
   },
   hostProfileRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
   hostAvatar: {
     width: 44,
@@ -1823,22 +2020,29 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  hostNameBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   editPhoneBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
+    flexShrink: 0,
   },
   hostNoteRow: {
     flexDirection: 'row',
@@ -1846,7 +2050,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#ffffff10',
   },
   phoneRequiredHeader: {
     flexDirection: 'row',

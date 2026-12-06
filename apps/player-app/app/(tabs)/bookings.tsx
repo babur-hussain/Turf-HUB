@@ -68,8 +68,17 @@ export default function BookingsScreen() {
   });
 
   const allBookings = data?.data || [];
-  const upcomingBookings = allBookings.filter(b => UPCOMING_STATUSES.has(b.status));
-  const pastBookings = allBookings.filter(b => !UPCOMING_STATUSES.has(b.status));
+  const nowMs = Date.now();
+  const isUpcomingBooking = (b: any) => {
+    if (!UPCOMING_STATUSES.has(b?.status)) return false;
+    if (b?.status === 'CONFIRMED' && b?.endTime) {
+      const endMs = new Date(b.endTime).getTime();
+      if (Number.isFinite(endMs) && endMs < nowMs) return false;
+    }
+    return true;
+  };
+  const upcomingBookings = allBookings.filter(isUpcomingBooking);
+  const pastBookings = allBookings.filter(b => !isUpcomingBooking(b));
   const currentList = tab === 'upcoming' ? upcomingBookings : pastBookings;
 
   useEffect(() => {

@@ -2670,6 +2670,16 @@ export class BookingService {
     setInterval(updateTimer, 1000);
     updateTimer();
 
+    function notifyNative(type, payload) {
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({ type: type }, payload || {})));
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
     function showStatus(text, bg, color) {
       statusBanner.style.display = 'block';
       statusBanner.style.background = bg;
@@ -2697,10 +2707,19 @@ export class BookingService {
         var passLabel = document.getElementById('passCodeLabel');
         if (passLabel) passLabel.textContent = 'Pass Code: ' + code;
         var retBtn = document.getElementById('autoReturnAppBtn');
-        if (retBtn) retBtn.setAttribute('href', finalUrl);
+        if (retBtn) {
+          retBtn.setAttribute('href', finalUrl);
+          retBtn.addEventListener('click', function(e) {
+            if (notifyNative('CHECKOUT_SUCCESS', { bookingId: CFG.bookingId, bookingCode: code })) {
+              e.preventDefault();
+            }
+          });
+        }
       }
 
-      try { window.location.replace(finalUrl); } catch (e) {}
+      if (!notifyNative('CHECKOUT_SUCCESS', { bookingId: CFG.bookingId, bookingCode: code })) {
+        try { window.location.replace(finalUrl); } catch (e) {}
+      }
     }
 
     function cancelCheckoutAndReturn() {
@@ -2719,10 +2738,14 @@ export class BookingService {
           handlePaymentSuccess(data.bookingCode);
           return;
         }
-        window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+        if (!notifyNative('CHECKOUT_CANCELLED', { bookingId: CFG.bookingId })) {
+          window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+        }
       })
       .catch(function() {
-        window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+        if (!notifyNative('CHECKOUT_CANCELLED', { bookingId: CFG.bookingId })) {
+          window.location.replace(CFG.targetUrlWithSep + 'status=cancelled');
+        }
       });
     }
 
@@ -2755,6 +2778,7 @@ export class BookingService {
           ondismiss: function() {
             paymentInProgress = false;
             showStatus('Payment paused. Your slot hold is still active — retry anytime before expiry or click Cancel below.', '#374151', '#E5E7EB');
+            notifyNative('CHECKOUT_DISMISSED', { bookingId: CFG.bookingId });
           }
         },
         handler: function(response) {
@@ -2778,13 +2802,16 @@ export class BookingService {
               handlePaymentSuccess(data.bookingCode);
             } else {
               showStatus('Payment verification in progress. Do not repay — returning to app...', '#F59E0B22', '#FBBF24');
-              setTimeout(function() {
-                window.location.replace(CFG.targetUrlWithSep + 'status=verifying');
-              }, 1800);
+              if (!notifyNative('CHECKOUT_VERIFYING', { bookingId: CFG.bookingId })) {
+                setTimeout(function() {
+                  window.location.replace(CFG.targetUrlWithSep + 'status=verifying');
+                }, 1800);
+              }
             }
           })
           .catch(function() {
             showStatus('Connection interrupted while confirming. If money was debited, your booking will auto-confirm shortly.', '#F59E0B22', '#FBBF24');
+            notifyNative('CHECKOUT_VERIFYING', { bookingId: CFG.bookingId });
           });
         }
       };
@@ -2795,15 +2822,18 @@ export class BookingService {
           paymentInProgress = false;
           var desc = (resp && resp.error && resp.error.description) ? resp.error.description : 'Transaction unsuccessful';
           showStatus('Payment failed: ' + desc + '. Your hold is still active — you can try another method.', '#EF444422', '#EF4444');
+          notifyNative('CHECKOUT_FAILED', { bookingId: CFG.bookingId, description: desc });
         });
         rzpInstance.open();
       } catch (e) {
         paymentInProgress = false;
         showStatus('Error launching Razorpay: ' + e.message, '#EF444422', '#EF4444');
+        notifyNative('CHECKOUT_FAILED', { bookingId: CFG.bookingId, description: e.message });
       }
     }
 
     window.addEventListener('DOMContentLoaded', function() {
+      notifyNative('CHECKOUT_READY', { bookingId: CFG.bookingId });
       if (CFG.keyId && CFG.keyId !== 'rzp_test_placeholder') {
         setTimeout(payWithRazorpay, 600);
       }
@@ -2823,6 +2853,16 @@ export class BookingService {
     const safeTitle = this.escapeHtml(title);
     const safeAction = actionUrl ? this.sanitizeRedirectUrl(actionUrl, 'unknown') : undefined;
     const safeLabel = this.escapeHtml(actionLabel || 'Open App');
+    const safeActionLiteral = safeAction
+      ? JSON.stringify(safeAction).replace(/</g, '\\u003c')
+      : 'null';
+    const nativeEventType = safeAction?.includes('status=success')
+      ? 'CHECKOUT_SUCCESS'
+      : safeAction?.includes('status=cancelled')
+        ? 'CHECKOUT_CANCELLED'
+        : safeAction?.includes('status=expired')
+          ? 'CHECKOUT_EXPIRED'
+          : 'CHECKOUT_CLOSE';
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2868,9 +2908,34 @@ export class BookingService {
   <div class="card">
     <div class="title">${safeTitle}</div>
     <div class="msg">${safeHtmlBody}</div>
-    ${safeAction ? `<a href="${this.escapeHtml(safeAction)}" class="btn">${safeLabel}</a>` : ''}
+    ${safeAction ? `<a id="msgActionBtn" href="${this.escapeHtml(safeAction)}" class="btn">${safeLabel}</a>` : ''}
   </div>
-  ${safeAction ? `<script>setTimeout(function(){ window.location.href = ${JSON.stringify(safeAction).replace(/</g, '\\u003c')}; }, 2000);</script>` : ''}
+  <script>
+    (function() {
+      var targetUrl = ${safeActionLiteral};
+      var eventType = ${JSON.stringify(nativeEventType)};
+      function notifyClose() {
+        try {
+          if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: eventType }));
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+      var btn = document.getElementById('msgActionBtn');
+      if (btn) {
+        btn.addEventListener('click', function(e) {
+          if (notifyClose()) e.preventDefault();
+        });
+      }
+      if (!notifyClose() && targetUrl) {
+        setTimeout(function() { window.location.href = targetUrl; }, 2000);
+      } else if (window.ReactNativeWebView) {
+        setTimeout(notifyClose, 1200);
+      }
+    })();
+  </script>
 </body>
 </html>`;
   }

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Platform,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -48,6 +49,7 @@ import { SPORTS_LIST, getTurfImage, getSportEmoji } from '../../constants/turf-a
 
 export default function PlayerHomeScreen() {
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
   const { colors, isDark, setThemeMode } = useTheme();
   const { t, locale, setLocale } = useTranslation();
   const { user, isAuthenticated } = useAuth();
@@ -55,6 +57,7 @@ export default function PlayerHomeScreen() {
 
   const [selectedSport, setSelectedSport] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeUpcomingIndex, setActiveUpcomingIndex] = useState(0);
 
   // 1. Fetch live venues from backend API
   const {
@@ -77,7 +80,7 @@ export default function PlayerHomeScreen() {
     staleTime: 60 * 1000,
   });
 
-  // 2. Fetch authenticated user's active confirmed booking
+  // 2. Fetch authenticated user's upcoming confirmed bookings in chronological order
   const {
     data: bookingsData,
     isRefetching: bookingsRefetching,
@@ -85,15 +88,32 @@ export default function PlayerHomeScreen() {
   } = useQuery({
     queryKey: ['active-booking', user?.uid],
     queryFn: async () => {
-      return mobileApi.get<{ data: any[] }>('/bookings?status=CONFIRMED&limit=1');
+      return mobileApi.get<{ data: any[] }>('/bookings?status=upcoming&limit=20');
     },
     enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });
 
-  const activeBooking = useMemo(() => {
-    return bookingsData?.data?.[0] || null;
+  const upcomingBookings = useMemo(() => {
+    const now = Date.now();
+    const items = bookingsData?.data || [];
+    return items
+      .filter((b: any) => {
+        if (b?.status !== 'CONFIRMED') return false;
+        const endTs = b.endTime ? new Date(b.endTime).getTime() : NaN;
+        const startTs = b.startTime ? new Date(b.startTime).getTime() : NaN;
+        const cutoff = Number.isFinite(endTs) ? endTs : startTs;
+        return !Number.isFinite(cutoff) || cutoff >= now;
+      })
+      .sort((a: any, b: any) => {
+        const aStart = a.startTime ? new Date(a.startTime).getTime() : 0;
+        const bStart = b.startTime ? new Date(b.startTime).getTime() : 0;
+        return aStart - bStart;
+      });
   }, [bookingsData]);
+
+  const upcomingCardWidth =
+    upcomingBookings.length > 1 ? Math.max(windowWidth - 56, 268) : Math.max(windowWidth - 40, 280);
 
   const venues = venuesData?.items || [];
 
@@ -414,87 +434,137 @@ export default function PlayerHomeScreen() {
           </View>
         )}
 
-        {/* 4. Active Match Pass Ticket (if player has confirmed booking) */}
-        {activeBooking && (
+        {/* 4. Upcoming Matches Carousel (all confirmed upcoming bookings in chronological order) */}
+        {upcomingBookings.length > 0 && (
           <View style={styles.activeBookingSection}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleWithBadge}>
                 <Sparkles size={16} color={colors.primary} />
-                <Text variant="title3">{t('playerHome.activeBookingTitle')}</Text>
-              </View>
-              <StatusBadge status={activeBooking.status} />
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={() => {
-                haptic.light();
-                router.push(`/bookings/${activeBooking.id}` as any);
-              }}
-              style={[
-                styles.ticketCard,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.ticketMain}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text variant="title3" numberOfLines={1}>
-                    {activeBooking.venueName}
-                  </Text>
-                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                    {activeBooking.groundName} • {activeBooking.sport}
-                  </Text>
-
-                  <View style={styles.ticketTimeRow}>
-                    <Calendar size={13} color={colors.primary} />
-                    <Text variant="caption" style={styles.ticketTimeText}>
-                      {new Date(activeBooking.startTime).toLocaleDateString('en-IN', {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                      {', '}
-                      {new Date(activeBooking.startTime).toLocaleTimeString('en-IN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                <Text variant="title3">
+                  {upcomingBookings.length > 1
+                    ? 'Upcoming Matches'
+                    : t('playerHome.activeBookingTitle')}
+                </Text>
+                {upcomingBookings.length > 1 && (
+                  <View style={[styles.countPill, { backgroundColor: `${colors.primary}18` }]}>
+                    <Text variant="caption" color={colors.primary} style={styles.countPillText}>
+                      {Math.min(activeUpcomingIndex + 1, upcomingBookings.length)}/
+                      {upcomingBookings.length}
                     </Text>
                   </View>
-                </View>
-
-                <View style={[styles.qrBadge, { backgroundColor: `${colors.primary}12` }]}>
-                  <QrCode size={28} color={colors.primary} />
-                  <Text variant="caption" color={colors.primary} style={styles.passCodeText}>
-                    {activeBooking.bookingCode}
-                  </Text>
-                </View>
+                )}
               </View>
+              <StatusBadge status={upcomingBookings[0].status} />
+            </View>
 
-              <View style={[styles.ticketDivider, { borderColor: colors.border }]} />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              scrollEnabled={upcomingBookings.length > 1}
+              decelerationRate="fast"
+              snapToInterval={upcomingBookings.length > 1 ? upcomingCardWidth + 12 : undefined}
+              snapToAlignment="start"
+              onMomentumScrollEnd={e => {
+                if (upcomingBookings.length <= 1) return;
+                const step = upcomingCardWidth + 12;
+                const idx = Math.round(e.nativeEvent.contentOffset.x / step);
+                setActiveUpcomingIndex(Math.max(0, Math.min(idx, upcomingBookings.length - 1)));
+              }}
+              contentContainerStyle={
+                upcomingBookings.length > 1 ? styles.upcomingCarousel : undefined
+              }
+            >
+              {upcomingBookings.map((booking: any, idx: number) => {
+                const startDateObj = new Date(booking.startTime);
+                const endDateObj = booking.endTime ? new Date(booking.endTime) : null;
+                const dateLabel = Number.isNaN(startDateObj.getTime())
+                  ? ''
+                  : startDateObj.toLocaleDateString('en-IN', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                    });
+                const formatTime12 = (d: Date | null) => {
+                  if (!d || Number.isNaN(d.getTime())) return '';
+                  const h = d.getHours();
+                  const m = String(d.getMinutes()).padStart(2, '0');
+                  const ampm = h >= 12 ? 'PM' : 'AM';
+                  return `${String(h % 12 || 12).padStart(2, '0')}:${m} ${ampm}`;
+                };
+                const startLabel = formatTime12(startDateObj);
+                const endLabel = formatTime12(endDateObj);
+                const timeRangeLabel = endLabel ? `${startLabel} – ${endLabel}` : startLabel;
 
-              <View style={styles.ticketFooter}>
-                <View>
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    Total Paid
-                  </Text>
-                  <MoneyText
-                    paise={activeBooking.totalPaise}
-                    variant="bodyBold"
-                    color={colors.foreground}
-                  />
-                </View>
+                return (
+                  <TouchableOpacity
+                    key={booking.id || booking._id || `upcoming-${idx}`}
+                    activeOpacity={0.9}
+                    onPress={() => {
+                      haptic.light();
+                      router.push(`/bookings/${booking.id}` as any);
+                    }}
+                    style={[
+                      styles.ticketCard,
+                      {
+                        width: upcomingCardWidth,
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.ticketMain}>
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text variant="title3" numberOfLines={1}>
+                          {booking.venueName}
+                        </Text>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          numberOfLines={1}
+                          style={{ marginTop: 2 }}
+                        >
+                          {booking.groundName} • {booking.sport}
+                        </Text>
 
-                <View style={[styles.ticketCtaBtn, { backgroundColor: colors.primary }]}>
-                  <Text variant="caption" style={styles.ticketCtaText}>
-                    {t('playerHome.viewPass')}
-                  </Text>
-                  <ArrowRight size={13} color="#FFFFFF" strokeWidth={2.5} />
-                </View>
-              </View>
-            </TouchableOpacity>
+                        <View style={styles.ticketTimeRow}>
+                          <Calendar size={13} color={colors.primary} />
+                          <Text variant="caption" style={styles.ticketTimeText} numberOfLines={1}>
+                            {dateLabel}
+                            {timeRangeLabel ? `, ${timeRangeLabel}` : ''}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={[styles.qrBadge, { backgroundColor: `${colors.primary}12` }]}>
+                        <QrCode size={28} color={colors.primary} />
+                        <Text variant="caption" color={colors.primary} style={styles.passCodeText}>
+                          {booking.bookingCode}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.ticketDivider, { borderColor: colors.border }]} />
+
+                    <View style={styles.ticketFooter}>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={{ fontWeight: '600' }}
+                      >
+                        Match #{idx + 1} • Show QR at gate
+                      </Text>
+
+                      <View style={[styles.ticketCtaBtn, { backgroundColor: colors.primary }]}>
+                        <Text variant="caption" style={styles.ticketCtaText}>
+                          {t('playerHome.viewPass')}
+                        </Text>
+                        <ArrowRight size={13} color="#FFFFFF" strokeWidth={2.5} />
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         )}
 
@@ -883,6 +953,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  countPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  countPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  upcomingCarousel: {
+    gap: 12,
+    paddingRight: 4,
   },
   ticketCard: {
     borderWidth: 1,

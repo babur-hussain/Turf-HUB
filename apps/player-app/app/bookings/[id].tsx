@@ -13,10 +13,34 @@ import {
   Pressable,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
+import { InAppRazorpayModal } from '../../components/bookings/InAppRazorpayModal';
 import QRCode from 'react-native-qrcode-svg';
 import { Share } from 'react-native';
+
+function formatDisplayPhone(raw?: string): string {
+  if (!raw) return '';
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  if (digits.length === 12 && digits.startsWith('91')) {
+    const local = digits.slice(2);
+    return `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
+  }
+  return raw;
+}
+
+function formatPassTime(rawDate?: string | Date): string {
+  if (!rawDate) return '';
+  const d = new Date(rawDate);
+  if (Number.isNaN(d.getTime())) return '';
+  const hours = d.getHours();
+  const mins = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const h12 = hours % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${mins} ${ampm}`;
+}
 
 function copyToClipboardSafe(text: string): Promise<boolean> {
   try {
@@ -89,6 +113,7 @@ export default function BookingPassScreen() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
   const [resumingPayment, setResumingPayment] = useState(false);
+  const [inAppCheckoutUrl, setInAppCheckoutUrl] = useState<string | null>(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [cancellingPending, setCancellingPending] = useState(false);
 
@@ -175,10 +200,7 @@ export default function BookingPassScreen() {
         : '';
       const checkoutUrl = `${apiBase}/bookings/${id}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
 
-      await WebBrowser.openAuthSessionAsync(checkoutUrl, redirectUrl);
-      await mobileApi.get(`/bookings/${id}/payment-status?refresh=true`).catch(() => {});
-      await refetch();
-      queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+      setInAppCheckoutUrl(checkoutUrl);
     } catch (err: any) {
       haptic.error();
       Alert.alert('Payment Error', err?.message || 'Unable to resume payment.');
@@ -557,12 +579,23 @@ export default function BookingPassScreen() {
             </Text>
           </View>
 
-          <Text variant="title1" style={styles.courtName}>
-            {booking.groundName} ({booking.sport})
-          </Text>
-          <Text variant="body" color={colors.mutedForeground}>
-            {booking.venueName}
-          </Text>
+          <View style={styles.titleVenueRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="title1" style={styles.courtName}>
+                {booking.groundName}
+              </Text>
+              <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                {booking.venueName}
+              </Text>
+            </View>
+            {booking.sport ? (
+              <View style={[styles.sportBadge, { backgroundColor: `${colors.primary}18` }]}>
+                <Text variant="caption" color={colors.primary} style={styles.sportBadgeText}>
+                  {booking.sport}
+                </Text>
+              </View>
+            ) : null}
+          </View>
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -694,112 +727,156 @@ export default function BookingPassScreen() {
           )}
 
           {/* Quick Action Buttons */}
-          <View style={styles.actionButtonsRow}>
+          <View style={styles.actionsSection}>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={handleSendWhatsAppPass}
               disabled={sendingWhatsApp}
-              style={[styles.actionBtn, { backgroundColor: '#25D36622', borderColor: '#25D36666' }]}
-            >
-              {sendingWhatsApp ? (
-                <ActivityIndicator size="small" color="#25D366" />
-              ) : (
-                <MessageCircle size={15} color="#25D366" />
-              )}
-              <Text variant="caption" color="#25D366" style={{ marginLeft: 6, fontWeight: '700' }}>
-                {sendingWhatsApp ? 'Sending...' : 'Pass to WhatsApp'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleShareMatch}
-              style={[styles.actionBtn, { backgroundColor: '#25D36618', borderColor: '#25D36644' }]}
-            >
-              <Share2 size={15} color="#25D366" />
-              <Text variant="caption" color="#25D366" style={{ marginLeft: 6, fontWeight: '700' }}>
-                Share
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleOpenDirections}
               style={[
-                styles.actionBtn,
-                { backgroundColor: `${colors.primary}20`, borderColor: `${colors.primary}55` },
+                styles.primaryActionBtn,
+                { backgroundColor: '#25D36618', borderColor: '#25D36655' },
               ]}
             >
-              <Navigation size={15} color={colors.primary} />
-              <Text
-                variant="caption"
-                color={colors.primary}
-                style={{ marginLeft: 6, fontWeight: '700' }}
-              >
-                Directions
+              {sendingWhatsApp ? (
+                <ActivityIndicator size="small" color="#16A34A" />
+              ) : (
+                <MessageCircle size={17} color="#16A34A" />
+              )}
+              <Text variant="subheadline" color="#16A34A" style={styles.primaryActionBtnText}>
+                {sendingWhatsApp ? 'Sending Match Pass...' : 'Send Pass to WhatsApp'}
               </Text>
             </TouchableOpacity>
+
+            <View style={styles.secondaryActionsRow}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleShareMatch}
+                style={[
+                  styles.secondaryActionBtn,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <Share2 size={15} color={colors.foreground} />
+                <Text
+                  variant="caption"
+                  color={colors.foreground}
+                  style={styles.secondaryActionBtnText}
+                >
+                  Share Invite
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleOpenDirections}
+                style={[
+                  styles.secondaryActionBtn,
+                  { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}45` },
+                ]}
+              >
+                <Navigation size={15} color={colors.primary} />
+                <Text
+                  variant="caption"
+                  color={colors.primary}
+                  style={styles.secondaryActionBtnText}
+                >
+                  Directions
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <View style={styles.detailsRow}>
-            <View style={styles.detailCol}>
-              <View style={styles.iconLabel}>
-                <Calendar size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>
-                  Date
-                </Text>
-              </View>
-              <Text variant="bodyBold" style={styles.detailVal}>
-                {new Date(booking.startTime).toLocaleDateString('en-IN', {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </Text>
-            </View>
-            <View style={styles.detailCol}>
-              <View style={styles.iconLabel}>
-                <Clock size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>
-                  Time
-                </Text>
-              </View>
-              <Text variant="bodyBold" style={styles.detailVal}>
-                {new Date(booking.startTime).toLocaleTimeString('en-IN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-                {' - '}
-                {new Date(booking.endTime).toLocaleTimeString('en-IN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Text>
-            </View>
-          </View>
-
-          <View style={[styles.detailsRow, { marginTop: 12 }]}>
-            <View style={styles.detailCol}>
-              <View style={styles.iconLabel}>
-                <User size={13} color={colors.mutedForeground} />
-                <Text variant="caption" color={colors.mutedForeground}>
-                  Host Player
-                </Text>
-              </View>
-              <Text variant="bodyBold" style={styles.detailVal}>
-                {booking.customer?.name || 'Registered Player'}
-              </Text>
-              {booking.customer?.phone ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                  <Phone size={11} color={colors.mutedForeground} />
-                  <Text variant="caption" color={colors.mutedForeground} style={{ marginLeft: 4 }}>
-                    {booking.customer.phone}
+          <View style={styles.detailsGrid}>
+            <View style={styles.detailsRow}>
+              <View
+                style={[
+                  styles.detailTile,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.iconLabel}>
+                  <Calendar size={13} color={colors.primary} />
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Date
                   </Text>
                 </View>
-              ) : null}
+                <Text variant="bodyBold" style={styles.detailVal}>
+                  {new Date(booking.startTime).toLocaleDateString('en-IN', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.detailTile,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.iconLabel}>
+                  <Clock size={13} color={colors.primary} />
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Slot Time
+                  </Text>
+                </View>
+                <Text variant="bodyBold" style={styles.detailVal}>
+                  {formatPassTime(booking.startTime)} – {formatPassTime(booking.endTime)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.detailCol}>
-              <Text variant="caption" color={colors.mutedForeground}>
-                Total Amount Paid
-              </Text>
-              <MoneyText paise={booking.totalPaise} variant="bodyBold" color={colors.primary} />
+
+            <View style={styles.detailsRow}>
+              <View
+                style={[
+                  styles.detailTile,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.iconLabel}>
+                  <User size={13} color={colors.primary} />
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Host Player
+                  </Text>
+                </View>
+                <Text variant="bodyBold" style={styles.detailVal} numberOfLines={1}>
+                  {booking.customer?.name || 'Registered Player'}
+                </Text>
+                {booking.customer?.phone ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                    <Phone size={11} color={colors.mutedForeground} />
+                    <Text
+                      variant="caption"
+                      color={colors.mutedForeground}
+                      style={{ marginLeft: 4 }}
+                      numberOfLines={1}
+                    >
+                      {formatDisplayPhone(booking.customer.phone)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View
+                style={[
+                  styles.detailTile,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.iconLabel}>
+                  <CheckCircle2 size={13} color={colors.primary} />
+                  <Text variant="caption" color={colors.mutedForeground}>
+                    Total Paid
+                  </Text>
+                </View>
+                <MoneyText
+                  paise={booking.totalPaise}
+                  variant="title3"
+                  color={colors.primary}
+                  style={{ fontWeight: '800', marginTop: 2 }}
+                />
+              </View>
             </View>
           </View>
         </Card>
@@ -815,18 +892,27 @@ export default function BookingPassScreen() {
                 </Text>
               </View>
             </View>
-            {booking.addOns.map((addon: any, idx: number) => (
-              <View key={idx} style={styles.addonItemRow}>
-                <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
-                  {addon.quantity}x {addon.name}
-                </Text>
-                <MoneyText
-                  paise={addon.pricePaise * addon.quantity}
-                  variant="bodyBold"
-                  color={colors.primary}
-                />
-              </View>
-            ))}
+            {booking.addOns.map((addon: any, idx: number) => {
+              const isLast = idx === booking.addOns.length - 1;
+              return (
+                <View
+                  key={idx}
+                  style={[
+                    styles.addonItemRow,
+                    { borderBottomColor: colors.border, borderBottomWidth: isLast ? 0 : 1 },
+                  ]}
+                >
+                  <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
+                    {addon.quantity}x {addon.name}
+                  </Text>
+                  <MoneyText
+                    paise={addon.pricePaise * addon.quantity}
+                    variant="bodyBold"
+                    color={colors.primary}
+                  />
+                </View>
+              );
+            })}
           </Card>
         )}
 
@@ -834,19 +920,24 @@ export default function BookingPassScreen() {
         <Card style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <ShieldCheck size={18} color="#10B981" />
+              <ShieldCheck size={18} color={isPassAvailable ? '#10B981' : colors.primary} />
               <Text variant="title3" style={styles.cardHeaderTitle} numberOfLines={1}>
                 Payment &amp; Billing Details
               </Text>
             </View>
-            <View
-              style={[styles.paidBadge, { backgroundColor: '#10B98118', borderColor: '#10B98155' }]}
-            >
-              <CheckCircle2 size={11} color="#10B981" />
-              <Text variant="caption" color="#10B981" style={styles.paidBadgeText}>
-                PAID
-              </Text>
-            </View>
+            {isPassAvailable && (
+              <View
+                style={[
+                  styles.paidBadge,
+                  { backgroundColor: '#10B98118', borderColor: '#10B98155' },
+                ]}
+              >
+                <CheckCircle2 size={11} color="#10B981" />
+                <Text variant="caption" color="#10B981" style={styles.paidBadgeText}>
+                  PAID
+                </Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.billBreakdown}>
@@ -871,9 +962,12 @@ export default function BookingPassScreen() {
                 <Text variant="body" color="#10B981">
                   Coupon Discount
                 </Text>
-                <Text variant="bodyBold" color="#10B981">
-                  -₹{(couponDiscountPaise / 100).toLocaleString('en-IN')}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text variant="bodyBold" color="#10B981">
+                    -{' '}
+                  </Text>
+                  <MoneyText paise={couponDiscountPaise} variant="bodyBold" color="#10B981" />
+                </View>
               </View>
             ) : null}
 
@@ -908,7 +1002,7 @@ export default function BookingPassScreen() {
                 <Text
                   variant="caption"
                   color={colors.mutedForeground}
-                  style={styles.monoIdText}
+                  style={[styles.monoIdText, { flexShrink: 1, marginLeft: 12, textAlign: 'right' }]}
                   numberOfLines={1}
                 >
                   {booking.gatewayOrderId}
@@ -924,7 +1018,7 @@ export default function BookingPassScreen() {
                 <Text
                   variant="caption"
                   color={colors.mutedForeground}
-                  style={styles.monoIdText}
+                  style={[styles.monoIdText, { flexShrink: 1, marginLeft: 12, textAlign: 'right' }]}
                   numberOfLines={1}
                 >
                   {booking.payment.paymentId}
@@ -954,34 +1048,43 @@ export default function BookingPassScreen() {
           </View>
 
           {booking.players && booking.players.length > 0 ? (
-            booking.players.map((p: any, idx: number) => (
-              <View key={idx} style={styles.playerListItem}>
-                <View style={styles.playerNumBadge}>
-                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                    {idx + 1}
-                  </Text>
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text variant="bodyBold" color={colors.foreground}>
-                    {p.name}
-                  </Text>
-                  {p.phone && (
-                    <Text variant="caption" color={colors.mutedForeground}>
-                      {p.phone}
+            booking.players.map((p: any, idx: number) => {
+              const isLast = idx === booking.players.length - 1;
+              return (
+                <View
+                  key={idx}
+                  style={[
+                    styles.playerListItem,
+                    { borderBottomColor: colors.border, borderBottomWidth: isLast ? 0 : 1 },
+                  ]}
+                >
+                  <View style={[styles.playerNumBadge, { backgroundColor: `${colors.primary}15` }]}>
+                    <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                      {idx + 1}
                     </Text>
-                  )}
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text variant="bodyBold" color={colors.foreground}>
+                      {p.name}
+                    </Text>
+                    {p.phone && (
+                      <Text variant="caption" color={colors.mutedForeground}>
+                        {formatDisplayPhone(p.phone)}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={[styles.roleBadge, { backgroundColor: `${colors.primary}20` }]}>
+                    <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                      {p.role || 'Player'}
+                    </Text>
+                  </View>
                 </View>
-                <View style={[styles.roleBadge, { backgroundColor: `${colors.primary}20` }]}>
-                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                    {p.role || 'Player'}
-                  </Text>
-                </View>
-              </View>
-            ))
+              );
+            })
           ) : (
             <View style={{ paddingVertical: 8 }}>
-              <Text variant="body" color={colors.mutedForeground}>
-                No squad mates added yet. Tap "Manage Squad" to add teammates.
+              <Text variant="caption" color={colors.mutedForeground}>
+                No squad mates added yet. Tap &quot;Manage Squad&quot; to add teammates.
               </Text>
             </View>
           )}
@@ -1296,45 +1399,118 @@ export default function BookingPassScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <InAppRazorpayModal
+        visible={Boolean(inAppCheckoutUrl)}
+        bookingId={id ?? null}
+        checkoutUrl={inAppCheckoutUrl}
+        onConfirmed={async () => {
+          setInAppCheckoutUrl(null);
+          haptic.success();
+          queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+          queryClient.invalidateQueries({ queryKey: ['active-booking'] });
+          await refetch();
+          Alert.alert('Payment Confirmed!', 'Your match pass is now active.');
+        }}
+        onDismiss={async () => {
+          setInAppCheckoutUrl(null);
+          if (id) {
+            await mobileApi.get(`/bookings/${id}/payment-status?refresh=true`).catch(() => {});
+          }
+          await refetch();
+          queryClient.invalidateQueries({ queryKey: ['player-bookings'] });
+        }}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 12, paddingTop: 10, gap: 12, paddingBottom: 48 },
+  container: { paddingHorizontal: 14, paddingTop: 12, gap: 14, paddingBottom: 48 },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  passCard: { padding: 14 },
-  card: { padding: 14 },
+  passCard: { padding: 16, borderRadius: 20 },
+  card: { padding: 16, borderRadius: 18 },
   statusRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  courtName: { marginTop: 10, marginBottom: 2 },
-  divider: { height: 1, marginVertical: 12 },
-  qrContainer: { alignItems: 'center', marginVertical: 4 },
+  titleVenueRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 12,
+  },
+  courtName: { fontWeight: '800' },
+  sportBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginTop: 2,
+    flexShrink: 0,
+  },
+  sportBadgeText: {
+    fontWeight: '700',
+    fontSize: 11,
+    letterSpacing: 0.4,
+  },
+  divider: { height: 1, marginVertical: 14 },
+  qrContainer: { alignItems: 'center', marginVertical: 2 },
   qrPlaceholder: {
-    padding: 16,
-    borderRadius: 14,
+    padding: 18,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     width: '100%',
   },
-  qrHint: { marginTop: 8, fontWeight: '700' },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+  qrHint: { fontWeight: '700', letterSpacing: 0.4 },
+  actionsSection: {
+    gap: 10,
+    marginTop: 14,
   },
-  actionBtn: {
+  primaryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  primaryActionBtnText: {
+    marginLeft: 8,
+    fontWeight: '700',
+  },
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  secondaryActionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  detailsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  detailCol: { gap: 2, flex: 1 },
-  detailVal: { fontWeight: '600' },
-  iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  secondaryActionBtnText: {
+    marginLeft: 6,
+    fontWeight: '700',
+  },
+  detailsGrid: {
+    gap: 10,
+    marginTop: 14,
+  },
+  detailsRow: { flexDirection: 'row', gap: 10 },
+  detailTile: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    gap: 4,
+    minWidth: 0,
+  },
+  detailVal: { fontWeight: '700' },
+  iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   sectionHeader: { marginBottom: 6, fontWeight: '700' },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -1377,22 +1553,17 @@ const styles = StyleSheet.create({
   addonItemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ffffff10',
+    paddingVertical: 8,
   },
   playerListItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ffffff10',
+    paddingVertical: 10,
   },
   playerNumBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#ffffff10',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },

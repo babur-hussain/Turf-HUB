@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,7 +7,9 @@ import {
   ActivityIndicator,
   Platform,
   Image,
-  Linking,
+  useWindowDimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,15 +27,7 @@ import {
   mobileApi,
   haptic,
 } from '@turfhub/mobile-core';
-import {
-  MapPin,
-  Star,
-  CheckCircle,
-  ArrowRight,
-  Sparkles,
-  MessageCircle,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { MapPin, Star, CheckCircle, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react-native';
 import { getTurfImage, getSportEmoji } from '../../../constants/turf-assets';
 
 function extractVenueImages(venue: any): string[] {
@@ -73,7 +67,11 @@ export default function VenueDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const [heroWidth, setHeroWidth] = useState(0);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const heroScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const thumbScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const {
     data: venue,
@@ -101,7 +99,34 @@ export default function VenueDetailsScreen() {
   const venueLiveMatches = venueLiveMatchesData?.data || [];
 
   const galleryImages = useMemo(() => extractVenueImages(venue), [venue]);
-  const activeHeroUri = galleryImages[activePhotoIndex] || galleryImages[0];
+  const slideWidth = heroWidth > 0 ? heroWidth : Math.max(windowWidth - 40, 280);
+
+  useEffect(() => {
+    setActivePhotoIndex(0);
+    heroScrollRef.current?.scrollTo({ x: 0, animated: false });
+  }, [id]);
+
+  const handleSelectPhoto = (idx: number, fromSwipe = false) => {
+    const clamped = Math.max(0, Math.min(idx, galleryImages.length - 1));
+    if (clamped !== activePhotoIndex) {
+      haptic.selection();
+      setActivePhotoIndex(clamped);
+    }
+    if (!fromSwipe) {
+      heroScrollRef.current?.scrollTo({ x: clamped * slideWidth, animated: true });
+    }
+    thumbScrollRef.current?.scrollTo({
+      x: Math.max(0, clamped * 82 - slideWidth / 2 + 36),
+      animated: true,
+    });
+  };
+
+  const handleHeroMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (slideWidth <= 0) return;
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const nextIdx = Math.round(offsetX / slideWidth);
+    handleSelectPhoto(nextIdx, true);
+  };
 
   const handleGoToSlotSelection = () => {
     haptic.selection();
@@ -113,35 +138,6 @@ export default function VenueDetailsScreen() {
         venueName: venue?.name || '',
       },
     } as any);
-  };
-
-  const handleChatVenueWhatsApp = async () => {
-    haptic.selection();
-    const phone =
-      (venue as any)?.whatsapp?.whatsappNumber || venue?.contactPhone || venue?.phone || '';
-    const cleanPhone = phone.replace(/[\s+()-]/g, '');
-    const venueTitle = venue?.name || 'your turf arena';
-    const text = encodeURIComponent(
-      `Hi! I am checking out ${venueTitle} on TurfHub. Can you please share slot availability and amenities?`,
-    );
-
-    const waAppUrl = cleanPhone
-      ? `whatsapp://send?phone=${cleanPhone}&text=${text}`
-      : `whatsapp://send?text=${text}`;
-    const waWebUrl = cleanPhone
-      ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${text}`
-      : `https://api.whatsapp.com/send?text=${text}`;
-
-    try {
-      const supported = await Linking.canOpenURL(waAppUrl);
-      if (supported) {
-        await Linking.openURL(waAppUrl);
-      } else {
-        await Linking.openURL(waWebUrl);
-      }
-    } catch {
-      Linking.openURL(waWebUrl).catch(() => {});
-    }
   };
 
   if (venueLoading) {
@@ -200,10 +196,40 @@ export default function VenueDetailsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Hero Cover & Image Gallery */}
-        <View style={styles.heroWrapper}>
-          <Image source={{ uri: activeHeroUri }} style={styles.heroImage} resizeMode="cover" />
-          <View style={styles.heroOverlayTop}>
+        {/* 1. Hero Cover & Swipeable Image Gallery */}
+        <View
+          style={styles.heroWrapper}
+          onLayout={e => {
+            const measured = Math.round(e.nativeEvent.layout.width);
+            if (measured > 0 && measured !== heroWidth) {
+              setHeroWidth(measured);
+            }
+          }}
+        >
+          <ScrollView
+            ref={heroScrollRef}
+            horizontal
+            pagingEnabled
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            bounces={galleryImages.length > 1}
+            scrollEnabled={galleryImages.length > 1}
+            decelerationRate="fast"
+            scrollEventThrottle={16}
+            onMomentumScrollEnd={handleHeroMomentumEnd}
+            style={styles.heroCarousel}
+          >
+            {galleryImages.map((imgUri, idx) => (
+              <Image
+                key={`hero-${imgUri}-${idx}`}
+                source={{ uri: imgUri }}
+                style={[styles.heroImage, { width: slideWidth }]}
+                resizeMode="cover"
+              />
+            ))}
+          </ScrollView>
+
+          <View style={styles.heroOverlayTop} pointerEvents="none">
             <View style={styles.sportBadge}>
               <Text style={styles.sportBadgeText}>{getSportEmoji(venue.sports?.[0])}</Text>
             </View>
@@ -214,13 +240,13 @@ export default function VenueDetailsScreen() {
             </View>
           </View>
 
-          <View style={styles.verifiedTag}>
+          <View style={styles.verifiedTag} pointerEvents="none">
             <CheckCircle size={12} color="#10B981" />
             <Text style={styles.verifiedText}>Turf Host Verified Arena</Text>
           </View>
 
           {galleryImages.length > 1 && (
-            <View style={styles.photoCounterPill}>
+            <View style={styles.photoCounterPill} pointerEvents="none">
               <Text style={styles.photoCounterText}>
                 {activePhotoIndex + 1} / {galleryImages.length}
               </Text>
@@ -230,6 +256,7 @@ export default function VenueDetailsScreen() {
 
         {galleryImages.length > 1 && (
           <ScrollView
+            ref={thumbScrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.thumbRow}
@@ -239,10 +266,7 @@ export default function VenueDetailsScreen() {
               return (
                 <TouchableOpacity
                   key={`${imgUri}-${idx}`}
-                  onPress={() => {
-                    haptic.selection();
-                    setActivePhotoIndex(idx);
-                  }}
+                  onPress={() => handleSelectPhoto(idx)}
                   activeOpacity={0.85}
                   style={[
                     styles.thumbItem,
@@ -294,24 +318,6 @@ export default function VenueDetailsScreen() {
               <Badge key={sp} label={sp.charAt(0) + sp.slice(1).toLowerCase()} variant="default" />
             ))}
           </View>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleChatVenueWhatsApp}
-            style={[styles.waChatBtn, { backgroundColor: '#25D36615', borderColor: '#25D36655' }]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <MessageCircle size={16} color="#25D366" />
-              <Text
-                variant="subheadline"
-                color="#25D366"
-                style={{ marginLeft: 8, fontWeight: '700' }}
-              >
-                Chat with Venue on WhatsApp
-              </Text>
-            </View>
-            <ArrowRight size={14} color="#25D366" />
-          </TouchableOpacity>
         </Card>
 
         {/* 3. Amenities Card (if available) */}
@@ -486,8 +492,11 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  heroImage: {
+  heroCarousel: {
     width: '100%',
+    height: '100%',
+  },
+  heroImage: {
     height: '100%',
   },
   heroOverlayTop: {
@@ -601,16 +610,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 14,
-  },
-  waChatBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
     marginTop: 14,
   },
   sectionHeaderRow: {

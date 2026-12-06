@@ -46,6 +46,17 @@
     <string>4</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+      <string>upi</string>
+      <string>tez</string>
+      <string>gpay</string>
+      <string>phonepe</string>
+      <string>paytmmp</string>
+      <string>bhim</string>
+      <string>credpay</string>
+      <string>amazonpay</string>
+    </array>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>NSAppTransportSecurity</key>
