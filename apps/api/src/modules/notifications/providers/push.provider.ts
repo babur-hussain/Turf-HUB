@@ -4,6 +4,15 @@ import { FirebaseAdminService } from '../../../firebase/firebase.module';
 import { DevOutboxService } from './dev-outbox.service';
 import { NotificationChannel } from '@turfhub/shared';
 
+export interface PushSendOptions {
+  sound?: boolean;
+  vibration?: boolean;
+  badgeCount?: number;
+  highPriority?: boolean;
+  richMedia?: boolean;
+  priority?: string;
+}
+
 export interface PushSendResult {
   success: boolean;
   messageId?: string;
@@ -16,6 +25,7 @@ export interface PushProvider {
     recipient: { userId: string; tokens: string[] },
     content: PushRendered,
     dedupeKey: string,
+    options?: PushSendOptions,
   ): Promise<PushSendResult>;
 }
 
@@ -29,6 +39,7 @@ export class FirebasePushProvider implements PushProvider {
     recipient: { userId: string; tokens: string[] },
     content: PushRendered,
     dedupeKey: string,
+    options?: PushSendOptions,
   ): Promise<PushSendResult> {
     const tokens = recipient.tokens;
     if (!tokens || tokens.length === 0) {
@@ -47,6 +58,11 @@ export class FirebasePushProvider implements PushProvider {
     let sentCount = 0;
     let firstMessageId: string | undefined;
 
+    const useSound = options?.sound !== false;
+    const useVibration = options?.vibration !== false;
+    const isHighPriority = options?.highPriority !== false;
+    const isCritical = options?.priority === 'CRITICAL';
+
     // Chunk tokens into batches of 500 (FCM limit for multicast)
     const chunkSize = 500;
     for (let i = 0; i < tokens.length; i += chunkSize) {
@@ -63,23 +79,38 @@ export class FirebasePushProvider implements PushProvider {
             deepLink: content.deepLink || '',
             androidChannelId: content.androidChannelId,
             collapseKey: content.collapseKey || dedupeKey,
+            soundEnabled: String(useSound),
+            vibrationEnabled: String(useVibration),
           },
           android: {
-            priority: 'high',
+            priority: isHighPriority ? 'high' : 'normal',
             notification: {
               channelId: content.androidChannelId,
               tag: content.collapseKey || dedupeKey,
+              defaultSound: useSound,
+              sound: useSound ? 'default' : undefined,
+              defaultVibrateTimings: useVibration,
+              ...(typeof options?.badgeCount === 'number'
+                ? { notificationCount: options.badgeCount }
+                : {}),
             },
           },
           apns: {
             headers: {
               'apns-collapse-id': content.collapseKey || dedupeKey,
+              'apns-priority': isHighPriority ? '10' : '5',
             },
             payload: {
               aps: {
-                sound: 'default',
+                ...(useSound ? { sound: 'default' } : {}),
+                ...(typeof options?.badgeCount === 'number' ? { badge: options.badgeCount } : {}),
                 category: content.androidChannelId,
-              },
+                'interruption-level': isCritical
+                  ? 'time-sensitive'
+                  : isHighPriority
+                    ? 'active'
+                    : 'passive',
+              } as any,
             },
           },
         });
@@ -131,6 +162,7 @@ export class MockPushProvider implements PushProvider {
     recipient: { userId: string; tokens: string[] },
     content: PushRendered,
     dedupeKey: string,
+    _options?: PushSendOptions,
   ): Promise<PushSendResult> {
     await this.outbox.record({
       channel: NotificationChannel.PUSH,

@@ -21,8 +21,14 @@ import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { escapeRegex } from '../../../common/utils/regex.util';
 import { QueryAdminNotificationsDto } from '../dto/query-admin-notifications.dto';
 import { PreviewAdminBroadcastQueryDto, SendAdminBroadcastDto } from '../dto/admin-broadcast.dto';
+import {
+  AdminUpdateUserPreferencesDto,
+  QueryAdminUserPreferencesDto,
+  UpdateAdminNotificationPolicyDto,
+} from '../dto/admin-notification-policy.dto';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
 import { AdminBroadcastService } from '../services/admin-broadcast.service';
+import { AdminNotificationSettingsService } from '../services/admin-notification-settings.service';
 import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provider';
 import { WhatsAppAutomationDto } from '../../venues/dto/venue-whatsapp.dto';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -55,6 +61,8 @@ export class AdminNotificationsController {
     private readonly loomiFlowProvider?: LoomiFlowWhatsAppProvider,
     @Optional()
     private readonly broadcastService?: AdminBroadcastService,
+    @Optional()
+    private readonly adminSettingsService?: AdminNotificationSettingsService,
   ) {}
 
   @Get()
@@ -157,9 +165,68 @@ export class AdminNotificationsController {
     };
   }
 
+  @Get('policy')
+  @ApiOperation({ summary: 'Get global platform notification policy & push capabilities' })
+  async getNotificationPolicy() {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.getGlobalPolicy();
+  }
+
+  @Put('policy')
+  @ApiOperation({ summary: 'Update global platform notification policy & push capabilities' })
+  async updateNotificationPolicy(@Req() req: any, @Body() dto: UpdateAdminNotificationPolicyDto) {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.updateGlobalPolicy(dto, req.user?.userId);
+  }
+
+  @Get('analytics')
+  @ApiOperation({
+    summary: 'Get user notification preferences, device capabilities, and delivery analytics',
+  })
+  async getPreferencesAnalytics() {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.getAnalytics();
+  }
+
+  @Get('user-preferences')
+  @ApiOperation({ summary: 'List and search user notification preferences and push devices' })
+  async listUserPreferences(@Query() query: QueryAdminUserPreferencesDto) {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.listUserPreferences(query);
+  }
+
+  @Put('user-preferences/:userId')
+  @ApiOperation({ summary: 'Update a specific user notification preferences as Admin' })
+  async updateUserPreferencesAsAdmin(
+    @Param('userId') userId: string,
+    @Body() dto: AdminUpdateUserPreferencesDto,
+  ) {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.updateUserPreferencesAsAdmin(userId, dto);
+  }
+
+  @Post('user-preferences/:userId/test-push')
+  @ApiOperation({ summary: 'Dispatch diagnostic push alert to a user using their preferences' })
+  async sendUserDiagnosticPush(@Param('userId') userId: string) {
+    if (!this.adminSettingsService) {
+      throw new BadRequestException('Admin notification settings service unavailable');
+    }
+    return this.adminSettingsService.sendDiagnosticPushToUser(userId);
+  }
+
   @Get('broadcasts/preview')
   @ApiOperation({
-    summary: 'Preview matched user & push device count for a custom broadcast audience',
+    summary: 'Preview matched user & preference-aware push device count for a custom broadcast',
   })
   async previewBroadcast(@Query() query: PreviewAdminBroadcastQueryDto) {
     if (!this.broadcastService) {
@@ -176,6 +243,10 @@ export class AdminNotificationsController {
       targetType: query.targetType,
       city: query.city,
       userIds,
+      sport: query.sport,
+      category: query.category,
+      priority: query.priority,
+      respectUserPreferences: query.respectUserPreferences,
     });
   }
 

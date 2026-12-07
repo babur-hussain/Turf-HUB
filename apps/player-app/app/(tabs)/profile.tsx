@@ -22,7 +22,7 @@ import {
   mobileApi,
   haptic,
 } from '@turfhub/mobile-core';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   Globe,
   Sun,
@@ -32,7 +32,15 @@ import {
   Phone,
   LogOut,
   MessageCircle,
+  Pencil,
+  Mail,
+  MapPin,
+  Trophy,
+  UserCog,
+  Bell,
 } from 'lucide-react-native';
+import { PlayerAvatar } from '../../components/profile/PlayerAvatar';
+import { getSportEmoji } from '../../constants/turf-assets';
 
 export default function ProfileScreen() {
   const { colors, isDark, setThemeMode } = useTheme();
@@ -40,6 +48,8 @@ export default function ProfileScreen() {
   const { user, isAuthenticated, signOut } = useAuth();
   const router = useRouter();
   const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
+
+  const isHi = locale === 'hi';
 
   const {
     data: profile,
@@ -53,6 +63,14 @@ export default function ProfileScreen() {
     enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (isAuthenticated) {
+        void refetch();
+      }
+    }, [isAuthenticated, refetch]),
+  );
 
   const { data: followingData, refetch: refetchFollowing } = useQuery({
     queryKey: ['following-matches', user?.uid],
@@ -72,7 +90,11 @@ export default function ProfileScreen() {
 
   const toggleLanguage = () => {
     haptic.selection();
-    setLocale(locale === 'en' ? 'hi' : 'en');
+    const nextLocale = locale === 'en' ? 'hi' : 'en';
+    setLocale(nextLocale);
+    if (isAuthenticated) {
+      void mobileApi.patch('/me', { locale: nextLocale }).catch(() => {});
+    }
   };
 
   const toggleTheme = () => {
@@ -120,15 +142,19 @@ export default function ProfileScreen() {
 
   const displayName = profile?.name || user?.name || profile?.phone || user?.phone || 'Player';
   const displayPhone = profile?.phone || user?.phone || '';
-  const avatarInitials =
-    (displayName && displayName !== displayPhone
-      ? displayName
-          .trim()
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((part: string) => part[0]?.toUpperCase() || '')
-          .join('')
-      : '') || 'TH';
+  const displayEmail = profile?.email || user?.email || '';
+  const preferredSports: string[] = Array.isArray(profile?.preferredSports)
+    ? profile.preferredSports
+    : [];
+  const locationLabel = [profile?.area, profile?.preferredCity].filter(Boolean).join(', ');
+  const skillLabel = profile?.skillLevel
+    ? profile.skillLevel.charAt(0) + profile.skillLevel.slice(1).toLowerCase()
+    : '';
+
+  const openEditProfile = () => {
+    haptic.selection();
+    router.push('/profile/edit' as any);
+  };
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -172,42 +198,231 @@ export default function ProfileScreen() {
         }
       >
         {isAuthenticated && user ? (
-          <View
-            style={[
-              styles.profileCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View style={styles.userHeader}>
-              <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-                <Text variant="title2" style={{ color: '#FFFFFF', fontWeight: '800' }}>
-                  {avatarInitials}
-                </Text>
-              </View>
-              <View style={styles.userInfo}>
-                <Text variant="title2" style={{ fontWeight: '800' }}>
-                  {displayName}
-                </Text>
-                {displayPhone && displayName !== displayPhone ? (
-                  <View style={styles.phoneRow}>
-                    <Phone size={12} color={colors.mutedForeground} />
-                    <Text variant="caption" color={colors.mutedForeground}>
-                      {displayPhone}
+          <>
+            <View
+              style={[
+                styles.profileCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View style={styles.userHeader}>
+                <PlayerAvatar
+                  name={displayName}
+                  phone={displayPhone}
+                  avatarUrl={profile?.avatarUrl}
+                  size={64}
+                />
+                <View style={styles.userInfo}>
+                  <View style={styles.nameRow}>
+                    <Text variant="title2" style={{ fontWeight: '800', flex: 1 }} numberOfLines={1}>
+                      {displayName}
                     </Text>
+                    <TouchableOpacity
+                      onPress={openEditProfile}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={isHi ? 'प्रोफ़ाइल संपादित करें' : 'Edit Profile'}
+                      style={[
+                        styles.editPillBtn,
+                        {
+                          backgroundColor: `${colors.primary}15`,
+                          borderColor: `${colors.primary}40`,
+                        },
+                      ]}
+                    >
+                      <Pencil size={13} color={colors.primary} />
+                      <Text variant="caption" color={colors.primary} style={{ fontWeight: '800' }}>
+                        {isHi ? 'संपादित करें' : 'Edit'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                ) : null}
-                <View style={styles.verifiedBadge}>
-                  <ShieldCheck size={13} color={colors.primary} />
-                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                    Verified Player
-                  </Text>
+
+                  {displayPhone && displayName !== displayPhone ? (
+                    <View style={styles.phoneRow}>
+                      <Phone size={12} color={colors.mutedForeground} />
+                      <Text variant="caption" color={colors.mutedForeground}>
+                        {displayPhone}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {displayEmail ? (
+                    <View style={styles.phoneRow}>
+                      <Mail size={12} color={colors.mutedForeground} />
+                      <Text variant="caption" color={colors.mutedForeground} numberOfLines={1}>
+                        {displayEmail}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.badgeMetaRow}>
+                    <View style={styles.verifiedBadge}>
+                      <ShieldCheck size={13} color={colors.primary} />
+                      <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                        {isHi ? 'सत्यापित खिलाड़ी' : 'Verified Player'}
+                      </Text>
+                    </View>
+                    {profile?.jerseyNumber !== undefined && profile?.jerseyNumber !== null ? (
+                      <View style={[styles.metaChip, { backgroundColor: colors.muted }]}>
+                        <Text variant="caption" style={{ fontWeight: '800' }}>
+                          #{profile.jerseyNumber}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {skillLabel ? (
+                      <View style={[styles.metaChip, { backgroundColor: colors.muted }]}>
+                        <Text variant="caption" style={{ fontWeight: '700' }}>
+                          {skillLabel}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
               </View>
+
+              {profile?.bio ? (
+                <Text
+                  variant="body"
+                  color={colors.mutedForeground}
+                  style={{ marginTop: 12, lineHeight: 20 }}
+                >
+                  {profile.bio}
+                </Text>
+              ) : null}
+
+              {(locationLabel || profile?.playingPosition || preferredSports.length > 0) && (
+                <View style={[styles.profileMetaBlock, { borderTopColor: colors.border }]}>
+                  {locationLabel ? (
+                    <View style={styles.metaLine}>
+                      <MapPin size={14} color={colors.primary} />
+                      <Text
+                        variant="caption"
+                        color={colors.foreground}
+                        style={{ fontWeight: '600' }}
+                      >
+                        {locationLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {profile?.playingPosition ? (
+                    <View style={styles.metaLine}>
+                      <Trophy size={14} color={colors.primary} />
+                      <Text
+                        variant="caption"
+                        color={colors.foreground}
+                        style={{ fontWeight: '600' }}
+                      >
+                        {profile.playingPosition}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {preferredSports.length > 0 ? (
+                    <View style={styles.sportsRow}>
+                      {preferredSports.slice(0, 5).map(sport => (
+                        <View
+                          key={sport}
+                          style={[
+                            styles.sportPill,
+                            {
+                              backgroundColor: `${colors.primary}12`,
+                              borderColor: `${colors.primary}30`,
+                            },
+                          ]}
+                        >
+                          <Text
+                            variant="caption"
+                            color={colors.primary}
+                            style={{ fontWeight: '700' }}
+                          >
+                            {getSportEmoji(sport)}
+                          </Text>
+                        </View>
+                      ))}
+                      {preferredSports.length > 5 ? (
+                        <View style={[styles.sportPill, { backgroundColor: colors.muted }]}>
+                          <Text
+                            variant="caption"
+                            color={colors.mutedForeground}
+                            style={{ fontWeight: '700' }}
+                          >
+                            +{preferredSports.length - 5}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              )}
             </View>
-          </View>
+
+            <View
+              style={[
+                styles.settingsCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={openEditProfile}
+                activeOpacity={0.7}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                    <UserCog size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.rowTextWrap}>
+                    <Text variant="bodyBold">
+                      {isHi ? 'पूरी प्रोफ़ाइल संपादित करें' : 'Edit Complete Profile'}
+                    </Text>
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      {isHi
+                        ? 'नाम, अवतार, बायो, खेल, शहर, जर्सी और आपातकालीन संपर्क'
+                        : 'Name, avatar, bio, sports, city, jersey & emergency contact'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.rowRight}>
+                  <ChevronRight size={16} color={colors.mutedForeground} />
+                </View>
+              </TouchableOpacity>
+
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={() => {
+                  haptic.selection();
+                  router.push('/profile/notifications' as any);
+                }}
+                activeOpacity={0.7}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                    <Bell size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.rowTextWrap}>
+                    <Text variant="bodyBold">
+                      {isHi ? 'पुश और नोटिफ़िकेशन सेटिंग्स' : 'Push & Notification Settings'}
+                    </Text>
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      {isHi
+                        ? 'पुश क्षमताएं, साइलेंट आवर्स, श्रेणियाँ और डिवाइस'
+                        : 'Push capabilities, quiet hours, categories & devices'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.rowRight}>
+                  <ChevronRight size={16} color={colors.mutedForeground} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          </>
         ) : (
           <View
             style={[
@@ -465,15 +680,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
   },
-  avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   userInfo: {
     flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  editPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    minHeight: 32,
+  },
+  badgeMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  metaChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  profileMetaBlock: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  metaLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sportsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  sportPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   phoneRow: {
     flexDirection: 'row',
@@ -485,7 +744,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 4,
   },
   sectionTitle: {
     fontWeight: '700',

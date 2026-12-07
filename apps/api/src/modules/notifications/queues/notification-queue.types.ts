@@ -1,5 +1,14 @@
 import { NotificationCategory, NotificationChannel, NotificationPriority } from '@turfhub/shared';
 
+export interface PushJobOptions {
+  sound?: boolean;
+  vibration?: boolean;
+  badge?: boolean;
+  badgeCount?: number;
+  richMedia?: boolean;
+  highPriority?: boolean;
+}
+
 export interface ChannelJobPayload {
   deliveryId: string;
   notificationId?: string;
@@ -15,4 +24,5 @@ export interface ChannelJobPayload {
   dedupeKey: string;
   attempt?: number;
   fallbackAllowed?: boolean;
+  pushOptions?: PushJobOptions;
 }

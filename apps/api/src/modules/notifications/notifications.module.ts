@@ -19,6 +19,7 @@ import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
 import { MatchFollow, MatchFollowSchema } from '../scoring/schemas/match-follow.schema';
+import { AdminSetting, AdminSettingSchema } from '../admin/schemas/admin-settings.schema';
 
 // Providers & Services
 import { DevOutboxService } from './providers/dev-outbox.service';
@@ -34,6 +35,7 @@ import { AlertService } from './services/alert.service';
 import { AdminBroadcastService } from './services/admin-broadcast.service';
 import { NotificationService } from './services/notification.service';
 import { NotificationJobsService } from './services/notification-jobs.service';
+import { AdminNotificationSettingsService } from './services/admin-notification-settings.service';
 import { WhatsAppWebhookProcessor } from './webhooks/whatsapp-webhook.processor';
 import { LoomiFlowWebhookProcessor } from './webhooks/loomiflow-webhook.processor';
 
@@ -72,6 +74,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       { name: Tenant.name, schema: TenantSchema },
       { name: Venue.name, schema: VenueSchema },
       { name: MatchFollow.name, schema: MatchFollowSchema },
+      { name: AdminSetting.name, schema: AdminSettingSchema },
     ]),
   ],
   controllers: [
@@ -99,6 +102,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     NotificationRoutingService,
     AlertService,
     AdminBroadcastService,
+    AdminNotificationSettingsService,
     NotificationService,
     NotificationJobsService,
     WhatsAppWebhookProcessor,

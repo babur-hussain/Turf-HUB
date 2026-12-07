@@ -1,5 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { NotificationCategory, NotificationChannel, NotificationPriority } from '@turfhub/shared';
 
 export const ADMIN_BROADCAST_TARGETS = [
@@ -75,6 +84,20 @@ export class SendAdminBroadcastDto {
   @IsOptional()
   @IsEnum(ANDROID_PUSH_CHANNELS)
   androidChannelId?: (typeof ANDROID_PUSH_CHANNELS)[number];
+
+  @ApiPropertyOptional({ example: 'CRICKET' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  sport?: string;
+
+  @ApiPropertyOptional({
+    description: 'Dynamically honor user notification preferences & quiet hours',
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  respectUserPreferences?: boolean;
 }
 
 export class PreviewAdminBroadcastQueryDto {
@@ -93,4 +116,26 @@ export class PreviewAdminBroadcastQueryDto {
   @IsString()
   @MaxLength(2000)
   userIds?: string;
+
+  @ApiPropertyOptional({ example: 'CRICKET' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  sport?: string;
+
+  @ApiPropertyOptional({ enum: NotificationCategory, default: NotificationCategory.PROMOTIONS })
+  @IsOptional()
+  @IsEnum(NotificationCategory)
+  category?: NotificationCategory;
+
+  @ApiPropertyOptional({ enum: NotificationPriority, default: NotificationPriority.NORMAL })
+  @IsOptional()
+  @IsEnum(NotificationPriority)
+  priority?: NotificationPriority;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) => (value === undefined ? undefined : value === true || value === 'true'))
+  @IsBoolean()
+  respectUserPreferences?: boolean;
 }

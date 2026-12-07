@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Save,
   Send,
+  Users,
+  Sliders,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +25,8 @@ import { AdminLoadingSkeleton } from '@/components/admin/AdminLoadingSkeleton';
 import { AdminErrorState } from '@/components/admin/AdminErrorState';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
 import { AdminCustomBroadcastSection } from '@/components/admin/AdminCustomBroadcastSection';
+import { AdminNotificationPreferencesSection } from '@/components/admin/AdminNotificationPreferencesSection';
+import { AdminNotificationPolicySection } from '@/components/admin/AdminNotificationPolicySection';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
@@ -78,9 +82,9 @@ interface AdminVenueWhatsAppConfig {
 }
 
 export default function AdminNotificationsPage() {
-  const [activeTab, setActiveTab] = useState<'logs' | 'whatsapp-templates' | 'custom-broadcast'>(
-    'custom-broadcast',
-  );
+  const [activeTab, setActiveTab] = useState<
+    'custom-broadcast' | 'user-preferences' | 'global-settings' | 'logs' | 'whatsapp-templates'
+  >('custom-broadcast');
   const [search, setSearch] = useState('');
   const [channelFilter, setChannelFilter] = useState<'ALL' | 'WHATSAPP' | 'SMS' | 'EMAIL' | 'PUSH'>(
     'ALL',
@@ -242,15 +246,15 @@ export default function AdminNotificationsPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
             <Bell className="w-6 h-6 text-primary" />
-            <span>Notification Deliveries & WhatsApp Templates</span>
+            <span>Push &amp; Notification Control Center</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Monitor gateway deliveries and enforce Meta-approved WhatsApp template dispatch
-            configured by admin.
+            Dynamic push capabilities, user preference directory, platform channel policy, delivery
+            logs &amp; WhatsApp templates.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 bg-muted/30 p-1 rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-1.5 bg-muted/30 p-1 rounded-xl border border-border">
           <button
             type="button"
             onClick={() => setActiveTab('custom-broadcast')}
@@ -261,7 +265,31 @@ export default function AdminNotificationsPage() {
             }`}
           >
             <Send className="w-3.5 h-3.5" />
-            Send Custom Push
+            Dynamic Push Broadcast
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('user-preferences')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'user-preferences'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            User Preferences &amp; Capabilities
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('global-settings')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'global-settings'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            Global Push Settings
           </button>
           <button
             type="button"
@@ -284,13 +312,17 @@ export default function AdminNotificationsPage() {
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            Approved WhatsApp Templates
+            WhatsApp Templates
           </button>
         </div>
       </div>
 
       {activeTab === 'custom-broadcast' ? (
         <AdminCustomBroadcastSection />
+      ) : activeTab === 'user-preferences' ? (
+        <AdminNotificationPreferencesSection />
+      ) : activeTab === 'global-settings' ? (
+        <AdminNotificationPolicySection />
       ) : activeTab === 'whatsapp-templates' ? (
         <div className="space-y-6">
           <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 flex items-center gap-3 text-xs text-emerald-700 dark:text-emerald-300">

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
+import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class FcmTokenDto {
   @ApiProperty({
@@ -29,4 +29,20 @@ export class FcmTokenDto {
   @IsOptional()
   @IsString()
   locale?: string;
+
+  @ApiPropertyOptional({ enum: ['granted', 'denied', 'provisional', 'undetermined'] })
+  @IsOptional()
+  @IsEnum(['granted', 'denied', 'provisional', 'undetermined'])
+  permissionStatus?: 'granted' | 'denied' | 'provisional' | 'undetermined';
+
+  @ApiPropertyOptional({ example: 'Pixel 8 / iPhone 15 Pro' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  deviceModel?: string;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  supportsRichPush?: boolean;
 }

@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 
 type TargetType = 'PUSH_ENABLED' | 'ALL_PLAYERS' | 'CITY' | 'SPECIFIC_USERS';
 type AndroidChannelId = 'promotions' | 'bookings_channel' | 'reminders' | 'system';
+type BroadcastCategory = 'PROMOTIONS' | 'BOOKINGS' | 'REMINDERS' | 'DIGESTS';
 
 interface BroadcastHistoryItem {
   id: string;
@@ -56,10 +57,13 @@ export function AdminCustomBroadcastSection() {
   const [body, setBody] = useState('');
   const [targetType, setTargetType] = useState<TargetType>('PUSH_ENABLED');
   const [city, setCity] = useState('');
+  const [sport, setSport] = useState('');
   const [userIdsInput, setUserIdsInput] = useState('');
   const [sendPush, setSendPush] = useState(true);
   const [sendInbox, setSendInbox] = useState(true);
+  const [category, setCategory] = useState<BroadcastCategory>('PROMOTIONS');
   const [priority, setPriority] = useState<'NORMAL' | 'CRITICAL'>('NORMAL');
+  const [respectUserPreferences, setRespectUserPreferences] = useState(true);
   const [androidChannelId, setAndroidChannelId] = useState<AndroidChannelId>('promotions');
   const [deepLink, setDeepLink] = useState('turfhub://search');
 
@@ -70,13 +74,34 @@ export function AdminCustomBroadcastSection() {
     (targetType === 'SPECIFIC_USERS' && userIdsInput.trim().length >= 12);
 
   const { data: previewData, isFetching: previewLoading } = useQuery({
-    queryKey: ['admin', 'broadcast-preview', targetType, city, userIdsInput],
+    queryKey: [
+      'admin',
+      'broadcast-preview',
+      targetType,
+      city,
+      sport,
+      userIdsInput,
+      category,
+      priority,
+      respectUserPreferences,
+    ],
     queryFn: async () =>
       (await client.admin.getBroadcastPreview({
         targetType,
         city: targetType === 'CITY' ? city.trim() : undefined,
         userIds: targetType === 'SPECIFIC_USERS' ? userIdsInput.trim() : undefined,
-      })) as { targetedUsers: number; pushCapableUsers: number },
+        sport: sport.trim() || undefined,
+        category,
+        priority,
+        respectUserPreferences,
+      })) as {
+        targetedUsers: number;
+        pushCapableUsers: number;
+        optedInPushUsers?: number;
+        optedInInboxUsers?: number;
+        suppressedByPreferenceUsers?: number;
+        suppressedByQuietHoursUsers?: number;
+      },
     enabled: canPreview,
     staleTime: 10000,
   });
@@ -107,9 +132,11 @@ export function AdminCustomBroadcastSection() {
         targetType,
         city: targetType === 'CITY' ? city.trim() : undefined,
         userIds: targetType === 'SPECIFIC_USERS' ? parsedUserIds : undefined,
+        sport: sport.trim() || undefined,
         channels,
-        category: priority === 'CRITICAL' ? 'BOOKINGS' : 'PROMOTIONS',
+        category,
         priority,
+        respectUserPreferences,
         deepLink: deepLink.trim() || undefined,
         androidChannelId,
       });
@@ -175,16 +202,47 @@ export function AdminCustomBroadcastSection() {
               </p>
             </div>
             {canPreview && (
-              <div className="flex items-center gap-2 bg-primary/10 border border-primary/20 px-3 py-1.5 rounded-xl text-xs">
+              <div className="flex flex-wrap items-center gap-2 bg-primary/10 border border-primary/20 px-3 py-1.5 rounded-xl text-xs">
                 <Users className="w-3.5 h-3.5 text-primary" />
                 <span className="font-bold text-foreground">
                   {previewLoading
-                    ? 'Counting...'
-                    : `${previewData?.targetedUsers ?? 0} users · ${previewData?.pushCapableUsers ?? 0} FCM devices`}
+                    ? 'Calculating dynamic reach...'
+                    : `${previewData?.targetedUsers ?? 0} users · ${
+                        previewData?.optedInPushUsers ?? previewData?.pushCapableUsers ?? 0
+                      } eligible push (${previewData?.pushCapableUsers ?? 0} devices)`}
                 </span>
               </div>
             )}
           </div>
+
+          {canPreview && !previewLoading && previewData && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-muted/20 border border-border rounded-xl p-3">
+              <div>
+                <div className="text-muted-foreground">Eligible Push Reach</div>
+                <div className="font-black text-emerald-600 dark:text-emerald-400">
+                  {previewData.optedInPushUsers ?? previewData.pushCapableUsers ?? 0} devices
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Eligible Inbox Reach</div>
+                <div className="font-black text-foreground">
+                  {previewData.optedInInboxUsers ?? previewData.targetedUsers ?? 0} users
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Suppressed by Prefs</div>
+                <div className="font-black text-amber-600 dark:text-amber-400">
+                  {previewData.suppressedByPreferenceUsers ?? 0}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Quiet Hours Active</div>
+                <div className="font-black text-indigo-600 dark:text-indigo-400">
+                  {previewData.suppressedByQuietHoursUsers ?? 0}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Audience Selector */}
           <div className="space-y-2">
@@ -320,16 +378,69 @@ export function AdminCustomBroadcastSection() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-foreground block">Priority</label>
+              <label className="text-xs font-bold text-foreground block">
+                Priority &amp; Category
+              </label>
+              <div className="space-y-2">
+                <select
+                  value={category}
+                  onChange={e => setCategory(e.target.value as BroadcastCategory)}
+                  className="w-full text-xs rounded-xl border border-border bg-background px-3 py-2 font-medium text-foreground"
+                >
+                  <option value="PROMOTIONS">Promotions &amp; Drops</option>
+                  <option value="BOOKINGS">Bookings &amp; Match Alerts</option>
+                  <option value="REMINDERS">Match Reminders</option>
+                  <option value="DIGESTS">Digests &amp; Updates</option>
+                </select>
+                <select
+                  value={priority}
+                  onChange={e => setPriority(e.target.value as 'NORMAL' | 'CRITICAL')}
+                  className="w-full text-xs rounded-xl border border-border bg-background px-3 py-2 font-medium text-foreground"
+                >
+                  <option value="NORMAL">Normal (Honors Quiet Hours)</option>
+                  <option value="CRITICAL">Critical (Bypass Quiet Hours)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-foreground block">
+                Sport Interest Filter (Optional)
+              </label>
               <select
-                value={priority}
-                onChange={e => setPriority(e.target.value as 'NORMAL' | 'CRITICAL')}
+                value={sport}
+                onChange={e => setSport(e.target.value)}
                 className="w-full text-xs rounded-xl border border-border bg-background px-3 py-2 font-medium text-foreground"
               >
-                <option value="NORMAL">Normal (Respects Quiet Hours)</option>
-                <option value="CRITICAL">Critical (Bypass Quiet Hours)</option>
+                <option value="">All Sports</option>
+                <option value="CRICKET">Box Cricket</option>
+                <option value="FOOTBALL">Football</option>
+                <option value="BADMINTON">Badminton</option>
+                <option value="TENNIS">Tennis</option>
+                <option value="PICKLEBALL">Pickleball</option>
+                <option value="BASKETBALL">Basketball</option>
               </select>
             </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-border bg-muted/20 cursor-pointer mt-4 sm:mt-0">
+              <input
+                type="checkbox"
+                checked={respectUserPreferences}
+                onChange={e => setRespectUserPreferences(e.target.checked)}
+                className="mt-0.5 rounded border-border"
+              />
+              <div>
+                <div className="text-xs font-bold text-foreground">
+                  Honor User Preferences &amp; Capabilities
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  Dynamically checks each user&apos;s category opt-in, master push toggle &amp;
+                  quiet hours.
+                </div>
+              </div>
+            </label>
           </div>
 
           {/* Deep Link */}

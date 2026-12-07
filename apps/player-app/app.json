@@ -14,16 +14,17 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.turfhost.app",
+      "bundleIdentifier": "com.turfhub.app",
       "associatedDomains": ["applinks:turfhub.in"],
-      "googleServicesFile": "./GoogleService-Info.plist",
+      "googleServicesFile": "./ios/TurfHubDev/GoogleService-Info.plist",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
+        "ITSAppUsesNonExemptEncryption": false,
         "CFBundleURLTypes": [
           {
             "CFBundleURLSchemes": [
               "turfhub-player",
-              "com.turfhost.app",
+              "com.turfhub.app",
               "com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe"
             ]
           }

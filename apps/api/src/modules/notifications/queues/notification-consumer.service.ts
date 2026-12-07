@@ -28,6 +28,15 @@ import { Msg91SmsProvider, MockSmsProvider, SmsProvider } from '../providers/sms
 import { RedisService } from '../../../database/redis.service';
 import { isRedisAvailable } from '../../../common/utils/redis-check';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
+import {
+  NotificationPreference,
+  NotificationPreferenceDocument,
+} from '../schemas/notification-preference.schema';
+import {
+  ADMIN_SETTINGS_GLOBAL_KEY,
+  AdminSetting,
+  AdminSettingDocument,
+} from '../../admin/schemas/admin-settings.schema';
 
 @Injectable()
 export class NotificationConsumerService implements OnModuleInit, OnModuleDestroy {
@@ -62,6 +71,12 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     @Optional()
     @InjectModel(Venue.name)
     private readonly venueModel?: Model<VenueDocument>,
+    @Optional()
+    @InjectModel(NotificationPreference.name)
+    private readonly preferenceModel?: Model<NotificationPreferenceDocument>,
+    @Optional()
+    @InjectModel(AdminSetting.name)
+    private readonly adminSettingModel?: Model<AdminSettingDocument>,
   ) {
     this.initProviders();
   }
@@ -295,10 +310,33 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
       throw new Error(`Template ${payload.templateKey} has no push content`);
     }
 
+    const pushOpts: any = payload.pushOptions ? { ...payload.pushOptions } : {};
+    if (payload.userId) {
+      if (this.preferenceModel && pushOpts.sound === undefined) {
+        const pref: any = await this.preferenceModel
+          .findOne({ userId: new Types.ObjectId(payload.userId) })
+          .lean()
+          .catch(() => null);
+        if (pref?.capabilities) {
+          pushOpts.sound = pref.capabilities.soundEnabled !== false;
+          pushOpts.vibration = pref.capabilities.vibrationEnabled !== false;
+          pushOpts.badge = pref.capabilities.badgeEnabled !== false;
+        }
+      }
+      if (pushOpts.badge !== false && typeof pushOpts.badgeCount !== 'number') {
+        const unread = await this.notificationModel
+          .countDocuments({ userId: new Types.ObjectId(payload.userId), read: false })
+          .catch(() => 0);
+        pushOpts.badgeCount = Math.max(0, unread);
+      }
+    }
+    pushOpts.priority = payload.priority;
+
     const res = await this.pushProvider.sendPush(
       { userId: payload.userId || '', tokens },
       rendered.push,
       payload.dedupeKey,
+      pushOpts,
     );
 
     if (res.invalidTokens.length > 0 && payload.userId) {
@@ -666,7 +704,20 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     channel: NotificationChannel,
   ): Promise<boolean> {
     const envKey = `NOTIF_HOURLY_CAP_PER_USER_${channel}`;
-    const limit = this.configService?.get<number>(envKey) || 20;
+    let limit = this.configService?.get<number>(envKey) || 20;
+
+    if (channel === NotificationChannel.PUSH && this.adminSettingModel) {
+      const setting = await this.adminSettingModel
+        .findOne({ key: ADMIN_SETTINGS_GLOBAL_KEY }, { notificationPolicy: 1 })
+        .lean()
+        .catch(() => null);
+      if (
+        setting?.notificationPolicy?.maxPushPerUserPerHour &&
+        setting.notificationPolicy.maxPushPerUserPerHour > 0
+      ) {
+        limit = setting.notificationPolicy.maxPushPerUserPerHour;
+      }
+    }
 
     const oneHourAgo = new Date(Date.now() - 3600 * 1000);
     const count = await this.deliveryModel.countDocuments({

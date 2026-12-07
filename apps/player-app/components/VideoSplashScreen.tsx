@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  ImageProps,
+  Image,
   Platform,
   Pressable,
   StatusBar,
@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
   View,
   ViewProps,
-  ViewStyle,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -26,11 +25,8 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 const AnimatedView = Animated.View as unknown as React.ComponentType<
   Omit<ViewProps, 'style'> & { style?: StyleProp<any> }
 >;
-const AnimatedImage = Animated.Image as unknown as React.ComponentType<
-  Omit<ImageProps, 'style'> & { style?: StyleProp<any> }
->;
 
-// Prevent native splash screen from hiding until component mounts
+// Prevent native splash screen from hiding until JS mounts & paints first frame
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 interface VideoSplashScreenProps {
@@ -94,9 +90,8 @@ function AndroidVideoViewComponent({
 /**
  * iOS Animated Splash Implementation
  * React Native 0.89-rc.3 on iOS has an ABI layout clash with expo-video Fabric C++ Yoga config
- * causing EXC_BAD_ACCESS in facebook::yoga::Config::useWebDefaults.
- * This component provides an ultra-smooth, premium animated entrance with pulsing scale and fade
- * that runs safely on iOS without touching Yoga C++ shadow nodes.
+ * and Animated.Image shadow-node transitions can stall on some devices. Wrapping a standard
+ * React Native Image inside an Animated.View avoids both while staying silky smooth.
  */
 function IosSplashViewComponent({
   onFinish,
@@ -107,116 +102,156 @@ function IosSplashViewComponent({
 }) {
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+  const hasStartedRef = useRef(false);
 
   useEffect(() => {
-    if (reducedMotion) {
-      const timer = setTimeout(onFinish, 600);
-      return () => clearTimeout(timer);
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
+
+    // Guarantee completion even if Reanimated callback is skipped on rotation/backgrounding
+    const fallbackMs = reducedMotion ? 700 : 1750;
+    const timer = setTimeout(() => {
+      onFinishRef.current();
+    }, fallbackMs);
+
+    if (!reducedMotion) {
+      scale.value = withTiming(
+        1.06,
+        {
+          duration: 1500,
+          easing: EASE_OUT,
+          reduceMotion: ReduceMotion.System,
+        },
+        finished => {
+          if (finished) {
+            runOnJS(onFinishRef.current)();
+          }
+        },
+      );
     }
 
-    scale.value = withTiming(
-      1.06,
-      {
-        duration: 1600,
-        easing: EASE_OUT,
-        reduceMotion: ReduceMotion.System,
-      },
-      finished => {
-        if (finished) {
-          runOnJS(onFinish)();
-        }
-      },
-    );
-  }, [scale, onFinish, reducedMotion]);
+    return () => clearTimeout(timer);
+  }, [scale, reducedMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   return (
-    <AnimatedImage
-      source={SPLASH_IMAGE_SOURCE}
-      style={[styles.media, animatedStyle]}
-      resizeMode={fitMode}
-    />
+    <AnimatedView style={[styles.media, animatedStyle]}>
+      <Image
+        source={SPLASH_IMAGE_SOURCE}
+        style={styles.media}
+        resizeMode={fitMode}
+        fadeDuration={0}
+      />
+    </AnimatedView>
   );
 }
 
 export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps) {
   const [isFinished, setIsFinished] = useState(false);
+  const [isDismissingState, setIsDismissingState] = useState(false);
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(1);
-  const isDismissing = useRef(false);
+
+  const isDismissingRef = useRef(false);
+  const hasCompletedRef = useRef(false);
+  const hasHiddenNativeRef = useRef(false);
+  const dismissFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+
   // Portrait splash asset would heavily crop on 4:3 / landscape iPad screens with cover mode
   const splashFitMode: 'cover' | 'contain' = width >= 768 || width > height ? 'contain' : 'cover';
 
+  const hideNativeSplashOnce = useCallback(() => {
+    if (hasHiddenNativeRef.current) return;
+    hasHiddenNativeRef.current = true;
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   const completeDismiss = useCallback(() => {
-    setIsFinished(true);
-    if (onFinish) {
-      onFinish();
+    if (hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
+    if (dismissFallbackTimerRef.current) {
+      clearTimeout(dismissFallbackTimerRef.current);
+      dismissFallbackTimerRef.current = null;
     }
-  }, [onFinish]);
+    hideNativeSplashOnce();
+    setIsFinished(true);
+    onFinishRef.current?.();
+  }, [hideNativeSplashOnce]);
 
   const handleFinish = useCallback(() => {
-    if (isDismissing.current) return;
-    isDismissing.current = true;
+    if (isDismissingRef.current || hasCompletedRef.current) return;
+    isDismissingRef.current = true;
+    setIsDismissingState(true);
+    hideNativeSplashOnce();
+
+    const duration = reducedMotion ? 100 : 280;
+    // Hard JS fallback prevents any iOS Reanimated callback drop from stranding the overlay
+    dismissFallbackTimerRef.current = setTimeout(completeDismiss, duration + 180);
+
     opacity.value = withTiming(
       0,
       {
-        duration: reducedMotion ? 100 : 280,
+        duration,
         easing: EASE_OUT,
         reduceMotion: ReduceMotion.System,
       },
-      finished => {
-        if (finished) {
-          runOnJS(completeDismiss)();
-        }
+      () => {
+        runOnJS(completeDismiss)();
       },
     );
-  }, [opacity, reducedMotion, completeDismiss]);
+  }, [opacity, reducedMotion, completeDismiss, hideNativeSplashOnce]);
+
+  useEffect(() => {
+    // Wait briefly for initial paint, but never keep native splash stuck if onLayout delays
+    const hideTimer = setTimeout(hideNativeSplashOnce, 250);
+    // Absolute fallback safety timer so splash can never hang on any iOS/Android device
+    const safetyTimer = setTimeout(() => {
+      handleFinish();
+    }, 3800);
+
+    return () => {
+      clearTimeout(hideTimer);
+      clearTimeout(safetyTimer);
+      if (dismissFallbackTimerRef.current) {
+        clearTimeout(dismissFallbackTimerRef.current);
+      }
+    };
+  }, [handleFinish, hideNativeSplashOnce]);
 
   const overlayAnimatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
   }));
 
-  useEffect(() => {
-    const hideNativeSplash = async () => {
-      try {
-        await SplashScreen.hideAsync();
-      } catch {
-        // Ignored
-      }
-    };
-    hideNativeSplash();
-
-    // Absolute fallback safety timer
-    const safetyTimer = setTimeout(() => {
-      handleFinish();
-    }, 4500);
-
-    return () => clearTimeout(safetyTimer);
-  }, [handleFinish]);
-
-  if (isFinished) {
-    return <>{children}</>;
-  }
-
   const isAndroid = Platform.OS === 'android';
 
+  // Always preserve the outer View structure so finishing the splash never unmounts/remounts
+  // the React provider tree or Expo Router <Stack> on iOS.
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={hideNativeSplashOnce}>
       {children}
-      <AnimatedView style={[StyleSheet.absoluteFill, styles.videoOverlay, overlayAnimatedStyle]}>
-        <StatusBar hidden={isAndroid} barStyle="light-content" />
-        <Pressable style={styles.pressable} onPress={handleFinish}>
-          {isAndroid ? (
-            <AndroidVideoViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
-          ) : (
-            <IosSplashViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
-          )}
-        </Pressable>
-      </AnimatedView>
+      {!isFinished && (
+        <AnimatedView
+          pointerEvents={isDismissingState ? 'none' : 'auto'}
+          style={[StyleSheet.absoluteFill, styles.videoOverlay, overlayAnimatedStyle]}
+        >
+          <StatusBar hidden={isAndroid} barStyle="light-content" />
+          <Pressable style={styles.pressable} onPress={handleFinish}>
+            {isAndroid ? (
+              <AndroidVideoViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
+            ) : (
+              <IosSplashViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
+            )}
+          </Pressable>
+        </AnimatedView>
+      )}
     </View>
   );
 }
@@ -224,7 +259,6 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#00180a',
   },
   videoOverlay: {
     backgroundColor: '#00180a',

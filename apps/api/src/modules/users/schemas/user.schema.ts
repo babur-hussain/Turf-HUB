@@ -43,6 +43,15 @@ export class FcmTokenRecord {
 
   @Prop({ type: String })
   locale?: string;
+
+  @Prop({ type: String, enum: ['granted', 'denied', 'provisional', 'undetermined'] })
+  permissionStatus?: string;
+
+  @Prop({ type: String })
+  deviceModel?: string;
+
+  @Prop({ type: Boolean, default: true })
+  supportsRichPush?: boolean;
 }
 
 export const FcmTokenRecordSchema = SchemaFactory.createForClass(FcmTokenRecord);
@@ -105,6 +114,36 @@ export class User {
 
   @Prop({ type: String, trim: true })
   preferredCity?: string;
+
+  @Prop({ type: String, trim: true })
+  area?: string;
+
+  @Prop({ type: String, trim: true })
+  bio?: string;
+
+  @Prop({ type: String, trim: true })
+  dateOfBirth?: string;
+
+  @Prop({ type: String, enum: ['MALE', 'FEMALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] })
+  gender?: 'MALE' | 'FEMALE' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
+
+  @Prop({ type: String, enum: ['BEGINNER', 'INTERMEDIATE', 'COMPETITIVE', 'PRO'] })
+  skillLevel?: 'BEGINNER' | 'INTERMEDIATE' | 'COMPETITIVE' | 'PRO';
+
+  @Prop({ type: String, trim: true })
+  playingPosition?: string;
+
+  @Prop({ type: Number })
+  jerseyNumber?: number;
+
+  @Prop({ type: String, enum: ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT', 'ANY'] })
+  preferredTimeSlot?: 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT' | 'ANY';
+
+  @Prop({ type: String, trim: true })
+  emergencyContactName?: string;
+
+  @Prop({ type: String, trim: true })
+  emergencyContactPhone?: string;
 
   @Prop({ type: [Types.ObjectId], ref: 'Venue', default: [] })
   favoriteVenueIds!: Types.ObjectId[];

@@ -28,7 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>turfhub-player</string>
-          <string>com.turfhub.com</string>
+          <string>com.turfhub.app</string>
         </array>
       </dict>
       <dict>
@@ -59,6 +59,8 @@
     </array>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>NSAppTransportSecurity</key>
     <dict>
       <key>NSAllowsArbitraryLoads</key>
@@ -67,20 +69,20 @@
       <true/>
     </dict>
     <key>NSFaceIDUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to use Face ID</string>
+    <string>Turf Host uses Face ID to quickly unlock your saved player account and booking passes.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your location</string>
+    <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
     <key>NSLocationAlwaysUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your location</string>
+    <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
     <key>NSLocationTemporaryUsageDescriptionDictionary</key>
     <dict>
       <key>ExpoLocationFullAccuracy</key>
-      <string>Allow $(PRODUCT_NAME) to access your precise location</string>
+      <string>Turf Host uses your precise location to show nearby arenas and calculate accurate distances.</string>
     </dict>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
     <key>NSMotionUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to detect your current motion activity</string>
+    <string>Turf Host uses device motion to enhance interactive animations and feedback.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

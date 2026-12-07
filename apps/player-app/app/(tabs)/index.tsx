@@ -185,14 +185,23 @@ export default function PlayerHomeScreen() {
             <View style={[styles.logoIconBg, { backgroundColor: `${colors.primary}18` }]}>
               <Zap size={18} color={colors.primary} fill={colors.primary} />
             </View>
-            <Text variant="title1" color={colors.primary} style={styles.brandTitle}>
+            <Text
+              variant="title1"
+              numberOfLines={1}
+              color={colors.primary}
+              style={styles.brandTitle}
+            >
               Turf Host
             </Text>
           </View>
 
-          <View style={styles.topActionGroup}>
+          <View style={[styles.topActionGroup, isTablet ? { gap: 8 } : undefined]}>
             {/* Language Switcher Pill */}
             <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                locale === 'en' ? 'Switch language to Hindi' : 'Switch language to English'
+              }
               onPress={toggleLanguage}
               hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               hapticFeedback="selection"
@@ -201,7 +210,7 @@ export default function PlayerHomeScreen() {
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <Globe size={13} color={colors.foreground} />
+              <Globe size={15} color={colors.foreground} strokeWidth={2} />
               <Text variant="caption" style={styles.langPillText}>
                 {locale === 'en' ? 'हिन्दी' : 'EN'}
               </Text>
@@ -209,6 +218,8 @@ export default function PlayerHomeScreen() {
 
             {/* Dark/Light Mode Circle */}
             <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               onPress={toggleTheme}
               hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               hapticFeedback="selection"
@@ -218,26 +229,37 @@ export default function PlayerHomeScreen() {
               ]}
             >
               {isDark ? (
-                <Sun size={15} color={colors.foreground} />
+                <Sun size={17} color={colors.foreground} />
               ) : (
-                <Moon size={15} color={colors.foreground} />
+                <Moon size={17} color={colors.foreground} />
               )}
             </TactilePressable>
 
             {/* Notifications Bell with Unread Badge */}
             <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
+              }
               hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               hapticFeedback="light"
               style={[
                 styles.circleActionBtn,
-                { backgroundColor: colors.card, borderColor: colors.border },
+                {
+                  backgroundColor: unreadCount > 0 ? `${colors.primary}14` : colors.card,
+                  borderColor: unreadCount > 0 ? `${colors.primary}55` : colors.border,
+                },
               ]}
-              onPress={() => router.push('/(tabs)/inbox')}
+              onPress={() => router.push('/notifications' as any)}
             >
-              <Bell size={15} color={colors.foreground} />
+              <Bell
+                size={17}
+                color={unreadCount > 0 ? colors.primary : colors.foreground}
+                strokeWidth={2.2}
+              />
               {unreadCount > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadBadgeText}>
+                <View style={[styles.unreadBadge, { borderColor: colors.background }]}>
+                  <Text tabular style={styles.unreadBadgeText}>
                     {unreadCount > 9 ? '9+' : String(unreadCount)}
                   </Text>
                 </View>
@@ -246,6 +268,8 @@ export default function PlayerHomeScreen() {
 
             {/* Profile Avatar */}
             <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel={isAuthenticated ? 'Account and settings' : 'Sign in'}
               hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               hapticFeedback="light"
               style={[
@@ -258,7 +282,7 @@ export default function PlayerHomeScreen() {
               onPress={() => router.push(isAuthenticated ? '/(tabs)/profile' : '/(auth)/login')}
             >
               <User
-                size={15}
+                size={17}
                 color={isAuthenticated ? colors.primary : colors.foreground}
                 strokeWidth={2.2}
               />
@@ -853,11 +877,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   logoGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
   },
   logoIconBg: {
     width: 32,
@@ -873,47 +900,53 @@ const styles = StyleSheet.create({
   topActionGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   langPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
     borderWidth: 1,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 18,
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 19,
   },
   langPillText: {
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 20,
+    includeFontPadding: false,
   },
   circleActionBtn: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'visible',
   },
   unreadBadge: {
     position: 'absolute',
     top: -4,
     right: -4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: '#EF4444',
     paddingHorizontal: 4,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: '#FFFFFF',
   },
   unreadBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10,
+    lineHeight: 12,
     fontWeight: '800',
   },
   topRightOverlayGroup: {

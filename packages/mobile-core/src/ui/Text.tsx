@@ -34,10 +34,14 @@ export function Text({
   const { colors } = useTheme();
   const { locale } = useTranslation();
   const isHindi = locale === 'hi';
+  const hasDevanagari =
+    (typeof children === 'string' && /[\u0900-\u097F]/.test(children)) ||
+    (Array.isArray(children) &&
+      children.some(child => typeof child === 'string' && /[\u0900-\u097F]/.test(child)));
 
   const typeConfig =
     typography[variant === 'bodyBold' ? 'bodyBold' : variant === 'mono' ? 'body' : variant];
-  const lineHeight = isHindi ? typeConfig.lineHeightHindi : typeConfig.lineHeight;
+  const lineHeight = isHindi || hasDevanagari ? typeConfig.lineHeightHindi : typeConfig.lineHeight;
 
   const tightTracking =
     !isHindi && (variant === 'display' || variant === 'title1')

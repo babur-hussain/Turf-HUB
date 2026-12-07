@@ -176,12 +176,69 @@ export class UserRepository {
     update: {
       name?: string;
       phone?: string;
+      email?: string;
       avatarUrl?: string;
+      bio?: string;
       preferredSports?: string[];
       preferredCity?: string;
+      area?: string;
+      dateOfBirth?: string;
+      gender?: 'MALE' | 'FEMALE' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY' | '' | null;
+      skillLevel?: 'BEGINNER' | 'INTERMEDIATE' | 'COMPETITIVE' | 'PRO' | '' | null;
+      playingPosition?: string;
+      jerseyNumber?: number | null;
+      preferredTimeSlot?: 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT' | 'ANY' | '' | null;
+      emergencyContactName?: string;
+      emergencyContactPhone?: string;
+      locale?: 'en' | 'hi';
     },
   ): Promise<UserDocument | null> {
-    return this.userModel.findByIdAndUpdate(userId, { $set: update }, { new: true }).exec();
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, 1> = {};
+
+    const assignOptionalString = (key: string, value: string | null | undefined) => {
+      if (value === undefined) return;
+      const trimmed = typeof value === 'string' ? value.trim() : '';
+      if (!trimmed) {
+        $unset[key] = 1;
+      } else {
+        $set[key] = trimmed;
+      }
+    };
+
+    if (update.name !== undefined) $set.name = update.name.trim();
+    if (update.phone !== undefined) $set.phone = update.phone.trim();
+    if (update.email !== undefined) $set.email = update.email.trim().toLowerCase();
+    assignOptionalString('avatarUrl', update.avatarUrl);
+    assignOptionalString('bio', update.bio);
+    if (update.preferredSports !== undefined) $set.preferredSports = update.preferredSports;
+    assignOptionalString('preferredCity', update.preferredCity);
+    assignOptionalString('area', update.area);
+    assignOptionalString('dateOfBirth', update.dateOfBirth);
+    assignOptionalString('gender', update.gender ?? undefined);
+    if (update.gender === null) $unset.gender = 1;
+    assignOptionalString('skillLevel', update.skillLevel ?? undefined);
+    if (update.skillLevel === null) $unset.skillLevel = 1;
+    assignOptionalString('playingPosition', update.playingPosition);
+    if (update.jerseyNumber === null) {
+      $unset.jerseyNumber = 1;
+    } else if (update.jerseyNumber !== undefined) {
+      $set.jerseyNumber = update.jerseyNumber;
+    }
+    assignOptionalString('preferredTimeSlot', update.preferredTimeSlot ?? undefined);
+    if (update.preferredTimeSlot === null) $unset.preferredTimeSlot = 1;
+    assignOptionalString('emergencyContactName', update.emergencyContactName);
+    assignOptionalString('emergencyContactPhone', update.emergencyContactPhone);
+    if (update.locale !== undefined) $set.locale = update.locale;
+
+    const mongoUpdate: Record<string, unknown> = {};
+    if (Object.keys($set).length > 0) mongoUpdate.$set = $set;
+    if (Object.keys($unset).length > 0) mongoUpdate.$unset = $unset;
+    if (Object.keys(mongoUpdate).length === 0) {
+      return this.findById(userId);
+    }
+
+    return this.userModel.findByIdAndUpdate(userId, mongoUpdate, { new: true }).exec();
   }
 
   async updateRoles(userId: string, roles: UserRole[]): Promise<UserDocument | null> {
@@ -194,7 +251,15 @@ export class UserRepository {
   async addFcmToken(
     userId: string,
     token: string,
-    details?: { platform?: string; appVersion?: string; appId?: string; locale?: string },
+    details?: {
+      platform?: string;
+      appVersion?: string;
+      appId?: string;
+      locale?: string;
+      permissionStatus?: string;
+      deviceModel?: string;
+      supportsRichPush?: boolean;
+    },
   ): Promise<UserDocument | null> {
     const user = await this.userModel.findById(userId).exec();
     if (!user) return null;
@@ -215,6 +280,9 @@ export class UserRepository {
       appVersion: details?.appVersion,
       appId: details?.appId,
       locale: details?.locale,
+      permissionStatus: details?.permissionStatus || 'granted',
+      deviceModel: details?.deviceModel,
+      supportsRichPush: details?.supportsRichPush ?? true,
     } as any);
     if (detailsList.length > 10) {
       detailsList.splice(0, detailsList.length - 10);
@@ -303,6 +371,14 @@ export class UserRepository {
             phone: 1,
             email: 1,
             avatarUrl: 1,
+            bio: 1,
+            area: 1,
+            dateOfBirth: 1,
+            gender: 1,
+            playingPosition: 1,
+            jerseyNumber: 1,
+            emergencyContactName: 1,
+            emergencyContactPhone: 1,
           },
         },
         { new: true },

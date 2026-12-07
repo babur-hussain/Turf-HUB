@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Trophy, MapPin, ChevronDown, Loader2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { UserNav } from '@/components/layout/UserNav';
 import { useCity } from '@/lib/location/city-context';
 
@@ -63,6 +64,7 @@ export function PublicHeader() {
         <div className="flex items-center gap-2 sm:gap-3">
           <LanguageSwitcher />
           <ThemeToggle />
+          <NotificationBell />
           <UserNav />
         </div>
       </div>

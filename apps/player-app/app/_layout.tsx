@@ -23,7 +23,7 @@ import {
 } from '@turfhub/mobile-core';
 
 function RootLayoutNav() {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const { locale } = useTranslation();
@@ -99,8 +99,16 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="profile/edit" options={{ headerShown: false }} />
+        <Stack.Screen name="profile/notifications" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)/login" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="venues/[id]/index" options={{ headerShown: false }} />
         <Stack.Screen name="venues/[id]/slots" options={{ headerShown: false }} />

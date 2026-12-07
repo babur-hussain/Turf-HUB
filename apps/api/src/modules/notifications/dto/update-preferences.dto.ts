@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
@@ -61,7 +63,66 @@ export class QuietHoursDto {
   timezone?: string;
 }
 
+export class PushCapabilitiesDto {
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  soundEnabled?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  vibrationEnabled?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  badgeEnabled?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  richMediaEnabled?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  bookingAlerts?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  liveMatchAlerts?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  waitlistAlerts?: boolean;
+
+  @ApiPropertyOptional({ enum: [30, 60, 120], default: 120 })
+  @IsOptional()
+  @IsInt()
+  @IsIn([30, 60, 120])
+  reminderLeadMinutes?: number;
+
+  @ApiPropertyOptional({
+    enum: ['ALL_EVENTS', 'MILESTONES', 'FINAL_ONLY'],
+    default: 'MILESTONES',
+  })
+  @IsOptional()
+  @IsIn(['ALL_EVENTS', 'MILESTONES', 'FINAL_ONLY'])
+  matchFollowGranularity?: 'ALL_EVENTS' | 'MILESTONES' | 'FINAL_ONLY';
+}
+
 export class UpdateNotificationPreferencesDto {
+  @ApiPropertyOptional({
+    description: 'Master push notifications toggle for user account',
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pushEnabled?: boolean;
+
   @ApiPropertyOptional({
     description: 'Per-category channel preferences',
     example: {
@@ -78,6 +139,12 @@ export class UpdateNotificationPreferencesDto {
   @ValidateNested()
   @Type(() => QuietHoursDto)
   quietHours?: QuietHoursDto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PushCapabilitiesDto)
+  capabilities?: PushCapabilitiesDto;
 
   @ApiPropertyOptional({ example: 'en', enum: ['en', 'hi'] })
   @IsOptional()

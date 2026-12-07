@@ -1,41 +1,76 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  Bell,
-  Check,
-  CheckCheck,
-  Trash2,
-  Calendar,
-  CreditCard,
-  Tag,
-  Clock,
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, Check, CheckCheck, Trash2, Calendar, CreditCard, Tag, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
+interface NotificationsApiResponse {
+  items?: Array<Record<string, unknown>>;
+  data?: Array<Record<string, unknown>>;
+  nextCursor?: string | null;
+  hasNext?: boolean;
+}
+
 export default function PlayerNotificationsPage() {
   const client = getBrowserApiClient();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
-  const { data: notificationsData, isLoading, refetch } = useQuery({
+  const {
+    data: pagesData,
+    isLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
     queryKey: ['notifications', filter],
-    queryFn: async () => {
-      const res = await client.notifications.list({
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const res = (await client.notifications.list({
+        limit: 20,
         unreadOnly: filter === 'unread' ? true : undefined,
-      });
-      return Array.isArray(res) ? res : res?.data || [];
+        cursor: pageParam || undefined,
+      })) as NotificationsApiResponse | Array<Record<string, unknown>>;
+      if (Array.isArray(res)) {
+        return { items: res, nextCursor: null, hasNext: false };
+      }
+      return {
+        items: res?.items || res?.data || [],
+        nextCursor: res?.nextCursor ?? null,
+        hasNext: Boolean(res?.hasNext && res?.nextCursor),
+      };
     },
-    refetchInterval: 10000,
+    getNextPageParam: lastPage =>
+      lastPage.hasNext && lastPage.nextCursor ? lastPage.nextCursor : undefined,
+    refetchInterval: 15_000,
   });
 
-  const notifications = notificationsData || [];
+  const notifications = useMemo(() => {
+    const merged: Array<Record<string, unknown>> = [];
+    const seen = new Set<string>();
+    for (const page of pagesData?.pages || []) {
+      for (const item of page.items || []) {
+        const key = String(item._id || item.id || '');
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [pagesData?.pages]);
+
+  const invalidateCounts = () => {
+    queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+  };
 
   const handleMarkRead = async (id: string) => {
     try {
       await client.notifications.markRead(id);
+      invalidateCounts();
       refetch();
     } catch {
       toast.error('Failed to mark notification as read');
@@ -46,6 +81,7 @@ export default function PlayerNotificationsPage() {
     try {
       await client.notifications.markAllRead();
       toast.success('All notifications marked as read');
+      invalidateCounts();
       refetch();
     } catch {
       toast.error('Failed to update notifications');
@@ -56,6 +92,7 @@ export default function PlayerNotificationsPage() {
     try {
       await client.notifications.delete(id);
       toast.success('Notification removed');
+      invalidateCounts();
       refetch();
     } catch {
       toast.error('Failed to delete notification');
@@ -82,9 +119,7 @@ export default function PlayerNotificationsPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground">
-            Notification Inbox
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-foreground">Notification Inbox</h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Booking confirmations, 120-minute match reminders, and refund updates.
           </p>
@@ -133,7 +168,10 @@ export default function PlayerNotificationsPage() {
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="p-4 rounded-2xl border border-border bg-card animate-pulse h-20" />
+            <div
+              key={i}
+              className="p-4 rounded-2xl border border-border bg-card animate-pulse h-20"
+            />
           ))}
         </div>
       ) : notifications.length === 0 ? (
@@ -177,11 +215,11 @@ export default function PlayerNotificationsPage() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <h4 className="font-bold text-sm text-foreground">{n.title as string}</h4>
-                      {isUnread && (
-                        <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                      )}
+                      {isUnread && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{n.body as string}</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {(n.body || n.message) as string}
+                    </p>
                     <span className="text-[11px] text-muted-foreground/70 block pt-0.5">
                       {new Date(n.createdAt as string).toLocaleDateString('en-IN', {
                         month: 'short',
@@ -219,6 +257,19 @@ export default function PlayerNotificationsPage() {
               </div>
             );
           })}
+
+          {hasNextPage && (
+            <div className="pt-2 flex justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+              >
+                {isFetchingNextPage ? 'Loading older updates...' : 'Load Past Notifications'}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

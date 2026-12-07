@@ -738,6 +738,26 @@
         ]
       }
     },
+    "/v1/admin/notifications/analytics": {
+      "get": {
+        "operationId": "AdminNotificationsController_getPreferencesAnalytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Get user notification preferences, device capabilities, and delivery analytics",
+        "tags": [
+          "Admin Notifications"
+        ]
+      }
+    },
     "/v1/admin/notifications/broadcast": {
       "post": {
         "operationId": "AdminNotificationsController_sendBroadcast",
@@ -824,6 +844,55 @@
               "example": "507f1f77bcf86cd799439011,507f1f77bcf86cd799439012",
               "type": "string"
             }
+          },
+          {
+            "name": "sport",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "CRICKET",
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "PROMOTIONS",
+              "enum": [
+                "BOOKINGS",
+                "REMINDERS",
+                "REFUNDS",
+                "PAYOUTS",
+                "DIGESTS",
+                "PROMOTIONS"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "NORMAL",
+              "enum": [
+                "CRITICAL",
+                "NORMAL",
+                "LOW"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "respectUserPreferences",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -836,7 +905,55 @@
             "firebase-auth": []
           }
         ],
-        "summary": "Preview matched user & push device count for a custom broadcast audience",
+        "summary": "Preview matched user & preference-aware push device count for a custom broadcast",
+        "tags": [
+          "Admin Notifications"
+        ]
+      }
+    },
+    "/v1/admin/notifications/policy": {
+      "get": {
+        "operationId": "AdminNotificationsController_getNotificationPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Get global platform notification policy & push capabilities",
+        "tags": [
+          "Admin Notifications"
+        ]
+      },
+      "put": {
+        "operationId": "AdminNotificationsController_updateNotificationPolicy",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminNotificationPolicyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Update global platform notification policy & push capabilities",
         "tags": [
           "Admin Notifications"
         ]
@@ -857,6 +974,138 @@
           }
         ],
         "summary": "Get delivery statistics (sent, delivered, failed) for last 24h",
+        "tags": [
+          "Admin Notifications"
+        ]
+      }
+    },
+    "/v1/admin/notifications/user-preferences": {
+      "get": {
+        "operationId": "AdminNotificationsController_listUserPreferences",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by user name, phone, email, or city",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "push_ready",
+                "quiet_hours",
+                "wa_opted_in",
+                "push_muted"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "List and search user notification preferences and push devices",
+        "tags": [
+          "Admin Notifications"
+        ]
+      }
+    },
+    "/v1/admin/notifications/user-preferences/{userId}": {
+      "put": {
+        "operationId": "AdminNotificationsController_updateUserPreferencesAsAdmin",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateUserPreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Update a specific user notification preferences as Admin",
+        "tags": [
+          "Admin Notifications"
+        ]
+      }
+    },
+    "/v1/admin/notifications/user-preferences/{userId}/test-push": {
+      "post": {
+        "operationId": "AdminNotificationsController_sendUserDiagnosticPush",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Dispatch diagnostic push alert to a user using their preferences",
         "tags": [
           "Admin Notifications"
         ]
@@ -3604,7 +3853,7 @@
             "firebase-auth": []
           }
         ],
-        "summary": "Get current user notification preferences",
+        "summary": "Get current user notification preferences & device capabilities",
         "tags": [
           "Notification Preferences"
         ]
@@ -3632,7 +3881,27 @@
             "firebase-auth": []
           }
         ],
-        "summary": "Update notification preferences for caller",
+        "summary": "Update notification preferences & push capabilities for caller",
+        "tags": [
+          "Notification Preferences"
+        ]
+      }
+    },
+    "/v1/me/notifications/test-push": {
+      "post": {
+        "operationId": "PreferencesController_sendTestPush",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "firebase-auth": []
+          }
+        ],
+        "summary": "Send a diagnostic test push notification using caller preferences",
         "tags": [
           "Notification Preferences"
         ]
@@ -9981,6 +10250,191 @@
         "type": "object",
         "properties": {}
       },
+      "UpdateAdminNotificationPolicyDto": {
+        "type": "object",
+        "properties": {
+          "pushEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "whatsappEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "emailEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "smsEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "inboxEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "respectUserPreferencesInBroadcasts": {
+            "type": "boolean",
+            "default": true
+          },
+          "allowQuietHoursBypassForCritical": {
+            "type": "boolean",
+            "default": true
+          },
+          "enforceOptInForPromotions": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultReminderLeadMinutes": {
+            "type": "number",
+            "default": 120,
+            "minimum": 15,
+            "maximum": 360
+          },
+          "maxPushPerUserPerHour": {
+            "type": "number",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "defaultSoundEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultBadgeEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "defaultRichMediaEnabled": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "QuietHoursDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "start": {
+            "type": "string",
+            "example": "22:00"
+          },
+          "end": {
+            "type": "string",
+            "example": "07:00"
+          },
+          "timezone": {
+            "type": "string",
+            "default": "Asia/Kolkata"
+          }
+        }
+      },
+      "PushCapabilitiesDto": {
+        "type": "object",
+        "properties": {
+          "soundEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "vibrationEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "badgeEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "richMediaEnabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "bookingAlerts": {
+            "type": "boolean",
+            "default": true
+          },
+          "liveMatchAlerts": {
+            "type": "boolean",
+            "default": true
+          },
+          "waitlistAlerts": {
+            "type": "boolean",
+            "default": true
+          },
+          "reminderLeadMinutes": {
+            "type": "number",
+            "enum": [
+              30,
+              60,
+              120
+            ],
+            "default": 120
+          },
+          "matchFollowGranularity": {
+            "type": "string",
+            "enum": [
+              "ALL_EVENTS",
+              "MILESTONES",
+              "FINAL_ONLY"
+            ],
+            "default": "MILESTONES"
+          }
+        }
+      },
+      "AdminUpdateUserPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "pushEnabled": {
+            "type": "boolean",
+            "description": "Master push notifications toggle for user account",
+            "default": true
+          },
+          "categories": {
+            "type": "object",
+            "description": "Per-category channel preferences",
+            "example": {
+              "BOOKINGS": {
+                "PUSH": true,
+                "WHATSAPP": true,
+                "EMAIL": true,
+                "SMS": true,
+                "INBOX": true
+              },
+              "REMINDERS": {
+                "PUSH": true,
+                "WHATSAPP": false,
+                "SMS": false,
+                "EMAIL": false,
+                "INBOX": true
+              }
+            }
+          },
+          "quietHours": {
+            "$ref": "#/components/schemas/QuietHoursDto"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PushCapabilitiesDto"
+          },
+          "language": {
+            "type": "string",
+            "example": "en",
+            "enum": [
+              "en",
+              "hi"
+            ]
+          },
+          "whatsappConsent": {
+            "type": "boolean",
+            "description": "WhatsApp opt-in consent toggle"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Admin audit reason for override"
+          }
+        }
+      },
       "SendAdminBroadcastDto": {
         "type": "object",
         "properties": {
@@ -10063,6 +10517,15 @@
               "system"
             ],
             "default": "promotions"
+          },
+          "sport": {
+            "type": "string",
+            "example": "CRICKET"
+          },
+          "respectUserPreferences": {
+            "type": "boolean",
+            "description": "Dynamically honor user notification preferences & quiet hours",
+            "default": true
           }
         },
         "required": [
@@ -10144,30 +10607,14 @@
           }
         }
       },
-      "QuietHoursDto": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "default": false
-          },
-          "start": {
-            "type": "string",
-            "example": "22:00"
-          },
-          "end": {
-            "type": "string",
-            "example": "07:00"
-          },
-          "timezone": {
-            "type": "string",
-            "default": "Asia/Kolkata"
-          }
-        }
-      },
       "UpdateNotificationPreferencesDto": {
         "type": "object",
         "properties": {
+          "pushEnabled": {
+            "type": "boolean",
+            "description": "Master push notifications toggle for user account",
+            "default": true
+          },
           "categories": {
             "type": "object",
             "description": "Per-category channel preferences",
@@ -10190,6 +10637,9 @@
           },
           "quietHours": {
             "$ref": "#/components/schemas/QuietHoursDto"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PushCapabilitiesDto"
           },
           "language": {
             "type": "string",
@@ -11208,10 +11658,20 @@
             "description": "Initial mobile number (E.164)",
             "example": "+919876543210"
           },
+          "email": {
+            "type": "string",
+            "description": "Initial email address",
+            "example": "rahul@example.com"
+          },
           "avatarUrl": {
             "type": "string",
-            "description": "Avatar URL",
+            "description": "Avatar URL or preset avatar token (empty string clears avatar)",
             "example": "https://cdn.turfhub.in/avatars/u123.jpg"
+          },
+          "bio": {
+            "type": "string",
+            "description": "Short player bio or playing tagline",
+            "example": "Weekend box-cricket all-rounder and 7v7 midfielder."
           },
           "preferredSports": {
             "description": "Preferred sports",
@@ -11228,6 +11688,76 @@
             "type": "string",
             "description": "Preferred city",
             "example": "Bengaluru"
+          },
+          "area": {
+            "type": "string",
+            "description": "Home area / locality",
+            "example": "Indiranagar"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "description": "Date of birth in YYYY-MM-DD format (empty clears)",
+            "example": "1998-06-15"
+          },
+          "gender": {
+            "type": "string",
+            "description": "Player gender",
+            "enum": [
+              "MALE",
+              "FEMALE",
+              "NON_BINARY",
+              "PREFER_NOT_TO_SAY"
+            ]
+          },
+          "skillLevel": {
+            "type": "string",
+            "description": "Self-assessed playing skill level",
+            "enum": [
+              "BEGINNER",
+              "INTERMEDIATE",
+              "COMPETITIVE",
+              "PRO"
+            ]
+          },
+          "playingPosition": {
+            "type": "string",
+            "description": "Preferred playing position or role",
+            "example": "All-rounder / Midfielder"
+          },
+          "jerseyNumber": {
+            "type": "object",
+            "description": "Preferred jersey number (0-99, or null to clear)",
+            "example": 10
+          },
+          "preferredTimeSlot": {
+            "type": "string",
+            "description": "Preferred match time window",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "NIGHT",
+              "ANY"
+            ]
+          },
+          "emergencyContactName": {
+            "type": "string",
+            "description": "Emergency contact person name",
+            "example": "Amit Sharma"
+          },
+          "emergencyContactPhone": {
+            "type": "string",
+            "description": "Emergency contact phone number (10-15 digits or empty to clear)",
+            "example": "+919811122233"
+          },
+          "locale": {
+            "type": "string",
+            "description": "Preferred app language locale",
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "example": "en"
           }
         }
       },
@@ -11254,6 +11784,23 @@
           },
           "locale": {
             "type": "string"
+          },
+          "permissionStatus": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied",
+              "provisional",
+              "undetermined"
+            ]
+          },
+          "deviceModel": {
+            "type": "string",
+            "example": "Pixel 8 / iPhone 15 Pro"
+          },
+          "supportsRichPush": {
+            "type": "boolean",
+            "default": true
           }
         },
         "required": [

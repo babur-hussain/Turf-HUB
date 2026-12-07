@@ -18,8 +18,17 @@ export interface NotificationSubscriptionHandlers {
   onMessageReceived?: (payload: PushNotificationPayload) => void;
 }
 
+export interface DevicePushCapabilityStatus {
+  platform: 'ios' | 'android' | 'web';
+  permissionGranted: boolean;
+  hasTokenBridge: boolean;
+  tokenPreview: string | null;
+}
+
 export interface PushNotificationChannels {
   setupChannels(): Promise<void>;
+  hasPushPermission(): Promise<boolean>;
+  getCapabilityStatus(): Promise<DevicePushCapabilityStatus>;
   requestPushPermission(): Promise<boolean>;
   getDevicePushToken(): Promise<string | null>;
   registerTokenWithBackend(fcmToken: string, locale?: string): Promise<boolean>;
@@ -57,6 +66,37 @@ export const notificationService: PushNotificationChannels = {
     } catch (err) {
       console.warn('Failed to initialize Android notification channels:', err);
     }
+  },
+
+  async hasPushPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') return false;
+    try {
+      const apiLevel = Number(Platform.Version || 0);
+      if (apiLevel >= 33) {
+        const res = await PermissionsAndroid.check('android.permission.POST_NOTIFICATIONS' as any);
+        if (res) return true;
+      }
+      const bridge = getNativePushBridge();
+      if (bridge?.hasPermission) {
+        return await bridge.hasPermission();
+      }
+      return apiLevel < 33;
+    } catch {
+      return false;
+    }
+  },
+
+  async getCapabilityStatus(): Promise<DevicePushCapabilityStatus> {
+    const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+    const bridge = getNativePushBridge();
+    const permissionGranted = await this.hasPushPermission();
+    const token = await this.getDevicePushToken();
+    return {
+      platform,
+      permissionGranted,
+      hasTokenBridge: Boolean(bridge),
+      tokenPreview: token && token.length > 8 ? `...${token.slice(-8)}` : null,
+    };
   },
 
   async requestPushPermission(): Promise<boolean> {

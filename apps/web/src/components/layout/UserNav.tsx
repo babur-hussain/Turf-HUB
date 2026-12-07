@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
-import { Calendar, User as UserIcon, LayoutDashboard, Shield, LogOut } from 'lucide-react';
+import { Bell, Calendar, User as UserIcon, LayoutDashboard, Shield, LogOut } from 'lucide-react';
 
 export function UserNav() {
   const { user, profile, signOut, isLoading } = useAuth();
@@ -40,7 +40,11 @@ export function UserNav() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0" aria-label="User menu">
+        <Button
+          variant="ghost"
+          className="relative h-9 w-9 rounded-full p-0"
+          aria-label="User menu"
+        >
           <Avatar className="h-9 w-9">
             <AvatarImage src={user.photoURL || undefined} alt={profile?.displayName || 'User'} />
             <AvatarFallback>{initials}</AvatarFallback>
@@ -64,6 +68,13 @@ export function UserNav() {
           <Link href="/me/bookings" className="cursor-pointer gap-2">
             <Calendar className="h-4 w-4" />
             <span>My Bookings</span>
+          </Link>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem asChild>
+          <Link href="/me/notifications" className="cursor-pointer gap-2">
+            <Bell className="h-4 w-4" />
+            <span>Notifications</span>
           </Link>
         </DropdownMenuItem>
 

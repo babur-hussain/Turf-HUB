@@ -7,12 +7,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   const name = 'Turf Host';
   const slug = 'turfhub-player';
-  const bundleId = 'com.turfhost.app';
+  const iosBundleId = 'com.turfhub.app';
+  const androidPackage = 'com.turfhost.app';
 
   const apiUrl = isProd
-    ? 'https://api.turfhub.in'
+    ? process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
     : isPreview
-      ? 'https://api.staging.turfhub.in'
+      ? process.env.EXPO_PUBLIC_API_URL || 'https://api.staging.turfhub.in'
       : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
 
   return {
@@ -26,10 +27,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     userInterfaceStyle: 'automatic',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: bundleId,
+      bundleIdentifier: iosBundleId,
       associatedDomains: ['applinks:turfhub.in'],
+      googleServicesFile: './ios/TurfHubDev/GoogleService-Info.plist',
       infoPlist: {
         CADisableMinimumFrameDurationOnPhone: true,
+        ITSAppUsesNonExemptEncryption: false,
         NSLocationWhenInUseUsageDescription:
           'Turf Host uses your location to discover sports turfs near you and automatically select your city.',
         UIBackgroundModes: ['remote-notification'],
@@ -41,7 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#00180a',
       },
-      package: bundleId,
+      package: androidPackage,
       permissions: [
         'INTERNET',
         'ACCESS_NETWORK_STATE',

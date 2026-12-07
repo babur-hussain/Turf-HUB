@@ -277,6 +277,7 @@ export class ApiClient {
     },
     getPreferences: () => this.get('/me/notification-preferences'),
     updatePreferences: (payload: any) => this.put('/me/notification-preferences', payload),
+    sendTestPush: () => this.post('/me/notifications/test-push', {}),
   };
 
   readonly storage = {
@@ -408,10 +409,28 @@ export class ApiClient {
     getNotifications: (params?: Record<string, any>) =>
       this.get('/admin/notifications', { params }),
     retryNotification: (id: string) => this.post(`/admin/notifications/${id}/retry`),
+    getNotificationPolicy: () => this.get('/admin/notifications/policy'),
+    updateNotificationPolicy: (payload: Record<string, any>) =>
+      this.put('/admin/notifications/policy', payload),
+    getNotificationAnalytics: () => this.get('/admin/notifications/analytics'),
+    getUserNotificationPreferences: (params?: {
+      search?: string;
+      filter?: 'all' | 'push_ready' | 'quiet_hours' | 'wa_opted_in' | 'push_muted';
+      page?: number;
+      limit?: number;
+    }) => this.get('/admin/notifications/user-preferences', { params }),
+    updateUserNotificationPreferences: (userId: string, payload: Record<string, any>) =>
+      this.put(`/admin/notifications/user-preferences/${userId}`, payload),
+    sendUserDiagnosticPush: (userId: string) =>
+      this.post(`/admin/notifications/user-preferences/${userId}/test-push`, {}),
     getBroadcastPreview: (params: {
       targetType: 'ALL_PLAYERS' | 'CITY' | 'PUSH_ENABLED' | 'SPECIFIC_USERS';
       city?: string;
       userIds?: string;
+      sport?: string;
+      category?: string;
+      priority?: 'NORMAL' | 'CRITICAL';
+      respectUserPreferences?: boolean;
     }) => this.get('/admin/notifications/broadcasts/preview', { params }),
     getBroadcastHistory: (params?: { page?: number; limit?: number }) =>
       this.get('/admin/notifications/broadcasts', { params }),
@@ -426,6 +445,8 @@ export class ApiClient {
       priority?: 'NORMAL' | 'CRITICAL';
       deepLink?: string;
       androidChannelId?: 'promotions' | 'bookings_channel' | 'reminders' | 'system';
+      sport?: string;
+      respectUserPreferences?: boolean;
     }) => this.post('/admin/notifications/broadcast', payload),
     getWhatsAppVenuesConfig: () => this.get('/admin/notifications/whatsapp/venues'),
     syncVenueWhatsAppAsAdmin: (venueId: string) =>

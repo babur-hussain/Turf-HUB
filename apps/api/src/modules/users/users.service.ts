@@ -43,6 +43,48 @@ export class UsersService {
     private readonly matchRepo?: MatchRepository,
   ) {}
 
+  private serializeProfile(user: any) {
+    return {
+      id: user.id.toString(),
+      firebaseUid: user.firebaseUid,
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
+      roles: user.roles,
+      memberships: (user.memberships || []).map((m: any) => ({
+        tenantId: m.tenantId?.toString?.() ?? String(m.tenantId),
+        role: m.role,
+      })),
+      status: user.status,
+      phoneVerified: Boolean(user.phone),
+      emailVerified: Boolean(user.email),
+      preferredSports: user.preferredSports || [],
+      preferredCity: user.preferredCity,
+      area: user.area,
+      dateOfBirth: user.dateOfBirth,
+      gender: user.gender,
+      skillLevel: user.skillLevel,
+      playingPosition: user.playingPosition,
+      jerseyNumber: user.jerseyNumber ?? null,
+      preferredTimeSlot: user.preferredTimeSlot,
+      emergencyContactName: user.emergencyContactName,
+      emergencyContactPhone: user.emergencyContactPhone,
+      locale: user.locale || 'en',
+      whatsappConsent: user.whatsappConsent
+        ? {
+            granted: Boolean(user.whatsappConsent.granted),
+            grantedAt: user.whatsappConsent.grantedAt,
+            revokedAt: user.whatsappConsent.revokedAt,
+          }
+        : { granted: false },
+      favoriteVenueIds: (user.favoriteVenueIds || []).map((id: any) => id.toString()),
+      createdAt: user.createdAt,
+      lastLoginAt: user.lastLoginAt,
+    };
+  }
+
   async getProfile(userId: string) {
     const user = await this.userRepo.findById(userId);
     if (!user) {
@@ -52,29 +94,27 @@ export class UsersService {
       });
     }
 
-    return {
-      id: user.id.toString(),
-      firebaseUid: user.firebaseUid,
-      name: user.name,
-      phone: user.phone,
-      email: user.email,
-      avatarUrl: user.avatarUrl,
-      roles: user.roles,
-      memberships: (user.memberships || []).map(m => ({
-        tenantId: m.tenantId.toString(),
-        role: m.role,
-      })),
-      status: user.status,
-      phoneVerified: Boolean(user.phone),
-      preferredSports: user.preferredSports || [],
-      preferredCity: user.preferredCity,
-      favoriteVenueIds: (user.favoriteVenueIds || []).map(id => id.toString()),
-      createdAt: user.createdAt,
-      lastLoginAt: user.lastLoginAt,
-    };
+    return this.serializeProfile(user);
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
+    if (dto.name !== undefined && dto.name.trim().length === 0) {
+      throw new BadRequestException({
+        code: 'INVALID_NAME',
+        message: 'Display name cannot be empty.',
+      });
+    }
+
+    if (dto.dateOfBirth && dto.dateOfBirth.trim().length > 0) {
+      const dob = new Date(`${dto.dateOfBirth.trim()}T00:00:00.000Z`);
+      if (Number.isNaN(dob.getTime()) || dob.getTime() > Date.now()) {
+        throw new BadRequestException({
+          code: 'INVALID_DATE_OF_BIRTH',
+          message: 'Please provide a valid date of birth in the past.',
+        });
+      }
+    }
+
     if (dto.phone) {
       const currentUser = await this.userRepo.findById(userId);
       if (currentUser?.phone && currentUser.phone !== dto.phone.trim()) {
@@ -92,7 +132,40 @@ export class UsersService {
         });
       }
     }
-    const updated = await this.userRepo.updateProfile(userId, dto);
+
+    if (dto.email) {
+      const cleanEmail = dto.email.trim().toLowerCase();
+      const currentUser = await this.userRepo.findById(userId);
+      if (currentUser?.email && currentUser.email.toLowerCase() !== cleanEmail) {
+        throw new ForbiddenException({
+          code: 'EMAIL_CHANGE_LOCKED',
+          message: 'Existing account email cannot be changed directly from profile.',
+        });
+      }
+      const existingByEmail = await this.userRepo.findByEmail(cleanEmail);
+      if (existingByEmail && existingByEmail.id.toString() !== userId) {
+        throw new ConflictException({
+          code: 'EMAIL_ALREADY_EXISTS',
+          message: 'This email address is already linked to another account',
+        });
+      }
+    }
+
+    const sanitizedDto: UpdateProfileDto = {
+      ...dto,
+      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+      ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+      ...(dto.email !== undefined ? { email: dto.email.trim().toLowerCase() } : {}),
+      ...(dto.preferredSports !== undefined
+        ? {
+            preferredSports: Array.from(
+              new Set(dto.preferredSports.map(s => s.trim().toUpperCase()).filter(Boolean)),
+            ),
+          }
+        : {}),
+    };
+
+    const updated = await this.userRepo.updateProfile(userId, sanitizedDto);
     if (!updated) {
       throw new NotFoundException({
         code: 'USER_NOT_FOUND',
@@ -102,19 +175,7 @@ export class UsersService {
 
     await this.userCache.invalidate(updated.firebaseUid);
 
-    return {
-      id: updated.id.toString(),
-      name: updated.name,
-      phone: updated.phone,
-      email: updated.email,
-      avatarUrl: updated.avatarUrl,
-      preferredSports: updated.preferredSports || [],
-      preferredCity: updated.preferredCity,
-      roles: updated.roles,
-      memberships: updated.memberships,
-      status: updated.status,
-      phoneVerified: Boolean(updated.phone),
-    };
+    return this.serializeProfile(updated);
   }
 
   async addFcmToken(userId: string, dtoOrToken: any) {
@@ -127,6 +188,9 @@ export class UsersService {
             appVersion: dtoOrToken.appVersion,
             appId: dtoOrToken.appId,
             locale: dtoOrToken.locale,
+            permissionStatus: dtoOrToken.permissionStatus,
+            deviceModel: dtoOrToken.deviceModel,
+            supportsRichPush: dtoOrToken.supportsRichPush,
           };
     await this.userRepo.addFcmToken(userId, token, details);
     return { success: true };
@@ -240,8 +304,18 @@ export class UsersService {
         name: user.name,
         phone: user.phone,
         email: user.email,
+        bio: user.bio,
         preferredSports: user.preferredSports,
         preferredCity: user.preferredCity,
+        area: user.area,
+        dateOfBirth: user.dateOfBirth,
+        gender: user.gender,
+        skillLevel: user.skillLevel,
+        playingPosition: user.playingPosition,
+        jerseyNumber: user.jerseyNumber,
+        preferredTimeSlot: user.preferredTimeSlot,
+        emergencyContactName: user.emergencyContactName,
+        emergencyContactPhone: user.emergencyContactPhone,
         createdAt: user.createdAt,
       },
       bookings: bookings.map(b => ({

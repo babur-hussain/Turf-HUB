@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Settings, Percent, Clock, ShieldAlert, Save, AlertTriangle, Trophy } from 'lucide-react';
+import Link from 'next/link';
+import {
+  Settings,
+  Percent,
+  Clock,
+  ShieldAlert,
+  Save,
+  AlertTriangle,
+  Trophy,
+  Bell,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
@@ -408,6 +418,30 @@ export default function AdminSettingsPage() {
               );
             })}
           </div>
+        </div>
+
+        {/* Notification Capabilities & Global Push Settings Link */}
+        <div className="bg-card rounded-2xl border border-border p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm text-foreground">
+                Push Notification Capabilities &amp; User Preferences Control
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Configure global push/WhatsApp/SMS/email policies, inspect registered player devices
+                &amp; preferences, and send dynamic broadcasts.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/notifications"
+            className="inline-flex items-center justify-center rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-bold hover:opacity-90 transition-opacity shrink-0"
+          >
+            Open Notification Control Center
+          </Link>
         </div>
       </div>
 

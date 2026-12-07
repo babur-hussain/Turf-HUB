@@ -19,7 +19,13 @@ import {
 } from '../schemas/owner-notification-settings.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
-import { NotificationRoutingService } from './notification-routing.service';
+import {
+  ADMIN_SETTINGS_GLOBAL_KEY,
+  AdminSetting,
+  AdminSettingDocument,
+  GlobalNotificationPolicy,
+} from '../../admin/schemas/admin-settings.schema';
+import { NotificationRoutingService, PushDeliveryOptions } from './notification-routing.service';
 import { NotificationQueueService } from '../queues/notification-queue.service';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
 import { AlertService } from './alert.service';
@@ -33,8 +39,10 @@ export interface NotificationIntent {
   templateKey: string;
   data: Record<string, any>;
   dedupeKey: string;
+  category?: NotificationCategory;
   priority?: NotificationPriority;
   channelsOverride?: NotificationChannel[];
+  respectUserPreferences?: boolean;
 }
 
 @Injectable()
@@ -57,7 +65,23 @@ export class NotificationService {
     @Optional()
     @InjectModel(Venue.name)
     private readonly venueModel?: Model<VenueDocument>,
+    @Optional()
+    @InjectModel(AdminSetting.name)
+    private readonly adminSettingModel?: Model<AdminSettingDocument>,
   ) {}
+
+  private async getGlobalPolicy(): Promise<Partial<GlobalNotificationPolicy> | null> {
+    if (!this.adminSettingModel) return null;
+    try {
+      const doc = await this.adminSettingModel
+        .findOne({ key: ADMIN_SETTINGS_GLOBAL_KEY }, { notificationPolicy: 1 })
+        .lean()
+        .exec();
+      return doc?.notificationPolicy || null;
+    } catch {
+      return null;
+    }
+  }
 
   /**
    * Unified single entry point for all notifications in TurfHub.
@@ -129,12 +153,17 @@ export class NotificationService {
         Boolean(intent.channelsOverride?.includes(NotificationChannel.WHATSAPP)) ||
         (intent.priority === NotificationPriority.CRITICAL && Boolean(phone));
 
+      const globalPolicy = await this.getGlobalPolicy();
+
       const resolved = this.routingService.resolveChannels({
         eventKey: intent.eventKey,
         templateKey: intent.templateKey,
+        categoryOverride: intent.category,
         priorityOverride: intent.priority,
         channelsOverride: intent.channelsOverride,
         preferences: prefs,
+        globalPolicy,
+        respectUserPreferences: intent.respectUserPreferences,
         hasWhatsAppConsent: Boolean(hasConsent),
         userTimezone: prefs?.quietHours?.timezone || 'Asia/Kolkata',
       });
@@ -148,6 +177,7 @@ export class NotificationService {
         category: resolved.category,
         priority: resolved.priority,
         fallbackAllowed: resolved.fallbackAllowed,
+        pushOptions: resolved.pushOptions,
         intent,
       });
 
@@ -201,12 +231,17 @@ export class NotificationService {
         const prefs = await this.preferenceModel.findOne({ userId: member._id });
         const hasConsent = member.whatsappConsent?.granted ?? false;
 
+        const globalPolicy = await this.getGlobalPolicy();
+
         const resolved = this.routingService.resolveChannels({
           eventKey: intent.eventKey,
           templateKey: intent.templateKey,
+          categoryOverride: intent.category,
           priorityOverride: intent.priority,
           channelsOverride: intent.channelsOverride,
           preferences: prefs,
+          globalPolicy,
+          respectUserPreferences: intent.respectUserPreferences,
           hasWhatsAppConsent: hasConsent,
           userTimezone: prefs?.quietHours?.timezone || 'Asia/Kolkata',
         });
@@ -221,6 +256,7 @@ export class NotificationService {
           category: resolved.category,
           priority: resolved.priority,
           fallbackAllowed: resolved.fallbackAllowed,
+          pushOptions: resolved.pushOptions,
           intent,
         });
 
@@ -296,6 +332,7 @@ export class NotificationService {
     category: any;
     priority: NotificationPriority;
     fallbackAllowed: boolean;
+    pushOptions?: PushDeliveryOptions;
     intent: NotificationIntent;
   }): Promise<string[]> {
     const deliveryIds: string[] = [];
@@ -377,6 +414,7 @@ export class NotificationService {
         category: params.category,
         dedupeKey: params.intent.dedupeKey,
         fallbackAllowed: params.fallbackAllowed,
+        ...(params.pushOptions ? { pushOptions: params.pushOptions } : {}),
       };
 
       if (this.queueService.isQueueLive()) {

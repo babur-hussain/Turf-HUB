@@ -2,12 +2,22 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NotificationCategory, NotificationChannel, NotificationPriority } from '@turfhub/shared';
 import { DEFAULT_CHANNEL_MATRIX, RouteRule } from './routing-matrix';
 import { NotificationPreferenceDocument } from '../schemas/notification-preference.schema';
+import { GlobalNotificationPolicy } from '../../admin/schemas/admin-settings.schema';
+
+export interface PushDeliveryOptions {
+  sound: boolean;
+  vibration: boolean;
+  badge: boolean;
+  richMedia: boolean;
+  highPriority: boolean;
+}
 
 export interface ResolvedRouting {
   category: NotificationCategory;
   priority: NotificationPriority;
   channels: NotificationChannel[];
   fallbackAllowed: boolean;
+  pushOptions: PushDeliveryOptions;
 }
 
 @Injectable()
@@ -17,9 +27,12 @@ export class NotificationRoutingService {
   resolveChannels(params: {
     eventKey: string;
     templateKey: string;
+    categoryOverride?: NotificationCategory;
     priorityOverride?: NotificationPriority;
     channelsOverride?: NotificationChannel[];
     preferences?: NotificationPreferenceDocument | null;
+    globalPolicy?: Partial<GlobalNotificationPolicy> | null;
+    respectUserPreferences?: boolean;
     hasWhatsAppConsent: boolean;
     userTimezone?: string;
   }): ResolvedRouting {
@@ -31,12 +44,28 @@ export class NotificationRoutingService {
     };
 
     const priority = params.priorityOverride || rule.priority;
-    const category = rule.category;
-    let candidateChannels = params.channelsOverride || [...rule.defaultChannels];
+    const category = params.categoryOverride || rule.category;
+    const respectPreferences = params.respectUserPreferences !== false;
+    const policy = params.globalPolicy || {};
+    let candidateChannels = params.channelsOverride
+      ? [...params.channelsOverride]
+      : [...rule.defaultChannels];
+
+    // 0. Global Admin Platform Channel Switches
+    const channelGlobalFlag: Record<NotificationChannel, boolean> = {
+      [NotificationChannel.PUSH]: policy.pushEnabled !== false,
+      [NotificationChannel.WHATSAPP]: policy.whatsappEnabled !== false,
+      [NotificationChannel.EMAIL]: policy.emailEnabled !== false,
+      [NotificationChannel.SMS]: policy.smsEnabled !== false,
+      [NotificationChannel.INBOX]: policy.inboxEnabled !== false,
+    };
+    candidateChannels = candidateChannels.filter(ch => channelGlobalFlag[ch] !== false);
 
     // 1. WhatsApp consent check: Must have explicit recorded opt-in,
     // OR explicit channelsOverride (user tapped 'Send WhatsApp Pass')
-    const isExplicitWhatsAppRequest = params.channelsOverride?.includes(NotificationChannel.WHATSAPP);
+    const isExplicitWhatsAppRequest = params.channelsOverride?.includes(
+      NotificationChannel.WHATSAPP,
+    );
 
     if (candidateChannels.includes(NotificationChannel.WHATSAPP)) {
       if (!params.hasWhatsAppConsent && !isExplicitWhatsAppRequest) {
@@ -44,67 +73,130 @@ export class NotificationRoutingService {
       }
     }
 
-    // 2. User Preferences Overrides
-    if (params.preferences && params.preferences.categories) {
+    const prefs: any = params.preferences;
+    const caps = prefs?.capabilities || {};
+
+    // 2. Master user Push switch & granular capability switches
+    let pushSuppressedByCapability = false;
+    if (respectPreferences && prefs) {
+      if (prefs.pushEnabled === false && priority !== NotificationPriority.CRITICAL) {
+        candidateChannels = candidateChannels.filter(ch => ch !== NotificationChannel.PUSH);
+        pushSuppressedByCapability = true;
+      }
+      if (params.eventKey === 'waitlist.slot_released' && caps.waitlistAlerts === false) {
+        candidateChannels = candidateChannels.filter(ch => ch !== NotificationChannel.PUSH);
+        pushSuppressedByCapability = true;
+      }
+      if (params.eventKey.startsWith('scoring.') && caps.liveMatchAlerts === false) {
+        candidateChannels = candidateChannels.filter(ch => ch !== NotificationChannel.PUSH);
+        pushSuppressedByCapability = true;
+      }
+      if (
+        category === NotificationCategory.BOOKINGS &&
+        caps.bookingAlerts === false &&
+        priority !== NotificationPriority.CRITICAL
+      ) {
+        candidateChannels = candidateChannels.filter(ch => ch !== NotificationChannel.PUSH);
+        pushSuppressedByCapability = true;
+      }
+    }
+
+    // 3. Per-Category User Preference Overrides
+    if (respectPreferences && prefs && prefs.categories) {
       const catPrefs =
-        typeof (params.preferences.categories as any).get === 'function'
-          ? (params.preferences.categories as any).get(category)
-          : (params.preferences.categories as any)[category];
+        typeof prefs.categories.get === 'function'
+          ? prefs.categories.get(category)
+          : prefs.categories[category];
       if (catPrefs) {
         candidateChannels = candidateChannels.filter(ch => {
-          if (ch === NotificationChannel.INBOX) return true; // Inbox is always available
+          if (ch === NotificationChannel.INBOX) {
+            // Transactional inbox items cannot be hidden completely, promotions can follow INBOX toggle
+            return category === NotificationCategory.PROMOTIONS
+              ? (catPrefs as any).INBOX !== false
+              : true;
+          }
           return (catPrefs as any)[ch] !== false;
         });
       }
     }
 
-    // 3. Quiet Hours Evaluation (applies ONLY to LOW priority or non-transactional items)
-    if (
+    // 4. Quiet Hours Evaluation
+    const isCritical = priority === NotificationPriority.CRITICAL;
+    const allowQuietHoursBypass = policy.allowQuietHoursBypassForCritical !== false;
+    const quietHoursApplies =
+      respectPreferences &&
+      Boolean(prefs?.quietHours?.enabled) &&
+      (!isCritical || !allowQuietHoursBypass) &&
       (priority === NotificationPriority.LOW ||
         category === NotificationCategory.DIGESTS ||
-        category === NotificationCategory.PROMOTIONS) &&
-      params.preferences?.quietHours?.enabled
-    ) {
-      if (this.isWithinQuietHours(params.preferences.quietHours)) {
-        this.logger.debug(`Quiet hours active. Suppressing non-critical push/sms/whatsapp.`);
-        candidateChannels = candidateChannels.filter(
-          ch => ch === NotificationChannel.INBOX || ch === NotificationChannel.EMAIL,
-        );
-      }
+        category === NotificationCategory.PROMOTIONS ||
+        category === NotificationCategory.REMINDERS);
+
+    const inQuietHours =
+      Boolean(prefs?.quietHours?.enabled) && this.isWithinQuietHours(prefs.quietHours);
+
+    if (quietHoursApplies && inQuietHours) {
+      this.logger.debug('Quiet hours active. Suppressing non-critical audible push/sms/whatsapp.');
+      candidateChannels = candidateChannels.filter(
+        ch => ch === NotificationChannel.INBOX || ch === NotificationChannel.EMAIL,
+      );
     }
 
-    // 3. Transactional Safety Guard:
+    // 5. Transactional Safety Guard:
     // Critical categories (Booking confirmations, cancellations, refunds, KYC/account status)
-    // CANNOT be completely silenced. If preferences disabled everything, ensure at least one remains active.
+    // CANNOT be completely silenced.
+    const isCapabilityOptOutEvent =
+      pushSuppressedByCapability &&
+      (params.eventKey === 'waitlist.slot_released' || params.eventKey.startsWith('scoring.'));
     const isTransactional =
-      category === NotificationCategory.BOOKINGS ||
-      category === NotificationCategory.REFUNDS ||
-      priority === NotificationPriority.CRITICAL;
+      !isCapabilityOptOutEvent &&
+      (category === NotificationCategory.BOOKINGS ||
+        category === NotificationCategory.REFUNDS ||
+        priority === NotificationPriority.CRITICAL);
 
     if (isTransactional && candidateChannels.length === 0) {
       this.logger.warn(
         `Transactional guard: All channels were disabled for ${category}. Enforcing INBOX + PUSH fallback.`,
       );
-      candidateChannels = [NotificationChannel.INBOX, NotificationChannel.PUSH];
+      candidateChannels = [
+        NotificationChannel.INBOX,
+        ...(policy.pushEnabled === false || pushSuppressedByCapability
+          ? []
+          : [NotificationChannel.PUSH]),
+      ];
     }
 
-    // Guarantee INBOX is included for player/owner user notifications (unless channelsOverride explicitly specified channels)
+    // Guarantee INBOX is included for player/owner user notifications unless explicitly excluded
     if (
+      channelGlobalFlag[NotificationChannel.INBOX] &&
       !candidateChannels.includes(NotificationChannel.INBOX) &&
-      (!params.channelsOverride || params.channelsOverride.includes(NotificationChannel.INBOX))
+      (!params.channelsOverride || params.channelsOverride.includes(NotificationChannel.INBOX)) &&
+      category !== NotificationCategory.PROMOTIONS &&
+      !isCapabilityOptOutEvent
     ) {
       candidateChannels.push(NotificationChannel.INBOX);
     }
+
+    const pushOptions: PushDeliveryOptions = {
+      sound:
+        (caps.soundEnabled ?? policy.defaultSoundEnabled ?? true) !== false &&
+        !(inQuietHours && !isCritical),
+      vibration: (caps.vibrationEnabled ?? true) !== false && !(inQuietHours && !isCritical),
+      badge: (caps.badgeEnabled ?? policy.defaultBadgeEnabled ?? true) !== false,
+      richMedia: (caps.richMediaEnabled ?? policy.defaultRichMediaEnabled ?? true) !== false,
+      highPriority: isCritical || priority === NotificationPriority.NORMAL,
+    };
 
     return {
       category,
       priority,
       channels: candidateChannels,
       fallbackAllowed: rule.fallbackAllowed ?? false,
+      pushOptions,
     };
   }
 
-  private isWithinQuietHours(quiet: { start: string; end: string; timezone?: string }): boolean {
+  isWithinQuietHours(quiet: { start: string; end: string; timezone?: string }): boolean {
     try {
       const tz = quiet.timezone || 'Asia/Kolkata';
       const now = new Date();
