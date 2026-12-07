@@ -96,7 +96,9 @@ async function bootstrap() {
           host === 'turfhub.in' ||
           host.endsWith('.turfhub.in') ||
           host === 'lfvs.in' ||
-          host.endsWith('.lfvs.in')
+          host.endsWith('.lfvs.in') ||
+          host === 'turf-hub-nine.vercel.app' ||
+          host === 'turf-hub-k6zf.vercel.app'
         ) {
           return callback(null, true);
         }
