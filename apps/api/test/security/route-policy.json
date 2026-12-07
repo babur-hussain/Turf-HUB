@@ -299,6 +299,48 @@
     "handler": "ApiOperation",
     "path": "/admin/notifications/stats"
   },
+  "GET /admin/notifications/policy": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/policy"
+  },
+  "PUT /admin/notifications/policy": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/policy"
+  },
+  "GET /admin/notifications/analytics": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/analytics"
+  },
+  "GET /admin/notifications/user-preferences": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/user-preferences"
+  },
+  "PUT /admin/notifications/user-preferences/:userId": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/user-preferences/:userId"
+  },
+  "POST /admin/notifications/user-preferences/:userId/test-push": {
+    "policy": "ADMIN",
+    "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/admin/notifications/user-preferences/:userId/test-push"
+  },
+  "POST /me/notifications/test-push": {
+    "policy": "PLAYER",
+    "controller": "modules/notifications/controllers/preferences.controller.ts",
+    "handler": "ApiOperation",
+    "path": "/me/notifications/test-push"
+  },
   "GET /admin/notifications/whatsapp/venues": {
     "policy": "ADMIN",
     "controller": "modules/notifications/controllers/admin-notifications.controller.ts",
