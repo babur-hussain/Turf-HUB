@@ -1,6 +1,13 @@
 import React from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Card,
+  MOTION,
+  TactilePressable,
+  Text,
+  useResponsiveLayout,
+  useTheme,
+} from '@turfhub/mobile-core';
 import {
   Award,
   CheckCircle2,
@@ -40,13 +47,25 @@ export function ScorebookProfileView({
   onProtectAccount,
 }: ScorebookProfileViewProps) {
   const { colors, isDark } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, isTablet, horizontalPadding } = useResponsiveLayout();
   const isLargeText = fontScale >= 1.3;
+  const statCols = isLargeText ? 1 : isTablet ? 3 : 2;
   const copy = GATE_COPY[lang];
   const activeData = GATE_SPORT_STATS[sport];
 
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.scrollContent,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: 880,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Top Bar */}
       <View style={styles.topHeader}>
         <Text variant="title1" style={{ flexShrink: 1 }}>
@@ -210,22 +229,25 @@ export function ScorebookProfileView({
           {copy.breakdown}
         </Text>
         <Card style={styles.breakdownCard}>
-          <View style={isLargeText ? styles.gridSingle : styles.gridTwo}>
+          <View style={statCols === 1 ? styles.gridSingle : styles.gridTwo}>
             {activeData.stats.map((st, idx) => {
               const isTrailingSingle =
-                !isLargeText &&
+                statCols === 2 &&
                 idx === activeData.stats.length - 1 &&
                 activeData.stats.length % 2 === 1;
+              const colWidth =
+                statCols === 1 || isTrailingSingle ? '100%' : statCols === 3 ? '33.3333%' : '50%';
               return (
                 <View
                   key={st.key}
                   style={[
                     styles.statCell,
-                    isLargeText || isTrailingSingle ? styles.statCellFull : styles.statCellHalf,
                     {
+                      width: colWidth,
                       borderColor: colors.border,
-                      borderTopWidth: idx === 0 || (!isLargeText && idx === 1) ? 0 : 1,
-                      borderLeftWidth: !isLargeText && !isTrailingSingle && idx % 2 === 1 ? 1 : 0,
+                      borderTopWidth: idx < statCols ? 0 : 1,
+                      borderLeftWidth:
+                        statCols > 1 && !isTrailingSingle && idx % statCols !== 0 ? 1 : 0,
                     },
                   ]}
                 >

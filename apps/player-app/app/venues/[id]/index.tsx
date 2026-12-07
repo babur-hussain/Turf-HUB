@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Platform,
   Image,
-  useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
@@ -22,6 +21,7 @@ import {
   Button,
   Badge,
   MoneyText,
+  useResponsiveLayout,
   useTheme,
   useQuery,
   mobileApi,
@@ -77,7 +77,8 @@ export default function VenueDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, horizontalPadding } = useResponsiveLayout();
+  const venueMaxWidth = Math.min(windowWidth, 880);
   const [heroWidth, setHeroWidth] = useState(0);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const heroScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -138,7 +139,9 @@ export default function VenueDetailsScreen() {
   const venueLiveMatches = venueLiveMatchesData?.data || [];
 
   const galleryImages = useMemo(() => extractVenueImages(venue), [venue]);
-  const slideWidth = heroWidth > 0 ? heroWidth : Math.max(windowWidth - 40, 280);
+  const slideWidth =
+    heroWidth > 0 ? heroWidth : Math.max(venueMaxWidth - horizontalPadding * 2, 280);
+  const heroHeight = Math.min(Math.max(Math.round(slideWidth * 0.48), 220), 380);
 
   useEffect(() => {
     setActivePhotoIndex(0);
@@ -228,9 +231,10 @@ export default function VenueDetailsScreen() {
   const rules: string[] = Array.isArray(venue.rules) ? venue.rules : [];
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'left', 'right']}>
       <Header
         title={venue.name}
+        maxWidth={880}
         onBack={() => router.back()}
         rightAction={
           <TouchableOpacity
@@ -258,13 +262,19 @@ export default function VenueDetailsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: 880,
+            width: '100%',
+            alignSelf: 'center',
+            paddingBottom: Math.max(insets.bottom, 16) + 96,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* 1. Hero Cover & Swipeable Image Gallery */}
         <View
-          style={styles.heroWrapper}
+          style={[styles.heroWrapper, { height: heroHeight }]}
           onLayout={e => {
             const measured = Math.round(e.nativeEvent.layout.width);
             if (measured > 0 && measured !== heroWidth) {
@@ -654,37 +664,50 @@ export default function VenueDetailsScreen() {
             backgroundColor: colors.card,
             borderTopColor: colors.border,
             paddingBottom: Math.max(insets.bottom, 16),
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
           },
         ]}
       >
-        <View>
-          <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
-            {startingPricePaise ? 'Starting from' : 'Instant Confirmation'}
-          </Text>
-          {startingPricePaise ? (
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-              <MoneyText paise={startingPricePaise} variant="title2" color={colors.primary} />
-              <Text variant="caption" color={colors.mutedForeground}>
-                / hour
-              </Text>
-            </View>
-          ) : (
-            <Text variant="subheadline" color={colors.foreground} style={{ fontWeight: '700' }}>
-              Check Live Slots
-            </Text>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={[styles.floatingBookBtn, { backgroundColor: colors.primary }]}
-          onPress={handleGoToSlotSelection}
-          activeOpacity={0.85}
+        <View
+          style={{
+            maxWidth: 880 - horizontalPadding * 2,
+            width: '100%',
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
         >
-          <Text variant="subheadline" style={styles.floatingBookBtnText}>
-            Book Slot
-          </Text>
-          <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-        </TouchableOpacity>
+          <View>
+            <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
+              {startingPricePaise ? 'Starting from' : 'Instant Confirmation'}
+            </Text>
+            {startingPricePaise ? (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                <MoneyText paise={startingPricePaise} variant="title2" color={colors.primary} />
+                <Text variant="caption" color={colors.mutedForeground}>
+                  / hour
+                </Text>
+              </View>
+            ) : (
+              <Text variant="subheadline" color={colors.foreground} style={{ fontWeight: '700' }}>
+                Check Live Slots
+              </Text>
+            )}
+          </View>
+
+          <TouchableOpacity
+            style={[styles.floatingBookBtn, { backgroundColor: colors.primary }]}
+            onPress={handleGoToSlotSelection}
+            activeOpacity={0.85}
+          >
+            <Text variant="subheadline" style={styles.floatingBookBtnText}>
+              Book Slot
+            </Text>
+            <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
+        </View>
       </View>
     </Screen>
   );

@@ -20,12 +20,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name,
     slug,
     version: '1.0.5',
-    orientation: 'portrait',
+    orientation: 'default',
     icon: './assets/icon.png',
     scheme: 'turfhub-player',
     userInterfaceStyle: 'automatic',
     ios: {
-      supportsTablet: false,
+      supportsTablet: true,
       bundleIdentifier: bundleId,
       associatedDomains: ['applinks:turfhub.in'],
       infoPlist: {

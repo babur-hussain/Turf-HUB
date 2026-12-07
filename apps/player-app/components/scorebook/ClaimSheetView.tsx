@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
+import {
+  Card,
+  MOTION,
+  TactilePressable,
+  Text,
+  useResponsiveLayout,
+  useTheme,
+} from '@turfhub/mobile-core';
 import { Check, Info, UserCheck, X } from 'lucide-react-native';
 import { GATE_CLAIM_PREVIEW, GATE_COPY, type GateLang } from './profile-gate-fixtures';
 
@@ -12,13 +19,25 @@ interface ClaimSheetViewProps {
 
 export function ClaimSheetView({ lang, onConfirm, onDecline }: ClaimSheetViewProps) {
   const { colors, isDark } = useTheme();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const dangerText = isDark ? '#F87171' : colors.destructive;
   const copy = GATE_COPY[lang];
   const [codeInput, setCodeInput] = useState(GATE_CLAIM_PREVIEW.code);
   const [claimed, setClaimed] = useState(false);
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.scroll,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: readableMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.sheetTop}>
         <Text variant="title2" style={{ flex: 1 }}>
           {copy.claimHeading}

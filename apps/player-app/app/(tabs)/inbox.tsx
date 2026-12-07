@@ -17,6 +17,7 @@ import {
   DateTimeText,
   TactilePressable,
   MOTION,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
   useAuth,
@@ -33,6 +34,7 @@ export default function InboxScreen() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const { user, isAuthenticated } = useAuth();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const queryClient = useQueryClient();
   const [markingAll, setMarkingAll] = useState(false);
 
@@ -154,8 +156,19 @@ export default function InboxScreen() {
   );
 
   return (
-    <Screen edges={['top']}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
+    <Screen edges={['top', 'left', 'right']}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: readableMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <Text variant="title1" style={styles.headerTitle}>
           {t('inbox.title')}
         </Text>
@@ -179,7 +192,7 @@ export default function InboxScreen() {
 
       {!isAuthenticated ? (
         <View style={styles.authNoticeContainer}>
-          <Card style={styles.authCard}>
+          <Card style={[styles.authCard, { maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
             <View style={[styles.iconCircle, { backgroundColor: `${colors.primary}15` }]}>
               <Bell size={36} color={colors.primary} />
             </View>
@@ -205,7 +218,15 @@ export default function InboxScreen() {
           data={isLoading ? [] : notifications}
           keyExtractor={item => String(item._id || item.id)}
           renderItem={renderNotification}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            {
+              paddingHorizontal: horizontalPadding,
+              maxWidth: readableMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
           showsVerticalScrollIndicator={false}
           initialNumToRender={10}
           maxToRenderPerBatch={10}

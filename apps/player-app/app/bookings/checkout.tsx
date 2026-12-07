@@ -35,6 +35,7 @@ import {
   useAuth,
   useQuery,
   useQueryClient,
+  useResponsiveLayout,
   mobileApi,
   haptic,
   parseSlotIdsParam,
@@ -110,6 +111,7 @@ export default function BookingCheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, radii } = useTheme();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const { user, refreshSession } = useAuth();
   const queryClient = useQueryClient();
 
@@ -734,8 +736,16 @@ export default function BookingCheckoutScreen() {
   };
 
   return (
-    <Screen edges={['top', 'bottom']} style={{ backgroundColor: colors.background }}>
-      <Header title="Confirm Match Booking" subtitle={venueName} onBack={() => router.back()} />
+    <Screen
+      edges={['top', 'left', 'right', 'bottom']}
+      style={{ backgroundColor: colors.background }}
+    >
+      <Header
+        title="Confirm Match Booking"
+        subtitle={venueName}
+        maxWidth={readableMaxWidth}
+        onBack={() => router.back()}
+      />
 
       {/* 1. Slot Hold Banner */}
       <View
@@ -757,863 +767,879 @@ export default function BookingCheckoutScreen() {
         </Text>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
-        ]}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* 2. Match Details Card */}
-        <Card variant="outlined" style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <View style={{ flex: 1, marginRight: 10 }}>
-              <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-                {groundName}
-              </Text>
-              <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                {venueName}
-              </Text>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: horizontalPadding,
+              maxWidth: readableMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+              paddingBottom: Math.max(insets.bottom, 16) + 96,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* 2. Match Details Card */}
+          <Card variant="outlined" style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+                  {groundName}
+                </Text>
+                <Text variant="subheadline" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                  {venueName}
+                </Text>
+              </View>
+              <View style={[styles.sportTag, { backgroundColor: `${colors.primary}20` }]}>
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                  {sport}
+                </Text>
+              </View>
             </View>
-            <View style={[styles.sportTag, { backgroundColor: `${colors.primary}20` }]}>
-              <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                {sport}
-              </Text>
-            </View>
-          </View>
 
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-          <View style={styles.matchMetaRow}>
-            <View
-              style={[
-                styles.metaPill,
-                { backgroundColor: colors.muted, borderColor: colors.border },
-              ]}
-            >
-              <Calendar size={15} color={colors.primary} />
-              <Text
-                variant="subheadline"
-                color={colors.foreground}
-                style={{ marginLeft: 7, fontWeight: '600' }}
-              >
-                {formattedDate}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.metaPill,
-                { backgroundColor: colors.muted, borderColor: colors.border },
-              ]}
-            >
-              <Clock size={15} color={colors.primary} />
-              <Text
-                variant="subheadline"
-                color={colors.foreground}
-                style={{ marginLeft: 7, fontWeight: '600' }}
-              >
-                {formattedTimeRange}
-              </Text>
-            </View>
-            {slotCount > 1 && (
+            <View style={styles.matchMetaRow}>
               <View
                 style={[
                   styles.metaPill,
-                  { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}40` },
+                  { backgroundColor: colors.muted, borderColor: colors.border },
                 ]}
               >
-                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                  {slotCount} Consecutive Slots
+                <Calendar size={15} color={colors.primary} />
+                <Text
+                  variant="subheadline"
+                  color={colors.foreground}
+                  style={{ marginLeft: 7, fontWeight: '600' }}
+                >
+                  {formattedDate}
                 </Text>
               </View>
-            )}
-          </View>
-        </Card>
-
-        {/* 2b. Host Contact Details (At least one mobile number is required!) */}
-        <View style={styles.sectionTitleRow}>
-          <Text
-            variant="title3"
-            color={colors.foreground}
-            style={{ fontWeight: '700', flexShrink: 1 }}
-          >
-            Host Contact & WhatsApp Pass
-          </Text>
-          <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
-            Required for gate entry
-          </Text>
-        </View>
-
-        {initialHostDigits && !isEditingPhone ? (
-          <Card variant="outlined" style={styles.card}>
-            <View style={styles.hostProfileRow}>
-              <View style={[styles.hostAvatar, { backgroundColor: `${colors.primary}20` }]}>
-                <User size={20} color={colors.primary} />
+              <View
+                style={[
+                  styles.metaPill,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <Clock size={15} color={colors.primary} />
+                <Text
+                  variant="subheadline"
+                  color={colors.foreground}
+                  style={{ marginLeft: 7, fontWeight: '600' }}
+                >
+                  {formattedTimeRange}
+                </Text>
               </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={styles.hostNameBadgeRow}>
-                  <Text
-                    variant="bodyBold"
-                    color={colors.foreground}
-                    numberOfLines={1}
-                    style={{ flexShrink: 1 }}
-                  >
-                    {hostDisplayName}
+              {slotCount > 1 && (
+                <View
+                  style={[
+                    styles.metaPill,
+                    { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}40` },
+                  ]}
+                >
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    {slotCount} Consecutive Slots
                   </Text>
-                  <View style={[styles.verifiedBadge, { backgroundColor: '#10B98120' }]}>
-                    <ShieldCheck size={12} color="#10B981" />
+                </View>
+              )}
+            </View>
+          </Card>
+
+          {/* 2b. Host Contact Details (At least one mobile number is required!) */}
+          <View style={styles.sectionTitleRow}>
+            <Text
+              variant="title3"
+              color={colors.foreground}
+              style={{ fontWeight: '700', flexShrink: 1 }}
+            >
+              Host Contact & WhatsApp Pass
+            </Text>
+            <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
+              Required for gate entry
+            </Text>
+          </View>
+
+          {initialHostDigits && !isEditingPhone ? (
+            <Card variant="outlined" style={styles.card}>
+              <View style={styles.hostProfileRow}>
+                <View style={[styles.hostAvatar, { backgroundColor: `${colors.primary}20` }]}>
+                  <User size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.hostNameBadgeRow}>
                     <Text
-                      variant="caption"
-                      color="#10B981"
-                      style={{ fontWeight: '700', marginLeft: 3 }}
+                      variant="bodyBold"
+                      color={colors.foreground}
+                      numberOfLines={1}
+                      style={{ flexShrink: 1 }}
                     >
-                      Profile Number
+                      {hostDisplayName}
+                    </Text>
+                    <View style={[styles.verifiedBadge, { backgroundColor: '#10B98120' }]}>
+                      <ShieldCheck size={12} color="#10B981" />
+                      <Text
+                        variant="caption"
+                        color="#10B981"
+                        style={{ fontWeight: '700', marginLeft: 3 }}
+                      >
+                        Profile Number
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                    <Phone size={13} color={colors.mutedForeground} />
+                    <Text
+                      variant="subheadline"
+                      color={colors.foreground}
+                      style={{ marginLeft: 6, fontWeight: '600' }}
+                    >
+                      {formatDisplayPhone(hostPhone || initialHostDigits)}
                     </Text>
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
-                  <Phone size={13} color={colors.mutedForeground} />
-                  <Text
-                    variant="subheadline"
-                    color={colors.foreground}
-                    style={{ marginLeft: 6, fontWeight: '600' }}
-                  >
-                    {formatDisplayPhone(hostPhone || initialHostDigits)}
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                onPress={() => {
-                  haptic.selection();
-                  setIsEditingPhone(true);
-                }}
-                hitSlop={6}
-                style={[styles.editPhoneBtn, { borderColor: colors.border }]}
-              >
-                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
-                  Change
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.hostNoteRow, { borderTopColor: colors.border }]}>
-              <MessageCircle size={14} color="#25D366" />
-              <Text
-                variant="caption"
-                color={colors.mutedForeground}
-                style={{ marginLeft: 8, flex: 1, lineHeight: 18 }}
-              >
-                Match pass, venue directions & booking ID will be delivered to this number.
-              </Text>
-            </View>
-          </Card>
-        ) : (
-          <Card
-            variant="outlined"
-            style={[
-              styles.card,
-              {
-                borderColor: phoneError ? colors.destructive : '#F59E0B70',
-                backgroundColor: phoneError ? '#EF44440A' : '#F59E0B0A',
-              },
-            ]}
-          >
-            <View style={styles.phoneRequiredHeader}>
-              <View
-                style={[
-                  styles.alertIconCircle,
-                  { backgroundColor: phoneError ? '#EF444420' : '#F59E0B20' },
-                ]}
-              >
-                <AlertCircle size={18} color={phoneError ? colors.destructive : '#F59E0B'} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text variant="bodyBold" color={colors.foreground}>
-                  {initialHostDigits
-                    ? 'Alternate Host Contact Number'
-                    : 'Host Mobile Number Required'}
-                </Text>
-                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                  {initialHostDigits
-                    ? 'Enter an alternate contact number for this match.'
-                    : 'Your profile has no mobile number yet. Please provide a mobile number to proceed with booking.'}
-                </Text>
-              </View>
-              {initialHostDigits && (
                 <TouchableOpacity
                   onPress={() => {
                     haptic.selection();
-                    setIsEditingPhone(false);
-                    setHostPhone(initialHostDigits);
-                    setPhoneError('');
+                    setIsEditingPhone(true);
                   }}
-                  style={{ padding: 4 }}
+                  hitSlop={6}
+                  style={[styles.editPhoneBtn, { borderColor: colors.border }]}
                 >
-                  <X size={18} color={colors.mutedForeground} />
+                  <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                    Change
+                  </Text>
                 </TouchableOpacity>
-              )}
-            </View>
-
-            <View style={styles.phoneInputContainer}>
-              <View
-                style={[
-                  styles.countryCodeBox,
-                  { borderColor: colors.border, backgroundColor: colors.card },
-                ]}
-              >
-                <Text style={{ fontSize: 16 }}>🇮🇳</Text>
-                <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
-                  +91
-                </Text>
               </View>
 
-              <TextInput
-                style={[
-                  styles.phoneTextInput,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: phoneError ? colors.destructive : colors.border,
-                    color: colors.foreground,
-                  },
-                ]}
-                placeholder="10-digit mobile number"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="phone-pad"
-                maxLength={10}
-                value={hostPhone}
-                onChangeText={v => {
-                  const cleaned = sanitizePhoneDigits(v);
-                  setHostPhone(cleaned);
-                  if (phoneError) setPhoneError('');
-                }}
-              />
-            </View>
-
-            {phoneError ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
-                <AlertCircle size={13} color={colors.destructive} />
+              <View style={[styles.hostNoteRow, { borderTopColor: colors.border }]}>
+                <MessageCircle size={14} color="#25D366" />
                 <Text
                   variant="caption"
-                  color={colors.destructive}
-                  style={{ marginLeft: 4, fontWeight: '600' }}
+                  color={colors.mutedForeground}
+                  style={{ marginLeft: 8, flex: 1, lineHeight: 18 }}
                 >
-                  {phoneError}
+                  Match pass, venue directions & booking ID will be delivered to this number.
                 </Text>
               </View>
-            ) : hostPhone.length === 10 ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
-                <CheckCircle2 size={13} color="#10B981" />
-                <Text
-                  variant="caption"
-                  color="#10B981"
-                  style={{ marginLeft: 4, fontWeight: '600' }}
+            </Card>
+          ) : (
+            <Card
+              variant="outlined"
+              style={[
+                styles.card,
+                {
+                  borderColor: phoneError ? colors.destructive : '#F59E0B70',
+                  backgroundColor: phoneError ? '#EF44440A' : '#F59E0B0A',
+                },
+              ]}
+            >
+              <View style={styles.phoneRequiredHeader}>
+                <View
+                  style={[
+                    styles.alertIconCircle,
+                    { backgroundColor: phoneError ? '#EF444420' : '#F59E0B20' },
+                  ]}
                 >
-                  Valid 10-digit mobile number
-                </Text>
-              </View>
-            ) : null}
-
-            {!initialHostDigits && (
-              <View style={[styles.saveProfileRow, { borderTopColor: colors.border }]}>
-                <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text
-                    variant="subheadline"
-                    color={colors.foreground}
-                    style={{ fontWeight: '600' }}
-                  >
-                    Save to My Profile
+                  <AlertCircle size={18} color={phoneError ? colors.destructive : '#F59E0B'} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text variant="bodyBold" color={colors.foreground}>
+                    {initialHostDigits
+                      ? 'Alternate Host Contact Number'
+                      : 'Host Mobile Number Required'}
                   </Text>
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    Auto-fill for future bookings so you do not have to type it again.
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                    {initialHostDigits
+                      ? 'Enter an alternate contact number for this match.'
+                      : 'Your profile has no mobile number yet. Please provide a mobile number to proceed with booking.'}
                   </Text>
                 </View>
-                <Switch
-                  value={savePhoneToProfile}
-                  onValueChange={setSavePhoneToProfile}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                />
-              </View>
-            )}
-          </Card>
-        )}
-
-        {/* 3. Add-on Amenities */}
-        <View style={styles.sectionTitleRow}>
-          <Text
-            variant="title3"
-            color={colors.foreground}
-            style={{ fontWeight: '700', flexShrink: 1 }}
-          >
-            Add-on Amenities & Equipment
-          </Text>
-          <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
-            Optional match gear
-          </Text>
-        </View>
-
-        <View style={styles.amenitiesList}>
-          {AVAILABLE_AMENITIES.map(amenity => {
-            const qty = selectedAmenities[amenity.id] || 0;
-            const isSelected = qty > 0;
-            return (
-              <TouchableOpacity
-                key={amenity.id}
-                activeOpacity={0.8}
-                onPress={() => toggleAmenity(amenity.id)}
-                style={[
-                  styles.amenityCard,
-                  {
-                    borderColor: isSelected ? colors.primary : colors.border,
-                    backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
-                    borderRadius: radii.md,
-                  },
-                ]}
-              >
-                <View style={[styles.amenityIconContainer, { backgroundColor: colors.muted }]}>
-                  <Text style={{ fontSize: 24 }}>{amenity.icon}</Text>
-                </View>
-
-                <View style={{ flex: 1, marginHorizontal: 10 }}>
-                  <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
-                    {amenity.name}
-                  </Text>
-                  <Text
-                    variant="caption"
-                    color={colors.mutedForeground}
-                    numberOfLines={2}
-                    style={{ marginTop: 2 }}
-                  >
-                    {amenity.description}
-                  </Text>
-                  <View style={{ marginTop: 4 }}>
-                    <MoneyText
-                      paise={amenity.pricePaise}
-                      variant="subheadline"
-                      color={colors.primary}
-                    />
-                  </View>
-                </View>
-
-                {isSelected ? (
-                  <View style={styles.qtyControls}>
-                    <TouchableOpacity
-                      onPress={e => {
-                        e.stopPropagation();
-                        updateAmenityQty(amenity.id, -1);
-                      }}
-                      style={[styles.qtyBtn, { backgroundColor: colors.muted }]}
-                    >
-                      <Minus size={14} color={colors.foreground} />
-                    </TouchableOpacity>
-                    <Text variant="bodyBold" color={colors.foreground} style={styles.qtyText}>
-                      {qty}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={e => {
-                        e.stopPropagation();
-                        updateAmenityQty(amenity.id, 1);
-                      }}
-                      style={[styles.qtyBtn, { backgroundColor: colors.primary }]}
-                    >
-                      <Plus size={14} color={colors.primaryForeground} />
-                    </TouchableOpacity>
-                  </View>
-                ) : (
+                {initialHostDigits && (
                   <TouchableOpacity
-                    onPress={() => toggleAmenity(amenity.id)}
-                    style={[styles.addBtn, { borderColor: colors.primary }]}
+                    onPress={() => {
+                      haptic.selection();
+                      setIsEditingPhone(false);
+                      setHostPhone(initialHostDigits);
+                      setPhoneError('');
+                    }}
+                    style={{ padding: 4 }}
                   >
-                    <Plus size={14} color={colors.primary} />
-                    <Text
-                      variant="caption"
-                      color={colors.primary}
-                      style={{ marginLeft: 4, fontWeight: '700' }}
-                    >
-                      ADD
-                    </Text>
+                    <X size={18} color={colors.mutedForeground} />
                   </TouchableOpacity>
                 )}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* 4. Squad & Players Setup */}
-        <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-            Squad & Match Setup
-          </Text>
-        </View>
-
-        <Card variant="outlined" style={styles.card}>
-          <Input
-            label="Team / Squad Name (Optional)"
-            placeholder="e.g. Bangalore Strikers FC"
-            value={teamName}
-            onChangeText={setTeamName}
-            containerStyle={{ marginBottom: 12 }}
-          />
-
-          <Text
-            variant="subheadline"
-            color={colors.foreground}
-            style={{ marginBottom: 8, fontWeight: '600' }}
-          >
-            Player Details Configuration
-          </Text>
-
-          <View style={styles.rosterToggleContainer}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                haptic.selection();
-                setRosterMode('later');
-              }}
-              style={[
-                styles.rosterOption,
-                { borderColor: rosterMode === 'later' ? colors.primary : colors.border },
-                rosterMode === 'later' && {
-                  backgroundColor: `${colors.primary}20`,
-                },
-                { borderRadius: radii.sm },
-              ]}
-            >
-              <CheckCircle2
-                size={16}
-                color={rosterMode === 'later' ? colors.primary : colors.mutedForeground}
-              />
-              <View style={{ marginLeft: 8, flex: 1 }}>
-                <Text
-                  variant="body"
-                  color={rosterMode === 'later' ? colors.primary : colors.foreground}
-                  style={{ fontWeight: '600' }}
-                >
-                  Configure Later (Recommended)
-                </Text>
-                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                  Instant lock-in. Add or invite squad mates via Match Pass after payment.
-                </Text>
               </View>
-            </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                haptic.selection();
-                setRosterMode('now');
-              }}
-              style={[
-                styles.rosterOption,
-                { borderColor: rosterMode === 'now' ? colors.primary : colors.border },
-                rosterMode === 'now' && {
-                  backgroundColor: `${colors.primary}20`,
-                },
-                { borderRadius: radii.sm, marginTop: 8 },
-              ]}
-            >
-              <Users
-                size={16}
-                color={rosterMode === 'now' ? colors.primary : colors.mutedForeground}
-              />
-              <View style={{ marginLeft: 8, flex: 1 }}>
-                <Text
-                  variant="body"
-                  color={rosterMode === 'now' ? colors.primary : colors.foreground}
-                  style={{ fontWeight: '600' }}
+              <View style={styles.phoneInputContainer}>
+                <View
+                  style={[
+                    styles.countryCodeBox,
+                    { borderColor: colors.border, backgroundColor: colors.card },
+                  ]}
                 >
-                  Add Teammates Now
-                </Text>
-                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                  Enter player names and contacts right now.
-                </Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {rosterMode === 'now' && (
-            <View style={{ marginTop: 14 }}>
-              {players.map((player, idx) => (
-                <View key={idx} style={[styles.playerRow, { borderColor: colors.border }]}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <TextInput
-                      style={[
-                        styles.smallInput,
-                        { color: colors.foreground, borderColor: colors.border },
-                      ]}
-                      placeholder={`Player ${idx + 1} Name`}
-                      placeholderTextColor={colors.mutedForeground}
-                      value={player.name}
-                      onChangeText={v => updatePlayer(idx, 'name', v)}
-                    />
-                    <TextInput
-                      style={[
-                        styles.smallInput,
-                        { color: colors.foreground, borderColor: colors.border, marginTop: 6 },
-                      ]}
-                      placeholder="Mobile Number (Optional)"
-                      placeholderTextColor={colors.mutedForeground}
-                      keyboardType="phone-pad"
-                      value={player.phone}
-                      onChangeText={v => updatePlayer(idx, 'phone', v)}
-                    />
-                  </View>
-                  {players.length > 1 && (
-                    <TouchableOpacity onPress={() => removePlayer(idx)} style={styles.trashBtn}>
-                      <Trash2 size={18} color={colors.destructive} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
-
-              <TouchableOpacity
-                onPress={addPlayerRow}
-                style={[styles.addPlayerBtn, { borderColor: colors.primary }]}
-              >
-                <Plus size={16} color={colors.primary} />
-                <Text
-                  variant="body"
-                  color={colors.primary}
-                  style={{ marginLeft: 6, fontWeight: '600' }}
-                >
-                  Add Another Player
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </Card>
-
-        {/* 5. Offers & Coupons */}
-        <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-            Coupons & Offers
-          </Text>
-        </View>
-
-        <Card variant="outlined" style={styles.card}>
-          {appliedCoupon ? (
-            <View style={[styles.appliedCouponRow, { backgroundColor: `${colors.primary}1A` }]}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Tag size={16} color={colors.primary} />
-                  <Text variant="bodyBold" color={colors.primary} style={{ marginLeft: 6 }}>
-                    {appliedCoupon.code}
+                  <Text style={{ fontSize: 16 }}>🇮🇳</Text>
+                  <Text variant="bodyBold" color={colors.foreground} style={{ marginLeft: 4 }}>
+                    +91
                   </Text>
                 </View>
-                <Text variant="caption" color={colors.foreground} style={{ marginTop: 2 }}>
-                  {appliedCoupon.description}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={removeCoupon}>
-                <Text
-                  variant="subheadline"
-                  color={colors.destructive}
-                  style={{ fontWeight: '700' }}
-                >
-                  REMOVE
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View>
-              <View style={styles.couponInputRow}>
+
                 <TextInput
                   style={[
-                    styles.couponTextInput,
+                    styles.phoneTextInput,
                     {
                       backgroundColor: colors.card,
-                      borderColor: couponError ? colors.destructive : colors.border,
+                      borderColor: phoneError ? colors.destructive : colors.border,
                       color: colors.foreground,
                     },
                   ]}
-                  placeholder="Enter Promo Code"
+                  placeholder="10-digit mobile number"
                   placeholderTextColor={colors.mutedForeground}
-                  autoCapitalize="characters"
-                  value={couponInput}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  value={hostPhone}
                   onChangeText={v => {
-                    setCouponInput(v);
-                    setCouponError('');
+                    const cleaned = sanitizePhoneDigits(v);
+                    setHostPhone(cleaned);
+                    if (phoneError) setPhoneError('');
                   }}
                 />
-                <Button
-                  title="Apply"
-                  variant="primary"
-                  onPress={() => applyCouponCode(couponInput)}
-                  style={{ marginLeft: 8 }}
-                />
               </View>
 
-              {couponError ? (
-                <Text variant="caption" color={colors.destructive} style={{ marginTop: 4 }}>
-                  {couponError}
-                </Text>
-              ) : null}
-            </View>
-          )}
-        </Card>
-
-        {/* 6. Special Requests & WhatsApp Notification */}
-        <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-            Match Notes & Updates
-          </Text>
-        </View>
-
-        <Card variant="outlined" style={styles.card}>
-          <TextInput
-            style={[
-              styles.notesInput,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                color: colors.foreground,
-              },
-            ]}
-            placeholder="Special requests for turf manager (e.g. keep stadium floodlights high, extra ball pump)..."
-            placeholderTextColor={colors.mutedForeground}
-            multiline
-            numberOfLines={3}
-            value={matchNotes}
-            onChangeText={setMatchNotes}
-          />
-
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1, marginRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <MessageCircle size={16} color="#25D366" />
-                <Text
-                  variant="body"
-                  color={colors.foreground}
-                  style={{ marginLeft: 6, fontWeight: '600' }}
-                >
-                  WhatsApp Match Pass
-                </Text>
-              </View>
-              <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
-                Instant QR check-in pass, directions & match alerts sent to your phone.
-              </Text>
-            </View>
-            <Switch
-              value={whatsAppUpdates}
-              onValueChange={setWhatsAppUpdates}
-              trackColor={{ false: colors.border, true: colors.primary }}
-            />
-          </View>
-        </Card>
-
-        {/* 7. Payment Options */}
-        <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-            Payment Method
-          </Text>
-        </View>
-
-        <Card variant="outlined" style={styles.card}>
-          {[
-            {
-              id: 'online' as const,
-              label: 'Online Payment',
-              desc: 'UPI (GPay, PhonePe, Paytm), Cards, NetBanking & more',
-              icon: CreditCard,
-              badge: 'INSTANT',
-              badgeColor: '#10B981',
-              badgeBg: '#10B98122',
-            },
-            {
-              id: 'wallet' as const,
-              label: 'Wallet',
-              desc: 'Pay using Turf Host Wallet balance',
-              icon: Wallet,
-              badge: 'SOON',
-              badgeColor: '#F59E0B',
-              badgeBg: '#F59E0B22',
-            },
-            {
-              id: 'cash' as const,
-              label: 'Cash at Turf',
-              desc: 'Pay cash directly at the turf reception desk',
-              icon: Banknote,
-            },
-          ].map((opt, idx, arr) => {
-            const isSelected = paymentMethod === opt.id;
-            const IconComp = opt.icon;
-            const isLast = idx === arr.length - 1;
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                activeOpacity={0.85}
-                onPress={() => {
-                  haptic.selection();
-                  setPaymentMethod(opt.id);
-                }}
-                style={[
-                  styles.paymentOption,
-                  {
-                    borderColor: isSelected ? colors.primary : colors.border,
-                    backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
-                    borderRadius: radii.sm,
-                    marginBottom: isLast ? 0 : 10,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.paymentIconBox,
-                    { backgroundColor: isSelected ? `${colors.primary}20` : colors.muted },
-                  ]}
-                >
-                  <IconComp
-                    size={20}
-                    color={isSelected ? colors.primary : colors.mutedForeground}
-                  />
-                </View>
-
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <View style={styles.paymentTitleRow}>
-                    <Text
-                      variant="body"
-                      color={colors.foreground}
-                      style={{ fontWeight: '700', flexShrink: 1 }}
-                    >
-                      {opt.label}
-                    </Text>
-                    {opt.badge && (
-                      <View style={[styles.recBadge, { backgroundColor: opt.badgeBg }]}>
-                        <Text
-                          variant="caption"
-                          color={opt.badgeColor}
-                          style={{ fontWeight: '700', fontSize: 10 }}
-                        >
-                          {opt.badge}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+              {phoneError ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                  <AlertCircle size={13} color={colors.destructive} />
                   <Text
                     variant="caption"
-                    color={colors.mutedForeground}
-                    style={{ marginTop: 3, lineHeight: 16 }}
+                    color={colors.destructive}
+                    style={{ marginLeft: 4, fontWeight: '600' }}
                   >
-                    {opt.desc}
+                    {phoneError}
                   </Text>
                 </View>
+              ) : hostPhone.length === 10 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                  <CheckCircle2 size={13} color="#10B981" />
+                  <Text
+                    variant="caption"
+                    color="#10B981"
+                    style={{ marginLeft: 4, fontWeight: '600' }}
+                  >
+                    Valid 10-digit mobile number
+                  </Text>
+                </View>
+              ) : null}
 
-                <View
+              {!initialHostDigits && (
+                <View style={[styles.saveProfileRow, { borderTopColor: colors.border }]}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <Text
+                      variant="subheadline"
+                      color={colors.foreground}
+                      style={{ fontWeight: '600' }}
+                    >
+                      Save to My Profile
+                    </Text>
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      Auto-fill for future bookings so you do not have to type it again.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={savePhoneToProfile}
+                    onValueChange={setSavePhoneToProfile}
+                    trackColor={{ false: colors.border, true: colors.primary }}
+                  />
+                </View>
+              )}
+            </Card>
+          )}
+
+          {/* 3. Add-on Amenities */}
+          <View style={styles.sectionTitleRow}>
+            <Text
+              variant="title3"
+              color={colors.foreground}
+              style={{ fontWeight: '700', flexShrink: 1 }}
+            >
+              Add-on Amenities & Equipment
+            </Text>
+            <Text variant="caption" color={colors.mutedForeground} style={{ flexShrink: 0 }}>
+              Optional match gear
+            </Text>
+          </View>
+
+          <View style={styles.amenitiesList}>
+            {AVAILABLE_AMENITIES.map(amenity => {
+              const qty = selectedAmenities[amenity.id] || 0;
+              const isSelected = qty > 0;
+              return (
+                <TouchableOpacity
+                  key={amenity.id}
+                  activeOpacity={0.8}
+                  onPress={() => toggleAmenity(amenity.id)}
                   style={[
-                    styles.radioCircle,
+                    styles.amenityCard,
                     {
                       borderColor: isSelected ? colors.primary : colors.border,
+                      backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
+                      borderRadius: radii.md,
                     },
                   ]}
                 >
-                  {isSelected && (
-                    <View style={[styles.radioInnerDot, { backgroundColor: colors.primary }]} />
+                  <View style={[styles.amenityIconContainer, { backgroundColor: colors.muted }]}>
+                    <Text style={{ fontSize: 24 }}>{amenity.icon}</Text>
+                  </View>
+
+                  <View style={{ flex: 1, marginHorizontal: 10 }}>
+                    <Text variant="body" color={colors.foreground} style={{ fontWeight: '600' }}>
+                      {amenity.name}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color={colors.mutedForeground}
+                      numberOfLines={2}
+                      style={{ marginTop: 2 }}
+                    >
+                      {amenity.description}
+                    </Text>
+                    <View style={{ marginTop: 4 }}>
+                      <MoneyText
+                        paise={amenity.pricePaise}
+                        variant="subheadline"
+                        color={colors.primary}
+                      />
+                    </View>
+                  </View>
+
+                  {isSelected ? (
+                    <View style={styles.qtyControls}>
+                      <TouchableOpacity
+                        onPress={e => {
+                          e.stopPropagation();
+                          updateAmenityQty(amenity.id, -1);
+                        }}
+                        style={[styles.qtyBtn, { backgroundColor: colors.muted }]}
+                      >
+                        <Minus size={14} color={colors.foreground} />
+                      </TouchableOpacity>
+                      <Text variant="bodyBold" color={colors.foreground} style={styles.qtyText}>
+                        {qty}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={e => {
+                          e.stopPropagation();
+                          updateAmenityQty(amenity.id, 1);
+                        }}
+                        style={[styles.qtyBtn, { backgroundColor: colors.primary }]}
+                      >
+                        <Plus size={14} color={colors.primaryForeground} />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => toggleAmenity(amenity.id)}
+                      style={[styles.addBtn, { borderColor: colors.primary }]}
+                    >
+                      <Plus size={14} color={colors.primary} />
+                      <Text
+                        variant="caption"
+                        color={colors.primary}
+                        style={{ marginLeft: 4, fontWeight: '700' }}
+                      >
+                        ADD
+                      </Text>
+                    </TouchableOpacity>
                   )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* 4. Squad & Players Setup */}
+          <View style={styles.sectionTitleRow}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Squad & Match Setup
+            </Text>
+          </View>
+
+          <Card variant="outlined" style={styles.card}>
+            <Input
+              label="Team / Squad Name (Optional)"
+              placeholder="e.g. Bangalore Strikers FC"
+              value={teamName}
+              onChangeText={setTeamName}
+              containerStyle={{ marginBottom: 12 }}
+            />
+
+            <Text
+              variant="subheadline"
+              color={colors.foreground}
+              style={{ marginBottom: 8, fontWeight: '600' }}
+            >
+              Player Details Configuration
+            </Text>
+
+            <View style={styles.rosterToggleContainer}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptic.selection();
+                  setRosterMode('later');
+                }}
+                style={[
+                  styles.rosterOption,
+                  { borderColor: rosterMode === 'later' ? colors.primary : colors.border },
+                  rosterMode === 'later' && {
+                    backgroundColor: `${colors.primary}20`,
+                  },
+                  { borderRadius: radii.sm },
+                ]}
+              >
+                <CheckCircle2
+                  size={16}
+                  color={rosterMode === 'later' ? colors.primary : colors.mutedForeground}
+                />
+                <View style={{ marginLeft: 8, flex: 1 }}>
+                  <Text
+                    variant="body"
+                    color={rosterMode === 'later' ? colors.primary : colors.foreground}
+                    style={{ fontWeight: '600' }}
+                  >
+                    Configure Later (Recommended)
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                    Instant lock-in. Add or invite squad mates via Match Pass after payment.
+                  </Text>
                 </View>
               </TouchableOpacity>
-            );
-          })}
 
-          {paymentMethod !== 'online' && (
-            <View
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  haptic.selection();
+                  setRosterMode('now');
+                }}
+                style={[
+                  styles.rosterOption,
+                  { borderColor: rosterMode === 'now' ? colors.primary : colors.border },
+                  rosterMode === 'now' && {
+                    backgroundColor: `${colors.primary}20`,
+                  },
+                  { borderRadius: radii.sm, marginTop: 8 },
+                ]}
+              >
+                <Users
+                  size={16}
+                  color={rosterMode === 'now' ? colors.primary : colors.mutedForeground}
+                />
+                <View style={{ marginLeft: 8, flex: 1 }}>
+                  <Text
+                    variant="body"
+                    color={rosterMode === 'now' ? colors.primary : colors.foreground}
+                    style={{ fontWeight: '600' }}
+                  >
+                    Add Teammates Now
+                  </Text>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                    Enter player names and contacts right now.
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {rosterMode === 'now' && (
+              <View style={{ marginTop: 14 }}>
+                {players.map((player, idx) => (
+                  <View key={idx} style={[styles.playerRow, { borderColor: colors.border }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <TextInput
+                        style={[
+                          styles.smallInput,
+                          { color: colors.foreground, borderColor: colors.border },
+                        ]}
+                        placeholder={`Player ${idx + 1} Name`}
+                        placeholderTextColor={colors.mutedForeground}
+                        value={player.name}
+                        onChangeText={v => updatePlayer(idx, 'name', v)}
+                      />
+                      <TextInput
+                        style={[
+                          styles.smallInput,
+                          { color: colors.foreground, borderColor: colors.border, marginTop: 6 },
+                        ]}
+                        placeholder="Mobile Number (Optional)"
+                        placeholderTextColor={colors.mutedForeground}
+                        keyboardType="phone-pad"
+                        value={player.phone}
+                        onChangeText={v => updatePlayer(idx, 'phone', v)}
+                      />
+                    </View>
+                    {players.length > 1 && (
+                      <TouchableOpacity onPress={() => removePlayer(idx)} style={styles.trashBtn}>
+                        <Trash2 size={18} color={colors.destructive} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+
+                <TouchableOpacity
+                  onPress={addPlayerRow}
+                  style={[styles.addPlayerBtn, { borderColor: colors.primary }]}
+                >
+                  <Plus size={16} color={colors.primary} />
+                  <Text
+                    variant="body"
+                    color={colors.primary}
+                    style={{ marginLeft: 6, fontWeight: '600' }}
+                  >
+                    Add Another Player
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </Card>
+
+          {/* 5. Offers & Coupons */}
+          <View style={styles.sectionTitleRow}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Coupons & Offers
+            </Text>
+          </View>
+
+          <Card variant="outlined" style={styles.card}>
+            {appliedCoupon ? (
+              <View style={[styles.appliedCouponRow, { backgroundColor: `${colors.primary}1A` }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Tag size={16} color={colors.primary} />
+                    <Text variant="bodyBold" color={colors.primary} style={{ marginLeft: 6 }}>
+                      {appliedCoupon.code}
+                    </Text>
+                  </View>
+                  <Text variant="caption" color={colors.foreground} style={{ marginTop: 2 }}>
+                    {appliedCoupon.description}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={removeCoupon}>
+                  <Text
+                    variant="subheadline"
+                    color={colors.destructive}
+                    style={{ fontWeight: '700' }}
+                  >
+                    REMOVE
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View>
+                <View style={styles.couponInputRow}>
+                  <TextInput
+                    style={[
+                      styles.couponTextInput,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: couponError ? colors.destructive : colors.border,
+                        color: colors.foreground,
+                      },
+                    ]}
+                    placeholder="Enter Promo Code"
+                    placeholderTextColor={colors.mutedForeground}
+                    autoCapitalize="characters"
+                    value={couponInput}
+                    onChangeText={v => {
+                      setCouponInput(v);
+                      setCouponError('');
+                    }}
+                  />
+                  <Button
+                    title="Apply"
+                    variant="primary"
+                    onPress={() => applyCouponCode(couponInput)}
+                    style={{ marginLeft: 8 }}
+                  />
+                </View>
+
+                {couponError ? (
+                  <Text variant="caption" color={colors.destructive} style={{ marginTop: 4 }}>
+                    {couponError}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+          </Card>
+
+          {/* 6. Special Requests & WhatsApp Notification */}
+          <View style={styles.sectionTitleRow}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Match Notes & Updates
+            </Text>
+          </View>
+
+          <Card variant="outlined" style={styles.card}>
+            <TextInput
               style={[
-                styles.paymentNoticeBox,
-                { backgroundColor: '#F59E0B15', borderColor: '#F59E0B45', borderRadius: radii.sm },
+                styles.notesInput,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  color: colors.foreground,
+                },
               ]}
+              placeholder="Special requests for turf manager (e.g. keep stadium floodlights high, extra ball pump)..."
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              numberOfLines={3}
+              value={matchNotes}
+              onChangeText={setMatchNotes}
+            />
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <MessageCircle size={16} color="#25D366" />
+                  <Text
+                    variant="body"
+                    color={colors.foreground}
+                    style={{ marginLeft: 6, fontWeight: '600' }}
+                  >
+                    WhatsApp Match Pass
+                  </Text>
+                </View>
+                <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                  Instant QR check-in pass, directions & match alerts sent to your phone.
+                </Text>
+              </View>
+              <Switch
+                value={whatsAppUpdates}
+                onValueChange={setWhatsAppUpdates}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
+          </Card>
+
+          {/* 7. Payment Options */}
+          <View style={styles.sectionTitleRow}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Payment Method
+            </Text>
+          </View>
+
+          <Card variant="outlined" style={styles.card}>
+            {[
+              {
+                id: 'online' as const,
+                label: 'Online Payment',
+                desc: 'UPI (GPay, PhonePe, Paytm), Cards, NetBanking & more',
+                icon: CreditCard,
+                badge: 'INSTANT',
+                badgeColor: '#10B981',
+                badgeBg: '#10B98122',
+              },
+              {
+                id: 'wallet' as const,
+                label: 'Wallet',
+                desc: 'Pay using Turf Host Wallet balance',
+                icon: Wallet,
+                badge: 'SOON',
+                badgeColor: '#F59E0B',
+                badgeBg: '#F59E0B22',
+              },
+              {
+                id: 'cash' as const,
+                label: 'Cash at Turf',
+                desc: 'Pay cash directly at the turf reception desk',
+                icon: Banknote,
+              },
+            ].map((opt, idx, arr) => {
+              const isSelected = paymentMethod === opt.id;
+              const IconComp = opt.icon;
+              const isLast = idx === arr.length - 1;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    haptic.selection();
+                    setPaymentMethod(opt.id);
+                  }}
+                  style={[
+                    styles.paymentOption,
+                    {
+                      borderColor: isSelected ? colors.primary : colors.border,
+                      backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
+                      borderRadius: radii.sm,
+                      marginBottom: isLast ? 0 : 10,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.paymentIconBox,
+                      { backgroundColor: isSelected ? `${colors.primary}20` : colors.muted },
+                    ]}
+                  >
+                    <IconComp
+                      size={20}
+                      color={isSelected ? colors.primary : colors.mutedForeground}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={styles.paymentTitleRow}>
+                      <Text
+                        variant="body"
+                        color={colors.foreground}
+                        style={{ fontWeight: '700', flexShrink: 1 }}
+                      >
+                        {opt.label}
+                      </Text>
+                      {opt.badge && (
+                        <View style={[styles.recBadge, { backgroundColor: opt.badgeBg }]}>
+                          <Text
+                            variant="caption"
+                            color={opt.badgeColor}
+                            style={{ fontWeight: '700', fontSize: 10 }}
+                          >
+                            {opt.badge}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text
+                      variant="caption"
+                      color={colors.mutedForeground}
+                      style={{ marginTop: 3, lineHeight: 16 }}
+                    >
+                      {opt.desc}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.radioCircle,
+                      {
+                        borderColor: isSelected ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    {isSelected && (
+                      <View style={[styles.radioInnerDot, { backgroundColor: colors.primary }]} />
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+
+            {paymentMethod !== 'online' && (
+              <View
+                style={[
+                  styles.paymentNoticeBox,
+                  {
+                    backgroundColor: '#F59E0B15',
+                    borderColor: '#F59E0B45',
+                    borderRadius: radii.sm,
+                  },
+                ]}
+              >
+                <AlertCircle size={15} color="#F59E0B" />
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ marginLeft: 8, flex: 1, lineHeight: 17 }}
+                >
+                  {paymentMethod === 'wallet'
+                    ? 'Turf Host Wallet is coming soon. Use Online Payment (supports UPI, Cards, NetBanking & third-party wallets).'
+                    : 'Instant slot locks currently require Online Payment. Cash at Turf will be enabled per venue soon.'}
+                </Text>
+              </View>
+            )}
+          </Card>
+
+          {/* 8. Itemized Price Breakdown */}
+          <View style={styles.sectionTitleRow}>
+            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+              Bill Summary
+            </Text>
+          </View>
+
+          <Card variant="outlined" style={styles.card}>
+            <View style={styles.billRow}>
+              <Text variant="body" color={colors.mutedForeground}>
+                {slotCount > 1 ? `Court Slot Fee (${slotCount} slots)` : 'Court Slot Fee'}
+              </Text>
+              <MoneyText paise={slotPricePaise} variant="bodyBold" color={colors.foreground} />
+            </View>
+
+            {addOnsTotalPaise > 0 && (
+              <View style={styles.billRow}>
+                <Text variant="body" color={colors.mutedForeground}>
+                  Add-on Amenities
+                </Text>
+                <MoneyText paise={addOnsTotalPaise} variant="bodyBold" color={colors.foreground} />
+              </View>
+            )}
+
+            {couponDiscountPaise > 0 && (
+              <View style={styles.billRow}>
+                <Text variant="body" color="#10B981">
+                  Coupon Discount ({appliedCoupon?.code})
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text variant="bodyBold" color="#10B981">
+                    -{' '}
+                  </Text>
+                  <MoneyText paise={couponDiscountPaise} variant="bodyBold" color="#10B981" />
+                </View>
+              </View>
+            )}
+
+            <View style={styles.billRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text variant="body" color={colors.mutedForeground}>
+                  Convenience Fee
+                </Text>
+                <View style={[styles.freeBadge, { backgroundColor: '#10B98122' }]}>
+                  <Text variant="caption" color="#10B981" style={{ fontWeight: '700' }}>
+                    FREE
+                  </Text>
+                </View>
+              </View>
+              <Text variant="body" color="#10B981" style={{ fontWeight: '600' }}>
+                ₹0
+              </Text>
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <View style={styles.billRow}>
+              <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
+                Total Amount Payable
+              </Text>
+              <MoneyText paise={totalPayablePaise} variant="title3" color={colors.primary} />
+            </View>
+
+            {/* Cancellation Policy Banner */}
+            <View
+              style={[styles.policyBox, { backgroundColor: colors.muted, borderRadius: radii.sm }]}
             >
-              <AlertCircle size={15} color="#F59E0B" />
+              <ShieldCheck size={16} color={colors.primary} />
               <Text
                 variant="caption"
                 color={colors.mutedForeground}
-                style={{ marginLeft: 8, flex: 1, lineHeight: 17 }}
+                style={{ marginLeft: 6, flex: 1 }}
               >
-                {paymentMethod === 'wallet'
-                  ? 'Turf Host Wallet is coming soon. Use Online Payment (supports UPI, Cards, NetBanking & third-party wallets).'
-                  : 'Instant slot locks currently require Online Payment. Cash at Turf will be enabled per venue soon.'}
+                Free cancellation up to 6 hours before slot start time. 100% instant refund.
               </Text>
             </View>
-          )}
-        </Card>
-
-        {/* 8. Itemized Price Breakdown */}
-        <View style={styles.sectionTitleRow}>
-          <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-            Bill Summary
-          </Text>
-        </View>
-
-        <Card variant="outlined" style={styles.card}>
-          <View style={styles.billRow}>
-            <Text variant="body" color={colors.mutedForeground}>
-              {slotCount > 1 ? `Court Slot Fee (${slotCount} slots)` : 'Court Slot Fee'}
-            </Text>
-            <MoneyText paise={slotPricePaise} variant="bodyBold" color={colors.foreground} />
-          </View>
-
-          {addOnsTotalPaise > 0 && (
-            <View style={styles.billRow}>
-              <Text variant="body" color={colors.mutedForeground}>
-                Add-on Amenities
-              </Text>
-              <MoneyText paise={addOnsTotalPaise} variant="bodyBold" color={colors.foreground} />
-            </View>
-          )}
-
-          {couponDiscountPaise > 0 && (
-            <View style={styles.billRow}>
-              <Text variant="body" color="#10B981">
-                Coupon Discount ({appliedCoupon?.code})
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text variant="bodyBold" color="#10B981">
-                  -{' '}
-                </Text>
-                <MoneyText paise={couponDiscountPaise} variant="bodyBold" color="#10B981" />
-              </View>
-            </View>
-          )}
-
-          <View style={styles.billRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text variant="body" color={colors.mutedForeground}>
-                Convenience Fee
-              </Text>
-              <View style={[styles.freeBadge, { backgroundColor: '#10B98122' }]}>
-                <Text variant="caption" color="#10B981" style={{ fontWeight: '700' }}>
-                  FREE
-                </Text>
-              </View>
-            </View>
-            <Text variant="body" color="#10B981" style={{ fontWeight: '600' }}>
-              ₹0
-            </Text>
-          </View>
-
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.billRow}>
-            <Text variant="title3" color={colors.foreground} style={{ fontWeight: '700' }}>
-              Total Amount Payable
-            </Text>
-            <MoneyText paise={totalPayablePaise} variant="title3" color={colors.primary} />
-          </View>
-
-          {/* Cancellation Policy Banner */}
-          <View
-            style={[styles.policyBox, { backgroundColor: colors.muted, borderRadius: radii.sm }]}
-          >
-            <ShieldCheck size={16} color={colors.primary} />
-            <Text
-              variant="caption"
-              color={colors.mutedForeground}
-              style={{ marginLeft: 6, flex: 1 }}
-            >
-              Free cancellation up to 6 hours before slot start time. 100% instant refund.
-            </Text>
-          </View>
-        </Card>
-      </ScrollView>
+          </Card>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* 9. Sticky Bottom Checkout Bar */}
       <View
@@ -1623,24 +1649,37 @@ export default function BookingCheckoutScreen() {
             backgroundColor: colors.card,
             borderTopColor: colors.border,
             paddingBottom: Math.max(insets.bottom, 16),
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
           },
         ]}
       >
-        <View style={{ flex: 1 }}>
-          <Text variant="caption" color={colors.mutedForeground}>
-            Total Payable
-          </Text>
-          <MoneyText paise={totalPayablePaise} variant="title2" color={colors.primary} />
-        </View>
+        <View
+          style={{
+            maxWidth: readableMaxWidth - horizontalPadding * 2,
+            width: '100%',
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" color={colors.mutedForeground}>
+              Total Payable
+            </Text>
+            <MoneyText paise={totalPayablePaise} variant="title2" color={colors.primary} />
+          </View>
 
-        <Button
-          title={submitting ? 'Confirming...' : 'Lock In & Pay'}
-          variant="primary"
-          loading={submitting}
-          disabled={submitting}
-          onPress={handleConfirmAndPay}
-          style={styles.payBtn}
-        />
+          <Button
+            title={submitting ? 'Confirming...' : 'Lock In & Pay'}
+            variant="primary"
+            loading={submitting}
+            disabled={submitting}
+            onPress={handleConfirmAndPay}
+            style={styles.payBtn}
+          />
+        </View>
       </View>
 
       {/* Smart Host Mobile Number Required Sheet */}

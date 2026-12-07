@@ -35,7 +35,9 @@
           }
         ],
         "summary": "Submit high-risk action for maker-checker dual approval (Admin only)",
-        "tags": ["Admin Maker-Checker Approvals"]
+        "tags": [
+          "Admin Maker-Checker Approvals"
+        ]
       },
       "get": {
         "operationId": "ApprovalRequestsController_list",
@@ -84,7 +86,9 @@
           }
         ],
         "summary": "List maker-checker approval requests with queues (Admin only)",
-        "tags": ["Admin Maker-Checker Approvals"]
+        "tags": [
+          "Admin Maker-Checker Approvals"
+        ]
       }
     },
     "/v1/admin/approvals/{id}": {
@@ -111,7 +115,9 @@
           }
         ],
         "summary": "Get details of an approval request (Admin only)",
-        "tags": ["Admin Maker-Checker Approvals"]
+        "tags": [
+          "Admin Maker-Checker Approvals"
+        ]
       }
     },
     "/v1/admin/approvals/{id}/approve": {
@@ -146,7 +152,9 @@
           }
         ],
         "summary": "Secondary admin approves and transactionally executes high-risk action",
-        "tags": ["Admin Maker-Checker Approvals"]
+        "tags": [
+          "Admin Maker-Checker Approvals"
+        ]
       }
     },
     "/v1/admin/approvals/{id}/reject": {
@@ -191,7 +199,9 @@
           }
         ],
         "summary": "Secondary admin rejects high-risk action request with reason",
-        "tags": ["Admin Maker-Checker Approvals"]
+        "tags": [
+          "Admin Maker-Checker Approvals"
+        ]
       }
     },
     "/v1/admin/audit": {
@@ -226,7 +236,9 @@
           }
         ],
         "summary": "List platform audit logs with actor attribution",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/bookings": {
@@ -285,7 +297,9 @@
           }
         ],
         "summary": "List all bookings across tenants with admin search & filters",
-        "tags": ["Admin Bookings"]
+        "tags": [
+          "Admin Bookings"
+        ]
       }
     },
     "/v1/admin/bookings/{id}": {
@@ -312,7 +326,9 @@
           }
         ],
         "summary": "Get complete administrative case-file for a booking",
-        "tags": ["Admin Bookings"]
+        "tags": [
+          "Admin Bookings"
+        ]
       }
     },
     "/v1/admin/bookings/{id}/dispute": {
@@ -339,7 +355,9 @@
           }
         ],
         "summary": "Record payment dispute outcome and update booking ledger",
-        "tags": ["Admin Bookings"]
+        "tags": [
+          "Admin Bookings"
+        ]
       }
     },
     "/v1/admin/bookings/{id}/refund": {
@@ -366,7 +384,9 @@
           }
         ],
         "summary": "Admin force refund for blocked reversals or disputes",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/finance/summary": {
@@ -384,7 +404,9 @@
           }
         ],
         "summary": "Get platform-wide financial summary across all tenants",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/matches": {
@@ -459,7 +481,9 @@
           }
         ],
         "summary": "List matches across all tenants with filters (Admin only)",
-        "tags": ["Admin Matches"]
+        "tags": [
+          "Admin Matches"
+        ]
       }
     },
     "/v1/admin/matches/{id}/correct": {
@@ -504,7 +528,9 @@
           }
         ],
         "summary": "Correct a match beyond the owner correction window (uses Maker-Checker if ADMIN_MAKER_CHECKER=true)",
-        "tags": ["Admin Matches"]
+        "tags": [
+          "Admin Matches"
+        ]
       }
     },
     "/v1/admin/matches/{id}/hide": {
@@ -549,7 +575,9 @@
           }
         ],
         "summary": "Hide match from all non-owner views (Moderation)",
-        "tags": ["Admin Matches"]
+        "tags": [
+          "Admin Matches"
+        ]
       }
     },
     "/v1/admin/matches/{id}/unhide": {
@@ -584,7 +612,9 @@
           }
         ],
         "summary": "Restore hidden match visibility",
-        "tags": ["Admin Matches"]
+        "tags": [
+          "Admin Matches"
+        ]
       }
     },
     "/v1/admin/nav-counts": {
@@ -602,7 +632,9 @@
           }
         ],
         "summary": "Get dynamic badge counts for admin navigation sidebar",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/notifications": {
@@ -630,7 +662,13 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["INBOX", "PUSH", "SMS", "WHATSAPP", "EMAIL"],
+              "enum": [
+                "INBOX",
+                "PUSH",
+                "SMS",
+                "WHATSAPP",
+                "EMAIL"
+              ],
               "type": "string"
             }
           },
@@ -639,7 +677,15 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["QUEUED", "SENDING", "SENT", "DELIVERED", "READ", "FAILED", "SUPPRESSED"],
+              "enum": [
+                "QUEUED",
+                "SENDING",
+                "SENT",
+                "DELIVERED",
+                "READ",
+                "FAILED",
+                "SUPPRESSED"
+              ],
               "type": "string"
             }
           },
@@ -687,7 +733,9 @@
           }
         ],
         "summary": "Filter and query all system notification deliveries",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/broadcast": {
@@ -715,7 +763,9 @@
           }
         ],
         "summary": "Send a custom Firebase Push & In-App notification campaign",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/broadcasts": {
@@ -733,7 +783,9 @@
           }
         ],
         "summary": "List custom notification broadcast campaigns sent by Super Admin",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/broadcasts/preview": {
@@ -746,7 +798,12 @@
             "in": "query",
             "schema": {
               "example": "ALL_PLAYERS",
-              "enum": ["ALL_PLAYERS", "CITY", "PUSH_ENABLED", "SPECIFIC_USERS"],
+              "enum": [
+                "ALL_PLAYERS",
+                "CITY",
+                "PUSH_ENABLED",
+                "SPECIFIC_USERS"
+              ],
               "type": "string"
             }
           },
@@ -780,7 +837,9 @@
           }
         ],
         "summary": "Preview matched user & push device count for a custom broadcast audience",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/stats": {
@@ -798,7 +857,9 @@
           }
         ],
         "summary": "Get delivery statistics (sent, delivered, failed) for last 24h",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/whatsapp/venues": {
@@ -816,7 +877,9 @@
           }
         ],
         "summary": "List venues with WhatsApp approved templates and admin automation rules",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/whatsapp/venues/{venueId}/config": {
@@ -853,7 +916,9 @@
           }
         ],
         "summary": "Admin configure approved WhatsApp templates for a venue",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/whatsapp/venues/{venueId}/sync": {
@@ -880,7 +945,9 @@
           }
         ],
         "summary": "Sync live Meta/LoomiFlow WhatsApp template approval status for a venue",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/notifications/{id}/retry": {
@@ -907,7 +974,9 @@
           }
         ],
         "summary": "Manually retry a failed delivery",
-        "tags": ["Admin Notifications"]
+        "tags": [
+          "Admin Notifications"
+        ]
       }
     },
     "/v1/admin/payments": {
@@ -942,7 +1011,9 @@
           }
         ],
         "summary": "List payments across all tenants with filters (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/payments/{id}": {
@@ -969,7 +1040,9 @@
           }
         ],
         "summary": "Get payment details by ID (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/payments/{id}/resync": {
@@ -996,7 +1069,9 @@
           }
         ],
         "summary": "Re-fetch payment from Razorpay and process capture (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/reconciliation/recover-webhooks": {
@@ -1014,7 +1089,9 @@
           }
         ],
         "summary": "Trigger missed-webhook recovery run on-demand",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/reconciliation/run": {
@@ -1032,7 +1109,9 @@
           }
         ],
         "summary": "Trigger nightly financial audit run on-demand",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/reconciliation/runs": {
@@ -1050,7 +1129,9 @@
           }
         ],
         "summary": "List reconciliation audit runs",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/reveal": {
@@ -1088,7 +1169,9 @@
           }
         ],
         "summary": "Unmask sensitive customer or owner PII (Admin only)",
-        "tags": ["Admin PII Governance"]
+        "tags": [
+          "Admin PII Governance"
+        ]
       }
     },
     "/v1/admin/reviews": {
@@ -1123,7 +1206,9 @@
           }
         ],
         "summary": "List customer reviews for admin moderation",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/reviews/{id}/hide": {
@@ -1150,7 +1235,9 @@
           }
         ],
         "summary": "Hide review from public view",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/reviews/{id}/publish": {
@@ -1177,7 +1264,9 @@
           }
         ],
         "summary": "Publish or restore review",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/settings": {
@@ -1195,7 +1284,9 @@
           }
         ],
         "summary": "Get platform configuration settings including scoring.enabledPacks",
-        "tags": ["Admin Settings"]
+        "tags": [
+          "Admin Settings"
+        ]
       },
       "patch": {
         "operationId": "AdminSettingsController_updateSettings",
@@ -1230,7 +1321,9 @@
           }
         ],
         "summary": "Update platform configuration settings with cache invalidation and audit log",
-        "tags": ["Admin Settings"]
+        "tags": [
+          "Admin Settings"
+        ]
       }
     },
     "/v1/admin/sse/stream": {
@@ -1249,7 +1342,9 @@
           }
         ],
         "summary": "Stream live admin platform operational events via SSE",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants": {
@@ -1279,7 +1374,11 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["PENDING", "ACTIVE", "SUSPENDED"],
+              "enum": [
+                "PENDING",
+                "ACTIVE",
+                "SUSPENDED"
+              ],
               "type": "string"
             }
           },
@@ -1288,7 +1387,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["NOT_STARTED", "PENDING", "VERIFIED", "REJECTED"],
+              "enum": [
+                "NOT_STARTED",
+                "PENDING",
+                "VERIFIED",
+                "REJECTED"
+              ],
               "type": "string"
             }
           },
@@ -1339,7 +1443,9 @@
           }
         ],
         "summary": "List all tenants (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}": {
@@ -1375,7 +1481,9 @@
           }
         ],
         "summary": "Get complete tenant details with short-lived presigned document URLs (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/approve": {
@@ -1411,7 +1519,9 @@
           }
         ],
         "summary": "Approve tenant and mark KYC verified (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/commission": {
@@ -1457,7 +1567,9 @@
           }
         ],
         "summary": "Override platform commission for tenant (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/features": {
@@ -1502,7 +1614,9 @@
           }
         ],
         "summary": "Toggle tenant feature flags (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/reject": {
@@ -1548,7 +1662,9 @@
           }
         ],
         "summary": "Reject tenant KYC with reason (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/suspend": {
@@ -1594,7 +1710,9 @@
           }
         ],
         "summary": "Suspend tenant (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/tenants/{id}/unsuspend": {
@@ -1630,7 +1748,9 @@
           }
         ],
         "summary": "Unsuspend tenant (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/transfers": {
@@ -1665,7 +1785,9 @@
           }
         ],
         "summary": "List transfers across all tenants (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/transfers/{id}/release": {
@@ -1692,7 +1814,9 @@
           }
         ],
         "summary": "Manually release an ON_HOLD transfer to the owner (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/transfers/{id}/retry": {
@@ -1719,7 +1843,9 @@
           }
         ],
         "summary": "Retry a failed transfer (Admin only)",
-        "tags": ["Admin Finance"]
+        "tags": [
+          "Admin Finance"
+        ]
       }
     },
     "/v1/admin/users": {
@@ -1749,7 +1875,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["PLAYER", "OWNER", "STAFF", "ADMIN"],
+              "enum": [
+                "PLAYER",
+                "OWNER",
+                "STAFF",
+                "ADMIN"
+              ],
               "type": "string"
             }
           },
@@ -1758,7 +1889,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["ACTIVE", "BLOCKED"],
+              "enum": [
+                "ACTIVE",
+                "BLOCKED"
+              ],
               "type": "string"
             }
           },
@@ -1783,7 +1917,9 @@
           }
         ],
         "summary": "List all users (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/users/{id}/block": {
@@ -1829,7 +1965,9 @@
           }
         ],
         "summary": "Block/suspend user (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/users/{id}/role": {
@@ -1864,7 +2002,9 @@
           }
         ],
         "summary": "Modify user RBAC role (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/users/{id}/unblock": {
@@ -1900,7 +2040,9 @@
           }
         ],
         "summary": "Unblock user (Admin only)",
-        "tags": ["admin"]
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/v1/admin/venues": {
@@ -1912,7 +2054,13 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["DRAFT", "PENDING_REVIEW", "LIVE", "PAUSED", "REJECTED"],
+              "enum": [
+                "DRAFT",
+                "PENDING_REVIEW",
+                "LIVE",
+                "PAUSED",
+                "REJECTED"
+              ],
               "type": "string"
             }
           },
@@ -1966,7 +2114,9 @@
           }
         ],
         "summary": "List all venues with administrative filters",
-        "tags": ["Admin Venues"]
+        "tags": [
+          "Admin Venues"
+        ]
       }
     },
     "/v1/admin/venues/{id}/approve": {
@@ -1993,7 +2143,9 @@
           }
         ],
         "summary": "Approve venue moving it from PENDING_REVIEW to LIVE",
-        "tags": ["Admin Venues"]
+        "tags": [
+          "Admin Venues"
+        ]
       }
     },
     "/v1/admin/venues/{id}/pause": {
@@ -2030,7 +2182,9 @@
           }
         ],
         "summary": "Administratively pause a venue",
-        "tags": ["Admin Venues"]
+        "tags": [
+          "Admin Venues"
+        ]
       }
     },
     "/v1/admin/venues/{id}/reject": {
@@ -2067,7 +2221,9 @@
           }
         ],
         "summary": "Reject venue review with reason",
-        "tags": ["Admin Venues"]
+        "tags": [
+          "Admin Venues"
+        ]
       }
     },
     "/v1/auth/logout": {
@@ -2105,7 +2261,9 @@
           }
         ],
         "summary": "Logout user session",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/v1/auth/phone-verify": {
@@ -2141,7 +2299,9 @@
           }
         ],
         "summary": "Hosted Firebase reCAPTCHA & Phone OTP dispatch page for mobile apps",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/v1/auth/session": {
@@ -2160,7 +2320,9 @@
           }
         ],
         "summary": "Initialize or update session from Firebase ID Token",
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/v1/bookings": {
@@ -2198,7 +2360,9 @@
           }
         ],
         "summary": "Create online booking checkout (requires Idempotency-Key)",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       },
       "get": {
         "operationId": "PlayerBookingController_listBookings",
@@ -2209,7 +2373,11 @@
             "in": "query",
             "schema": {
               "example": "upcoming",
-              "enum": ["upcoming", "past", "cancelled"],
+              "enum": [
+                "upcoming",
+                "past",
+                "cancelled"
+              ],
               "type": "string"
             }
           },
@@ -2245,7 +2413,9 @@
           }
         ],
         "summary": "List bookings for the authenticated player",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}": {
@@ -2272,7 +2442,9 @@
           }
         ],
         "summary": "Get booking detail for player (no financial fee leakage)",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/cancel": {
@@ -2309,7 +2481,9 @@
           }
         ],
         "summary": "Cancel booking by player with expected refund verification",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/cancel-pending": {
@@ -2336,7 +2510,9 @@
           }
         ],
         "summary": "Cancel an unpaid PENDING_PAYMENT booking after verifying no gateway capture exists",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/checkout-page": {
@@ -2379,7 +2555,9 @@
           }
         ],
         "summary": "Hosted Razorpay checkout page for web and mobile webview",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/payment-status": {
@@ -2414,7 +2592,9 @@
           }
         ],
         "summary": "Live payment & refund status check (queries gateway if still pending)",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/payment/cancel-public": {
@@ -2441,7 +2621,9 @@
           }
         ],
         "summary": "Public cancel-pending endpoint called by hosted checkout page with signed token",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/payment/sync": {
@@ -2478,7 +2660,9 @@
           }
         ],
         "summary": "Sync booking payment status with gateway after client checkout",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/payment/sync-public": {
@@ -2515,7 +2699,9 @@
           }
         ],
         "summary": "Public sync endpoint called by hosted checkout page with signed checkout token",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/players": {
@@ -2552,7 +2738,9 @@
           }
         ],
         "summary": "Update squad roster or team name on a booking",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/qr": {
@@ -2579,7 +2767,9 @@
           }
         ],
         "summary": "Get signed HMAC-SHA256 QR check-in payload",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/refund-preview": {
@@ -2606,7 +2796,9 @@
           }
         ],
         "summary": "Preview refund amount before cancellation",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/bookings/{id}/reviews": {
@@ -2643,7 +2835,9 @@
           }
         ],
         "summary": "Submit review for completed booking",
-        "tags": ["Player Reviews"]
+        "tags": [
+          "Player Reviews"
+        ]
       },
       "patch": {
         "operationId": "PlayerReviewController_updateReview",
@@ -2678,7 +2872,9 @@
           }
         ],
         "summary": "Update review within 24 hours of posting",
-        "tags": ["Player Reviews"]
+        "tags": [
+          "Player Reviews"
+        ]
       }
     },
     "/v1/bookings/{id}/send-whatsapp": {
@@ -2705,7 +2901,9 @@
           }
         ],
         "summary": "Send or re-send booking pass & ticket directly to player WhatsApp",
-        "tags": ["Player Bookings"]
+        "tags": [
+          "Player Bookings"
+        ]
       }
     },
     "/v1/coupons/validate": {
@@ -2728,7 +2926,9 @@
           }
         },
         "summary": "Validate coupon and calculate integer paise discount",
-        "tags": ["Coupons"]
+        "tags": [
+          "Coupons"
+        ]
       }
     },
     "/v1/health": {
@@ -2744,7 +2944,9 @@
           }
         },
         "summary": "Standard health check (delegates to readiness)",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/v1/health/deep": {
@@ -2765,7 +2967,9 @@
           }
         ],
         "summary": "Deep diagnostics probe (internal / admin: queues, migrations, circuits)",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/v1/health/live": {
@@ -2778,7 +2982,9 @@
           }
         },
         "summary": "Liveness probe (returns 200 if process is running)",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/v1/health/ready": {
@@ -2794,7 +3000,9 @@
           }
         },
         "summary": "Readiness probe for ALB target groups (verifies MongoDB, Redis, and shutdown state)",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/v1/live": {
@@ -2840,7 +3048,9 @@
           }
         },
         "summary": "List live & paused public matches (excluding minors, 5s cached)",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{idOrShareToken}": {
@@ -2862,7 +3072,9 @@
           }
         },
         "summary": "Public/shared match view respecting visibility matrix (404 when denied)",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{idOrShareToken}/scoreboard": {
@@ -2884,7 +3096,9 @@
           }
         },
         "summary": "Polling fallback scoreboard endpoint with ETag = seq",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{idOrShareToken}/state": {
@@ -2906,7 +3120,9 @@
           }
         },
         "summary": "Point-in-time match state projection for live replay scrubber (?atSeq=N)",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{idOrShareToken}/stream": {
@@ -2928,7 +3144,9 @@
           }
         },
         "summary": "Realtime SSE scoreboard stream with Last-Event-ID resume & heartbeat",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{id}/claim": {
@@ -2965,7 +3183,9 @@
           }
         ],
         "summary": "Claim a participant slot in a match using a single-use code",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{id}/decline": {
@@ -2992,7 +3212,9 @@
           }
         ],
         "summary": "Decline participant link in a match",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/matches/{id}/remove-me": {
@@ -3019,7 +3241,9 @@
           }
         ],
         "summary": "Irreversibly anonymise your display name in a shared match",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/me": {
@@ -3037,7 +3261,9 @@
           }
         ],
         "summary": "Get current user profile",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       },
       "patch": {
         "description": "Update whitelist profile fields (name, avatar, sports, city)",
@@ -3064,7 +3290,9 @@
           }
         ],
         "summary": "Update user profile",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       },
       "delete": {
         "description": "Soft-deletes user account, revokes sessions, and schedules anonymization. Fails if user owns active turfs or has upcoming bookings.",
@@ -3090,7 +3318,9 @@
           }
         ],
         "summary": "Request DPDP account deletion",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/export-data": {
@@ -3108,7 +3338,9 @@
           }
         ],
         "summary": "Export user data for DPDP data portability",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/favorites": {
@@ -3126,7 +3358,9 @@
           }
         ],
         "summary": "Get authenticated player favorite venues",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/favorites/{venueId}": {
@@ -3153,7 +3387,9 @@
           }
         ],
         "summary": "Save a venue to player favorites",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       },
       "delete": {
         "operationId": "UsersController_removeFavoriteVenue",
@@ -3178,7 +3414,9 @@
           }
         ],
         "summary": "Remove a venue from player favorites",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/fcm-token": {
@@ -3206,7 +3444,9 @@
           }
         ],
         "summary": "Register FCM device push token",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       },
       "delete": {
         "operationId": "UsersController_removeFcmToken",
@@ -3232,7 +3472,9 @@
           }
         ],
         "summary": "Unregister FCM device push token",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/following/matches": {
@@ -3250,7 +3492,9 @@
           }
         ],
         "summary": "List matches followed by current user with live summaries",
-        "tags": ["Player Followed Matches"]
+        "tags": [
+          "Player Followed Matches"
+        ]
       }
     },
     "/v1/me/matches/{idOrShareToken}/follow": {
@@ -3277,7 +3521,9 @@
           }
         ],
         "summary": "Check follow status & push granularity for a match",
-        "tags": ["Player Followed Matches"]
+        "tags": [
+          "Player Followed Matches"
+        ]
       },
       "post": {
         "operationId": "PlayerMatchFollowController_followMatch",
@@ -3312,7 +3558,9 @@
           }
         ],
         "summary": "Follow a match for milestone/result push notifications",
-        "tags": ["Player Followed Matches"]
+        "tags": [
+          "Player Followed Matches"
+        ]
       },
       "delete": {
         "operationId": "PlayerMatchFollowController_unfollowMatch",
@@ -3337,7 +3585,9 @@
           }
         ],
         "summary": "Unfollow a match",
-        "tags": ["Player Followed Matches"]
+        "tags": [
+          "Player Followed Matches"
+        ]
       }
     },
     "/v1/me/notification-preferences": {
@@ -3355,7 +3605,9 @@
           }
         ],
         "summary": "Get current user notification preferences",
-        "tags": ["Notification Preferences"]
+        "tags": [
+          "Notification Preferences"
+        ]
       },
       "put": {
         "operationId": "PreferencesController_updatePreferences",
@@ -3381,7 +3633,9 @@
           }
         ],
         "summary": "Update notification preferences for caller",
-        "tags": ["Notification Preferences"]
+        "tags": [
+          "Notification Preferences"
+        ]
       }
     },
     "/v1/me/revoke-sessions": {
@@ -3399,7 +3653,9 @@
           }
         ],
         "summary": "Revoke all active sessions",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/me/whatsapp-consent": {
@@ -3427,7 +3683,9 @@
           }
         ],
         "summary": "Update WhatsApp notification consent preference",
-        "tags": ["users"]
+        "tags": [
+          "users"
+        ]
       }
     },
     "/v1/meta/amenities": {
@@ -3440,7 +3698,9 @@
           }
         },
         "summary": "Get standard venue amenities list",
-        "tags": ["Meta"]
+        "tags": [
+          "Meta"
+        ]
       }
     },
     "/v1/meta/cancellation-presets": {
@@ -3453,7 +3713,9 @@
           }
         },
         "summary": "Get standard cancellation policy presets",
-        "tags": ["Meta"]
+        "tags": [
+          "Meta"
+        ]
       }
     },
     "/v1/meta/cities": {
@@ -3466,7 +3728,9 @@
           }
         },
         "summary": "Get distinct cities with live venues",
-        "tags": ["Meta"]
+        "tags": [
+          "Meta"
+        ]
       }
     },
     "/v1/meta/config": {
@@ -3479,7 +3743,9 @@
           }
         },
         "summary": "Get mobile app version policy and platform config",
-        "tags": ["Meta"]
+        "tags": [
+          "Meta"
+        ]
       }
     },
     "/v1/meta/sports": {
@@ -3492,7 +3758,9 @@
           }
         },
         "summary": "Get extended sport catalogue, scoring packs, depths, labels and stat definitions",
-        "tags": ["Meta"]
+        "tags": [
+          "Meta"
+        ]
       }
     },
     "/v1/metrics": {
@@ -3514,7 +3782,9 @@
           }
         },
         "summary": "Prometheus metrics endpoint (internal scrape target)",
-        "tags": ["Observability"]
+        "tags": [
+          "Observability"
+        ]
       }
     },
     "/v1/notifications": {
@@ -3568,7 +3838,9 @@
           }
         ],
         "summary": "Get paginated in-app inbox notifications for caller",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/notifications/read-all": {
@@ -3586,7 +3858,9 @@
           }
         ],
         "summary": "Mark all unread notifications as read",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/notifications/stream": {
@@ -3604,7 +3878,9 @@
           }
         ],
         "summary": "Server-Sent Events (SSE) live unread badge updates stream",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/notifications/unread-count": {
@@ -3622,7 +3898,9 @@
           }
         ],
         "summary": "Get unread in-app notification count for badge",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/notifications/{id}": {
@@ -3649,7 +3927,9 @@
           }
         ],
         "summary": "Delete an inbox notification",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/notifications/{id}/read": {
@@ -3676,7 +3956,9 @@
           }
         ],
         "summary": "Mark a single notification as read",
-        "tags": ["In-App Inbox"]
+        "tags": [
+          "In-App Inbox"
+        ]
       }
     },
     "/v1/owner/bookings": {
@@ -3778,7 +4060,9 @@
           }
         ],
         "summary": "List bookings for tenant with filtering and search",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/for-scoring": {
@@ -3823,7 +4107,9 @@
           }
         ],
         "summary": "Confirmed bookings for date paired with suggested scoring pack and linked matches",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/bookings/summary": {
@@ -3850,7 +4136,9 @@
           }
         ],
         "summary": "Get aggregated bookings and revenue summary for owner",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/walk-in": {
@@ -3888,7 +4176,9 @@
           }
         ],
         "summary": "Create walk-in booking (zero platform fee)",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/{id}": {
@@ -3915,7 +4205,9 @@
           }
         ],
         "summary": "Get owner booking detail with full financial breakdown",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/{id}/cancel": {
@@ -3952,7 +4244,9 @@
           }
         ],
         "summary": "Owner-initiated cancellation (100% refund, 0 fee)",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/{id}/check-in": {
@@ -3989,7 +4283,9 @@
           }
         ],
         "summary": "Check-in player via QR signature or booking code",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/{id}/no-show": {
@@ -4026,7 +4322,9 @@
           }
         ],
         "summary": "Mark booking as NO_SHOW after 15m grace period",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/bookings/{id}/notes": {
@@ -4053,7 +4351,9 @@
           }
         ],
         "summary": "Update internal notes on a booking",
-        "tags": ["Owner Bookings"]
+        "tags": [
+          "Owner Bookings"
+        ]
       }
     },
     "/v1/owner/calendar": {
@@ -4108,7 +4408,9 @@
           }
         ],
         "summary": "Get full day slot calendar for a venue (query parameter alias)",
-        "tags": ["Owner - Calendar & Occupancy"]
+        "tags": [
+          "Owner - Calendar & Occupancy"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}": {
@@ -4144,7 +4446,9 @@
           }
         ],
         "summary": "Get ground details by ID",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       },
       "patch": {
         "operationId": "OwnerGroundController_updateGround",
@@ -4188,7 +4492,9 @@
           }
         ],
         "summary": "Update ground details (regenerates available slots if operating hours change)",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/blocks": {
@@ -4234,7 +4540,9 @@
           }
         ],
         "summary": "Block slots for maintenance, holidays, or private events",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/blocks/{blockId}": {
@@ -4278,7 +4586,9 @@
           }
         ],
         "summary": "Unblock slots by block ID",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/calendar": {
@@ -4342,7 +4652,9 @@
           }
         ],
         "summary": "Get range calendar and occupancy percentage for a ground (max 31 days)",
-        "tags": ["Owner - Calendar & Occupancy"]
+        "tags": [
+          "Owner - Calendar & Occupancy"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/pricing-preview": {
@@ -4396,7 +4708,9 @@
           }
         ],
         "summary": "Preview resolved prices grid for date range",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/pricing-rules": {
@@ -4442,7 +4756,9 @@
           }
         ],
         "summary": "Create a pricing rule for a ground",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       },
       "get": {
         "operationId": "OwnerPricingController_getPricingRules",
@@ -4476,7 +4792,9 @@
           }
         ],
         "summary": "List all pricing rules for a ground",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/pricing-rules/validate": {
@@ -4522,7 +4840,9 @@
           }
         ],
         "summary": "Dry-run validation of a pricing rule without saving",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       }
     },
     "/v1/owner/grounds/{groundId}/status": {
@@ -4551,7 +4871,11 @@
             "required": true,
             "in": "query",
             "schema": {
-              "enum": ["ACTIVE", "INACTIVE", "MAINTENANCE"],
+              "enum": [
+                "ACTIVE",
+                "INACTIVE",
+                "MAINTENANCE"
+              ],
               "type": "string"
             }
           },
@@ -4575,7 +4899,9 @@
           }
         ],
         "summary": "Activate or deactivate a ground",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       }
     },
     "/v1/owner/invoices": {
@@ -4593,7 +4919,9 @@
           }
         ],
         "summary": "List platform commission GST tax invoices for active tenant",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/invoices/{id}": {
@@ -4620,7 +4948,9 @@
           }
         ],
         "summary": "Get details of a specific tax invoice",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/kyc/documents": {
@@ -4649,7 +4979,9 @@
           }
         ],
         "summary": "Confirm uploaded KYC document",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/kyc/submit": {
@@ -4687,7 +5019,9 @@
           }
         ],
         "summary": "Submit complete KYC and create Razorpay Route linked account",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/kyc/upload-url": {
@@ -4716,7 +5050,9 @@
           }
         ],
         "summary": "Request presigned S3 PUT URL for KYC document",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/matches": {
@@ -4754,7 +5090,9 @@
           }
         ],
         "summary": "Create a scorable match (optionally linked to a confirmed booking)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       },
       "get": {
         "operationId": "OwnerMatchController_listMatches",
@@ -4852,7 +5190,9 @@
           }
         ],
         "summary": "List matches for tenant with cursor pagination and filters",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/suggestions": {
@@ -4896,7 +5236,9 @@
           }
         ],
         "summary": "Get smart sport/pack/depth/team suggestions for a ground or confirmed booking (zero PII)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}": {
@@ -4932,7 +5274,9 @@
           }
         ],
         "summary": "Get match details, current state, and all projections",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       },
       "patch": {
         "operationId": "OwnerMatchController_updateMatch",
@@ -4976,7 +5320,9 @@
           }
         ],
         "summary": "Update match metadata (teams/participants editable only before start)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/abandon": {
@@ -5022,7 +5368,9 @@
           }
         ],
         "summary": "Abandon match with reason",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/cancel": {
@@ -5068,7 +5416,9 @@
           }
         ],
         "summary": "Cancel match before start (OWNER/MANAGER only)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/corrections": {
@@ -5114,7 +5464,9 @@
           }
         ],
         "summary": "Atomic correction batch (void + replacement with reason)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/depth": {
@@ -5160,7 +5512,9 @@
           }
         ],
         "summary": "Change scoring depth (emits DEPTH_CHANGED; rejects unsafe upgrades)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/end": {
@@ -5206,7 +5560,9 @@
           }
         ],
         "summary": "End match and compute official result",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/events": {
@@ -5260,7 +5616,9 @@
           }
         ],
         "summary": "Cursor-paginated append-only events for match history & corrections drawer",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       },
       "post": {
         "operationId": "OwnerMatchController_appendEvent",
@@ -5304,7 +5662,9 @@
           }
         ],
         "summary": "Append a single idempotent scoring event",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/events/batch": {
@@ -5350,7 +5710,9 @@
           }
         ],
         "summary": "Atomically append up to 20 scoring events (all-or-nothing)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/participants": {
@@ -5396,7 +5758,9 @@
           }
         ],
         "summary": "Add guest participant by displayName (never phone)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/participants/{participantId}": {
@@ -5450,7 +5814,9 @@
           }
         ],
         "summary": "Remove participant (via removal event)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/participants/{participantId}/claim-codes": {
@@ -5494,7 +5860,9 @@
           }
         ],
         "summary": "Generate one-time claim code & QR payload for a participant",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/pause": {
@@ -5540,7 +5908,9 @@
           }
         ],
         "summary": "Pause a live match",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/resume": {
@@ -5586,7 +5956,9 @@
           }
         ],
         "summary": "Resume a paused match",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/scorer/claim": {
@@ -5622,7 +5994,9 @@
           }
         ],
         "summary": "Claim or renew exclusive scorer lease for this match",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/scorer/release": {
@@ -5658,7 +6032,9 @@
           }
         ],
         "summary": "Release active scorer lease",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/scorer/takeover": {
@@ -5704,7 +6080,9 @@
           }
         ],
         "summary": "Force scorer lease takeover with reason (OWNER/MANAGER only)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/share/rotate": {
@@ -5740,7 +6118,9 @@
           }
         ],
         "summary": "Rotate unguessable share link token (invalidating previous links)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/start": {
@@ -5786,7 +6166,9 @@
           }
         ],
         "summary": "Start a scheduled match",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/matches/{id}/undo": {
@@ -5832,7 +6214,9 @@
           }
         ],
         "summary": "Append UNDO event to void prior event(s) cleanly",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/notification-settings": {
@@ -5860,7 +6244,9 @@
           }
         ],
         "summary": "Update turf owner alert routing settings and extra recipients",
-        "tags": ["Notification Preferences"]
+        "tags": [
+          "Notification Preferences"
+        ]
       }
     },
     "/v1/owner/onboarding": {
@@ -5879,7 +6265,9 @@
           }
         ],
         "summary": "Get tenant onboarding readiness checklist",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/participants/recent": {
@@ -5924,7 +6312,9 @@
           }
         ],
         "summary": "Recent participant display names at this tenant (last 90 days, max 50, zero PII)",
-        "tags": ["Owner Matches & Scoring"]
+        "tags": [
+          "Owner Matches & Scoring"
+        ]
       }
     },
     "/v1/owner/payout-account": {
@@ -5943,7 +6333,9 @@
           }
         ],
         "summary": "View settlement payout account details",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/payouts": {
@@ -5970,7 +6362,9 @@
           }
         ],
         "summary": "List all Route transfers/payouts for the active tenant",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/payouts/bookings/{bookingId}": {
@@ -5997,7 +6391,9 @@
           }
         ],
         "summary": "Get detailed owner financial breakdown for a specific booking",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/payouts/summary": {
@@ -6015,7 +6411,9 @@
           }
         ],
         "summary": "Get lifetime payout earnings, settled amounts, and on-hold amounts",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/pricing-rules/{ruleId}": {
@@ -6061,7 +6459,9 @@
           }
         ],
         "summary": "Update a pricing rule (validates coverage on LIVE venues)",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       },
       "delete": {
         "operationId": "OwnerPricingController_deletePricingRule",
@@ -6095,7 +6495,9 @@
           }
         ],
         "summary": "Delete a pricing rule",
-        "tags": ["Owner Pricing"]
+        "tags": [
+          "Owner Pricing"
+        ]
       }
     },
     "/v1/owner/register": {
@@ -6133,7 +6535,9 @@
           }
         ],
         "summary": "Self-register a new sports turf business",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/statements/{month}": {
@@ -6160,7 +6564,9 @@
           }
         ],
         "summary": "Get monthly statement JSON for a given period (YYYY-MM)",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/statements/{month}/close": {
@@ -6187,7 +6593,9 @@
           }
         ],
         "summary": "Close a monthly statement, lock it immutable, and issue GST tax invoice",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/statements/{month}/export": {
@@ -6214,7 +6622,9 @@
           }
         ],
         "summary": "Download monthly statement as RFC-4180 CSV",
-        "tags": ["Owner Payouts & Finance"]
+        "tags": [
+          "Owner Payouts & Finance"
+        ]
       }
     },
     "/v1/owner/tenant": {
@@ -6232,7 +6642,9 @@
           }
         ],
         "summary": "Get current tenant business profile",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       },
       "patch": {
         "description": "Whitelisted updates to commercial profile (name, contact phone, contact email, city, state)",
@@ -6259,7 +6671,9 @@
           }
         ],
         "summary": "Update tenant business profile",
-        "tags": ["owner"]
+        "tags": [
+          "owner"
+        ]
       }
     },
     "/v1/owner/tv/displays": {
@@ -6294,7 +6708,9 @@
           }
         ],
         "summary": "List active Clubhouse TV displays for tenant",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/owner/tv/displays/{id}": {
@@ -6339,7 +6755,9 @@
           }
         ],
         "summary": "Update Clubhouse TV mode, pinned match, theme, or language",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       },
       "delete": {
         "operationId": "TvDisplayController_revokeDisplay",
@@ -6372,7 +6790,9 @@
           }
         ],
         "summary": "Revoke a paired Clubhouse TV display immediately",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/owner/tv/pair": {
@@ -6409,7 +6829,9 @@
           }
         ],
         "summary": "Claim a TV pairing code onto a venue or ground",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/owner/venues": {
@@ -6447,7 +6869,9 @@
           }
         ],
         "summary": "Create a draft venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "get": {
         "operationId": "OwnerVenueController_getVenues",
@@ -6473,7 +6897,9 @@
           }
         ],
         "summary": "List all venues for the active tenant",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}": {
@@ -6509,7 +6935,9 @@
           }
         ],
         "summary": "Get details of a venue by ID",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "patch": {
         "operationId": "OwnerVenueController_updateVenue",
@@ -6553,7 +6981,9 @@
           }
         ],
         "summary": "Update venue details (status cannot be changed here)",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "delete": {
         "operationId": "OwnerVenueController_deleteVenue",
@@ -6587,7 +7017,9 @@
           }
         ],
         "summary": "Soft delete a venue (fails if upcoming confirmed bookings exist)",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/closed-dates": {
@@ -6633,7 +7065,9 @@
           }
         ],
         "summary": "Set venue closed dates",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/pause": {
@@ -6669,7 +7103,9 @@
           }
         ],
         "summary": "Pause a live venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/photos": {
@@ -6715,7 +7151,9 @@
           }
         ],
         "summary": "Confirm uploaded venue photo",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "delete": {
         "operationId": "OwnerVenueController_deletePhoto",
@@ -6757,7 +7195,9 @@
           }
         ],
         "summary": "Delete a venue photo",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/photos/order": {
@@ -6803,7 +7243,9 @@
           }
         ],
         "summary": "Reorder venue photos and select cover image",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/photos/upload-url": {
@@ -6849,7 +7291,9 @@
           }
         ],
         "summary": "Request presigned upload URL for a venue photo",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/resume": {
@@ -6885,7 +7329,9 @@
           }
         ],
         "summary": "Resume a paused venue (re-evaluates go-live preconditions)",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/submit-for-review": {
@@ -6921,7 +7367,9 @@
           }
         ],
         "summary": "Submit venue for admin review (validates all go-live preconditions)",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp": {
@@ -6957,7 +7405,9 @@
           }
         ],
         "summary": "Get WhatsApp & LoomiFlow settings for this venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "put": {
         "operationId": "OwnerVenueController_updateWhatsAppSettings",
@@ -7001,7 +7451,9 @@
           }
         ],
         "summary": "Update WhatsApp & LoomiFlow configuration for this venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp/automation": {
@@ -7037,7 +7489,9 @@
           }
         ],
         "summary": "Get WhatsApp automation timing and instant confirmation rules",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "put": {
         "operationId": "OwnerVenueController_updateWhatsAppAutomation",
@@ -7081,7 +7535,9 @@
           }
         ],
         "summary": "Update WhatsApp automation timing and instant confirmation rules",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp/templates": {
@@ -7117,7 +7573,9 @@
           }
         ],
         "summary": "Get all approved, pre-approved, and synced WhatsApp templates for this venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       },
       "post": {
         "operationId": "OwnerVenueController_createWhatsAppTemplate",
@@ -7161,7 +7619,9 @@
           }
         ],
         "summary": "Submit a new WhatsApp message template to Meta for approval",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp/templates/sync": {
@@ -7197,7 +7657,9 @@
           }
         ],
         "summary": "Sync templates from Meta and LoomiFlow",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp/templates/sync-defaults": {
@@ -7233,7 +7695,9 @@
           }
         ],
         "summary": "Sync all 6 predefined WhatsApp templates with LoomiFlow & Meta",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{id}/whatsapp/test": {
@@ -7279,7 +7743,9 @@
           }
         ],
         "summary": "Test LoomiFlow WhatsApp connectivity for this venue",
-        "tags": ["Owner Venues"]
+        "tags": [
+          "Owner Venues"
+        ]
       }
     },
     "/v1/owner/venues/{venueId}/calendar": {
@@ -7334,7 +7800,9 @@
           }
         ],
         "summary": "Get full day slot calendar for all grounds of a venue",
-        "tags": ["Owner - Calendar & Occupancy"]
+        "tags": [
+          "Owner - Calendar & Occupancy"
+        ]
       }
     },
     "/v1/owner/venues/{venueId}/grounds": {
@@ -7380,7 +7848,9 @@
           }
         ],
         "summary": "Create a ground under a venue",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       },
       "get": {
         "operationId": "OwnerGroundController_getGrounds",
@@ -7414,7 +7884,9 @@
           }
         ],
         "summary": "List all grounds for a venue",
-        "tags": ["Owner Grounds"]
+        "tags": [
+          "Owner Grounds"
+        ]
       }
     },
     "/v1/owner/venues/{venueId}/occupancy": {
@@ -7478,7 +7950,9 @@
           }
         ],
         "summary": "Get venue occupancy metrics and 7x24 hourly heatmap (max 31 days)",
-        "tags": ["Owner - Calendar & Occupancy"]
+        "tags": [
+          "Owner - Calendar & Occupancy"
+        ]
       }
     },
     "/v1/storage/presigned-upload": {
@@ -7506,7 +7980,9 @@
           }
         ],
         "summary": "Generate a short-lived presigned upload URL for direct client S3 upload",
-        "tags": ["Storage"]
+        "tags": [
+          "Storage"
+        ]
       }
     },
     "/v1/tv/display/bootstrap": {
@@ -7519,7 +7995,9 @@
           }
         },
         "summary": "Paired Clubhouse TV bootstrap payload (config + active match + idle board)",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/tv/display/stream": {
@@ -7532,7 +8010,9 @@
           }
         },
         "summary": "Paired Clubhouse TV live SSE stream for score + remote config updates",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/tv/pair/start": {
@@ -7545,7 +8025,9 @@
           }
         },
         "summary": "Initiate 10-minute Clubhouse TV pairing session",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/tv/pair/status": {
@@ -7575,7 +8057,9 @@
           }
         },
         "summary": "Poll pairing claim status (returns one-time device token when claimed)",
-        "tags": ["TV Displays & Pairing"]
+        "tags": [
+          "TV Displays & Pairing"
+        ]
       }
     },
     "/v1/users/me/reviews": {
@@ -7593,7 +8077,9 @@
           }
         ],
         "summary": "Get reviews submitted by authenticated player",
-        "tags": ["Player Reviews"]
+        "tags": [
+          "Player Reviews"
+        ]
       }
     },
     "/v1/venues": {
@@ -7606,7 +8092,13 @@
             "in": "query",
             "schema": {
               "example": "LIVE",
-              "enum": ["DRAFT", "PENDING_REVIEW", "LIVE", "PAUSED", "REJECTED"],
+              "enum": [
+                "DRAFT",
+                "PENDING_REVIEW",
+                "LIVE",
+                "PAUSED",
+                "REJECTED"
+              ],
               "type": "string"
             }
           },
@@ -7766,7 +8258,10 @@
             "in": "query",
             "schema": {
               "default": "exact",
-              "enum": ["exact", "window"],
+              "enum": [
+                "exact",
+                "window"
+              ],
               "type": "string"
             }
           },
@@ -7795,7 +8290,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["distance", "price", "rating", "popularity"],
+              "enum": [
+                "distance",
+                "price",
+                "rating",
+                "popularity"
+              ],
               "type": "string"
             }
           },
@@ -7825,7 +8325,9 @@
           }
         },
         "summary": "Search and filter live venues (geo search, amenities, price, rating)",
-        "tags": ["Public Venues"]
+        "tags": [
+          "Public Venues"
+        ]
       }
     },
     "/v1/venues/sitemap": {
@@ -7838,7 +8340,9 @@
           }
         },
         "summary": "Get live venue slugs and updated timestamps for SEO sitemap",
-        "tags": ["Public Venues"]
+        "tags": [
+          "Public Venues"
+        ]
       }
     },
     "/v1/venues/{slug}": {
@@ -7860,7 +8364,9 @@
           }
         },
         "summary": "Get full public details of a venue by slug",
-        "tags": ["Public Venues"]
+        "tags": [
+          "Public Venues"
+        ]
       }
     },
     "/v1/venues/{venueId}/availability": {
@@ -7932,7 +8438,9 @@
           }
         },
         "summary": "Get venue day availability per ground",
-        "tags": ["Public Venues - Availability & Quotes"]
+        "tags": [
+          "Public Venues - Availability & Quotes"
+        ]
       }
     },
     "/v1/venues/{venueId}/availability/range": {
@@ -7983,7 +8491,9 @@
           }
         },
         "summary": "Get range calendar availability (max 14 days)",
-        "tags": ["Public Venues - Availability & Quotes"]
+        "tags": [
+          "Public Venues - Availability & Quotes"
+        ]
       }
     },
     "/v1/venues/{venueId}/availability/stream": {
@@ -8015,7 +8525,9 @@
           }
         },
         "summary": "Live availability updates via Server-Sent Events (SSE)",
-        "tags": ["Public Venues - Availability & Quotes"]
+        "tags": [
+          "Public Venues - Availability & Quotes"
+        ]
       }
     },
     "/v1/venues/{venueId}/grounds/{groundId}/quote": {
@@ -8058,7 +8570,9 @@
           }
         },
         "summary": "Request price quote for slots or date/time",
-        "tags": ["Public Venues - Availability & Quotes"]
+        "tags": [
+          "Public Venues - Availability & Quotes"
+        ]
       }
     },
     "/v1/venues/{venueId}/matches": {
@@ -8080,7 +8594,9 @@
           }
         },
         "summary": "List public matches for a venue (excluding minors)",
-        "tags": ["Public & Player Matches"]
+        "tags": [
+          "Public & Player Matches"
+        ]
       }
     },
     "/v1/venues/{venueId}/popular-times": {
@@ -8104,7 +8620,9 @@
           }
         },
         "summary": "Get 60-day average booked slot ratio by hour",
-        "tags": ["Public Venues - Availability & Quotes"]
+        "tags": [
+          "Public Venues - Availability & Quotes"
+        ]
       }
     },
     "/v1/venues/{venueId}/reviews": {
@@ -8126,7 +8644,9 @@
           }
         },
         "summary": "Get public venue reviews with distribution breakdown",
-        "tags": ["Public Reviews"]
+        "tags": [
+          "Public Reviews"
+        ]
       }
     },
     "/v1/venues/{venueId}/slots/{slotId}/waitlist": {
@@ -8161,7 +8681,9 @@
           }
         ],
         "summary": "Join release alert waitlist for a held or booked slot",
-        "tags": ["Slot Waitlist"]
+        "tags": [
+          "Slot Waitlist"
+        ]
       },
       "delete": {
         "operationId": "SlotWaitlistController_leaveWaitlist",
@@ -8194,7 +8716,9 @@
           }
         ],
         "summary": "Leave slot release waitlist",
-        "tags": ["Slot Waitlist"]
+        "tags": [
+          "Slot Waitlist"
+        ]
       }
     },
     "/v1/venues/{venueId}/waitlist": {
@@ -8221,7 +8745,9 @@
           }
         ],
         "summary": "List slot IDs waitlisted by the current player at this venue",
-        "tags": ["Slot Waitlist"]
+        "tags": [
+          "Slot Waitlist"
+        ]
       }
     },
     "/v1/webhooks/loomiflow": {
@@ -8242,7 +8768,9 @@
             "description": ""
           }
         },
-        "tags": ["LoomiFlowWebhook"]
+        "tags": [
+          "LoomiFlowWebhook"
+        ]
       }
     },
     "/v1/webhooks/loomiflow/venues/{venueId}": {
@@ -8263,7 +8791,9 @@
             "description": ""
           }
         },
-        "tags": ["LoomiFlowWebhook"]
+        "tags": [
+          "LoomiFlowWebhook"
+        ]
       }
     },
     "/v1/webhooks/razorpay": {
@@ -8294,7 +8824,9 @@
           }
         },
         "summary": "Razorpay webhook receiver",
-        "tags": ["webhooks"]
+        "tags": [
+          "webhooks"
+        ]
       }
     },
     "/v1/webhooks/ses": {
@@ -8306,7 +8838,9 @@
             "description": ""
           }
         },
-        "tags": ["SesWebhook"]
+        "tags": [
+          "SesWebhook"
+        ]
       }
     },
     "/v1/webhooks/whatsapp": {
@@ -8343,7 +8877,9 @@
             "description": ""
           }
         },
-        "tags": ["WhatsAppWebhook"]
+        "tags": [
+          "WhatsAppWebhook"
+        ]
       },
       "post": {
         "operationId": "WhatsAppWebhookController_handleWebhook",
@@ -8353,7 +8889,9 @@
             "description": ""
           }
         },
-        "tags": ["WhatsAppWebhook"]
+        "tags": [
+          "WhatsAppWebhook"
+        ]
       }
     }
   },
@@ -8384,7 +8922,9 @@
             "example": "Fraudulent booking activity reported by venue"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "ScoringSettingsPatchDto": {
         "type": "object",
@@ -8397,7 +8937,9 @@
             }
           }
         },
-        "required": ["enabledPacks"]
+        "required": [
+          "enabledPacks"
+        ]
       },
       "UpdateAdminSettingsDto": {
         "type": "object",
@@ -8433,7 +8975,9 @@
             "example": "Enable kabaddi and adjust default commission"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "CreateApprovalRequestDto": {
         "type": "object",
@@ -8460,7 +9004,11 @@
             "minLength": 10
           }
         },
-        "required": ["action", "params", "reason"]
+        "required": [
+          "action",
+          "params",
+          "reason"
+        ]
       },
       "RejectApprovalRequestDto": {
         "type": "object",
@@ -8471,14 +9019,20 @@
             "minLength": 10
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "RevealPiiDto": {
         "type": "object",
         "properties": {
           "entity": {
             "type": "string",
-            "enum": ["USER", "CUSTOMER", "TENANT"],
+            "enum": [
+              "USER",
+              "CUSTOMER",
+              "TENANT"
+            ],
             "example": "CUSTOMER"
           },
           "id": {
@@ -8488,7 +9042,12 @@
           },
           "field": {
             "type": "string",
-            "enum": ["phone", "email", "pan", "bankAccount"],
+            "enum": [
+              "phone",
+              "email",
+              "pan",
+              "bankAccount"
+            ],
             "example": "phone"
           },
           "reason": {
@@ -8496,7 +9055,11 @@
             "description": "Operational reason for unmasking PII"
           }
         },
-        "required": ["entity", "id", "field"]
+        "required": [
+          "entity",
+          "id",
+          "field"
+        ]
       },
       "LogoutDto": {
         "type": "object",
@@ -8577,7 +9140,12 @@
           },
           "state": {
             "type": "string",
-            "enum": ["AVAILABLE", "HELD", "BOOKED", "BLOCKED"],
+            "enum": [
+              "AVAILABLE",
+              "HELD",
+              "BOOKED",
+              "BLOCKED"
+            ],
             "example": "BOOKED"
           },
           "blockId": {
@@ -8605,7 +9173,13 @@
             ]
           }
         },
-        "required": ["slotId", "groundId", "startTime", "endTime", "state"]
+        "required": [
+          "slotId",
+          "groundId",
+          "startTime",
+          "endTime",
+          "state"
+        ]
       },
       "OwnerGroundCalendarDto": {
         "type": "object",
@@ -8625,7 +9199,11 @@
             }
           }
         },
-        "required": ["groundId", "groundName", "slots"]
+        "required": [
+          "groundId",
+          "groundName",
+          "slots"
+        ]
       },
       "OwnerVenueDayCalendarResponseDto": {
         "type": "object",
@@ -8649,7 +9227,12 @@
             }
           }
         },
-        "required": ["venueId", "date", "timezone", "grounds"]
+        "required": [
+          "venueId",
+          "date",
+          "timezone",
+          "grounds"
+        ]
       },
       "OwnerDailyGroundSlotsDto": {
         "type": "object",
@@ -8678,7 +9261,13 @@
             }
           }
         },
-        "required": ["date", "occupancyPercentage", "totalSlots", "bookedSlots", "slots"]
+        "required": [
+          "date",
+          "occupancyPercentage",
+          "totalSlots",
+          "bookedSlots",
+          "slots"
+        ]
       },
       "OwnerGroundRangeCalendarResponseDto": {
         "type": "object",
@@ -8702,7 +9291,12 @@
             }
           }
         },
-        "required": ["groundId", "groundName", "timezone", "days"]
+        "required": [
+          "groundId",
+          "groundName",
+          "timezone",
+          "days"
+        ]
       },
       "GroundOccupancySummaryDto": {
         "type": "object",
@@ -8728,7 +9322,13 @@
             "example": 75
           }
         },
-        "required": ["groundId", "groundName", "totalSlots", "bookedSlots", "occupancyPercentage"]
+        "required": [
+          "groundId",
+          "groundName",
+          "totalSlots",
+          "bookedSlots",
+          "occupancyPercentage"
+        ]
       },
       "HeatmapCellDto": {
         "type": "object",
@@ -8749,7 +9349,11 @@
             "description": "Occupancy ratio between 0.0 and 1.0"
           }
         },
-        "required": ["dayOfWeek", "hour", "ratio"]
+        "required": [
+          "dayOfWeek",
+          "hour",
+          "ratio"
+        ]
       },
       "OwnerVenueOccupancyResponseDto": {
         "type": "object",
@@ -8858,7 +9462,13 @@
             "description": "Whether authenticated user is subscribed to release alerts for this slot"
           }
         },
-        "required": ["slotId", "startTime", "endTime", "state", "pricePaise"]
+        "required": [
+          "slotId",
+          "startTime",
+          "endTime",
+          "state",
+          "pricePaise"
+        ]
       },
       "GroundAvailabilityDto": {
         "type": "object",
@@ -8963,7 +9573,12 @@
             }
           }
         },
-        "required": ["venueId", "date", "timezone", "grounds"]
+        "required": [
+          "venueId",
+          "date",
+          "timezone",
+          "grounds"
+        ]
       },
       "RangeGroundSummaryDto": {
         "type": "object",
@@ -8985,7 +9600,12 @@
             "example": 120000
           }
         },
-        "required": ["groundId", "groundName", "availableSlotsCount", "fromPricePaise"]
+        "required": [
+          "groundId",
+          "groundName",
+          "availableSlotsCount",
+          "fromPricePaise"
+        ]
       },
       "RangeDateSummaryDto": {
         "type": "object",
@@ -9001,7 +9621,10 @@
             }
           }
         },
-        "required": ["date", "grounds"]
+        "required": [
+          "date",
+          "grounds"
+        ]
       },
       "RangeAvailabilityResponseDto": {
         "type": "object",
@@ -9021,13 +9644,20 @@
             }
           }
         },
-        "required": ["venueId", "timezone", "days"]
+        "required": [
+          "venueId",
+          "timezone",
+          "days"
+        ]
       },
       "QuoteRequestDto": {
         "type": "object",
         "properties": {
           "slotIds": {
-            "example": ["6b033f3f7d1f10dac751f46c", "6b033f3f7d1f10dac751f46d"],
+            "example": [
+              "6b033f3f7d1f10dac751f46c",
+              "6b033f3f7d1f10dac751f46d"
+            ],
             "description": "Array of consecutive slot IDs",
             "type": "array",
             "items": {
@@ -9067,7 +9697,10 @@
             "example": "rahul@example.com"
           }
         },
-        "required": ["name", "phone"]
+        "required": [
+          "name",
+          "phone"
+        ]
       },
       "CreateWalkInBookingDto": {
         "type": "object",
@@ -9078,7 +9711,9 @@
             "description": "Target ground ID"
           },
           "slotIds": {
-            "example": ["60d0fe4f5311236168a109cb"],
+            "example": [
+              "60d0fe4f5311236168a109cb"
+            ],
             "description": "Array of slot IDs to book (max 6)",
             "type": "array",
             "items": {
@@ -9090,7 +9725,12 @@
           },
           "paymentMode": {
             "type": "string",
-            "enum": ["CASH", "UPI", "CARD", "OTHER"],
+            "enum": [
+              "CASH",
+              "UPI",
+              "CARD",
+              "OTHER"
+            ],
             "example": "CASH"
           },
           "notes": {
@@ -9098,7 +9738,12 @@
             "example": "Paid full in cash at reception counter"
           }
         },
-        "required": ["groundId", "slotIds", "customer", "paymentMode"]
+        "required": [
+          "groundId",
+          "slotIds",
+          "customer",
+          "paymentMode"
+        ]
       },
       "OwnerCancelBookingDto": {
         "type": "object",
@@ -9109,7 +9754,9 @@
             "description": "Cancellation reason is mandatory for owner cancellations"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "CheckInDto": {
         "type": "object",
@@ -9157,7 +9804,10 @@
             "default": 1
           }
         },
-        "required": ["id", "quantity"]
+        "required": [
+          "id",
+          "quantity"
+        ]
       },
       "PlayerItemDto": {
         "type": "object",
@@ -9175,7 +9825,9 @@
             "example": "Striker"
           }
         },
-        "required": ["name"]
+        "required": [
+          "name"
+        ]
       },
       "CreateBookingDto": {
         "type": "object",
@@ -9186,7 +9838,9 @@
             "description": "Target ground ID"
           },
           "slotIds": {
-            "example": ["60d0fe4f5311236168a109cb"],
+            "example": [
+              "60d0fe4f5311236168a109cb"
+            ],
             "description": "Direct array of slot IDs (max 6)",
             "type": "array",
             "items": {
@@ -9253,7 +9907,9 @@
             "example": false
           }
         },
-        "required": ["groundId"]
+        "required": [
+          "groundId"
+        ]
       },
       "PlayerCancelBookingDto": {
         "type": "object",
@@ -9268,7 +9924,9 @@
             "example": "Change of plans"
           }
         },
-        "required": ["expectedRefundPaise"]
+        "required": [
+          "expectedRefundPaise"
+        ]
       },
       "SyncPaymentDto": {
         "type": "object",
@@ -9336,7 +9994,12 @@
           },
           "targetType": {
             "type": "string",
-            "enum": ["ALL_PLAYERS", "CITY", "PUSH_ENABLED", "SPECIFIC_USERS"],
+            "enum": [
+              "ALL_PLAYERS",
+              "CITY",
+              "PUSH_ENABLED",
+              "SPECIFIC_USERS"
+            ],
             "example": "PUSH_ENABLED"
           },
           "city": {
@@ -9344,7 +10007,9 @@
             "example": "Betul"
           },
           "userIds": {
-            "example": ["507f1f77bcf86cd799439011"],
+            "example": [
+              "507f1f77bcf86cd799439011"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -9352,20 +10017,37 @@
           },
           "channels": {
             "type": "array",
-            "default": ["PUSH", "INBOX"],
+            "default": [
+              "PUSH",
+              "INBOX"
+            ],
             "items": {
               "type": "string",
-              "enum": ["PUSH", "INBOX"]
+              "enum": [
+                "PUSH",
+                "INBOX"
+              ]
             }
           },
           "category": {
             "type": "string",
-            "enum": ["BOOKINGS", "REMINDERS", "REFUNDS", "PAYOUTS", "DIGESTS", "PROMOTIONS"],
+            "enum": [
+              "BOOKINGS",
+              "REMINDERS",
+              "REFUNDS",
+              "PAYOUTS",
+              "DIGESTS",
+              "PROMOTIONS"
+            ],
             "default": "PROMOTIONS"
           },
           "priority": {
             "type": "string",
-            "enum": ["CRITICAL", "NORMAL", "LOW"],
+            "enum": [
+              "CRITICAL",
+              "NORMAL",
+              "LOW"
+            ],
             "default": "NORMAL"
           },
           "deepLink": {
@@ -9374,11 +10056,20 @@
           },
           "androidChannelId": {
             "type": "string",
-            "enum": ["promotions", "bookings_channel", "reminders", "system"],
+            "enum": [
+              "promotions",
+              "bookings_channel",
+              "reminders",
+              "system"
+            ],
             "default": "promotions"
           }
         },
-        "required": ["title", "body", "targetType"]
+        "required": [
+          "title",
+          "body",
+          "targetType"
+        ]
       },
       "WhatsAppAutomationDto": {
         "type": "object",
@@ -9503,7 +10194,10 @@
           "language": {
             "type": "string",
             "example": "en",
-            "enum": ["en", "hi"]
+            "enum": [
+              "en",
+              "hi"
+            ]
           },
           "whatsappConsent": {
             "type": "boolean",
@@ -9544,11 +10238,18 @@
           },
           "dayType": {
             "type": "string",
-            "enum": ["WEEKDAY", "WEEKEND", "SPECIFIC_DATES", "ALL"],
+            "enum": [
+              "WEEKDAY",
+              "WEEKEND",
+              "SPECIFIC_DATES",
+              "ALL"
+            ],
             "example": "ALL"
           },
           "dates": {
-            "example": ["2026-12-31"],
+            "example": [
+              "2026-12-31"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -9587,7 +10288,13 @@
             "default": true
           }
         },
-        "required": ["name", "dayType", "startTime", "endTime", "pricePaise"]
+        "required": [
+          "name",
+          "dayType",
+          "startTime",
+          "endTime",
+          "pricePaise"
+        ]
       },
       "UpdatePricingRuleDto": {
         "type": "object",
@@ -9598,7 +10305,12 @@
           },
           "dayType": {
             "type": "string",
-            "enum": ["WEEKDAY", "WEEKEND", "SPECIFIC_DATES", "ALL"]
+            "enum": [
+              "WEEKDAY",
+              "WEEKEND",
+              "SPECIFIC_DATES",
+              "ALL"
+            ]
           },
           "dates": {
             "type": "array",
@@ -9656,7 +10368,10 @@
             "description": "Order total in paise"
           }
         },
-        "required": ["code", "totalPaise"]
+        "required": [
+          "code",
+          "totalPaise"
+        ]
       },
       "ReplacementEventDto": {
         "type": "object",
@@ -9674,7 +10389,10 @@
             "type": "object"
           }
         },
-        "required": ["type", "payload"]
+        "required": [
+          "type",
+          "payload"
+        ]
       },
       "AdminCorrectMatchDto": {
         "type": "object",
@@ -9698,7 +10416,9 @@
             "type": "string"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "AdminHideMatchDto": {
         "type": "object",
@@ -9707,7 +10427,9 @@
             "type": "string"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "TeamSetupDto": {
         "type": "object",
@@ -9725,7 +10447,11 @@
             "type": "string"
           }
         },
-        "required": ["teamId", "name", "shortName"]
+        "required": [
+          "teamId",
+          "name",
+          "shortName"
+        ]
       },
       "ParticipantSetupDto": {
         "type": "object",
@@ -9749,7 +10475,11 @@
             "type": "boolean"
           }
         },
-        "required": ["participantId", "displayName", "teamId"]
+        "required": [
+          "participantId",
+          "displayName",
+          "teamId"
+        ]
       },
       "CreateMatchDto": {
         "type": "object",
@@ -9774,7 +10504,11 @@
           },
           "depth": {
             "type": "string",
-            "enum": ["QUICK", "STANDARD", "DETAILED"]
+            "enum": [
+              "QUICK",
+              "STANDARD",
+              "DETAILED"
+            ]
           },
           "title": {
             "type": "string"
@@ -9796,10 +10530,21 @@
           },
           "visibility": {
             "type": "string",
-            "enum": ["PRIVATE", "PARTICIPANTS", "LINK", "PUBLIC"]
+            "enum": [
+              "PRIVATE",
+              "PARTICIPANTS",
+              "LINK",
+              "PUBLIC"
+            ]
           }
         },
-        "required": ["venueId", "groundId", "sport", "scheduledAt", "teams"]
+        "required": [
+          "venueId",
+          "groundId",
+          "sport",
+          "scheduledAt",
+          "teams"
+        ]
       },
       "UpdateMatchDto": {
         "type": "object",
@@ -9812,7 +10557,12 @@
           },
           "visibility": {
             "type": "string",
-            "enum": ["PRIVATE", "PARTICIPANTS", "LINK", "PUBLIC"]
+            "enum": [
+              "PRIVATE",
+              "PARTICIPANTS",
+              "LINK",
+              "PUBLIC"
+            ]
           },
           "teams": {
             "type": "array",
@@ -9850,7 +10600,11 @@
             "type": "number"
           }
         },
-        "required": ["eventId", "type", "payload"]
+        "required": [
+          "eventId",
+          "type",
+          "payload"
+        ]
       },
       "AppendEventBatchDto": {
         "type": "object",
@@ -9862,7 +10616,9 @@
             }
           }
         },
-        "required": ["events"]
+        "required": [
+          "events"
+        ]
       },
       "UndoMatchDto": {
         "type": "object",
@@ -9903,7 +10659,10 @@
             "type": "number"
           }
         },
-        "required": ["voidSeqs", "reason"]
+        "required": [
+          "voidSeqs",
+          "reason"
+        ]
       },
       "LifecycleActionDto": {
         "type": "object",
@@ -9926,7 +10685,9 @@
             "type": "number"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "TakeoverLeaseDto": {
         "type": "object",
@@ -9935,7 +10696,9 @@
             "type": "string"
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "AddParticipantDto": {
         "type": "object",
@@ -9959,7 +10722,10 @@
             "type": "boolean"
           }
         },
-        "required": ["displayName", "teamId"]
+        "required": [
+          "displayName",
+          "teamId"
+        ]
       },
       "RemoveParticipantDto": {
         "type": "object",
@@ -9974,7 +10740,11 @@
         "properties": {
           "depth": {
             "type": "string",
-            "enum": ["QUICK", "STANDARD", "DETAILED"]
+            "enum": [
+              "QUICK",
+              "STANDARD",
+              "DETAILED"
+            ]
           },
           "reason": {
             "type": "string"
@@ -9986,14 +10756,20 @@
             "type": "number"
           }
         },
-        "required": ["depth"]
+        "required": [
+          "depth"
+        ]
       },
       "FollowMatchDto": {
         "type": "object",
         "properties": {
           "granularity": {
             "type": "string",
-            "enum": ["ALL_EVENTS", "MILESTONES", "RESULT_ONLY"],
+            "enum": [
+              "ALL_EVENTS",
+              "MILESTONES",
+              "RESULT_ONLY"
+            ],
             "default": "MILESTONES"
           },
           "muted": {
@@ -10012,7 +10788,9 @@
             "type": "boolean"
           }
         },
-        "required": ["code"]
+        "required": [
+          "code"
+        ]
       },
       "ClaimTvPairingDto": {
         "type": "object",
@@ -10032,7 +10810,11 @@
             "example": "Clubhouse Main TV"
           }
         },
-        "required": ["code", "venueId", "name"]
+        "required": [
+          "code",
+          "venueId",
+          "name"
+        ]
       },
       "UpdateTvDisplayDto": {
         "type": "object",
@@ -10045,18 +10827,29 @@
           },
           "mode": {
             "type": "string",
-            "enum": ["AUTO", "PINNED", "IDLE"]
+            "enum": [
+              "AUTO",
+              "PINNED",
+              "IDLE"
+            ]
           },
           "pinnedMatchId": {
             "type": "object"
           },
           "theme": {
             "type": "string",
-            "enum": ["dark", "light", "high-contrast"]
+            "enum": [
+              "dark",
+              "light",
+              "high-contrast"
+            ]
           },
           "lang": {
             "type": "string",
-            "enum": ["en", "hi"]
+            "enum": [
+              "en",
+              "hi"
+            ]
           }
         }
       },
@@ -10070,7 +10863,12 @@
           "contentType": {
             "type": "string",
             "example": "image/jpeg",
-            "enum": ["image/jpeg", "image/jpg", "image/png", "image/webp"]
+            "enum": [
+              "image/jpeg",
+              "image/jpg",
+              "image/png",
+              "image/webp"
+            ]
           },
           "bucket": {
             "type": "string",
@@ -10078,7 +10876,10 @@
             "description": "Ignored server-side"
           }
         },
-        "required": ["filename", "contentType"]
+        "required": [
+          "filename",
+          "contentType"
+        ]
       },
       "RejectTenantDto": {
         "type": "object",
@@ -10089,7 +10890,9 @@
             "example": "Bank account beneficiary name does not match legal entity PAN."
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "CommissionOverrideDto": {
         "type": "object",
@@ -10100,7 +10903,9 @@
             "example": 200
           }
         },
-        "required": ["commissionBps"]
+        "required": [
+          "commissionBps"
+        ]
       },
       "UpdateTenantFeaturesDto": {
         "type": "object",
@@ -10130,7 +10935,11 @@
             "type": "string",
             "description": "MIME type of document",
             "example": "application/pdf",
-            "enum": ["application/pdf", "image/jpeg", "image/png"]
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
           },
           "sizeBytes": {
             "type": "number",
@@ -10138,7 +10947,11 @@
             "example": 1048576
           }
         },
-        "required": ["docType", "contentType", "sizeBytes"]
+        "required": [
+          "docType",
+          "contentType",
+          "sizeBytes"
+        ]
       },
       "ConfirmDocumentDto": {
         "type": "object",
@@ -10161,7 +10974,10 @@
             "example": "tenants/6738914b301a2f0001000001/kyc/PAN_CARD/d8a4f9...pdf"
           }
         },
-        "required": ["docType", "key"]
+        "required": [
+          "docType",
+          "key"
+        ]
       },
       "RegisteredAddressDto": {
         "type": "object",
@@ -10187,7 +11003,12 @@
             "example": "560001"
           }
         },
-        "required": ["line1", "city", "state", "pincode"]
+        "required": [
+          "line1",
+          "city",
+          "state",
+          "pincode"
+        ]
       },
       "SettlementBankDto": {
         "type": "object",
@@ -10208,7 +11029,11 @@
             "example": "Apex Sports Arena LLP"
           }
         },
-        "required": ["accountNumber", "ifsc", "beneficiaryName"]
+        "required": [
+          "accountNumber",
+          "ifsc",
+          "beneficiaryName"
+        ]
       },
       "StakeholderDto": {
         "type": "object",
@@ -10231,7 +11056,11 @@
             "example": "ABCDE1234F"
           }
         },
-        "required": ["name", "email", "phone"]
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ]
       },
       "SubmitKycDto": {
         "type": "object",
@@ -10261,7 +11090,13 @@
             "$ref": "#/components/schemas/StakeholderDto"
           }
         },
-        "required": ["pan", "legalName", "registeredAddress", "bank", "stakeholder"]
+        "required": [
+          "pan",
+          "legalName",
+          "registeredAddress",
+          "bank",
+          "stakeholder"
+        ]
       },
       "RegisterTenantDto": {
         "type": "object",
@@ -10380,7 +11215,10 @@
           },
           "preferredSports": {
             "description": "Preferred sports",
-            "example": ["FOOTBALL", "CRICKET"],
+            "example": [
+              "FOOTBALL",
+              "CRICKET"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -10403,7 +11241,10 @@
           },
           "platform": {
             "type": "string",
-            "enum": ["ios", "android"]
+            "enum": [
+              "ios",
+              "android"
+            ]
           },
           "appVersion": {
             "type": "string"
@@ -10415,7 +11256,9 @@
             "type": "string"
           }
         },
-        "required": ["token"]
+        "required": [
+          "token"
+        ]
       },
       "UpdateWhatsAppConsentDto": {
         "type": "object",
@@ -10431,7 +11274,9 @@
             "example": "SETTINGS"
           }
         },
-        "required": ["granted"]
+        "required": [
+          "granted"
+        ]
       },
       "RejectVenueDto": {
         "type": "object",
@@ -10441,7 +11286,9 @@
             "example": "Photos do not clearly depict the turf boundaries and safety netting."
           }
         },
-        "required": ["reason"]
+        "required": [
+          "reason"
+        ]
       },
       "PauseVenueDto": {
         "type": "object",
@@ -10471,7 +11318,11 @@
             "description": "Closing time in HH:mm format (overnight supported)"
           }
         },
-        "required": ["dayOfWeek", "open", "close"]
+        "required": [
+          "dayOfWeek",
+          "open",
+          "close"
+        ]
       },
       "CreateGroundDto": {
         "type": "object",
@@ -10513,7 +11364,12 @@
           "slotDurationMinutes": {
             "type": "number",
             "example": 60,
-            "enum": [30, 60, 90, 120]
+            "enum": [
+              30,
+              60,
+              90,
+              120
+            ]
           },
           "operatingHours": {
             "type": "array",
@@ -10548,7 +11404,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["ACTIVE", "INACTIVE", "MAINTENANCE"],
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "MAINTENANCE"
+            ],
             "default": "ACTIVE"
           }
         },
@@ -10599,7 +11459,12 @@
           "slotDurationMinutes": {
             "type": "number",
             "example": 60,
-            "enum": [30, 60, 90, 120]
+            "enum": [
+              30,
+              60,
+              90,
+              120
+            ]
           },
           "operatingHours": {
             "type": "array",
@@ -10629,7 +11494,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["ACTIVE", "INACTIVE", "MAINTENANCE"]
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "MAINTENANCE"
+            ]
           }
         }
       },
@@ -10638,7 +11507,10 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["NONE", "WEEKLY"],
+            "enum": [
+              "NONE",
+              "WEEKLY"
+            ],
             "default": "NONE"
           },
           "until": {
@@ -10646,7 +11518,9 @@
             "example": "2026-12-31T23:59:59.000Z"
           }
         },
-        "required": ["type"]
+        "required": [
+          "type"
+        ]
       },
       "BlockSlotsDto": {
         "type": "object",
@@ -10667,7 +11541,11 @@
             "$ref": "#/components/schemas/BlockRecurrenceDto"
           }
         },
-        "required": ["from", "to", "reason"]
+        "required": [
+          "from",
+          "to",
+          "reason"
+        ]
       },
       "AddressDto": {
         "type": "object",
@@ -10693,7 +11571,12 @@
             "example": "462011"
           }
         },
-        "required": ["line1", "city", "state", "pincode"]
+        "required": [
+          "line1",
+          "city",
+          "state",
+          "pincode"
+        ]
       },
       "LocationDto": {
         "type": "object",
@@ -10709,7 +11592,10 @@
             "description": "Longitude between 68.0 and 98.0"
           }
         },
-        "required": ["lat", "lng"]
+        "required": [
+          "lat",
+          "lng"
+        ]
       },
       "CancellationTierDto": {
         "type": "object",
@@ -10725,7 +11611,10 @@
             "description": "Refund percentage (0-100)"
           }
         },
-        "required": ["hoursBeforeStart", "refundPercent"]
+        "required": [
+          "hoursBeforeStart",
+          "refundPercent"
+        ]
       },
       "CancellationPolicyDto": {
         "type": "object",
@@ -10737,7 +11626,9 @@
             }
           }
         },
-        "required": ["tiers"]
+        "required": [
+          "tiers"
+        ]
       },
       "CreateVenueDto": {
         "type": "object",
@@ -10770,14 +11661,19 @@
             }
           },
           "amenities": {
-            "example": ["PARKING", "CHANGING_ROOMS"],
+            "example": [
+              "PARKING",
+              "CHANGING_ROOMS"
+            ],
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "photos": {
-            "example": ["https://images.unsplash.com/photo-1574629810360-7efbbe195018"],
+            "example": [
+              "https://images.unsplash.com/photo-1574629810360-7efbbe195018"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -10794,7 +11690,9 @@
             "example": "+919876543210"
           },
           "rules": {
-            "example": ["Non-marking shoes only"],
+            "example": [
+              "Non-marking shoes only"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -10809,7 +11707,13 @@
             "default": "Asia/Kolkata"
           }
         },
-        "required": ["name", "description", "address", "location", "contact"]
+        "required": [
+          "name",
+          "description",
+          "address",
+          "location",
+          "contact"
+        ]
       },
       "UpdateVenueDto": {
         "type": "object",
@@ -10884,7 +11788,11 @@
           "contentType": {
             "type": "string",
             "example": "image/jpeg",
-            "enum": ["image/jpeg", "image/png", "image/webp"]
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
           },
           "sizeBytes": {
             "type": "number",
@@ -10892,7 +11800,10 @@
             "description": "File size in bytes (max 8MB)"
           }
         },
-        "required": ["contentType", "sizeBytes"]
+        "required": [
+          "contentType",
+          "sizeBytes"
+        ]
       },
       "ConfirmPhotoDto": {
         "type": "object",
@@ -10902,7 +11813,9 @@
             "example": "tenants/123/venues/456/raw/photo.jpg"
           }
         },
-        "required": ["key"]
+        "required": [
+          "key"
+        ]
       },
       "OrderPhotosDto": {
         "type": "object",
@@ -10914,13 +11827,18 @@
             }
           }
         },
-        "required": ["photoUrls"]
+        "required": [
+          "photoUrls"
+        ]
       },
       "ClosedDatesDto": {
         "type": "object",
         "properties": {
           "dates": {
-            "example": ["2026-12-25", "2026-12-26"],
+            "example": [
+              "2026-12-25",
+              "2026-12-26"
+            ],
             "type": "array",
             "items": {
               "type": "string"
@@ -10931,7 +11849,9 @@
             "example": "Christmas holiday"
           }
         },
-        "required": ["dates"]
+        "required": [
+          "dates"
+        ]
       },
       "UpdateVenueWhatsAppDto": {
         "type": "object",
@@ -10981,7 +11901,10 @@
           "category": {
             "type": "string",
             "description": "Category required by Meta",
-            "enum": ["UTILITY", "MARKETING"]
+            "enum": [
+              "UTILITY",
+              "MARKETING"
+            ]
           },
           "language": {
             "type": "string",
@@ -11000,7 +11923,12 @@
             "description": "Friendly description for turf operators"
           }
         },
-        "required": ["name", "category", "language", "components"]
+        "required": [
+          "name",
+          "category",
+          "language",
+          "components"
+        ]
       },
       "CreateReviewDto": {
         "type": "object",
@@ -11016,14 +11944,18 @@
             "example": "Great turf and fantastic lighting!"
           },
           "photos": {
-            "example": ["https://s3.../photo.jpg"],
+            "example": [
+              "https://s3.../photo.jpg"
+            ],
             "type": "array",
             "items": {
               "type": "string"
             }
           }
         },
-        "required": ["rating"]
+        "required": [
+          "rating"
+        ]
       },
       "UpdateReviewDto": {
         "type": "object",

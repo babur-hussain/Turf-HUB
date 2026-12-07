@@ -6,6 +6,7 @@ import {
   StatusBar,
   StyleProp,
   StyleSheet,
+  useWindowDimensions,
   View,
   ViewProps,
   ViewStyle,
@@ -46,7 +47,13 @@ const SPLASH_IMAGE_SOURCE = require('../assets/splash.png');
  * Android Video Splash Implementation
  * Uses expo-video's player and VideoView on Android where Yoga Fabric ABI matches cleanly.
  */
-function AndroidVideoViewComponent({ onFinish }: { onFinish: () => void }) {
+function AndroidVideoViewComponent({
+  onFinish,
+  fitMode,
+}: {
+  onFinish: () => void;
+  fitMode: 'cover' | 'contain';
+}) {
   // Dynamically require expo-video so iOS never resolves or initializes native ExpoVideo module
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useVideoPlayer, VideoView } = require('expo-video');
@@ -80,7 +87,7 @@ function AndroidVideoViewComponent({ onFinish }: { onFinish: () => void }) {
   }, [player, onFinish]);
 
   return (
-    <VideoView player={player} style={styles.media} contentFit="cover" nativeControls={false} />
+    <VideoView player={player} style={styles.media} contentFit={fitMode} nativeControls={false} />
   );
 }
 
@@ -91,7 +98,13 @@ function AndroidVideoViewComponent({ onFinish }: { onFinish: () => void }) {
  * This component provides an ultra-smooth, premium animated entrance with pulsing scale and fade
  * that runs safely on iOS without touching Yoga C++ shadow nodes.
  */
-function IosSplashViewComponent({ onFinish }: { onFinish: () => void }) {
+function IosSplashViewComponent({
+  onFinish,
+  fitMode,
+}: {
+  onFinish: () => void;
+  fitMode: 'cover' | 'contain';
+}) {
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -124,16 +137,19 @@ function IosSplashViewComponent({ onFinish }: { onFinish: () => void }) {
     <AnimatedImage
       source={SPLASH_IMAGE_SOURCE}
       style={[styles.media, animatedStyle]}
-      resizeMode="cover"
+      resizeMode={fitMode}
     />
   );
 }
 
 export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps) {
   const [isFinished, setIsFinished] = useState(false);
+  const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(1);
   const isDismissing = useRef(false);
+  // Portrait splash asset would heavily crop on 4:3 / landscape iPad screens with cover mode
+  const splashFitMode: 'cover' | 'contain' = width >= 768 || width > height ? 'contain' : 'cover';
 
   const completeDismiss = useCallback(() => {
     setIsFinished(true);
@@ -195,9 +211,9 @@ export function VideoSplashScreen({ onFinish, children }: VideoSplashScreenProps
         <StatusBar hidden={isAndroid} barStyle="light-content" />
         <Pressable style={styles.pressable} onPress={handleFinish}>
           {isAndroid ? (
-            <AndroidVideoViewComponent onFinish={handleFinish} />
+            <AndroidVideoViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
           ) : (
-            <IosSplashViewComponent onFinish={handleFinish} />
+            <IosSplashViewComponent onFinish={handleFinish} fitMode={splashFitMode} />
           )}
         </Pressable>
       </AnimatedView>

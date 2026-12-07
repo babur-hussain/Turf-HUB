@@ -17,10 +17,12 @@ import {
   TactilePressable,
   Text,
   haptic,
+  getGridCardWidth,
   mobileApi,
   useAuth,
   useCity,
   useQuery,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
 } from '@turfhub/mobile-core';
@@ -114,6 +116,11 @@ export default function ScoresTabScreen() {
     router.push(`/matches/${encodeURIComponent(extracted)}`);
   }, [matchTokenInput, router]);
 
+  const { horizontalPadding, contentMaxWidth, contentInnerWidth, twoColumnOnTablet } =
+    useResponsiveLayout();
+  const matchCardWidth =
+    twoColumnOnTablet > 1 ? getGridCardWidth(contentInnerWidth, twoColumnOnTablet, 12) : undefined;
+
   const renderMatchRow = useCallback(
     (m: LiveMatchItem) => {
       const teams = m.scoreboard?.teams?.length ? m.scoreboard.teams : m.teams || [];
@@ -132,7 +139,7 @@ export default function ScoresTabScreen() {
           key={m.id}
           hapticFeedback="selection"
           onPress={() => router.push(`/matches/${encodeURIComponent(m.id)}`)}
-          style={styles.matchCard}
+          style={[styles.matchCard, matchCardWidth ? { width: matchCardWidth } : undefined]}
         >
           <View style={styles.cardTop}>
             <View style={styles.liveTagRow}>
@@ -181,12 +188,22 @@ export default function ScoresTabScreen() {
         </Card>
       );
     },
-    [colors, router],
+    [colors, matchCardWidth, router],
   );
 
   return (
-    <Screen edges={['top']} style={{ backgroundColor: colors.background }}>
-      <View style={styles.header}>
+    <Screen edges={['top', 'left', 'right']} style={{ backgroundColor: colors.background }}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <View style={styles.headerLeft}>
           <Radio size={20} color={colors.primary} />
           <Text variant="title1" style={{ marginLeft: 8 }}>
@@ -207,10 +224,21 @@ export default function ScoresTabScreen() {
       </View>
 
       <FlatList
+        key={`scores-cols-${twoColumnOnTablet}`}
+        numColumns={twoColumnOnTablet}
+        columnWrapperStyle={twoColumnOnTablet > 1 ? { gap: 12 } : undefined}
         data={isLoading ? [] : liveMatches}
         keyExtractor={item => item.id}
         renderItem={({ item }) => renderMatchRow(item)}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={8}

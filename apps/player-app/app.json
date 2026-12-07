@@ -3,7 +3,7 @@
     "name": "Turf Host",
     "slug": "turfhub-player",
     "version": "1.0.5",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "turfhub-player",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
       "backgroundColor": "#00180a"
     },
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "com.turfhost.app",
       "associatedDomains": ["applinks:turfhub.in"],
       "googleServicesFile": "./GoogleService-Info.plist",

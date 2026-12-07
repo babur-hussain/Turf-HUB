@@ -1,6 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
+import {
+  Card,
+  MOTION,
+  TactilePressable,
+  Text,
+  getGridCardWidth,
+  useResponsiveLayout,
+  useTheme,
+} from '@turfhub/mobile-core';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,6 +32,12 @@ interface MatchHistoryListViewProps {
 
 export function MatchHistoryListView({ lang, onBack, onSelectMatch }: MatchHistoryListViewProps) {
   const { colors } = useTheme();
+  const { width, horizontalPadding, twoColumnOnTablet } = useResponsiveLayout();
+  const listMaxWidth = Math.min(width, 880);
+  const cardWidth =
+    twoColumnOnTablet > 1
+      ? getGridCardWidth(listMaxWidth - horizontalPadding * 2, twoColumnOnTablet, 12)
+      : undefined;
   const copy = GATE_COPY[lang];
   const [sportFilter, setSportFilter] = useState<'all' | 'cricket' | 'football' | 'badminton'>(
     'all',
@@ -40,7 +54,11 @@ export function MatchHistoryListView({ lang, onBack, onSelectMatch }: MatchHisto
         <Card
           key={m.matchId}
           onPress={() => onSelectMatch(m.matchId)}
-          style={[styles.itemCard, { marginBottom: 12 }]}
+          style={[
+            styles.itemCard,
+            cardWidth ? { width: cardWidth } : undefined,
+            { marginBottom: 12 },
+          ]}
         >
           <View style={styles.itemTop}>
             <View
@@ -96,15 +114,26 @@ export function MatchHistoryListView({ lang, onBack, onSelectMatch }: MatchHisto
         </Card>
       );
     },
-    [colors, copy, lang, onSelectMatch],
+    [cardWidth, colors, copy, lang, onSelectMatch],
   );
 
   return (
     <FlatList
+      key={`history-cols-${twoColumnOnTablet}`}
+      numColumns={twoColumnOnTablet}
+      columnWrapperStyle={twoColumnOnTablet > 1 ? { gap: 12 } : undefined}
       data={items}
       keyExtractor={item => item.matchId}
       renderItem={renderMatchItem}
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[
+        styles.scroll,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: 880,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
       showsVerticalScrollIndicator={false}
       initialNumToRender={10}
       windowSize={5}
@@ -182,11 +211,23 @@ export function HistoryMatchDetailView({
   onShare,
 }: HistoryMatchDetailViewProps) {
   const { colors, isDark } = useTheme();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const copy = GATE_COPY[lang];
   const [hiddenState, setHiddenState] = useState(false);
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.scroll,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: readableMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.headerRow}>
         {onBack && (
           <TactilePressable onPress={onBack} style={styles.backBtn}>

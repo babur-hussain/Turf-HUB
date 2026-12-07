@@ -11,6 +11,7 @@ import {
   haptic,
   mobileApi,
   useAuth,
+  useResponsiveLayout,
   useTheme,
 } from '@turfhub/mobile-core';
 
@@ -194,6 +195,8 @@ export default function PlayerLiveMatchScreen() {
 
   const heroBg = isDark ? '#0B1220' : '#0F172A';
   const cardBg = isDark ? colors.card : '#FFFFFF';
+  const { horizontalPadding, isTablet } = useResponsiveLayout();
+  const matchMaxWidth = isTablet ? 860 : undefined;
   const sbTeams = match.scoreboard?.teams || [];
   const t1 = sbTeams[0] || {
     shortName: match.teams[0]?.shortName || 'T1',
@@ -221,8 +224,22 @@ export default function PlayerLiveMatchScreen() {
         : `${match.sport} · ${match.status}`;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right', 'bottom']}
+      style={[styles.safe, { backgroundColor: colors.background }]}
+    >
+      <View
+        style={[
+          styles.topBar,
+          {
+            borderBottomColor: colors.border,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: matchMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <TactilePressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -284,7 +301,17 @@ export default function PlayerLiveMatchScreen() {
         </TactilePressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollBody}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollBody,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: matchMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         {/* Shared Hero Scoreboard */}
         <View style={[styles.heroCard, { backgroundColor: heroBg }]}>
           <View style={styles.heroHeaderRow}>

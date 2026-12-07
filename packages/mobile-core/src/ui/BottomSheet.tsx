@@ -24,6 +24,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { MOTION } from '../utils/motion';
+import { ALL_SUPPORTED_ORIENTATIONS } from '../utils/responsive';
 
 const AnimatedView = Animated.View as unknown as React.ComponentType<
   Omit<ViewProps, 'style'> & { style?: StyleProp<any> }
@@ -55,7 +56,8 @@ export function BottomSheet({
   contentStyle,
 }: BottomSheetProps) {
   const { colors, elevation } = useTheme();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isTablet = windowWidth >= 768;
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const keyboard = useAnimatedKeyboard();
@@ -166,6 +168,7 @@ export function BottomSheet({
       transparent
       animationType="none"
       statusBarTranslucent
+      supportedOrientations={[...ALL_SUPPORTED_ORIENTATIONS]}
       onRequestClose={onClose}
     >
       {/* Modal opens in a separate native window; wrap with GestureHandlerRootView for Android RNGH */}
@@ -186,8 +189,19 @@ export function BottomSheet({
               {
                 backgroundColor: colors.card,
                 borderTopColor: colors.border,
+                borderColor: colors.border,
                 maxHeight: windowHeight * maxHeightRatio,
                 paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 16),
+                paddingLeft: Math.max(insets.left, 20),
+                paddingRight: Math.max(insets.right, 20),
+              },
+              isTablet && {
+                width: '92%',
+                maxWidth: 560,
+                alignSelf: 'center',
+                borderRadius: 24,
+                borderWidth: 1,
+                marginBottom: Math.max(insets.bottom, 18),
               },
               sheetAnimatedStyle,
               contentStyle,

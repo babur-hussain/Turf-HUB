@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { View, Modal, StyleSheet, Linking, Platform } from 'react-native';
 import { getAppVersion } from '../utils/app-info';
+import { ALL_SUPPORTED_ORIENTATIONS } from '../utils/responsive';
 import { Text } from '../ui/Text';
 import { Button } from '../ui/Button';
 import { useTheme } from '../theme';
@@ -53,15 +54,19 @@ export function UpdateGateProvider({ children }: { children: React.ReactNode }) 
 
       if (config.maintenanceMode) {
         setIsMaintenanceMode(true);
-        setMaintenanceMessage(config.maintenanceMessage || 'TurfHub is currently undergoing scheduled maintenance.');
+        setMaintenanceMessage(
+          config.maintenanceMessage || 'TurfHub is currently undergoing scheduled maintenance.',
+        );
         return;
       } else {
         setIsMaintenanceMode(false);
       }
 
       const currentVer = getAppVersion();
-      const minRequired = Platform.OS === 'ios' ? config.minSupportedVersion.ios : config.minSupportedVersion.android;
-      const targetStoreUrl = Platform.OS === 'ios' ? config.storeUrls.appStore : config.storeUrls.playStore;
+      const minRequired =
+        Platform.OS === 'ios' ? config.minSupportedVersion.ios : config.minSupportedVersion.android;
+      const targetStoreUrl =
+        Platform.OS === 'ios' ? config.storeUrls.appStore : config.storeUrls.playStore;
       setStoreUrl(targetStoreUrl);
 
       if (compareSemver(currentVer, minRequired) < 0) {
@@ -82,7 +87,7 @@ export function UpdateGateProvider({ children }: { children: React.ReactNode }) 
 
   const handleOpenStore = () => {
     if (storeUrl) {
-      Linking.openURL(storeUrl).catch((err) => console.warn('Could not open store URL:', err));
+      Linking.openURL(storeUrl).catch(err => console.warn('Could not open store URL:', err));
     }
   };
 
@@ -98,9 +103,17 @@ export function UpdateGateProvider({ children }: { children: React.ReactNode }) 
       {children}
 
       {/* Force Update Modal */}
-      <Modal visible={isUpdateRequired} animationType="fade" transparent onRequestClose={() => {}}>
+      <Modal
+        visible={isUpdateRequired}
+        animationType="fade"
+        transparent
+        supportedOrientations={[...ALL_SUPPORTED_ORIENTATIONS]}
+        onRequestClose={() => {}}
+      >
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View
+            style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
             <Text variant="title2" style={styles.title}>
               {t('common.updateRequired') || 'Update Required'}
             </Text>
@@ -108,22 +121,40 @@ export function UpdateGateProvider({ children }: { children: React.ReactNode }) 
               {t('common.updateRequiredDesc') ||
                 'A new version of TurfHub is required to continue. Please update to the latest release for security and stability.'}
             </Text>
-            <Button title="Update Now" variant="primary" onPress={handleOpenStore} style={styles.button} />
+            <Button
+              title="Update Now"
+              variant="primary"
+              onPress={handleOpenStore}
+              style={styles.button}
+            />
           </View>
         </View>
       </Modal>
 
       {/* Maintenance Mode Modal */}
-      <Modal visible={isMaintenanceMode} animationType="fade" transparent onRequestClose={() => {}}>
+      <Modal
+        visible={isMaintenanceMode}
+        animationType="fade"
+        transparent
+        supportedOrientations={[...ALL_SUPPORTED_ORIENTATIONS]}
+        onRequestClose={() => {}}
+      >
         <View style={styles.overlay}>
-          <View style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View
+            style={[styles.dialog, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
             <Text variant="title2" style={styles.title}>
               {t('common.underMaintenance') || 'Under Maintenance'}
             </Text>
             <Text variant="body" color={colors.mutedForeground} style={styles.message}>
               {maintenanceMessage}
             </Text>
-            <Button title="Check Again" variant="outline" onPress={checkVersionPolicy} style={styles.button} />
+            <Button
+              title="Check Again"
+              variant="outline"
+              onPress={checkVersionPolicy}
+              style={styles.button}
+            />
           </View>
         </View>
       </Modal>

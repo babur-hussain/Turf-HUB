@@ -13,7 +13,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DomWebView } from '@expo/dom-webview';
 import { ShieldCheck, X } from 'lucide-react-native';
-import { Text, haptic, mobileApi, useTheme } from '@turfhub/mobile-core';
+import {
+  ALL_SUPPORTED_ORIENTATIONS,
+  Text,
+  haptic,
+  mobileApi,
+  useResponsiveLayout,
+  useTheme,
+} from '@turfhub/mobile-core';
 
 export type CheckoutDismissOutcome = 'paused' | 'cancelled' | 'expired';
 
@@ -229,6 +236,7 @@ export function InAppRazorpayModal({
   onDismiss,
 }: InAppRazorpayModalProps) {
   const { colors } = useTheme();
+  const { isTablet } = useResponsiveLayout();
   const insets = useSafeAreaInsets();
 
   const [loadingPage, setLoadingPage] = useState(true);
@@ -412,6 +420,7 @@ export function InAppRazorpayModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      supportedOrientations={[...ALL_SUPPORTED_ORIENTATIONS]}
       onRequestClose={handleConfirmClose}
     >
       <View style={[styles.container, { backgroundColor: '#0B0F19' }]}>
@@ -419,8 +428,15 @@ export function InAppRazorpayModal({
           style={[
             styles.header,
             {
+              // iPad pageSheet modal handles its own top offset inside a card window
               paddingTop:
-                Platform.OS === 'ios' ? Math.max(insets.top, 12) : Math.max(insets.top, 8),
+                Platform.OS === 'ios'
+                  ? isTablet
+                    ? 14
+                    : Math.max(insets.top, 12)
+                  : Math.max(insets.top, 8),
+              paddingLeft: Math.max(insets.left, 12),
+              paddingRight: Math.max(insets.right, 12),
               borderBottomColor: '#1F2937',
               backgroundColor: '#0B0F19',
             },

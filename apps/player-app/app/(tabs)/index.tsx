@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   Platform,
   Image,
-  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -20,6 +19,8 @@ import {
   StatusBadge,
   TactilePressable,
   MOTION,
+  getGridCardWidth,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
   useAuth,
@@ -51,7 +52,8 @@ import { useFavorites } from '../../hooks/useFavorites';
 
 export default function PlayerHomeScreen() {
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
+  const { isTablet, horizontalPadding, contentMaxWidth, contentInnerWidth, gridColumns } =
+    useResponsiveLayout();
   const { colors, isDark, setThemeMode } = useTheme();
   const { t, locale, setLocale } = useTranslation();
   const { user, isAuthenticated } = useAuth();
@@ -125,8 +127,15 @@ export default function PlayerHomeScreen() {
       });
   }, [bookingsData]);
 
-  const upcomingCardWidth =
-    upcomingBookings.length > 1 ? Math.max(windowWidth - 56, 268) : Math.max(windowWidth - 40, 280);
+  const upcomingCardWidth = isTablet
+    ? upcomingBookings.length > 1
+      ? Math.min(420, Math.max(contentInnerWidth * 0.48, 340))
+      : Math.min(contentInnerWidth, 560)
+    : upcomingBookings.length > 1
+      ? Math.max(contentInnerWidth - 16, 268)
+      : Math.max(contentInnerWidth, 280);
+  const venueGridCardWidth =
+    gridColumns > 1 ? getGridCardWidth(contentInnerWidth, gridColumns, 16) : undefined;
 
   const venues = venuesData?.items || [];
 
@@ -156,9 +165,20 @@ export default function PlayerHomeScreen() {
   };
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'left', 'right']}>
       {/* 1. Header: Spacious 2-tier Modern Mobile Header */}
-      <View style={[styles.headerContainer, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.headerContainer,
+          {
+            backgroundColor: colors.background,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         {/* Tier 1: Logo Brand + Quick Action Controls */}
         <View style={styles.topRow}>
           <View style={styles.logoGroup}>
@@ -289,7 +309,15 @@ export default function PlayerHomeScreen() {
 
       {/* Main Content Area */}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -395,7 +423,7 @@ export default function PlayerHomeScreen() {
                       router.push(`/matches/${encodeURIComponent(m.id)}` as any);
                     }}
                     style={{
-                      width: 240,
+                      width: isTablet ? 290 : 240,
                       backgroundColor: '#0F172A',
                       borderRadius: 16,
                       padding: 12,
@@ -408,7 +436,7 @@ export default function PlayerHomeScreen() {
                       </Text>
                       <Text
                         numberOfLines={1}
-                        style={{ color: '#94A3B8', fontSize: 11, maxWidth: 100 }}
+                        style={{ color: '#94A3B8', fontSize: 11, maxWidth: isTablet ? 150 : 100 }}
                       >
                         {m.venue?.venueName}
                       </Text>
@@ -645,163 +673,170 @@ export default function PlayerHomeScreen() {
             </TouchableOpacity>
           </Card>
         ) : (
-          venues.map(turf => {
-            const turfImg = getTurfImage(turf);
-            const sportLabel = getSportEmoji(turf.sports?.[0]);
-            const ratingCount = turf.rating?.count ?? 0;
-            const ratingScore = turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : 'New';
-            const turfId = String(turf.id || turf._id || '');
-            const saved = isFavorite(turfId);
+          <View
+            style={
+              gridColumns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : undefined
+            }
+          >
+            {venues.map(turf => {
+              const turfImg = getTurfImage(turf);
+              const sportLabel = getSportEmoji(turf.sports?.[0]);
+              const ratingCount = turf.rating?.count ?? 0;
+              const ratingScore = turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : 'New';
+              const turfId = String(turf.id || turf._id || '');
+              const saved = isFavorite(turfId);
 
-            return (
-              <TouchableOpacity
-                key={turf.id || turf.slug}
-                activeOpacity={0.92}
-                onPress={() => {
-                  haptic.light();
-                  router.push(`/venues/${turf.slug || turf.id}` as any);
-                }}
-                style={[
-                  styles.venueHeroCard,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                {/* Hero Turf Photo */}
-                <View style={styles.imageWrapper}>
-                  <Image source={{ uri: turfImg }} style={styles.turfImage} resizeMode="cover" />
+              return (
+                <TouchableOpacity
+                  key={turf.id || turf.slug}
+                  activeOpacity={0.92}
+                  onPress={() => {
+                    haptic.light();
+                    router.push(`/venues/${turf.slug || turf.id}` as any);
+                  }}
+                  style={[
+                    styles.venueHeroCard,
+                    venueGridCardWidth ? { width: venueGridCardWidth, marginBottom: 0 } : undefined,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  {/* Hero Turf Photo */}
+                  <View style={styles.imageWrapper}>
+                    <Image source={{ uri: turfImg }} style={styles.turfImage} resizeMode="cover" />
 
-                  {/* Top Overlay Badges */}
-                  <View style={styles.imageOverlayTop}>
-                    <View style={styles.sportBadge}>
-                      <Text style={styles.sportBadgeText}>{sportLabel}</Text>
-                    </View>
-
-                    <View style={styles.topRightOverlayGroup}>
-                      <View style={styles.ratingBadge}>
-                        <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                        <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
-                        <Text style={styles.ratingCountText}>({ratingCount})</Text>
+                    {/* Top Overlay Badges */}
+                    <View style={styles.imageOverlayTop}>
+                      <View style={styles.sportBadge}>
+                        <Text style={styles.sportBadgeText}>{sportLabel}</Text>
                       </View>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        accessibilityLabel={saved ? 'Remove from saved venues' : 'Save venue'}
-                        onPress={e => {
-                          e.stopPropagation();
-                          toggleFavorite(turfId);
-                        }}
-                        style={styles.cardFavBtn}
-                      >
-                        <Heart
-                          size={14}
-                          color={saved ? '#EF4444' : '#FFFFFF'}
-                          fill={saved ? '#EF4444' : 'transparent'}
-                        />
-                      </TouchableOpacity>
+
+                      <View style={styles.topRightOverlayGroup}>
+                        <View style={styles.ratingBadge}>
+                          <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                          <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
+                          <Text style={styles.ratingCountText}>({ratingCount})</Text>
+                        </View>
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          accessibilityLabel={saved ? 'Remove from saved venues' : 'Save venue'}
+                          onPress={e => {
+                            e.stopPropagation();
+                            toggleFavorite(turfId);
+                          }}
+                          style={styles.cardFavBtn}
+                        >
+                          <Heart
+                            size={14}
+                            color={saved ? '#EF4444' : '#FFFFFF'}
+                            fill={saved ? '#EF4444' : 'transparent'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    {/* Instant Confirmation Pill */}
+                    <View style={styles.instantTag}>
+                      <Zap size={11} color="#10B981" fill="#10B981" />
+                      <Text style={styles.instantTagText}>Instant Confirmation</Text>
                     </View>
                   </View>
 
-                  {/* Instant Confirmation Pill */}
-                  <View style={styles.instantTag}>
-                    <Zap size={11} color="#10B981" fill="#10B981" />
-                    <Text style={styles.instantTagText}>Instant Confirmation</Text>
-                  </View>
-                </View>
+                  {/* Card Information Body */}
+                  <View style={styles.cardBody}>
+                    <View style={styles.nameLocationGroup}>
+                      <Text variant="title3" numberOfLines={1} style={styles.turfName}>
+                        {turf.name}
+                      </Text>
 
-                {/* Card Information Body */}
-                <View style={styles.cardBody}>
-                  <View style={styles.nameLocationGroup}>
-                    <Text variant="title3" numberOfLines={1} style={styles.turfName}>
-                      {turf.name}
-                    </Text>
-
-                    <View style={styles.locationSubtitleRow}>
-                      <MapPin size={13} color={colors.mutedForeground} />
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        numberOfLines={1}
-                        style={styles.locationSubtitle}
-                      >
-                        {turf.address?.area ? `${turf.address.area}, ` : ''}
-                        {turf.city || selectedCity}
-                        {turf.distanceMeters
-                          ? ` • ${(turf.distanceMeters / 1000).toFixed(1)} km away`
-                          : ' • Arena'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Curated Amenities Chips */}
-                  <View style={styles.amenityRow}>
-                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.amenityText}
-                      >
-                        💡 Floodlights
-                      </Text>
-                    </View>
-                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.amenityText}
-                      >
-                        🅿️ Parking
-                      </Text>
-                    </View>
-                    <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.amenityText}
-                      >
-                        🚿 Changing Room
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Card Footer: Starting Price + Book Slot CTA */}
-                  <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-                    <View style={styles.priceContainer}>
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.priceSub}
-                      >
-                        {locale === 'hi' ? 'शुरुआती कीमत' : 'Starting from'}
-                      </Text>
-                      <View style={styles.priceValueRow}>
-                        <MoneyText
-                          paise={turf.minPricePaise || turf.availableFromPaise || 80000}
-                          variant="title2"
-                          color={colors.primary}
-                        />
+                      <View style={styles.locationSubtitleRow}>
+                        <MapPin size={13} color={colors.mutedForeground} />
                         <Text
                           variant="caption"
                           color={colors.mutedForeground}
-                          style={styles.perHour}
+                          numberOfLines={1}
+                          style={styles.locationSubtitle}
                         >
-                          / hour
+                          {turf.address?.area ? `${turf.address.area}, ` : ''}
+                          {turf.city || selectedCity}
+                          {turf.distanceMeters
+                            ? ` • ${(turf.distanceMeters / 1000).toFixed(1)} km away`
+                            : ' • Arena'}
                         </Text>
                       </View>
                     </View>
 
-                    <View style={[styles.bookBtn, { backgroundColor: colors.primary }]}>
-                      <Text variant="subheadline" style={styles.bookBtnText}>
-                        Book Slot
-                      </Text>
-                      <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    {/* Curated Amenities Chips */}
+                    <View style={styles.amenityRow}>
+                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.amenityText}
+                        >
+                          💡 Floodlights
+                        </Text>
+                      </View>
+                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.amenityText}
+                        >
+                          🅿️ Parking
+                        </Text>
+                      </View>
+                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.amenityText}
+                        >
+                          🚿 Changing Room
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Card Footer: Starting Price + Book Slot CTA */}
+                    <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+                      <View style={styles.priceContainer}>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.priceSub}
+                        >
+                          {locale === 'hi' ? 'शुरुआती कीमत' : 'Starting from'}
+                        </Text>
+                        <View style={styles.priceValueRow}>
+                          <MoneyText
+                            paise={turf.minPricePaise || turf.availableFromPaise || 80000}
+                            variant="title2"
+                            color={colors.primary}
+                          />
+                          <Text
+                            variant="caption"
+                            color={colors.mutedForeground}
+                            style={styles.perHour}
+                          >
+                            / hour
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={[styles.bookBtn, { backgroundColor: colors.primary }]}>
+                        <Text variant="subheadline" style={styles.bookBtnText}>
+                          Book Slot
+                        </Text>
+                        <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
+                      </View>
                     </View>
                   </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </Screen>

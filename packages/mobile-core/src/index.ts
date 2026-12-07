@@ -5,6 +5,7 @@ export * from './utils/haptics';
 export * from './utils/motion';
 export * from './utils/money';
 export * from './utils/multi-slot';
+export * from './utils/responsive';
 export * from './utils/app-info';
 export * from './auth';
 export * from './api';

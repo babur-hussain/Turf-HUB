@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { Card, MOTION, TactilePressable, Text, useTheme } from '@turfhub/mobile-core';
+import {
+  Card,
+  MOTION,
+  TactilePressable,
+  Text,
+  useResponsiveLayout,
+  useTheme,
+} from '@turfhub/mobile-core';
 import { Download, EyeOff, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react-native';
 import { GATE_COPY, GATE_PROFILE, type GateLang } from './profile-gate-fixtures';
 
@@ -10,6 +17,7 @@ interface PrivacySettingsViewProps {
 
 export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
   const { colors, isDark } = useTheme();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const dangerText = isDark ? '#F87171' : colors.destructive;
   const copy = GATE_COPY[lang];
 
@@ -23,7 +31,18 @@ export function PrivacySettingsView({ lang }: PrivacySettingsViewProps) {
   const [leaderboardOptIn, setLeaderboardOptIn] = useState(false);
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.scroll,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: readableMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       <Text variant="title1">{copy.privacyHeading}</Text>
 
       {/* Visibility Choice */}

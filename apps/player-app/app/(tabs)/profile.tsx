@@ -14,6 +14,7 @@ import {
   Screen,
   Text,
   Button,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
   useAuth,
@@ -38,6 +39,7 @@ export default function ProfileScreen() {
   const { locale, setLocale } = useTranslation();
   const { user, isAuthenticated, signOut } = useAuth();
   const router = useRouter();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
 
   const {
     data: profile,
@@ -129,15 +131,34 @@ export default function ProfileScreen() {
       : '') || 'TH';
 
   return (
-    <Screen edges={['top']}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
+    <Screen edges={['top', 'left', 'right']}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: readableMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <Text variant="title1" style={styles.headerTitle}>
           Account & Settings
         </Text>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: readableMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

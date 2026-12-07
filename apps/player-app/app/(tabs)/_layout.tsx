@@ -1,18 +1,21 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Home, Search, Calendar, Radio, User } from 'lucide-react-native';
-import { useTheme, useTranslation } from '@turfhub/mobile-core';
+import { useTheme, useTranslation, useResponsiveLayout } from '@turfhub/mobile-core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform, StyleSheet } from 'react-native';
 
 export default function TabLayout() {
   const { colors } = useTheme();
   const { locale } = useTranslation();
+  const { width, isTablet } = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const isHi = locale === 'hi';
 
   const bottomInset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 10;
-  const tabHeight = Platform.OS === 'ios' ? 56 + bottomInset : 64;
+  const tabHeight = Platform.OS === 'ios' ? (isTablet ? 60 : 56) + bottomInset : isTablet ? 68 : 64;
+  // Center tab icons inside a comfortable band on wide iPad screens instead of spreading 5 tabs across 1024pt
+  const tabletSidePad = isTablet ? Math.max(24, Math.floor((width - 680) / 2)) : 0;
 
   return (
     <Tabs
@@ -22,10 +25,11 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: isTablet ? 12 : 11,
           fontWeight: '600',
-          marginTop: -2,
+          marginTop: isTablet ? 0 : -2,
         },
+        tabBarItemStyle: isTablet ? { maxWidth: 136 } : undefined,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
@@ -33,6 +37,7 @@ export default function TabLayout() {
           height: tabHeight,
           paddingBottom: bottomInset,
           paddingTop: 8,
+          paddingHorizontal: Math.max(tabletSidePad, insets.left, insets.right),
           elevation: 0,
         },
       }}

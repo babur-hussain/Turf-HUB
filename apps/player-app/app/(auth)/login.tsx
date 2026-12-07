@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View,
+  KeyboardAvoidingView,
+  NativeModules,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  NativeModules,
   TurboModuleRegistry,
+  View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
@@ -23,6 +25,7 @@ import {
   useTheme,
   useTranslation,
   useAuth,
+  useResponsiveLayout,
   haptic,
 } from '@turfhub/mobile-core';
 import { X, Phone, Mail, Lock, User as UserIcon } from 'lucide-react-native';
@@ -375,10 +378,14 @@ export default function LoginScreen() {
     haptic.warning();
   };
 
+  const { isTablet } = useResponsiveLayout();
+  const isModalIosTablet = isTablet && Platform.OS === 'ios';
+
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen edges={isModalIosTablet ? ['bottom'] : ['top', 'bottom']}>
       <Header
         title="Turf Host"
+        maxWidth={520}
         rightAction={
           <TouchableOpacity
             onPress={handleClose}
@@ -395,121 +402,269 @@ export default function LoginScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {/* Hero Section */}
-        <View style={styles.heroSection}>
-          <Text variant="title1" style={styles.title}>
-            {authMode === 'phone'
-              ? step === 'phone'
-                ? t('auth.loginTitle')
-                : t('auth.otpTitle')
-              : isEmailSignUp
-                ? 'Create Player Account'
-                : 'Sign In to Turf Host'}
-          </Text>
-          <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
-            {authMode === 'phone'
-              ? step === 'phone'
-                ? t('auth.loginSubtitle')
-                : t('auth.otpSubtitle', { phone: `+91 ${phoneNumber}` })
-              : isEmailSignUp
-                ? 'Register with your email to book sports turfs and track games'
-                : 'Sign in to access your bookings and court reservations'}
-          </Text>
-        </View>
-
-        {/* Auth Mode Tabs (Phone vs Email) */}
-        {step === 'phone' && (
-          <View style={[styles.tabBar, { backgroundColor: colors.muted }]}>
-            <TouchableOpacity
-              onPress={() => {
-                haptic.selection();
-                setAuthMode('phone');
-                setError('');
-              }}
-              style={[
-                styles.tabButton,
-                authMode === 'phone' && {
-                  backgroundColor: colors.card,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.05,
-                  shadowRadius: 3,
-                },
-              ]}
-            >
-              <Phone
-                size={16}
-                color={authMode === 'phone' ? colors.primary : colors.mutedForeground}
-              />
-              <Text
-                variant="subheadline"
-                color={authMode === 'phone' ? colors.foreground : colors.mutedForeground}
-                style={{ fontWeight: authMode === 'phone' ? '700' : '500' }}
-              >
-                Mobile OTP
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                haptic.selection();
-                setAuthMode('email');
-                setError('');
-              }}
-              style={[
-                styles.tabButton,
-                authMode === 'email' && {
-                  backgroundColor: colors.card,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.05,
-                  shadowRadius: 3,
-                },
-              ]}
-            >
-              <Mail
-                size={16}
-                color={authMode === 'email' ? colors.primary : colors.mutedForeground}
-              />
-              <Text
-                variant="subheadline"
-                color={authMode === 'email' ? colors.foreground : colors.mutedForeground}
-                style={{ fontWeight: authMode === 'email' ? '700' : '500' }}
-              >
-                Email & Password
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Error message banner */}
-        {error ? (
-          <View
-            style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}
-          >
-            <Text variant="caption" color="#b91c1c" style={{ fontWeight: '600' }}>
-              {error}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.container,
+            { maxWidth: 480, width: '100%', alignSelf: 'center' },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Hero Section */}
+          <View style={styles.heroSection}>
+            <Text variant="title1" style={styles.title}>
+              {authMode === 'phone'
+                ? step === 'phone'
+                  ? t('auth.loginTitle')
+                  : t('auth.otpTitle')
+                : isEmailSignUp
+                  ? 'Create Player Account'
+                  : 'Sign In to Turf Host'}
+            </Text>
+            <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
+              {authMode === 'phone'
+                ? step === 'phone'
+                  ? t('auth.loginSubtitle')
+                  : t('auth.otpSubtitle', { phone: `+91 ${phoneNumber}` })
+                : isEmailSignUp
+                  ? 'Register with your email to book sports turfs and track games'
+                  : 'Sign in to access your bookings and court reservations'}
             </Text>
           </View>
-        ) : null}
 
-        {/* FORM SECTION */}
-        {authMode === 'phone' ? (
-          step === 'phone' ? (
+          {/* Auth Mode Tabs (Phone vs Email) */}
+          {step === 'phone' && (
+            <View style={[styles.tabBar, { backgroundColor: colors.muted }]}>
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setAuthMode('phone');
+                  setError('');
+                }}
+                style={[
+                  styles.tabButton,
+                  authMode === 'phone' && {
+                    backgroundColor: colors.card,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.05,
+                    shadowRadius: 3,
+                  },
+                ]}
+              >
+                <Phone
+                  size={16}
+                  color={authMode === 'phone' ? colors.primary : colors.mutedForeground}
+                />
+                <Text
+                  variant="subheadline"
+                  color={authMode === 'phone' ? colors.foreground : colors.mutedForeground}
+                  style={{ fontWeight: authMode === 'phone' ? '700' : '500' }}
+                >
+                  Mobile OTP
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setAuthMode('email');
+                  setError('');
+                }}
+                style={[
+                  styles.tabButton,
+                  authMode === 'email' && {
+                    backgroundColor: colors.card,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.05,
+                    shadowRadius: 3,
+                  },
+                ]}
+              >
+                <Mail
+                  size={16}
+                  color={authMode === 'email' ? colors.primary : colors.mutedForeground}
+                />
+                <Text
+                  variant="subheadline"
+                  color={authMode === 'email' ? colors.foreground : colors.mutedForeground}
+                  style={{ fontWeight: authMode === 'email' ? '700' : '500' }}
+                >
+                  Email & Password
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Error message banner */}
+          {error ? (
+            <View
+              style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}
+            >
+              <Text variant="caption" color="#b91c1c" style={{ fontWeight: '600' }}>
+                {error}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* FORM SECTION */}
+          {authMode === 'phone' ? (
+            step === 'phone' ? (
+              <View style={styles.formSection}>
+                <PhoneInput
+                  label={t('auth.phoneLabel')}
+                  value={phoneNumber}
+                  onChangeText={text => {
+                    setPhoneNumber(text);
+                    if (error) setError('');
+                  }}
+                />
+                <Button
+                  title={loading ? t('auth.sending') : t('auth.sendOtp')}
+                  onPress={handleSendOtp}
+                  loading={loading}
+                  style={styles.actionButton}
+                />
+
+                <View style={styles.dividerRow}>
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                  <Text variant="caption" color={colors.mutedForeground} style={styles.dividerText}>
+                    {t('auth.orContinueWith')}
+                  </Text>
+                  <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+                </View>
+
+                <Button
+                  title="Continue with Google"
+                  variant="outline"
+                  loading={googleLoading}
+                  onPress={handleGoogleSignIn}
+                  style={styles.socialButton}
+                />
+              </View>
+            ) : (
+              <View style={styles.formSection}>
+                <OtpInput
+                  value={otp}
+                  onChangeOtp={val => {
+                    setOtp(val);
+                    if (error) setError('');
+                  }}
+                  onComplete={code => handleVerifyOtp(code)}
+                />
+
+                <Button
+                  title={loading ? t('auth.verifying') : t('auth.verifyOtp')}
+                  onPress={() => handleVerifyOtp()}
+                  loading={loading}
+                  style={styles.actionButton}
+                />
+
+                <View style={styles.resendRow}>
+                  {countdown > 0 ? (
+                    <Text variant="caption" color={colors.mutedForeground}>
+                      {t('auth.resendIn', { seconds: countdown })}
+                    </Text>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setCountdown(30);
+                        handleSendOtp();
+                      }}
+                    >
+                      <Text variant="bodyBold" color={colors.primary}>
+                        {t('auth.resendOtp')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    haptic.light();
+                    setStep('phone');
+                  }}
+                  style={styles.changePhoneButton}
+                >
+                  <Text variant="subheadline" color={colors.mutedForeground}>
+                    {t('auth.changePhone')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )
+          ) : (
+            /* Email Auth Form */
             <View style={styles.formSection}>
-              <PhoneInput
-                label={t('auth.phoneLabel')}
-                value={phoneNumber}
+              {isEmailSignUp && (
+                <Input
+                  label="Full Name"
+                  placeholder={locale === 'hi' ? 'पूरा नाम' : 'Full Name'}
+                  value={fullName}
+                  onChangeText={text => {
+                    setFullName(text);
+                    if (error) setError('');
+                  }}
+                  leftIcon={<UserIcon size={18} color={colors.mutedForeground} />}
+                  containerStyle={{ marginBottom: 12 }}
+                />
+              )}
+
+              <Input
+                label="Email Address"
+                placeholder={locale === 'hi' ? 'ईमेल पता' : 'name@example.com'}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
                 onChangeText={text => {
-                  setPhoneNumber(text);
+                  setEmail(text);
                   if (error) setError('');
                 }}
+                leftIcon={<Mail size={18} color={colors.mutedForeground} />}
+                containerStyle={{ marginBottom: 12 }}
               />
+
+              <Input
+                label="Password"
+                placeholder="••••••••"
+                secureTextEntry
+                value={password}
+                onChangeText={text => {
+                  setPassword(text);
+                  if (error) setError('');
+                }}
+                leftIcon={<Lock size={18} color={colors.mutedForeground} />}
+                containerStyle={{ marginBottom: 16 }}
+              />
+
               <Button
-                title={loading ? t('auth.sending') : t('auth.sendOtp')}
-                onPress={handleSendOtp}
+                title={
+                  loading
+                    ? 'Connecting...'
+                    : isEmailSignUp
+                      ? 'Create Firebase Account'
+                      : 'Sign In with Firebase'
+                }
+                onPress={handleEmailAuth}
                 loading={loading}
                 style={styles.actionButton}
               />
+
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setIsEmailSignUp(!isEmailSignUp);
+                  setError('');
+                }}
+                style={styles.toggleAuthMode}
+              >
+                <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '600' }}>
+                  {isEmailSignUp
+                    ? 'Already have an account? Sign In'
+                    : "Don't have an account? Create One"}
+                </Text>
+              </TouchableOpacity>
 
               <View style={styles.dividerRow}>
                 <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
@@ -527,152 +682,15 @@ export default function LoginScreen() {
                 style={styles.socialButton}
               />
             </View>
-          ) : (
-            <View style={styles.formSection}>
-              <OtpInput
-                value={otp}
-                onChangeOtp={val => {
-                  setOtp(val);
-                  if (error) setError('');
-                }}
-                onComplete={code => handleVerifyOtp(code)}
-              />
+          )}
 
-              <Button
-                title={loading ? t('auth.verifying') : t('auth.verifyOtp')}
-                onPress={() => handleVerifyOtp()}
-                loading={loading}
-                style={styles.actionButton}
-              />
-
-              <View style={styles.resendRow}>
-                {countdown > 0 ? (
-                  <Text variant="caption" color={colors.mutedForeground}>
-                    {t('auth.resendIn', { seconds: countdown })}
-                  </Text>
-                ) : (
-                  <TouchableOpacity
-                    onPress={() => {
-                      setCountdown(30);
-                      handleSendOtp();
-                    }}
-                  >
-                    <Text variant="bodyBold" color={colors.primary}>
-                      {t('auth.resendOtp')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              <TouchableOpacity
-                onPress={() => {
-                  haptic.light();
-                  setStep('phone');
-                }}
-                style={styles.changePhoneButton}
-              >
-                <Text variant="subheadline" color={colors.mutedForeground}>
-                  {t('auth.changePhone')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )
-        ) : (
-          /* Email Auth Form */
-          <View style={styles.formSection}>
-            {isEmailSignUp && (
-              <Input
-                label="Full Name"
-                placeholder={locale === 'hi' ? 'पूरा नाम' : 'Full Name'}
-                value={fullName}
-                onChangeText={text => {
-                  setFullName(text);
-                  if (error) setError('');
-                }}
-                leftIcon={<UserIcon size={18} color={colors.mutedForeground} />}
-                containerStyle={{ marginBottom: 12 }}
-              />
-            )}
-
-            <Input
-              label="Email Address"
-              placeholder={locale === 'hi' ? 'ईमेल पता' : 'name@example.com'}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={text => {
-                setEmail(text);
-                if (error) setError('');
-              }}
-              leftIcon={<Mail size={18} color={colors.mutedForeground} />}
-              containerStyle={{ marginBottom: 12 }}
-            />
-
-            <Input
-              label="Password"
-              placeholder="••••••••"
-              secureTextEntry
-              value={password}
-              onChangeText={text => {
-                setPassword(text);
-                if (error) setError('');
-              }}
-              leftIcon={<Lock size={18} color={colors.mutedForeground} />}
-              containerStyle={{ marginBottom: 16 }}
-            />
-
-            <Button
-              title={
-                loading
-                  ? 'Connecting...'
-                  : isEmailSignUp
-                    ? 'Create Firebase Account'
-                    : 'Sign In with Firebase'
-              }
-              onPress={handleEmailAuth}
-              loading={loading}
-              style={styles.actionButton}
-            />
-
-            <TouchableOpacity
-              onPress={() => {
-                haptic.selection();
-                setIsEmailSignUp(!isEmailSignUp);
-                setError('');
-              }}
-              style={styles.toggleAuthMode}
-            >
-              <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '600' }}>
-                {isEmailSignUp
-                  ? 'Already have an account? Sign In'
-                  : "Don't have an account? Create One"}
-              </Text>
-            </TouchableOpacity>
-
-            <View style={styles.dividerRow}>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-              <Text variant="caption" color={colors.mutedForeground} style={styles.dividerText}>
-                {t('auth.orContinueWith')}
-              </Text>
-              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-            </View>
-
-            <Button
-              title="Continue with Google"
-              variant="outline"
-              loading={googleLoading}
-              onPress={handleGoogleSignIn}
-              style={styles.socialButton}
-            />
+          <View style={styles.footerSection}>
+            <Text variant="caption" color={colors.mutedForeground} align="center">
+              {t('auth.termsNotice')}
+            </Text>
           </View>
-        )}
-
-        <View style={styles.footerSection}>
-          <Text variant="caption" color={colors.mutedForeground} align="center">
-            {t('auth.termsNotice')}
-          </Text>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
@@ -684,12 +702,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   closeButton: {
-    width: 34,
-    height: 34,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: 17,
+    borderRadius: 22,
   },
   heroSection: {
     marginTop: 16,

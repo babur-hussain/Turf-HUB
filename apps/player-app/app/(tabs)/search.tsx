@@ -19,6 +19,8 @@ import {
   MoneyText,
   TactilePressable,
   MOTION,
+  getGridCardWidth,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
   useAuth,
@@ -51,6 +53,10 @@ export default function SearchScreen() {
   const { t, locale } = useTranslation();
   const { isAuthenticated } = useAuth();
   const router = useRouter();
+  const { horizontalPadding, contentMaxWidth, contentInnerWidth, gridColumns } =
+    useResponsiveLayout();
+  const venueCardWidth =
+    gridColumns > 1 ? getGridCardWidth(contentInnerWidth, gridColumns, 16) : undefined;
   const { selectedCity, openCityPicker } = useCity();
   const { favoriteVenues, isFavorite, toggleFavorite, refetch: refetchFavorites } = useFavorites();
 
@@ -156,6 +162,7 @@ export default function SearchScreen() {
           onPress={() => router.push(`/venues/${venue.slug || venue.id}` as any)}
           style={[
             styles.venueCard,
+            venueCardWidth ? { width: venueCardWidth, marginBottom: 16 } : undefined,
             {
               backgroundColor: colors.card,
               borderColor: colors.border,
@@ -280,13 +287,24 @@ export default function SearchScreen() {
         </TactilePressable>
       );
     },
-    [colors, isFavorite, locale, router, selectedCity, t, toggleFavorite],
+    [colors, isFavorite, locale, router, selectedCity, t, toggleFavorite, venueCardWidth],
   );
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'left', 'right']}>
       {/* Search Header */}
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <View style={styles.titleRow}>
           <Text variant="title1" style={styles.headerTitle}>
             {t('search.title')}
@@ -438,10 +456,21 @@ export default function SearchScreen() {
 
       {/* Virtualized Venues Feed */}
       <FlatList
+        key={`search-cols-${gridColumns}`}
+        numColumns={gridColumns}
+        columnWrapperStyle={gridColumns > 1 ? { gap: 16 } : undefined}
         data={searchMode !== 'saved' && isLoading ? [] : venues}
         keyExtractor={venue => String(venue.id || venue.slug)}
         renderItem={renderVenueCard}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

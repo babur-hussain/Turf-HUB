@@ -65,6 +65,8 @@ import {
   MoneyText,
   TactilePressable,
   MOTION,
+  ALL_SUPPORTED_ORIENTATIONS,
+  useResponsiveLayout,
   useTheme,
   useQuery,
   useQueryClient,
@@ -99,6 +101,7 @@ export default function BookingPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { colors } = useTheme();
+  const { isTablet, horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const queryClient = useQueryClient();
 
   const [cancelling, setCancelling] = useState(false);
@@ -633,10 +636,22 @@ export default function BookingPassScreen() {
   }
 
   return (
-    <Screen edges={['top', 'bottom']}>
-      <Header title={`Pass #${booking.bookingCode}`} onBack={() => router.back()} />
+    <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <Header
+        title={`Pass #${booking.bookingCode}`}
+        maxWidth={readableMaxWidth}
+        onBack={() => router.back()}
+      />
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: readableMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -712,11 +727,11 @@ export default function BookingPassScreen() {
                     <View style={styles.qrWhiteCanvas}>
                       <QRCode
                         value={qrValue}
-                        size={156}
+                        size={isTablet ? 196 : 156}
                         color="#000000"
                         backgroundColor="#FFFFFF"
                         logo={APP_ICON}
-                        logoSize={32}
+                        logoSize={isTablet ? 40 : 32}
                         logoBackgroundColor="#FFFFFF"
                         logoBorderRadius={8}
                         quietZone={8}
@@ -1526,12 +1541,14 @@ export default function BookingPassScreen() {
         visible={qrModalVisible}
         transparent
         animationType="fade"
+        supportedOrientations={[...ALL_SUPPORTED_ORIENTATIONS]}
         onRequestClose={() => setQrModalVisible(false)}
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setQrModalVisible(false)}>
           <Pressable
             style={[
               styles.qrModalContent,
+              isTablet ? { maxWidth: 440 } : undefined,
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
             onPress={e => e.stopPropagation()}
@@ -1564,11 +1581,11 @@ export default function BookingPassScreen() {
             <View style={styles.modalQrCanvas}>
               <QRCode
                 value={qrValue}
-                size={230}
+                size={isTablet ? 270 : 230}
                 color="#000000"
                 backgroundColor="#FFFFFF"
                 logo={APP_ICON}
-                logoSize={46}
+                logoSize={isTablet ? 52 : 46}
                 logoBackgroundColor="#FFFFFF"
                 logoBorderRadius={10}
                 quietZone={12}

@@ -1,11 +1,5 @@
 import React, { useRef } from 'react';
-import {
-  View,
-  TextInput,
-  StyleSheet,
-  ViewStyle,
-  NativeSyntheticEvent,
-} from 'react-native';
+import { View, TextInput, StyleSheet, ViewStyle, NativeSyntheticEvent } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 import { haptic } from '../utils/haptics';
@@ -59,10 +53,7 @@ export function OtpInput({
     }
   };
 
-  const handleKeyPress = (
-    e: NativeSyntheticEvent<{ key: string }>,
-    index: number,
-  ) => {
+  const handleKeyPress = (e: NativeSyntheticEvent<{ key: string }>, index: number) => {
     if (e.nativeEvent.key === 'Backspace' && !value[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
     }
@@ -78,24 +69,20 @@ export function OtpInput({
           return (
             <TextInput
               key={i}
-              ref={(ref) => {
+              ref={ref => {
                 inputRefs.current[i] = ref;
               }}
               maxFontSizeMultiplier={1.5}
               keyboardType="number-pad"
               maxLength={i === 0 ? length : 1}
               value={char}
-              onChangeText={(text) => handleChange(text, i)}
-              onKeyPress={(e) => handleKeyPress(e, i)}
+              onChangeText={text => handleChange(text, i)}
+              onKeyPress={e => handleKeyPress(e, i)}
               style={[
                 styles.cell,
                 {
                   backgroundColor: colors.card,
-                  borderColor: error
-                    ? colors.destructive
-                    : isFocused
-                      ? colors.ring
-                      : colors.border,
+                  borderColor: error ? colors.destructive : isFocused ? colors.ring : colors.border,
                   borderRadius: radii.md,
                   color: colors.foreground,
                 },
@@ -121,6 +108,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 8,
+    width: '100%',
+    maxWidth: 380,
+    alignSelf: 'center',
   },
   cell: {
     flex: 1,

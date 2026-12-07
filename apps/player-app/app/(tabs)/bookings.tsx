@@ -31,6 +31,8 @@ import {
   MoneyText,
   TactilePressable,
   MOTION,
+  getGridCardWidth,
+  useResponsiveLayout,
   useTheme,
   useTranslation,
   useAuth,
@@ -52,6 +54,10 @@ export default function BookingsScreen() {
   const { t, locale } = useTranslation();
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
+  const { horizontalPadding, contentMaxWidth, contentInnerWidth, twoColumnOnTablet } =
+    useResponsiveLayout();
+  const bookingCardWidth =
+    twoColumnOnTablet > 1 ? getGridCardWidth(contentInnerWidth, twoColumnOnTablet, 12) : undefined;
   const reducedMotion = useReducedMotion();
 
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
@@ -111,6 +117,7 @@ export default function BookingsScreen() {
         onPress={() => router.push(`/bookings/${booking.id}` as any)}
         style={[
           styles.bookingCard,
+          bookingCardWidth ? { width: bookingCardWidth } : undefined,
           {
             backgroundColor: colors.card,
             borderColor: colors.border,
@@ -180,9 +187,20 @@ export default function BookingsScreen() {
   );
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'left', 'right']}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            paddingHorizontal: horizontalPadding,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         <Text variant="title1" style={styles.headerTitle}>
           {t('bookings.title')}
         </Text>
@@ -190,7 +208,7 @@ export default function BookingsScreen() {
         {/* Segmented Controller Tab Bar with animated spring pill */}
         <View
           onLayout={handleTabBarLayout}
-          style={[styles.tabBar, { backgroundColor: colors.muted }]}
+          style={[styles.tabBar, { backgroundColor: colors.muted, maxWidth: 460, width: '100%' }]}
         >
           {segmentWidth > 0 && (
             <AnimatedView
@@ -243,7 +261,7 @@ export default function BookingsScreen() {
 
       {!isAuthenticated ? (
         <View style={styles.authNoticeContainer}>
-          <Card style={styles.authCard}>
+          <Card style={[styles.authCard, { maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
             <View style={[styles.authIconCircle, { backgroundColor: `${colors.primary}15` }]}>
               <Ticket size={36} color={colors.primary} />
             </View>
@@ -266,10 +284,21 @@ export default function BookingsScreen() {
         </View>
       ) : (
         <FlatList
+          key={`bookings-cols-${twoColumnOnTablet}`}
+          numColumns={twoColumnOnTablet}
+          columnWrapperStyle={twoColumnOnTablet > 1 ? { gap: 12 } : undefined}
           data={isLoading ? [] : currentList}
           keyExtractor={item => String(item.id || item._id)}
           renderItem={renderBookingItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            {
+              paddingHorizontal: horizontalPadding,
+              maxWidth: contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
           maxToRenderPerBatch={10}

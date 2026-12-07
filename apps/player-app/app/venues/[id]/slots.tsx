@@ -16,6 +16,8 @@ import {
   Text,
   Card,
   MoneyText,
+  getGridCardWidth,
+  useResponsiveLayout,
   useTheme,
   useAuth,
   useQuery,
@@ -45,6 +47,13 @@ export default function VenueSlotSelectionScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { isAuthenticated } = useAuth();
+  const { width: windowWidth, horizontalPadding, slotColumns } = useResponsiveLayout();
+  const [slotsGridWidth, setSlotsGridWidth] = useState(0);
+  const slotContainerWidth =
+    slotsGridWidth > 0
+      ? slotsGridWidth
+      : Math.max(Math.min(windowWidth, 880) - horizontalPadding * 2 - 32, 240);
+  const slotCardWidth = getGridCardWidth(slotContainerWidth, slotColumns, 8);
 
   // Generate 7 upcoming dates (YYYY-MM-DD)
   const availableDates = useMemo(() => {
@@ -222,13 +231,19 @@ export default function VenueSlotSelectionScreen() {
   };
 
   return (
-    <Screen edges={['top']}>
-      <Header title={resolvedVenueName} onBack={() => router.back()} />
+    <Screen edges={['top', 'left', 'right']}>
+      <Header title={resolvedVenueName} maxWidth={880} onBack={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingBottom: selectionSummary ? Math.max(insets.bottom, 16) + 96 : 40 },
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: 880,
+            width: '100%',
+            alignSelf: 'center',
+            paddingBottom: selectionSummary ? Math.max(insets.bottom, 16) + 96 : 40,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -378,7 +393,15 @@ export default function VenueSlotSelectionScreen() {
               </Text>
             </View>
           ) : (
-            <View style={styles.slotsGrid}>
+            <View
+              style={styles.slotsGrid}
+              onLayout={e => {
+                const w = Math.floor(e.nativeEvent.layout.width);
+                if (w > 0 && w !== slotsGridWidth) {
+                  setSlotsGridWidth(w);
+                }
+              }}
+            >
               {currentSlots.map((slot: any, index: number) => {
                 const slotKey = slot.slotId || slot.id || `slot-${index}`;
                 const isAvailable = slot.state === 'AVAILABLE';
@@ -491,6 +514,7 @@ export default function VenueSlotSelectionScreen() {
                     activeOpacity={0.8}
                     style={[
                       styles.slotCard,
+                      { width: slotCardWidth },
                       {
                         backgroundColor: isSelected
                           ? colors.primary
@@ -628,32 +652,45 @@ export default function VenueSlotSelectionScreen() {
               backgroundColor: colors.card,
               borderTopColor: colors.border,
               paddingBottom: Math.max(insets.bottom, 16),
+              paddingLeft: Math.max(insets.left, horizontalPadding),
+              paddingRight: Math.max(insets.right, horizontalPadding),
             },
           ]}
         >
-          <View style={{ flex: 1, marginRight: 12 }}>
-            <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
-              {selectionSummary.count} {selectionSummary.count === 1 ? 'Slot' : 'Slots'} ·{' '}
-              {formatShortTime(selectionSummary.startTime)} –{' '}
-              {formatShortTime(selectionSummary.endTime)}
-            </Text>
-            <MoneyText
-              paise={selectionSummary.totalPaise}
-              variant="title2"
-              color={colors.primary}
-            />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.floatingBookBtn, { backgroundColor: colors.primary }]}
-            onPress={handleProceedToCheckout}
-            activeOpacity={0.85}
+          <View
+            style={{
+              maxWidth: 880 - horizontalPadding * 2,
+              width: '100%',
+              alignSelf: 'center',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
           >
-            <Text variant="subheadline" style={styles.floatingBookBtnText}>
-              {isAuthenticated ? 'Proceed to Book' : 'Sign In to Book'}
-            </Text>
-            <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
+                {selectionSummary.count} {selectionSummary.count === 1 ? 'Slot' : 'Slots'} ·{' '}
+                {formatShortTime(selectionSummary.startTime)} –{' '}
+                {formatShortTime(selectionSummary.endTime)}
+              </Text>
+              <MoneyText
+                paise={selectionSummary.totalPaise}
+                variant="title2"
+                color={colors.primary}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.floatingBookBtn, { backgroundColor: colors.primary }]}
+              onPress={handleProceedToCheckout}
+              activeOpacity={0.85}
+            >
+              <Text variant="subheadline" style={styles.floatingBookBtnText}>
+                {isAuthenticated ? 'Proceed to Book' : 'Sign In to Book'}
+              </Text>
+              <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </Screen>
@@ -737,7 +774,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   slotCard: {
-    width: '31%',
     paddingVertical: 12,
     paddingHorizontal: 4,
     borderRadius: 12,

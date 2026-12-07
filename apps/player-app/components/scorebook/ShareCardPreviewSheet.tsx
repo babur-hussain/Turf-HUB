@@ -6,6 +6,7 @@ import {
   TactilePressable,
   Text,
   translatePlural,
+  useResponsiveLayout,
   useTheme,
 } from '@turfhub/mobile-core';
 import { CheckCircle2, Share2 } from 'lucide-react-native';
@@ -28,6 +29,7 @@ export function ShareCardPreviewSheet({
   initialFormat = 'square',
 }: ShareCardPreviewSheetProps) {
   const { colors, isDark } = useTheme();
+  const { horizontalPadding, readableMaxWidth } = useResponsiveLayout();
   const copy = GATE_COPY[lang];
   const match = GATE_HISTORY_MATCHES[0];
 
@@ -46,7 +48,18 @@ export function ShareCardPreviewSheet({
   const borderCol = isDark ? '#1E293B' : '#CBD5E1';
 
   return (
-    <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[
+        styles.scroll,
+        {
+          paddingHorizontal: horizontalPadding,
+          maxWidth: readableMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       <Text variant="title1">{copy.sharePreviewTitle}</Text>
 
       {/* Mode & Format Pills */}
@@ -116,7 +129,10 @@ export function ShareCardPreviewSheet({
           {
             backgroundColor: cardBg,
             borderColor: borderCol,
-            minHeight: format === 'story' ? 420 : 320,
+            width: '100%',
+            maxWidth: format === 'story' ? 340 : 420,
+            alignSelf: 'center',
+            aspectRatio: format === 'story' ? 9 / 16 : 1,
           },
         ]}
       >

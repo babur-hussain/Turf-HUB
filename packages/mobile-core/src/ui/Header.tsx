@@ -10,47 +10,56 @@ export interface HeaderProps {
   subtitle?: string;
   onBack?: () => void;
   rightAction?: React.ReactNode;
+  maxWidth?: number;
 }
 
-export function Header({ title, subtitle, onBack, rightAction }: HeaderProps) {
+export function Header({ title, subtitle, onBack, rightAction, maxWidth = 1020 }: HeaderProps) {
   const { colors } = useTheme();
 
   return (
     <View style={[styles.header, { borderBottomColor: colors.border }]}>
-      <View style={styles.left}>
-        {onBack && (
-          <TactilePressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={onBack}
-            hapticFeedback="light"
-            style={styles.backButton}
-          >
-            <ArrowLeft size={22} color={colors.foreground} />
-          </TactilePressable>
-        )}
-        <View style={styles.titleContainer}>
-          {title && <Text variant="title3">{title}</Text>}
-          {subtitle && (
-            <Text variant="caption" color={colors.mutedForeground}>
-              {subtitle}
-            </Text>
+      <View style={[styles.inner, { maxWidth }]}>
+        <View style={styles.left}>
+          {onBack && (
+            <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={onBack}
+              hapticFeedback="light"
+              style={styles.backButton}
+            >
+              <ArrowLeft size={22} color={colors.foreground} />
+            </TactilePressable>
           )}
+          <View style={styles.titleContainer}>
+            {title && <Text variant="title3">{title}</Text>}
+            {subtitle && (
+              <Text variant="caption" color={colors.mutedForeground}>
+                {subtitle}
+              </Text>
+            )}
+          </View>
         </View>
+        {rightAction && <View style={styles.right}>{rightAction}</View>}
       </View>
-      {rightAction && <View style={styles.right}>{rightAction}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
-    height: 54,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    justifyContent: 'center',
+  },
+  inner: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
+    paddingVertical: 4,
   },
   left: {
     flexDirection: 'row',
