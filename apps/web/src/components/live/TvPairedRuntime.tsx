@@ -301,7 +301,8 @@ export function TvPairedRuntime() {
 
   // Update QR codes when activeMatch or venue changes
   useEffect(() => {
-    const base = typeof window !== 'undefined' ? window.location.origin : 'https://turfhub.in';
+    const base =
+      typeof window !== 'undefined' ? window.location.origin : 'https://turfhost.lfvs.in';
     if (bootstrap?.activeMatch?.id) {
       QRCode.toDataURL(`${base}/m/${bootstrap.activeMatch.id}`, { width: 220, margin: 1 })
         .then(setMatchQr)

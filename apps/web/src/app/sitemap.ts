@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 import { getServerApiClient } from '@/lib/api/server';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhub.in';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
 
 const CITIES = ['bangalore', 'mumbai', 'delhi', 'hyderabad', 'chennai', 'pune', 'kolkata'];
 const SPORTS = ['cricket', 'football', 'badminton', 'pickleball', 'tennis'];

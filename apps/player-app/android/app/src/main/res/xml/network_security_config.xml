@@ -8,7 +8,6 @@
   </base-config>
 
   <domain-config cleartextTrafficPermitted="false">
-    <domain includeSubdomains="true">turfhub.in</domain>
     <domain includeSubdomains="true">lfvs.in</domain>
     <trust-anchors>
       <certificates src="system" />

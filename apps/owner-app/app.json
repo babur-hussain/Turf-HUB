@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.example.turfhub.owner",
-      "associatedDomains": ["applinks:turfhub.in"]
+      "associatedDomains": ["applinks:turfhost.lfvs.in"]
     },
     "android": {
       "adaptiveIcon": {
@@ -31,7 +31,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "turfhub.in",
+              "host": "turfhost.lfvs.in",
               "pathPrefix": "/owner"
             }
           ],

@@ -417,7 +417,7 @@ export function PublicLiveDesignView({
         <footer className="space-y-3 pt-1">
           <div className="flex flex-wrap gap-2">
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`Follow live score — https://turfhub.in/m/${token}`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(`Follow live score — https://turfhost.lfvs.in/m/${token}`)}`}
               target="_blank"
               rel="noopener noreferrer"
               className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold ${

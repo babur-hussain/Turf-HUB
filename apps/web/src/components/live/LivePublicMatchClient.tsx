@@ -727,7 +727,7 @@ export function LivePublicMatchClient({
           <div className="flex flex-wrap gap-2">
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
-                `${shareText} — https://turfhub.in/m/${token}`,
+                `${shareText} — https://turfhost.lfvs.in/m/${token}`,
               )}`}
               target="_blank"
               rel="noopener noreferrer"

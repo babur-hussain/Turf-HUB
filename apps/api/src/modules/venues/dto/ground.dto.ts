@@ -15,7 +15,6 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  ALLOWED_GROUND_SLOT_DURATIONS,
   GroundSlotDurationMinutes,
   SportType,
   GroundStatus,
@@ -25,7 +24,7 @@ import {
 export class SessionPackageDiscountDto {
   @ApiProperty({ example: 120, description: 'Session duration in minutes (e.g. 90, 120, 180)' })
   @IsInt()
-  @Min(30)
+  @Min(15)
   @Max(720)
   durationMinutes!: number;
 
@@ -99,9 +98,10 @@ export class CreateGroundDto {
   @IsOptional()
   capacity?: number;
 
-  @ApiProperty({ example: 60, enum: [...ALLOWED_GROUND_SLOT_DURATIONS] })
-  @IsNumber()
-  @IsEnum([...ALLOWED_GROUND_SLOT_DURATIONS])
+  @ApiProperty({ example: 60, minimum: 15, maximum: 480 })
+  @IsInt()
+  @Min(15)
+  @Max(480)
   slotDurationMinutes!: GroundSlotDurationMinutes;
 
   @ApiPropertyOptional({
@@ -111,7 +111,7 @@ export class CreateGroundDto {
   })
   @IsArray()
   @IsInt({ each: true })
-  @Min(30, { each: true })
+  @Min(15, { each: true })
   @Max(720, { each: true })
   @IsOptional()
   allowedSessionDurations?: number[];
@@ -192,11 +192,21 @@ export class UpdateGroundDto {
   @IsOptional()
   capacity?: number;
 
-  @ApiPropertyOptional({ example: 60, enum: [...ALLOWED_GROUND_SLOT_DURATIONS] })
-  @IsNumber()
-  @IsEnum([...ALLOWED_GROUND_SLOT_DURATIONS])
+  @ApiPropertyOptional({ example: 60, minimum: 15, maximum: 480 })
+  @IsInt()
+  @Min(15)
+  @Max(480)
   @IsOptional()
   slotDurationMinutes?: GroundSlotDurationMinutes;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'When true, automatically aligns base slot grid to the GCD of allowedSessionDurations if valid (>=15m)',
+  })
+  @IsBoolean()
+  @IsOptional()
+  autoAlignBaseGrid?: boolean;
 
   @ApiPropertyOptional({
     type: [Number],
@@ -204,7 +214,7 @@ export class UpdateGroundDto {
   })
   @IsArray()
   @IsInt({ each: true })
-  @Min(30, { each: true })
+  @Min(15, { each: true })
   @Max(720, { each: true })
   @IsOptional()
   allowedSessionDurations?: number[];

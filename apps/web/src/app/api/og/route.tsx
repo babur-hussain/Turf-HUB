@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
             color: '#64748b',
           }}
         >
-          <span>turfhub.in</span>
+          <span>turfhost.lfvs.in</span>
           <span>Bengaluru · Mumbai · Delhi NCR · Hyderabad</span>
         </div>
       </div>,

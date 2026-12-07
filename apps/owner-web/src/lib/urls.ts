@@ -1,4 +1,4 @@
-const DEFAULT_LIVE_WEB_URL = 'https://turf-hub-nine.vercel.app';
+const DEFAULT_LIVE_WEB_URL = 'https://turfhost.lfvs.in';
 
 /**
  * Base URL for the public TurfHub player & spectator web app (share links /m/... and OBS /overlay/...).

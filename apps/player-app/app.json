@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.turfhub.app",
-      "associatedDomains": ["applinks:turfhub.in"],
+      "associatedDomains": ["applinks:turfhost.lfvs.in"],
       "googleServicesFile": "./ios/TurfHubDev/GoogleService-Info.plist",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
@@ -45,22 +45,22 @@
           "data": [
             {
               "scheme": "https",
-              "host": "turfhub.in",
+              "host": "turfhost.lfvs.in",
               "pathPrefix": "/venues"
             },
             {
               "scheme": "https",
-              "host": "turfhub.in",
+              "host": "turfhost.lfvs.in",
               "pathPrefix": "/bookings"
             },
             {
               "scheme": "https",
-              "host": "turfhub.in",
+              "host": "turfhost.lfvs.in",
               "pathPrefix": "/m"
             },
             {
               "scheme": "https",
-              "host": "turfhub.in",
+              "host": "turfhost.lfvs.in",
               "pathPrefix": "/matches"
             }
           ],

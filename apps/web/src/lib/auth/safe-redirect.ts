@@ -8,7 +8,7 @@
  */
 export function getSafeRedirectUrl(
   nextUrl: string | null | undefined,
-  fallback: string = '/'
+  fallback: string = '/',
 ): string {
   if (!nextUrl || typeof nextUrl !== 'string') {
     return fallback;
@@ -39,8 +39,8 @@ export function getSafeRedirectUrl(
 
   try {
     // Verify by parsing relative to a dummy origin
-    const parsed = new URL(trimmed, 'https://turfhub.in');
-    if (parsed.origin !== 'https://turfhub.in') {
+    const parsed = new URL(trimmed, 'https://turfhost.lfvs.in');
+    if (parsed.origin !== 'https://turfhost.lfvs.in') {
       return fallback;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

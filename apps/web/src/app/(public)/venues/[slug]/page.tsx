@@ -47,12 +47,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       alternates: {
-        canonical: `https://turfhub.in/venues/${slug}`,
+        canonical: `https://turfhost.lfvs.in/venues/${slug}`,
       },
       openGraph: {
         title,
         description,
-        url: `https://turfhub.in/venues/${slug}`,
+        url: `https://turfhost.lfvs.in/venues/${slug}`,
         siteName: 'Turf Host',
         images: [{ url: image, width: 1200, height: 630, alt: (venue.name as string) || 'Venue' }],
       },
@@ -116,7 +116,7 @@ export default async function VenueDetailsPage({ params }: Props) {
     '@type': 'SportsActivityLocation',
     name: venue.name as string,
     description: (venue.description as string) || `Sports turf arena located in ${city}.`,
-    url: `https://turfhub.in/venues/${slug}`,
+    url: `https://turfhost.lfvs.in/venues/${slug}`,
     image: venueImages,
     telephone: '+91-80-45678900',
     priceRange: '₹₹',

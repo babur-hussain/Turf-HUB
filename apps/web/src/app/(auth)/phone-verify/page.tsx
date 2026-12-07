@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 function sanitizeMobileRedirectUrl(rawUrl: string | null): string | null {
   const trimmed = (rawUrl || '').trim();
   if (!trimmed) return null;
-  const allowedPrefixes = ['turfhub-player://', 'turfhub-owner://', 'https://turfhub.in/'];
+  const allowedPrefixes = ['turfhub-player://', 'turfhub-owner://', 'https://turfhost.lfvs.in/'];
   if (process.env.NODE_ENV !== 'production') {
     allowedPrefixes.push('exp://', 'http://localhost:', 'http://127.0.0.1:', 'https://localhost:');
   }

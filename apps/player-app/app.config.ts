@@ -28,7 +28,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       supportsTablet: true,
       bundleIdentifier: iosBundleId,
-      associatedDomains: ['applinks:turfhub.in'],
+      associatedDomains: ['applinks:turfhost.lfvs.in'],
       googleServicesFile: './ios/TurfHubDev/GoogleService-Info.plist',
       infoPlist: {
         CADisableMinimumFrameDurationOnPhone: true,
@@ -60,12 +60,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           data: [
             {
               scheme: 'https',
-              host: 'turfhub.in',
+              host: 'turfhost.lfvs.in',
               pathPrefix: '/venues',
             },
             {
               scheme: 'https',
-              host: 'turfhub.in',
+              host: 'turfhost.lfvs.in',
               pathPrefix: '/bookings',
             },
           ],

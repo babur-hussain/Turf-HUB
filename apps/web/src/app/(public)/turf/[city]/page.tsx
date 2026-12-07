@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `Best Turfs in ${cityName} - Book Box Cricket, Football & Courts | Turf Host`,
     description: `Discover and instantly book verified sports turfs in ${cityName}. 10-minute slot locks, floodlit grounds, and zero hidden fees.`,
     alternates: {
-      canonical: `https://turfhub.in/turf/${city.toLowerCase()}`,
+      canonical: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
     },
     robots: {
       index: isIndexable,
@@ -84,7 +84,7 @@ export default async function CityTurfPage({ params }: Props) {
       '@type': 'ListItem',
       position: index + 1,
       name: v.name as string,
-      url: `https://turfhub.in/venues/${v.slug as string}`,
+      url: `https://turfhost.lfvs.in/venues/${v.slug as string}`,
     })),
   };
 
@@ -92,12 +92,12 @@ export default async function CityTurfPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhub.in' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhost.lfvs.in' },
       {
         '@type': 'ListItem',
         position: 2,
         name: `Turf in ${cityName}`,
-        item: `https://turfhub.in/turf/${city.toLowerCase()}`,
+        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
       },
     ],
   };

@@ -24,6 +24,7 @@ import { PricingCoverageService } from './pricing-coverage.service';
 import { AdminSettingsService } from '../../admin/services/admin-settings.service';
 import { AuditLogService } from '../../admin/services/audit-log.service';
 import {
+  resolveAlignedBaseDuration,
   validateOperatingHours,
   validateSessionDurations,
 } from '../../venues/services/owner-ground.service';
@@ -527,16 +528,21 @@ export class AdminPricingService {
       throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
     }
 
-    const newDuration = dto.slotDurationMinutes ?? ground.slotDurationMinutes;
-    const newHours = dto.operatingHours ?? ground.operatingHours;
     const newSessions = dto.allowedSessionDurations ?? ground.allowedSessionDurations;
+    const requestedDuration = dto.slotDurationMinutes ?? ground.slotDurationMinutes;
+    const newDuration = resolveAlignedBaseDuration(
+      requestedDuration,
+      newSessions,
+      dto.autoAlignBaseGrid,
+    );
+    const newHours = dto.operatingHours ?? ground.operatingHours;
     const newPackages = dto.sessionPackageDiscounts ?? ground.sessionPackageDiscounts;
 
     validateSessionDurations(newDuration, newSessions, newPackages as any);
 
     const updatePayload: Record<string, any> = {};
-    if (dto.slotDurationMinutes !== undefined) {
-      updatePayload.slotDurationMinutes = dto.slotDurationMinutes;
+    if (newDuration !== ground.slotDurationMinutes || dto.slotDurationMinutes !== undefined) {
+      updatePayload.slotDurationMinutes = newDuration;
     }
     if (dto.operatingHours !== undefined) {
       updatePayload.operatingHours = dto.operatingHours;
@@ -564,10 +570,10 @@ export class AdminPricingService {
     }
 
     const isScheduleChanging =
-      dto.slotDurationMinutes !== undefined || dto.operatingHours !== undefined;
+      newDuration !== ground.slotDurationMinutes || dto.operatingHours !== undefined;
 
     if (isScheduleChanging) {
-      validateOperatingHours(newHours as any, newDuration);
+      validateOperatingHours(newHours as any, newDuration, true);
 
       const conflicts = await this.slotRepo.findFutureConflictingSlots(
         groundId,

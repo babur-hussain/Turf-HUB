@@ -41,7 +41,9 @@ export default function WhatsAppTemplatesManagementPage() {
 
   // Active Venue Selection
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'automation' | 'preapproved' | 'custom' | 'sync'>('automation');
+  const [activeTab, setActiveTab] = useState<'automation' | 'preapproved' | 'custom' | 'sync'>(
+    'automation',
+  );
 
   // Fetch Venues for Tenant
   const { data: venuesData, isLoading: loadingVenues } = useQuery({
@@ -135,7 +137,9 @@ export default function WhatsAppTemplatesManagementPage() {
   const [reviewTemplate, setReviewTemplate] = useState('th_review_request_v1');
 
   const [notifyCancellation, setNotifyCancellation] = useState(true);
-  const [cancellationTemplate, setCancellationTemplate] = useState('th_booking_cancelled_player_v1');
+  const [cancellationTemplate, setCancellationTemplate] = useState(
+    'th_booking_cancelled_player_v1',
+  );
 
   // Populate Automation Form when data loads
   useEffect(() => {
@@ -161,7 +165,9 @@ export default function WhatsAppTemplatesManagementPage() {
       setReviewTemplate(automationData.reviewTemplateName || 'th_review_request_v1');
 
       setNotifyCancellation(automationData.notifyOnCancellation ?? true);
-      setCancellationTemplate(automationData.cancellationTemplateName || 'th_booking_cancelled_player_v1');
+      setCancellationTemplate(
+        automationData.cancellationTemplateName || 'th_booking_cancelled_player_v1',
+      );
     }
   }, [automationData]);
 
@@ -228,7 +234,9 @@ export default function WhatsAppTemplatesManagementPage() {
       return await (client.owner as any).syncVenueDefaultTemplates(selectedVenueId);
     },
     onSuccess: (res: any) => {
-      toast.success(res?.message || 'All 6 predefined templates synced with LoomiFlow & Meta successfully!');
+      toast.success(
+        res?.message || 'All 6 predefined templates synced with LoomiFlow & Meta successfully!',
+      );
       queryClient.invalidateQueries({ queryKey: ['venue-whatsapp-templates', selectedVenueId] });
       queryClient.invalidateQueries({ queryKey: ['venue-whatsapp-automation', selectedVenueId] });
       refetchTemplates();
@@ -252,7 +260,8 @@ export default function WhatsAppTemplatesManagementPage() {
     return defaultTemplates.filter((t: any) => t.isSyncedWithLoomiFlow).length;
   }, [defaultTemplates]);
 
-  const allDefaultsSynced = defaultTemplates.length >= 6 && syncedDefaultsCount === defaultTemplates.length;
+  const allDefaultsSynced =
+    defaultTemplates.length >= 6 && syncedDefaultsCount === defaultTemplates.length;
 
   // Custom Template Form State
   const [customName, setCustomName] = useState('');
@@ -264,7 +273,9 @@ export default function WhatsAppTemplatesManagementPage() {
   );
   const [customFooter, setCustomFooter] = useState('TurfHub Verified');
   const [customButtonText, setCustomButtonText] = useState('View Booking Pass');
-  const [customButtonUrl, setCustomButtonUrl] = useState('https://turf-hub-nine.vercel.app/me/bookings/{{1}}');
+  const [customButtonUrl, setCustomButtonUrl] = useState(
+    'https://turfhost.lfvs.in/me/bookings/{{1}}',
+  );
 
   // Create Template Mutation
   const createTemplateMutation = useMutation({
@@ -305,14 +316,17 @@ export default function WhatsAppTemplatesManagementPage() {
           {
             type: 'URL',
             text: customButtonText.trim(),
-            url: customButtonUrl.trim() || 'https://turf-hub-nine.vercel.app',
+            url: customButtonUrl.trim() || 'https://turfhost.lfvs.in',
           },
         ],
       });
     }
 
     createTemplateMutation.mutate({
-      name: customName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+      name: customName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_'),
       category: customCategory,
       language: customLanguage,
       components,
@@ -339,14 +353,17 @@ export default function WhatsAppTemplatesManagementPage() {
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
               <Zap className="h-3 w-3" /> Meta Cloud API & LoomiFlow Gateway
             </span>
-            <Badge variant="outline" className="text-[10px]">India Turf Edition</Badge>
+            <Badge variant="outline" className="text-[10px]">
+              India Turf Edition
+            </Badge>
           </div>
           <h1 className="text-2xl font-black text-foreground tracking-tight flex items-center gap-2.5">
             <MessageSquare className="h-6 w-6 text-emerald-600" />
             WhatsApp Messages & Templates Management
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
-            Configure instant WhatsApp booking passes to bookers, alerts to ground managers, squad match passes, and pre-match reminders synced directly with Meta official templates.
+            Configure instant WhatsApp booking passes to bookers, alerts to ground managers, squad
+            match passes, and pre-match reminders synced directly with Meta official templates.
           </p>
         </div>
 
@@ -398,7 +415,9 @@ export default function WhatsAppTemplatesManagementPage() {
               LoomiFlow WhatsApp Gateway is not linked for {selectedVenue?.name || 'this turf'}
             </p>
             <p className="text-amber-700 dark:text-amber-300">
-              Pre-approved templates and automation rules will be active in test mode. To enable live Meta WhatsApp dispatch to players and ground managers, enter your LoomiFlow API credentials under venue settings.
+              Pre-approved templates and automation rules will be active in test mode. To enable
+              live Meta WhatsApp dispatch to players and ground managers, enter your LoomiFlow API
+              credentials under venue settings.
             </p>
             <div className="pt-1">
               <Link
@@ -428,7 +447,11 @@ export default function WhatsAppTemplatesManagementPage() {
                 : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
             }`}
           >
-            {allDefaultsSynced ? <CheckCircle2 className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+            {allDefaultsSynced ? (
+              <CheckCircle2 className="h-5 w-5" />
+            ) : (
+              <Sparkles className="h-5 w-5" />
+            )}
           </div>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -445,7 +468,9 @@ export default function WhatsAppTemplatesManagementPage() {
                     : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
                 }`}
               >
-                {allDefaultsSynced ? '6/6 ACTIVE & VERIFIED' : `${6 - syncedDefaultsCount} NOT SYNCED`}
+                {allDefaultsSynced
+                  ? '6/6 ACTIVE & VERIFIED'
+                  : `${6 - syncedDefaultsCount} NOT SYNCED`}
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
@@ -466,12 +491,14 @@ export default function WhatsAppTemplatesManagementPage() {
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25'
             }`}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`}
+            />
             {syncDefaultsMutation.isPending
               ? 'Syncing 6 Templates...'
               : allDefaultsSynced
-              ? 'Re-sync All 6 Templates'
-              : 'Sync All 6 Default Templates Now'}
+                ? 'Re-sync All 6 Templates'
+                : 'Sync All 6 Default Templates Now'}
           </Button>
         </div>
       </div>
@@ -544,7 +571,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Immediately dispatches a WhatsApp pass to the player who booked the turf with venue address and QR code.
+                    Immediately dispatches a WhatsApp pass to the player who booked the turf with
+                    venue address and QR code.
                   </p>
                 </div>
                 <input
@@ -613,7 +641,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Sends an instant WhatsApp ping to your front desk or manager phone as soon as any court is booked.
+                    Sends an instant WhatsApp ping to your front desk or manager phone as soon as
+                    any court is booked.
                   </p>
                 </div>
                 <input
@@ -629,7 +658,9 @@ export default function WhatsAppTemplatesManagementPage() {
                   <div>
                     <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                       <span>Admin Alert Phone Numbers</span>
-                      <span className="text-[10px] text-muted-foreground">Comma-separated with country code</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Comma-separated with country code
+                      </span>
                     </label>
                     <Input
                       type="text"
@@ -671,7 +702,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Automatically sends personal match passes and directions to all teammates added to the squad or split-payment.
+                    Automatically sends personal match passes and directions to all teammates added
+                    to the squad or split-payment.
                   </p>
                 </div>
                 <input
@@ -715,7 +747,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Dispatches an automated countdown alert before match start reminding players to arrive 10 minutes early.
+                    Dispatches an automated countdown alert before match start reminding players to
+                    arrive 10 minutes early.
                   </p>
                 </div>
                 <input
@@ -730,7 +763,9 @@ export default function WhatsAppTemplatesManagementPage() {
                 <div className="pt-2 border-t border-border/60 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-semibold text-foreground">Dispatch Timing</label>
+                      <label className="text-xs font-semibold text-foreground">
+                        Dispatch Timing
+                      </label>
                       <select
                         value={reminderMinutes}
                         onChange={e => setReminderMinutes(Number(e.target.value))}
@@ -775,7 +810,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Automatically notifies the booker when a slot is cancelled or refunded with the banking reference number.
+                    Automatically notifies the booker when a slot is cancelled or refunded with the
+                    banking reference number.
                   </p>
                 </div>
                 <input
@@ -819,7 +855,8 @@ export default function WhatsAppTemplatesManagementPage() {
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Sends a gentle rating request 30 minutes after match completion to collect turf reviews and offer a return coupon.
+                    Sends a gentle rating request 30 minutes after match completion to collect turf
+                    reviews and offer a return coupon.
                   </p>
                 </div>
                 <input
@@ -888,7 +925,8 @@ export default function WhatsAppTemplatesManagementPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                These templates are pre-structured with Meta's official WhatsApp Cloud API guidelines for Indian arenas.
+                These templates are pre-structured with Meta&apos;s official WhatsApp Cloud API
+                guidelines for Indian arenas.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -901,12 +939,14 @@ export default function WhatsAppTemplatesManagementPage() {
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                 }`}
               >
-                <Sparkles className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`} />
+                <Sparkles
+                  className={`h-3.5 w-3.5 ${syncDefaultsMutation.isPending ? 'animate-spin' : ''}`}
+                />
                 {syncDefaultsMutation.isPending
                   ? 'Syncing 6 Defaults...'
                   : allDefaultsSynced
-                  ? 'Re-sync All 6 Templates'
-                  : 'Sync All 6 Default Templates to LoomiFlow'}
+                    ? 'Re-sync All 6 Templates'
+                    : 'Sync All 6 Default Templates to LoomiFlow'}
               </Button>
 
               <Button
@@ -915,7 +955,9 @@ export default function WhatsAppTemplatesManagementPage() {
                 variant="outline"
                 className="text-xs gap-1.5 h-8.5"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncMutation.isPending ? 'animate-spin' : ''}`}
+                />
                 Refresh Meta
               </Button>
             </div>
@@ -937,7 +979,10 @@ export default function WhatsAppTemplatesManagementPage() {
               }
 
               return (
-                <Card key={tpl.id || tpl.name} className="overflow-hidden border-border flex flex-col justify-between">
+                <Card
+                  key={tpl.id || tpl.name}
+                  className="overflow-hidden border-border flex flex-col justify-between"
+                >
                   {/* Card Header */}
                   <div className="p-4 border-b border-border/60 bg-muted/20 space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -977,7 +1022,10 @@ export default function WhatsAppTemplatesManagementPage() {
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-foreground truncate" title={tpl.name}>
+                      <span
+                        className="font-mono text-xs font-bold text-foreground truncate"
+                        title={tpl.name}
+                      >
                         {tpl.name}
                       </span>
                       <button
@@ -1097,7 +1145,8 @@ export default function WhatsAppTemplatesManagementPage() {
                 Submit New WhatsApp Template to Meta
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Design custom messaging for your turf arena. Templates are submitted via LoomiFlow to Meta for instant AI validation and human review.
+                Design custom messaging for your turf arena. Templates are submitted via LoomiFlow
+                to Meta for instant AI validation and human review.
               </p>
             </div>
 
@@ -1110,7 +1159,9 @@ export default function WhatsAppTemplatesManagementPage() {
                   <Input
                     type="text"
                     value={customName}
-                    onChange={e => setCustomName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
+                    onChange={e =>
+                      setCustomName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))
+                    }
                     placeholder="turf_weekend_pass_v1"
                     className="text-xs font-mono"
                     required
@@ -1153,7 +1204,9 @@ export default function WhatsAppTemplatesManagementPage() {
                   <label className="text-xs font-semibold text-foreground">
                     Message Body Text <span className="text-red-500">*</span>
                   </label>
-                  <span className="text-[10px] text-muted-foreground">Dynamic variables: {'{{1}}, {{2}}...'}</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Dynamic variables: {'{{1}}, {{2}}...'}
+                  </span>
                 </div>
                 <textarea
                   rows={4}
@@ -1218,7 +1271,9 @@ export default function WhatsAppTemplatesManagementPage() {
                   disabled={createTemplateMutation.isPending}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-6 h-10 shadow-md shadow-emerald-600/20"
                 >
-                  {createTemplateMutation.isPending ? 'Submitting to Meta...' : 'Submit to Meta for Approval'}
+                  {createTemplateMutation.isPending
+                    ? 'Submitting to Meta...'
+                    : 'Submit to Meta for Approval'}
                 </Button>
               </div>
             </form>
@@ -1314,7 +1369,8 @@ export default function WhatsAppTemplatesManagementPage() {
                 Outgoing Webhook URL
               </div>
               <div className="text-xs font-mono font-bold text-foreground truncate">
-                {whatsappSettings?.webhookUrl || `https://server.turfhub.lfvs.in/v1/webhooks/loomiflow/venues/${selectedVenueId}`}
+                {whatsappSettings?.webhookUrl ||
+                  `https://server.turfhub.lfvs.in/v1/webhooks/loomiflow/venues/${selectedVenueId}`}
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Receives delivery receipts and player replies.
@@ -1329,7 +1385,8 @@ export default function WhatsAppTemplatesManagementPage() {
                   Synchronize Templates with Meta WhatsApp Business Manager
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Pulls the latest approval state (APPROVED, PENDING, REJECTED) directly from Meta via LoomiFlow.
+                  Pulls the latest approval state (APPROVED, PENDING, REJECTED) directly from Meta
+                  via LoomiFlow.
                 </p>
               </div>
 

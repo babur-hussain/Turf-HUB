@@ -274,6 +274,7 @@ export function createPricingApi(client: ApiClient) {
       groundId: string,
       payload: {
         slotDurationMinutes?: number;
+        autoAlignBaseGrid?: boolean;
         allowedSessionDurations?: number[];
         sessionPackageDiscounts?: SessionPackageDiscountConfig[];
         minBookingSlots?: number;
@@ -312,6 +313,7 @@ export function createPricingApi(client: ApiClient) {
       groundId: string,
       payload: {
         slotDurationMinutes?: number;
+        autoAlignBaseGrid?: boolean;
         allowedSessionDurations?: number[];
         sessionPackageDiscounts?: SessionPackageDiscountConfig[];
         minBookingSlots?: number;

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description:
     'Official Privacy Policy for Turf Host web and mobile applications (com.turfhost.app). Learn how we handle your personal data, ensure privacy, and comply with the DPDP Act 2023.',
   alternates: {
-    canonical: 'https://turf-hub-nine.vercel.app/privacy',
+    canonical: 'https://turfhost.lfvs.in/privacy',
   },
   robots: {
     index: true,
@@ -34,8 +34,8 @@ export default function PrivacyPage() {
         <p className="text-xs text-muted-foreground leading-relaxed">
           This Privacy Policy applies to the <strong>Turf Host</strong> platform, including our
           website (
-          <Link href="https://turf-hub-nine.vercel.app" className="text-primary hover:underline">
-            https://turf-hub-nine.vercel.app
+          <Link href="https://turfhost.lfvs.in" className="text-primary hover:underline">
+            https://turfhost.lfvs.in
           </Link>
           ), web portal, and our Android mobile application (<code>com.turfhost.app</code>).
         </p>

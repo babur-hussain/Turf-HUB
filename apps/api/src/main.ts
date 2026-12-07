@@ -92,14 +92,7 @@ async function bootstrap() {
         }
 
         // Official platform domains only (no wildcard vercel.app)
-        if (
-          host === 'turfhub.in' ||
-          host.endsWith('.turfhub.in') ||
-          host === 'lfvs.in' ||
-          host.endsWith('.lfvs.in') ||
-          host === 'turf-hub-nine.vercel.app' ||
-          host === 'turf-hub-k6zf.vercel.app'
-        ) {
+        if (host === 'turfhost.lfvs.in' || host === 'lfvs.in' || host.endsWith('.lfvs.in')) {
           return callback(null, true);
         }
       } catch {

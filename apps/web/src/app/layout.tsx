@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   },
   description:
     'Discover and book football, cricket, badminton, and pickleball sports grounds across India with instant confirmation.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://turfhub.in'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in'),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -111,10 +111,12 @@ export enum OverrideDurationMode {
   TEMPORARY = 'TEMPORARY',
 }
 
-export const ALLOWED_GROUND_SLOT_DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 360] as const;
-export type GroundSlotDurationMinutes = (typeof ALLOWED_GROUND_SLOT_DURATIONS)[number];
+export const ALLOWED_GROUND_SLOT_DURATIONS = [
+  15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 360,
+] as const;
+export type GroundSlotDurationMinutes = number;
 
-export const COMMON_SESSION_DURATIONS = [30, 60, 90, 120, 150, 180, 240] as const;
+export const COMMON_SESSION_DURATIONS = [30, 60, 75, 90, 120, 150, 180, 240] as const;
 
 export enum SlotStatus {
   AVAILABLE = 'AVAILABLE',

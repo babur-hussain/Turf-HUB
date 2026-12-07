@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
-import { ALLOWED_GROUND_SLOT_DURATIONS, GroundStatus, SportType } from '@turfhub/shared';
+import { GroundStatus, SportType } from '@turfhub/shared';
 import { tenantGuardPlugin } from '../../../common/database/plugins/tenant-guard.plugin';
 
 export type GroundDocument = Ground & Document;
@@ -69,7 +69,7 @@ export class Ground {
   @Prop({ type: Number, default: 10 })
   capacity!: number;
 
-  @Prop({ type: Number, enum: [...ALLOWED_GROUND_SLOT_DURATIONS], default: 60 })
+  @Prop({ type: Number, min: 15, max: 480, default: 60 })
   slotDurationMinutes!: number;
 
   /**

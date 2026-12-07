@@ -232,7 +232,7 @@ export function AuthProvider({
       const defaultVerifyUrl =
         cleanApiUrl.includes('localhost') || cleanApiUrl.includes('127.0.0.1')
           ? `${cleanApiUrl}/auth/phone-verify`
-          : 'https://turfhub.in/phone-verify';
+          : 'https://turfhost.lfvs.in/phone-verify';
       const verifyBase =
         phoneVerifyUrl || process.env.EXPO_PUBLIC_PHONE_VERIFY_URL || defaultVerifyUrl;
       const sep = verifyBase.includes('?') ? '&' : '?';

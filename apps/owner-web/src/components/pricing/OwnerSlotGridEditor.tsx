@@ -18,7 +18,10 @@ import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  GripHorizontal,
   Info,
+  Layers,
   Lock,
   Sparkles,
   TrendingDown,
@@ -29,6 +32,7 @@ import { cn } from '@/lib/utils';
 
 interface CellCoord {
   date: string;
+  rowIndex: number;
   startTime: string;
   endTime: string;
 }
@@ -46,6 +50,20 @@ function formatLen(mins: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+export interface CustomDurationQuickSavePayload {
+  baseSlotDurationMinutes?: number;
+  addSessionDurationMinutes?: number;
+  packageDiscountBps?: number;
+  packageFixedTotalPaise?: number;
+  packageLabel?: string;
+  autoAlignBaseGrid?: boolean;
+}
+
 export function OwnerSlotGridEditor({
   previewData,
   loading = false,
@@ -53,12 +71,14 @@ export function OwnerSlotGridEditor({
   toDate,
   occupancyPct,
   sessionDurationMinutes,
+  baseSlotDurationMinutes = 60,
   allowedSessions,
   isSubmitting = false,
   onShiftWeek,
   onChangeOccupancy,
   onChangeSessionDuration,
   onApplyBatchOverride,
+  onSaveCustomDuration,
 }: {
   previewData: PricingPreviewResponseDto | null;
   loading?: boolean;
@@ -66,20 +86,31 @@ export function OwnerSlotGridEditor({
   toDate: string;
   occupancyPct: number;
   sessionDurationMinutes: number;
+  baseSlotDurationMinutes?: number;
   allowedSessions: number[];
   isSubmitting?: boolean;
   onShiftWeek: (delta: number) => void;
   onChangeOccupancy: (pct: number) => void;
   onChangeSessionDuration: (mins: number) => void;
   onApplyBatchOverride: (payload: ManualOverridePayload) => Promise<void>;
+  onSaveCustomDuration?: (payload: CustomDurationQuickSavePayload) => Promise<void>;
 }) {
   const [selected, setSelected] = useState<Map<string, CellCoord>>(new Map());
   const [dragging, setDragging] = useState(false);
   const [dragMode, setDragMode] = useState<'add' | 'remove'>('add');
+
+  // Cursor vertical slot-extending state
+  const [extendingAnchor, setExtendingAnchor] = useState<{
+    date: string;
+    startRowIndex: number;
+  } | null>(null);
+  const [extendingEndRow, setExtendingEndRow] = useState<number | null>(null);
+
   const [inspected, setInspected] = useState<{ date: string; slot: PricingPreviewSlotDto } | null>(
     null,
   );
 
+  // Batch dock state
   const [scope, setScope] = useState<'SELECTED_DATES' | 'TEMPORARY_N' | 'PERMANENT'>(
     'SELECTED_DATES',
   );
@@ -91,11 +122,14 @@ export function OwnerSlotGridEditor({
   const [lockPrice, setLockPrice] = useState(true);
   const [label, setLabel] = useState('');
 
+  // Quick Custom Base Grid / Session Duration bar state
+  const [customBaseInput, setCustomBaseInput] = useState(String(baseSlotDurationMinutes || 60));
+  const [customSessionInput, setCustomSessionInput] = useState('');
+  const [bundleDiscountPct, setBundleDiscountPct] = useState('');
+
   useEffect(() => {
-    const stop = () => setDragging(false);
-    window.addEventListener('mouseup', stop);
-    return () => window.removeEventListener('mouseup', stop);
-  }, []);
+    setCustomBaseInput(String(baseSlotDurationMinutes || 60));
+  }, [baseSlotDurationMinutes]);
 
   const { days, rows, lookup } = useMemo(() => {
     const grid = previewData?.grid || [];
@@ -115,6 +149,36 @@ export function OwnerSlotGridEditor({
     };
   }, [previewData]);
 
+  // Finalize cursor drag-to-extend vertically
+  useEffect(() => {
+    const stop = () => {
+      if (extendingAnchor && extendingEndRow !== null) {
+        const minR = Math.min(extendingAnchor.startRowIndex, extendingEndRow);
+        const maxR = Math.max(extendingAnchor.startRowIndex, extendingEndRow);
+        const next = new Map<string, CellCoord>();
+        for (let rIdx = minR; rIdx <= maxR; rIdx++) {
+          const row = rows[rIdx];
+          if (!row) continue;
+          if (!lookup.has(keyFor(extendingAnchor.date, row.startTime))) continue;
+          next.set(keyFor(extendingAnchor.date, row.startTime), {
+            date: extendingAnchor.date,
+            rowIndex: rIdx,
+            startTime: row.startTime,
+            endTime: row.endTime,
+          });
+        }
+        if (next.size > 0) {
+          setSelected(next);
+        }
+      }
+      setDragging(false);
+      setExtendingAnchor(null);
+      setExtendingEndRow(null);
+    };
+    window.addEventListener('mouseup', stop);
+    return () => window.removeEventListener('mouseup', stop);
+  }, [extendingAnchor, extendingEndRow, rows, lookup]);
+
   const toggle = (c: CellCoord, force?: 'add' | 'remove') => {
     const k = keyFor(c.date, c.startTime);
     setSelected(prev => {
@@ -126,10 +190,10 @@ export function OwnerSlotGridEditor({
     });
   };
 
-  const toggleRow = (row: { startTime: string; endTime: string }) => {
+  const toggleRow = (rowIndex: number, row: { startTime: string; endTime: string }) => {
     const coords = days
       .filter(d => lookup.has(keyFor(d.date, row.startTime)))
-      .map(d => ({ date: d.date, startTime: row.startTime, endTime: row.endTime }));
+      .map(d => ({ date: d.date, rowIndex, startTime: row.startTime, endTime: row.endTime }));
     const allSel = coords.every(c => selected.has(keyFor(c.date, c.startTime)));
     setSelected(prev => {
       const next = new Map(prev);
@@ -144,8 +208,9 @@ export function OwnerSlotGridEditor({
 
   const toggleCol = (date: string) => {
     const coords = rows
+      .map((r, rowIndex) => ({ ...r, rowIndex }))
       .filter(r => lookup.has(keyFor(date, r.startTime)))
-      .map(r => ({ date, startTime: r.startTime, endTime: r.endTime }));
+      .map(r => ({ date, rowIndex: r.rowIndex, startTime: r.startTime, endTime: r.endTime }));
     const allSel = coords.every(c => selected.has(keyFor(c.date, c.startTime)));
     setSelected(prev => {
       const next = new Map(prev);
@@ -163,37 +228,109 @@ export function OwnerSlotGridEditor({
     for (const d of days) {
       const isWknd = d.dayName === 'Sat' || d.dayName === 'Sun';
       if (preset === 'WEEKENDS' && !isWknd) continue;
-      for (const r of rows) {
-        if (!lookup.has(keyFor(d.date, r.startTime))) continue;
-        if (preset === 'EVENINGS' && (r.startTime < '18:00' || r.startTime >= '22:00')) continue;
-        if (preset === 'MORNINGS' && (r.startTime < '06:00' || r.startTime >= '11:00')) continue;
+      rows.forEach((r, rowIndex) => {
+        if (!lookup.has(keyFor(d.date, r.startTime))) return;
+        if (preset === 'EVENINGS' && (r.startTime < '18:00' || r.startTime >= '22:00')) return;
+        if (preset === 'MORNINGS' && (r.startTime < '06:00' || r.startTime >= '11:00')) return;
         next.set(keyFor(d.date, r.startTime), {
           date: d.date,
+          rowIndex,
           startTime: r.startTime,
           endTime: r.endTime,
         });
-      }
+      });
     }
     setSelected(next);
   };
 
   const summary = useMemo(() => {
-    const items = Array.from(selected.values());
+    const items = Array.from(selected.values()).sort((a, b) => a.rowIndex - b.rowIndex);
     const dates = Array.from(new Set(items.map(i => i.date))).sort();
     const winMap = new Map<string, { startTime: string; endTime: string }>();
     items.forEach(i =>
       winMap.set(`${i.startTime}-${i.endTime}`, { startTime: i.startTime, endTime: i.endTime }),
     );
+    const windows = Array.from(winMap.values()).sort((a, b) =>
+      a.startTime.localeCompare(b.startTime),
+    );
+
+    // Check if selection forms a contiguous vertical session extend block (single or uniform rows)
+    let extendedSpan: {
+      startTime: string;
+      endTime: string;
+      durationMinutes: number;
+      totalPaise: number;
+    } | null = null;
+    if (dates.length === 1 && items.length >= 1) {
+      let contiguous = true;
+      let totalPaise = 0;
+      for (let i = 0; i < items.length; i++) {
+        const cur = items[i]!;
+        const s = lookup.get(keyFor(cur.date, cur.startTime));
+        totalPaise += s?.pricePaise || 0;
+        if (i > 0 && items[i - 1]!.endTime !== cur.startTime) {
+          contiguous = false;
+        }
+      }
+      if (contiguous) {
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+        let durMin = toMinutes(last.endTime) - toMinutes(first.startTime);
+        if (durMin <= 0) durMin += 1440;
+        extendedSpan = {
+          startTime: first.startTime,
+          endTime: last.endTime,
+          durationMinutes: durMin,
+          totalPaise,
+        };
+      }
+    }
+
     return {
       count: items.length,
       dates,
-      windows: Array.from(winMap.values()).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      windows,
+      extendedSpan,
     };
-  }, [selected]);
+  }, [selected, lookup]);
+
+  // Preview of live cursor-extended session during active drag
+  const liveExtendPreview = useMemo(() => {
+    if (!extendingAnchor || extendingEndRow === null) return null;
+    const minR = Math.min(extendingAnchor.startRowIndex, extendingEndRow);
+    const maxR = Math.max(extendingAnchor.startRowIndex, extendingEndRow);
+    const first = rows[minR];
+    const last = rows[maxR];
+    if (!first || !last) return null;
+
+    let durMin = toMinutes(last.endTime) - toMinutes(first.startTime);
+    if (durMin <= 0) durMin += 1440;
+    let totalPaise = 0;
+    for (let rIdx = minR; rIdx <= maxR; rIdx++) {
+      const r = rows[rIdx];
+      if (!r) continue;
+      totalPaise += lookup.get(keyFor(extendingAnchor.date, r.startTime))?.pricePaise || 0;
+    }
+
+    return {
+      date: extendingAnchor.date,
+      minR,
+      maxR,
+      startTime: first.startTime,
+      endTime: last.endTime,
+      durationMinutes: durMin,
+      totalPaise,
+    };
+  }, [extendingAnchor, extendingEndRow, rows, lookup]);
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (summary.count === 0) return;
+
+    const targetWindows =
+      summary.extendedSpan && summary.extendedSpan.durationMinutes > baseSlotDurationMinutes
+        ? [{ startTime: summary.extendedSpan.startTime, endTime: summary.extendedSpan.endTime }]
+        : summary.windows;
 
     const overrideMode: OverrideDurationModeType =
       scope === 'PERMANENT' ? 'PERMANENT' : 'TEMPORARY';
@@ -204,8 +341,10 @@ export function OwnerSlotGridEditor({
           ? 'Grid Permanent Slot Rate'
           : scope === 'TEMPORARY_N'
             ? `${daysCount}D Grid Override`
-            : `Grid Override (${summary.dates.length}d)`),
-      timeWindows: summary.windows,
+            : summary.extendedSpan
+              ? `${formatLen(summary.extendedSpan.durationMinutes)} Extended Slot Rate`
+              : `Grid Override (${summary.dates.length}d)`),
+      timeWindows: targetWindows,
       overrideMode,
       ...(scope === 'SELECTED_DATES'
         ? { specificDates: summary.dates }
@@ -230,102 +369,210 @@ export function OwnerSlotGridEditor({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <Card className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2"
-              onClick={() => {
-                setSelected(new Map());
-                onShiftWeek(-7);
-              }}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="px-2.5 text-xs font-semibold">
-              {fromDate} → {toDate}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2"
-              onClick={() => {
-                setSelected(new Map());
-                onShiftWeek(7);
-              }}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+    <div className={cn('space-y-4', extendingAnchor && 'cursor-ns-resize')}>
+      {/* Toolbar Row 1: Dates, Presets, Occupancy, Preview */}
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2"
+                onClick={() => {
+                  setSelected(new Map());
+                  onShiftWeek(-7);
+                }}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="px-2.5 text-xs font-semibold">
+                {fromDate} → {toDate}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2"
+                onClick={() => {
+                  setSelected(new Map());
+                  onShiftWeek(7);
+                }}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => quickPreset('EVENINGS')}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
-          >
-            Evenings (18–22)
-          </button>
-          <button
-            type="button"
-            onClick={() => quickPreset('MORNINGS')}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
-          >
-            Mornings (6–11)
-          </button>
-          <button
-            type="button"
-            onClick={() => quickPreset('WEEKENDS')}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
-          >
-            Weekends
-          </button>
-          {selected.size > 0 && (
             <button
               type="button"
-              onClick={() => setSelected(new Map())}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-destructive/30 text-destructive hover:bg-destructive/10"
+              onClick={() => quickPreset('EVENINGS')}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
             >
-              Clear ({selected.size})
+              Evenings (18–22)
             </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">
-              Occupancy Sim: <strong className="text-foreground">{occupancyPct}%</strong>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={occupancyPct}
-              onChange={e => onChangeOccupancy(Number(e.target.value))}
-              className="w-24 accent-primary"
-            />
+            <button
+              type="button"
+              onClick={() => quickPreset('MORNINGS')}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
+            >
+              Mornings (6–11)
+            </button>
+            <button
+              type="button"
+              onClick={() => quickPreset('WEEKENDS')}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
+            >
+              Weekends
+            </button>
+            {selected.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelected(new Map())}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-destructive/30 text-destructive hover:bg-destructive/10"
+              >
+                Clear ({selected.size})
+              </button>
+            )}
           </div>
 
-          <select
-            value={sessionDurationMinutes}
-            onChange={e => onChangeSessionDuration(Number(e.target.value))}
-            className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold"
-          >
-            <option value={0}>Single Slot Rate</option>
-            {allowedSessions.map(d => (
-              <option key={d} value={d}>
-                {formatLen(d)} Session Pack
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-muted-foreground">
+                Occupancy Sim: <strong className="text-foreground">{occupancyPct}%</strong>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={occupancyPct}
+                onChange={e => onChangeOccupancy(Number(e.target.value))}
+                className="w-24 accent-primary"
+              />
+            </div>
+
+            <select
+              value={sessionDurationMinutes}
+              onChange={e => onChangeSessionDuration(Number(e.target.value))}
+              className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold"
+            >
+              <option value={0}>Single Slot Rate</option>
+              {allowedSessions.map(d => (
+                <option key={d} value={d}>
+                  {formatLen(d)} Session Pack
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {/* Custom Base Slot & Session Duration Control Bar */}
+        {onSaveCustomDuration && (
+          <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-muted-foreground flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-primary" />
+                Grid Slot Size:
+              </span>
+              {[15, 30, 45, 60, 90, 120, 180].map(m => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => onSaveCustomDuration({ baseSlotDurationMinutes: m })}
+                  className={cn(
+                    'px-2 py-1 rounded-md border font-bold transition-colors',
+                    baseSlotDurationMinutes === m
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background border-border text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {formatLen(m)}
+                </button>
+              ))}
+              <div className="flex items-center gap-1 ml-1">
+                <Input
+                  type="number"
+                  min={15}
+                  max={480}
+                  step={5}
+                  value={customBaseInput}
+                  onChange={e => setCustomBaseInput(e.target.value)}
+                  placeholder="Min"
+                  className="h-7 w-16 text-xs font-bold"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    const mins = Number(customBaseInput);
+                    if (mins >= 15 && mins <= 480) {
+                      onSaveCustomDuration({ baseSlotDurationMinutes: mins });
+                    }
+                  }}
+                >
+                  Set Custom Base
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="number"
+                min={15}
+                max={720}
+                step={5}
+                value={customSessionInput}
+                onChange={e => setCustomSessionInput(e.target.value)}
+                placeholder="Add session (e.g. 90, 135, 180 min)"
+                className="h-7 w-52 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                disabled={isSubmitting || !customSessionInput}
+                onClick={async () => {
+                  const mins = Number(customSessionInput);
+                  if (mins >= 15 && mins <= 720) {
+                    await onSaveCustomDuration({
+                      addSessionDurationMinutes: mins,
+                      autoAlignBaseGrid: true,
+                    });
+                    setCustomSessionInput('');
+                  }
+                }}
+              >
+                + Add Custom Session
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
+
+      {/* Live Extend Feedback Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
+        <span className="text-muted-foreground flex items-center gap-1.5">
+          <GripHorizontal className="h-3.5 w-3.5 text-primary" />
+          <span>
+            Grab any cell&apos;s <strong className="text-foreground">bottom resize handle</strong>{' '}
+            and drag down with cursor to extend slot duration vertically (e.g. 1h → 1.5h / 2h / 3h),
+            or paint across days to batch edit.
+          </span>
+        </span>
+        {liveExtendPreview && (
+          <Badge variant="success" className="font-bold">
+            Extending {liveExtendPreview.date}: {liveExtendPreview.startTime} →{' '}
+            {liveExtendPreview.endTime} ({formatLen(liveExtendPreview.durationMinutes)} ·{' '}
+            {formatShortRs(liveExtendPreview.totalPaise)})
+          </Badge>
+        )}
+      </div>
 
       {/* Matrix Grid */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden select-none">
@@ -366,10 +613,10 @@ export function OwnerSlotGridEditor({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(row => (
+                {rows.map((row, rowIndex) => (
                   <tr key={row.startTime} className="border-b last:border-b-0 border-border/60">
                     <th
-                      onClick={() => toggleRow(row)}
+                      onClick={() => toggleRow(rowIndex, row)}
                       className="sticky left-0 z-10 bg-card/95 px-3 py-2 text-left border-r border-border cursor-pointer hover:bg-primary/10"
                       title="Click row header to toggle all days for this time"
                     >
@@ -391,6 +638,13 @@ export function OwnerSlotGridEditor({
 
                       const k = keyFor(d.date, row.startTime);
                       const isSel = selected.has(k);
+                      const isInLiveExtend =
+                        liveExtendPreview !== null &&
+                        liveExtendPreview.date === d.date &&
+                        rowIndex >= liveExtendPreview.minR &&
+                        rowIndex <= liveExtendPreview.maxR;
+                      const isExtendBottom = isInLiveExtend && rowIndex === liveExtendPreview?.maxR;
+
                       const shown = slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise;
                       const isSurge = !slot.hasManualOverride && slot.dynamicDeltaPaise > 0;
                       const isDeal = !slot.hasManualOverride && slot.dynamicDeltaPaise < 0;
@@ -399,37 +653,53 @@ export function OwnerSlotGridEditor({
                         <td
                           key={d.date}
                           onMouseDown={e => {
-                            if (e.button !== 0) return;
+                            if (e.button !== 0 || extendingAnchor) return;
                             const next = isSel ? 'remove' : 'add';
                             setDragMode(next);
                             setDragging(true);
                             toggle(
-                              { date: d.date, startTime: row.startTime, endTime: row.endTime },
+                              {
+                                date: d.date,
+                                rowIndex,
+                                startTime: row.startTime,
+                                endTime: row.endTime,
+                              },
                               next,
                             );
                           }}
                           onMouseEnter={() => {
+                            if (extendingAnchor && extendingAnchor.date === d.date) {
+                              setExtendingEndRow(rowIndex);
+                              return;
+                            }
                             if (dragging) {
                               toggle(
-                                { date: d.date, startTime: row.startTime, endTime: row.endTime },
+                                {
+                                  date: d.date,
+                                  rowIndex,
+                                  startTime: row.startTime,
+                                  endTime: row.endTime,
+                                },
                                 dragMode,
                               );
                             }
                           }}
-                          className="p-1 border-r last:border-r-0 border-border/50"
+                          className="p-1 border-r last:border-r-0 border-border/50 align-middle"
                         >
                           <div
                             className={cn(
-                              'group relative rounded-xl p-2 border text-center cursor-pointer transition-all min-h-[54px] flex flex-col items-center justify-center',
-                              isSel
-                                ? 'bg-primary text-primary-foreground border-primary ring-2 ring-primary/40'
-                                : slot.hasManualOverride
-                                  ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-400'
-                                  : isSurge
-                                    ? 'bg-rose-500/10 border-rose-500/40 hover:border-rose-400'
-                                    : isDeal
-                                      ? 'bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400'
-                                      : 'bg-background/60 border-border hover:border-primary/50',
+                              'group relative rounded-xl p-2 pb-3 border text-center cursor-pointer transition-all min-h-[60px] flex flex-col items-center justify-center',
+                              isInLiveExtend
+                                ? 'bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/50 text-foreground'
+                                : isSel
+                                  ? 'bg-primary text-primary-foreground border-primary ring-2 ring-primary/40'
+                                  : slot.hasManualOverride
+                                    ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-400'
+                                    : isSurge
+                                      ? 'bg-rose-500/10 border-rose-500/40 hover:border-rose-400'
+                                      : isDeal
+                                        ? 'bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400'
+                                        : 'bg-background/60 border-border hover:border-primary/50',
                             )}
                           >
                             <div className="flex items-center gap-1 text-xs font-black">
@@ -440,11 +710,20 @@ export function OwnerSlotGridEditor({
                               {isSurge && <TrendingUp className="h-2.5 w-2.5 text-rose-400" />}
                               {isDeal && <TrendingDown className="h-2.5 w-2.5 text-emerald-400" />}
                             </div>
+
                             {slot.dynamicDeltaPaise !== 0 && !slot.sessionPreview && (
                               <span className="text-[10px] line-through opacity-70">
                                 {formatShortRs(slot.basePricePaise)}
                               </span>
                             )}
+
+                            {isExtendBottom && liveExtendPreview && (
+                              <div className="mt-1 px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] font-extrabold">
+                                {formatLen(liveExtendPreview.durationMinutes)} ·{' '}
+                                {formatShortRs(liveExtendPreview.totalPaise)}
+                              </div>
+                            )}
+
                             <button
                               type="button"
                               onMouseDown={e => e.stopPropagation()}
@@ -456,6 +735,34 @@ export function OwnerSlotGridEditor({
                             >
                               <Info className="h-3 w-3" />
                             </button>
+
+                            {/* Cursor Vertical Extend Handle */}
+                            <div
+                              onMouseDown={e => {
+                                e.stopPropagation();
+                                if (e.button !== 0) return;
+                                setExtendingAnchor({ date: d.date, startRowIndex: rowIndex });
+                                setExtendingEndRow(rowIndex);
+                              }}
+                              title="Drag down with cursor to extend slot session duration"
+                              className={cn(
+                                'absolute bottom-0.5 left-3 right-3 h-2 flex items-center justify-center rounded-full cursor-ns-resize transition-opacity',
+                                isSel || isInLiveExtend
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover:opacity-100',
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'w-8 h-1 rounded-full',
+                                  isInLiveExtend
+                                    ? 'bg-emerald-400'
+                                    : isSel
+                                      ? 'bg-primary-foreground/80'
+                                      : 'bg-primary/70',
+                                )}
+                              />
+                            </div>
                           </div>
                         </td>
                       );
@@ -496,19 +803,80 @@ export function OwnerSlotGridEditor({
       {summary.count > 0 && (
         <Card className="p-4 border-amber-500/50 shadow-xl sticky bottom-4 z-30 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="default" className="gap-1">
                 <CheckSquare className="h-3 w-3" />
-                {summary.count} cells selected
+                {summary.count} slot{summary.count > 1 ? 's' : ''} selected
               </Badge>
-              <span className="text-muted-foreground">
-                {summary.windows.length} time slot(s) across {summary.dates.length} day(s)
-              </span>
+              {summary.extendedSpan && summary.count > 1 ? (
+                <Badge variant="success" className="gap-1">
+                  <Clock className="h-3 w-3" />
+                  Extended Session: {summary.extendedSpan.startTime}–{summary.extendedSpan.endTime}{' '}
+                  ({formatLen(summary.extendedSpan.durationMinutes)} /{' '}
+                  {summary.extendedSpan.durationMinutes} min ·{' '}
+                  {formatShortRs(summary.extendedSpan.totalPaise)})
+                </Badge>
+              ) : (
+                <span className="text-muted-foreground">
+                  {summary.windows.length} time slot(s) across {summary.dates.length} day(s)
+                </span>
+              )}
             </div>
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
               Clear Selection
             </Button>
           </div>
+
+          {/* 1-Click Publish Extended Duration as Bookable Player Session */}
+          {onSaveCustomDuration &&
+            summary.extendedSpan &&
+            summary.extendedSpan.durationMinutes > baseSlotDurationMinutes && (
+              <div className="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs space-y-0.5">
+                  <div className="font-bold text-emerald-400 flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5" />
+                    Save Extended Span as Custom Player Session (
+                    {summary.extendedSpan.durationMinutes} min)
+                  </div>
+                  <p className="text-muted-foreground">
+                    Adds {formatLen(summary.extendedSpan.durationMinutes)} to allowed session
+                    durations with an optional bundle discount.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={70}
+                    value={bundleDiscountPct}
+                    onChange={e => setBundleDiscountPct(e.target.value)}
+                    placeholder="Pack % off"
+                    className="h-8 w-24 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isSubmitting}
+                    onClick={async () => {
+                      const dur = summary.extendedSpan!.durationMinutes;
+                      await onSaveCustomDuration({
+                        addSessionDurationMinutes: dur,
+                        autoAlignBaseGrid: true,
+                        ...(bundleDiscountPct && Number(bundleDiscountPct) > 0
+                          ? {
+                              packageDiscountBps: Math.round(Number(bundleDiscountPct) * 100),
+                              packageLabel: `${formatLen(dur)} Extended Pack`,
+                            }
+                          : {}),
+                      });
+                      setBundleDiscountPct('');
+                    }}
+                  >
+                    Save {formatLen(summary.extendedSpan.durationMinutes)} Session
+                  </Button>
+                </div>
+              </div>
+            )}
 
           <form onSubmit={handleApply} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-3">
@@ -609,7 +977,7 @@ export function OwnerSlotGridEditor({
               <Input
                 value={label}
                 onChange={e => setLabel(e.target.value)}
-                placeholder="e.g. Weekend Prime"
+                placeholder="e.g. Extended Prime"
                 className="h-9 text-xs"
               />
             </div>
@@ -629,7 +997,11 @@ export function OwnerSlotGridEditor({
                 className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
               >
                 <CalendarClock className="h-4 w-4" />
-                {isSubmitting ? 'Applying...' : `Apply to ${summary.windows.length} Slot Window(s)`}
+                {isSubmitting
+                  ? 'Applying...'
+                  : summary.extendedSpan && summary.count > 1
+                    ? `Apply to Extended ${summary.extendedSpan.startTime}–${summary.extendedSpan.endTime}`
+                    : `Apply to ${summary.windows.length} Slot Window(s)`}
               </Button>
             </div>
           </form>

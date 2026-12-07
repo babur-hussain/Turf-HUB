@@ -5,19 +5,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProd = env === 'production';
   const isPreview = env === 'preview';
 
-  const name = isProd ? 'TurfHub Partner' : isPreview ? 'TurfHub Partner (Staging)' : 'TurfHub Partner (Dev)';
+  const name = isProd
+    ? 'TurfHub Partner'
+    : isPreview
+      ? 'TurfHub Partner (Staging)'
+      : 'TurfHub Partner (Dev)';
   const slug = isProd ? 'turfhub-owner' : isPreview ? 'turfhub-owner-preview' : 'turfhub-owner-dev';
   const bundleId = isProd
     ? 'com.turfhub.owner'
     : isPreview
-    ? 'com.turfhub.owner.preview'
-    : 'com.turfhub.owner.dev';
+      ? 'com.turfhub.owner.preview'
+      : 'com.turfhub.owner.dev';
 
   const apiUrl = isProd
-    ? 'https://api.turfhub.in'
+    ? process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
     : isPreview
-    ? 'https://api.staging.turfhub.in'
-    : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+      ? process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
+      : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
 
   return {
     ...config,
@@ -31,10 +35,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       supportsTablet: false,
       bundleIdentifier: bundleId,
-      associatedDomains: ['applinks:turfhub.in'],
+      associatedDomains: ['applinks:turfhost.lfvs.in'],
       infoPlist: {
         NSCameraUsageDescription: 'Scan player QR booking passes for instant venue check-in.',
-        NSFaceIDUsageDescription: 'Secure biometric authentication to unlock TurfHub Partner operations.',
+        NSFaceIDUsageDescription:
+          'Secure biometric authentication to unlock TurfHub Partner operations.',
         UIBackgroundModes: ['remote-notification'],
       },
     },
@@ -61,7 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           data: [
             {
               scheme: 'https',
-              host: 'turfhub.in',
+              host: 'turfhost.lfvs.in',
               pathPrefix: '/owner',
             },
           ],
@@ -69,9 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
     },
-    plugins: [
-      'expo-router',
-    ],
+    plugins: ['expo-router'],
     experiments: {
       typedRoutes: true,
     },

@@ -157,7 +157,7 @@ export default function PlayerLiveMatchScreen() {
     const t1 = match.teams[0]?.name || 'Team 1';
     const t2 = match.teams[1]?.name || 'Team 2';
     await Share.share({
-      message: `${t1} vs ${t2} — Follow live on TurfHub: https://turfhub.in/m/${encodeURIComponent(
+      message: `${t1} vs ${t2} — Follow live on TurfHub: https://turfhost.lfvs.in/m/${encodeURIComponent(
         idOrToken || match.id,
       )}`,
     }).catch(() => {});

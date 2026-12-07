@@ -40,7 +40,9 @@ export function TvDisplayDesignView({
 
   useEffect(() => {
     const targetUrl =
-      mode === 'idle' ? 'https://turfhub.in/venues' : `https://turfhub.in/m/demo-${mode}`;
+      mode === 'idle'
+        ? 'https://turfhost.lfvs.in/venues'
+        : `https://turfhost.lfvs.in/m/demo-${mode}`;
     QRCode.toDataURL(targetUrl, { width: 240, margin: 1 })
       .then(url => setQrUrl(url))
       .catch(() => setQrUrl(''));

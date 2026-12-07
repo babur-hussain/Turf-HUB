@@ -68,7 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `Best ${sportMeta.label} Turfs in ${cityName} - Real-time Slots | Turf Host`,
     description: `Book top-rated ${sportMeta.label} turfs in ${cityName}. Instant slot confirmation, verified surfaces, floodlights, and zero hidden fees.`,
     alternates: {
-      canonical: `https://turfhub.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
+      canonical: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
     },
     robots: {
       index: isIndexable,
@@ -105,7 +105,7 @@ export default async function CitySportTurfPage({ params }: Props) {
       '@type': 'ListItem',
       position: index + 1,
       name: v.name as string,
-      url: `https://turfhub.in/venues/${v.slug as string}`,
+      url: `https://turfhost.lfvs.in/venues/${v.slug as string}`,
     })),
   };
 
@@ -113,18 +113,18 @@ export default async function CitySportTurfPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhub.in' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhost.lfvs.in' },
       {
         '@type': 'ListItem',
         position: 2,
         name: `Turf in ${cityName}`,
-        item: `https://turfhub.in/turf/${city.toLowerCase()}`,
+        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
       },
       {
         '@type': 'ListItem',
         position: 3,
         name: sportMeta.label,
-        item: `https://turfhub.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
+        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
       },
     ],
   };

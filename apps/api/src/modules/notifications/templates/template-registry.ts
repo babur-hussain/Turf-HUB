@@ -78,8 +78,8 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             data.bookingId,
           ),
           textFallback: isHi
-            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}। राशि: ₹${data.totalRupees}। पास लिंक: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`
-            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}. Amount: ₹${data.totalRupees}. Match Pass: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`,
+            ? `नमस्ते! आपकी TurfHub बुकिंग #${data.bookingCode} कन्फर्म हो गई है। स्थल: ${data.venueName} (${data.groundName}), दिनांक: ${data.date}, समय: ${data.time}। राशि: ₹${data.totalRupees}। पास लिंक: https://turfhost.lfvs.in/me/bookings/${data.bookingId}`
+            : `Hi! Your TurfHub booking #${data.bookingCode} is confirmed. Venue: ${data.venueName} (${data.groundName}), Date: ${data.date}, Time: ${data.time}. Amount: ₹${data.totalRupees}. Match Pass: https://turfhost.lfvs.in/me/bookings/${data.bookingId}`,
         },
         sms: {
           dltTemplateId: '1407161234567890101',
@@ -110,7 +110,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
             actionButton: {
               text: isHi ? 'बुकिंग देखें' : 'View Booking',
-              url: `https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`,
+              url: `https://turfhost.lfvs.in/me/bookings/${data.bookingId}`,
             },
           }),
           text: isHi
@@ -207,7 +207,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
             actionButton: {
               text: isHi ? 'डैशबोर्ड में देखें' : 'View in Dashboard',
-              url: `https://turf-hub-k6zf.vercel.app/bookings`,
+              url: `https://turfhost.lfvs.in/bookings`,
             },
           }),
           text: isHi
@@ -690,7 +690,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
           html: renderBaseEmailHtml({
             title: 'Account Approved!',
             bodyContentHtml: `<p>Dear Partner,</p><p>Your turf account <strong>${data.businessName}</strong> has been approved. You are ready to start accepting bookings.</p>`,
-            actionButton: { text: 'Open Dashboard', url: 'https://turf-hub-k6zf.vercel.app' },
+            actionButton: { text: 'Open Dashboard', url: 'https://turfhost.lfvs.in' },
           }),
           text: `Account Approved! ${data.businessName} is now live on TurfHub.`,
         },
@@ -735,7 +735,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             bodyContentHtml: `<p>Hello,</p><p>We were unable to verify ${data.businessName} due to: <strong>${data.reason}</strong>. Please update your details.</p>`,
             actionButton: {
               text: 'Update Details',
-              url: 'https://turf-hub-k6zf.vercel.app/onboarding',
+              url: 'https://turfhost.lfvs.in/onboarding',
             },
           }),
           text: `Verification update needed for ${data.businessName}: ${data.reason}`,
@@ -959,7 +959,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
             `,
             actionButton: {
               text: 'View Day Schedule',
-              url: 'https://turf-hub-k6zf.vercel.app/calendar',
+              url: 'https://turfhost.lfvs.in/calendar',
             },
             unsubscribeUrl: data.unsubscribeUrl,
           }),
@@ -1027,7 +1027,7 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
         : `Match Pass: ${data.venueName} (#${data.bookingCode})`;
       const body = isHi
         ? `${data.hostName} ने आपको ${data.venueName} (${data.groundName}) में ${data.sport} खेलने के लिए आमंत्रित किया है। दिनांक: ${data.date}, समय: ${data.time}।`
-        : `Hey champion! ${data.hostName} invited you to play ${data.sport} at ${data.venueName} (${data.groundName}) on ${data.date} at ${data.time}. Pass: https://turf-hub-nine.vercel.app/me/bookings/${data.bookingId}`;
+        : `Hey champion! ${data.hostName} invited you to play ${data.sport} at ${data.venueName} (${data.groundName}) on ${data.date} at ${data.time}. Pass: https://turfhost.lfvs.in/me/bookings/${data.bookingId}`;
 
       return {
         inbox: { title, body, data: { bookingId: data.bookingId } },

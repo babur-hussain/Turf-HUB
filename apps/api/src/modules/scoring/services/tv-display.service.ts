@@ -319,7 +319,7 @@ export class TvDisplayService {
       idleData: {
         schedule,
         recentFinals,
-        bookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://turfhub.in'}/venues/${tv.venueId}`,
+        bookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in'}/venues/${tv.venueId}`,
       },
     };
   }

@@ -11688,17 +11688,13 @@
           "slotDurationMinutes": {
             "type": "number",
             "example": 60,
-            "enum": [
-              30,
-              45,
-              60,
-              90,
-              120,
-              150,
-              180,
-              240,
-              360
-            ]
+            "minimum": 15,
+            "maximum": 480
+          },
+          "autoAlignBaseGrid": {
+            "type": "boolean",
+            "example": true,
+            "description": "When true, automatically aligns base slot grid to the GCD of allowedSessionDurations if valid (>=15m)"
           },
           "allowedSessionDurations": {
             "example": [
@@ -13098,17 +13094,8 @@
           "slotDurationMinutes": {
             "type": "number",
             "example": 60,
-            "enum": [
-              30,
-              45,
-              60,
-              90,
-              120,
-              150,
-              180,
-              240,
-              360
-            ]
+            "minimum": 15,
+            "maximum": 480
           },
           "allowedSessionDurations": {
             "example": [

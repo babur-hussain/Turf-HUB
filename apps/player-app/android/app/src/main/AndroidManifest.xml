@@ -95,8 +95,8 @@
       </intent-filter>
       <intent-filter android:autoVerify="true" data-generated="true">
         <action android:name="android.intent.action.VIEW"/>
-        <data android:scheme="https" android:host="turfhub.in" android:pathPrefix="/venues"/>
-        <data android:scheme="https" android:host="turfhub.in" android:pathPrefix="/bookings"/>
+        <data android:scheme="https" android:host="turfhost.lfvs.in" android:pathPrefix="/venues"/>
+        <data android:scheme="https" android:host="turfhost.lfvs.in" android:pathPrefix="/bookings"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>

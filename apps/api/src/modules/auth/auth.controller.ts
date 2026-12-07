@@ -59,7 +59,7 @@ export class AuthController {
     const isProd =
       this.config?.get('NODE_ENV') === 'production' || process.env.NODE_ENV === 'production';
 
-    const allowedPrefixes = ['turfhub-player://', 'turfhub-owner://', 'https://turfhub.in/'];
+    const allowedPrefixes = ['turfhub-player://', 'turfhub-owner://', 'https://turfhost.lfvs.in/'];
     if (!isProd) {
       allowedPrefixes.push(
         'exp://',
@@ -127,7 +127,7 @@ export class AuthController {
       throw new ServiceUnavailableException({
         code: 'FIREBASE_WEB_CONFIG_MISSING',
         message:
-          'FIREBASE_WEB_API_KEY is not configured on the API server. Configure FIREBASE_WEB_API_KEY or use turfhub.in/phone-verify.',
+          'FIREBASE_WEB_API_KEY is not configured on the API server. Configure FIREBASE_WEB_API_KEY or use turfhost.lfvs.in/phone-verify.',
       });
     }
 

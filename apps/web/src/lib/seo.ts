@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhub.in';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
 
 export interface SeoMetadataOptions {
   title: string;

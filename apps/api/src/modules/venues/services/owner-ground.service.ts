@@ -29,28 +29,57 @@ export interface OperatingHourDto {
   close: string; // "HH:mm"
 }
 
+export function gcdInt(a: number, b: number): number {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+export function resolveAlignedBaseDuration(
+  requestedBase: number,
+  sessions?: number[],
+  autoAlignBaseGrid?: boolean,
+): number {
+  if (!autoAlignBaseGrid || !sessions || sessions.length === 0) {
+    return requestedBase;
+  }
+  let candidate = requestedBase;
+  for (const s of sessions) {
+    candidate = gcdInt(candidate, s);
+  }
+  return candidate >= 15 ? candidate : requestedBase;
+}
+
 export function validateOperatingHours(
   hours: OperatingHourDto[],
   slotDurationMinutes: number,
+  allowTrailingRemainder = false,
 ): void {
   // 1. Check window divisibility
-  for (const w of hours) {
-    const [openH, openM] = w.open.split(':').map(Number);
-    const [closeH, closeM] = w.close.split(':').map(Number);
+  if (!allowTrailingRemainder) {
+    for (const w of hours) {
+      const [openH, openM] = w.open.split(':').map(Number);
+      const [closeH, closeM] = w.close.split(':').map(Number);
 
-    const openMin = (openH || 0) * 60 + (openM || 0);
-    const closeMin = (closeH || 0) * 60 + (closeM || 0);
+      const openMin = (openH || 0) * 60 + (openM || 0);
+      const closeMin = (closeH || 0) * 60 + (closeM || 0);
 
-    let duration = closeMin - openMin;
-    if (closeMin <= openMin) {
-      duration = closeMin + 24 * 60 - openMin; // Overnight
-    }
+      let duration = closeMin - openMin;
+      if (closeMin <= openMin) {
+        duration = closeMin + 24 * 60 - openMin; // Overnight
+      }
 
-    if (duration % slotDurationMinutes !== 0) {
-      throw new BadRequestException({
-        code: 'OPERATING_HOURS_NOT_DIVISIBLE',
-        message: `Operating window ${w.open} - ${w.close} (${duration} minutes) on day ${w.dayOfWeek} is not divisible by slot duration ${slotDurationMinutes} minutes.`,
-      });
+      if (duration % slotDurationMinutes !== 0) {
+        throw new BadRequestException({
+          code: 'OPERATING_HOURS_NOT_DIVISIBLE',
+          message: `Operating window ${w.open} - ${w.close} (${duration} minutes) on day ${w.dayOfWeek} is not divisible by slot duration ${slotDurationMinutes} minutes.`,
+        });
+      }
     }
   }
 
@@ -135,6 +164,7 @@ export interface UpdateGroundDto {
   surface?: string;
   capacity?: number;
   slotDurationMinutes?: GroundSlotDurationMinutes;
+  autoAlignBaseGrid?: boolean;
   allowedSessionDurations?: number[];
   sessionPackageDiscounts?: SessionPackageDiscountInput[];
   operatingHours?: OperatingHourDto[];
@@ -266,14 +296,23 @@ export class OwnerGroundService {
   ) {
     const ground = await this.getGroundById(groundId);
 
-    const newDuration = dto.slotDurationMinutes ?? ground.slotDurationMinutes;
-    const newHours = dto.operatingHours ?? ground.operatingHours;
     const newSessions = dto.allowedSessionDurations ?? ground.allowedSessionDurations;
+    const requestedDuration = dto.slotDurationMinutes ?? ground.slotDurationMinutes;
+    const newDuration = resolveAlignedBaseDuration(
+      requestedDuration,
+      newSessions,
+      dto.autoAlignBaseGrid,
+    );
+    const newHours = dto.operatingHours ?? ground.operatingHours;
     const newPackages = dto.sessionPackageDiscounts ?? ground.sessionPackageDiscounts;
 
     validateSessionDurations(newDuration, newSessions, newPackages as any);
 
     const updatePayload: Record<string, any> = { ...dto };
+    delete updatePayload.autoAlignBaseGrid;
+    if (newDuration !== ground.slotDurationMinutes || dto.slotDurationMinutes !== undefined) {
+      updatePayload.slotDurationMinutes = newDuration;
+    }
     if (dto.allowedSessionDurations) {
       updatePayload.allowedSessionDurations = Array.from(new Set(dto.allowedSessionDurations)).sort(
         (a, b) => a - b,
@@ -294,7 +333,7 @@ export class OwnerGroundService {
     }
 
     const isScheduleChanging =
-      dto.slotDurationMinutes !== undefined || dto.operatingHours !== undefined;
+      newDuration !== ground.slotDurationMinutes || dto.operatingHours !== undefined;
 
     if (isScheduleChanging) {
       validateOperatingHours(newHours as any, newDuration);

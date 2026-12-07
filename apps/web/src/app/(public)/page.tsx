@@ -15,7 +15,7 @@ export const metadata = {
   description:
     'Discover and instantly book verified sports grounds, box cricket pitches, and badminton courts with real-time slot locks and zero hidden fees.',
   alternates: {
-    canonical: 'https://turfhub.in',
+    canonical: 'https://turfhost.lfvs.in',
   },
 };
 
@@ -37,13 +37,13 @@ export default async function HomePage() {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'Turf Host',
-    url: 'https://turfhub.in',
+    url: 'https://turfhost.lfvs.in',
     description: 'Instant sports turf and arena slot booking platform across India.',
     potentialAction: {
       '@type': 'SearchAction',
       target: {
         '@type': 'EntryPoint',
-        urlTemplate: 'https://turfhub.in/venues?q={search_term_string}',
+        urlTemplate: 'https://turfhost.lfvs.in/venues?q={search_term_string}',
       },
       'query-input': 'required name=search_term_string',
     },
