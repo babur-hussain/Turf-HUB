@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { UserRepository } from '../users/repositories/user.repository';
 import { UserCacheService } from '../users/services/user-cache.service';
 import { FirebaseAdminService, VerifiedFirebaseUser } from '../../firebase/firebase.module';
 import { AuditLogService } from '../admin/services/audit-log.service';
 import { LogoutDto } from './dto/logout.dto';
 import { UserRole, TenantRole } from '@turfhub/shared';
+import { isConfiguredAdminEmail } from '../../common/utils/admin-email.util';
 
 export interface UserSessionProfile {
   id: string;
@@ -30,6 +32,7 @@ export class AuthService {
     private readonly userCache: UserCacheService,
     private readonly firebaseAdmin: FirebaseAdminService,
     private readonly auditLog: AuditLogService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -44,6 +47,19 @@ export class AuthService {
       name: firebaseUser.name,
       avatarUrl: firebaseUser.picture,
     });
+
+    const isDevOrMock = process.env.NODE_ENV !== 'production';
+    const isAdminEmail = isConfiguredAdminEmail(
+      this.config?.get<string>('ADMIN_EMAILS'),
+      firebaseUser.email || user.email,
+      Boolean(firebaseUser.email_verified) || isDevOrMock,
+    );
+    if (isAdminEmail && !user.roles.includes(UserRole.ADMIN)) {
+      user.roles = Array.from(new Set([...(user.roles || []), UserRole.ADMIN]));
+      if (typeof this.userRepo.updateRoles === 'function') {
+        await this.userRepo.updateRoles(user.id.toString(), user.roles);
+      }
+    }
 
     const memberships = (user.memberships || []).map(m => ({
       tenantId: m.tenantId.toString(),

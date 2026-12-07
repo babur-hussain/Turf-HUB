@@ -167,7 +167,7 @@ export const ROUTES = {
   ADMIN_SETTINGS: {
     title: 'Global Platform Config',
     href: '/admin/settings',
-    requiredRoles: ['SUPER_ADMIN'],
+    requiredRoles: ['ADMIN', 'SUPER_ADMIN'],
   },
   ADMIN_HEALTH: {
     title: 'System Health & Metrics',

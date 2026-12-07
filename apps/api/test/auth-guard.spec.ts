@@ -42,7 +42,11 @@ describe('FirebaseAuthGuard', () => {
     );
   });
 
-  function createMockContext(headers: Record<string, string> = {}, path = '/v1/me', method = 'GET') {
+  function createMockContext(
+    headers: Record<string, string> = {},
+    path = '/v1/me',
+    method = 'GET',
+  ) {
     const request: any = {
       headers,
       url: path,
@@ -93,7 +97,9 @@ describe('FirebaseAuthGuard', () => {
 
   it('throws 401 with AUTH_TOKEN_REVOKED on revoked token', async () => {
     vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
-    mockFirebaseAdmin.verifyIdToken.mockRejectedValue(new Error('Firebase ID token has been revoked.'));
+    mockFirebaseAdmin.verifyIdToken.mockRejectedValue(
+      new Error('Firebase ID token has been revoked.'),
+    );
     const ctx = createMockContext({ authorization: 'Bearer revoked_token' });
 
     try {
@@ -175,5 +181,69 @@ describe('FirebaseAuthGuard', () => {
     expect(req.user).toBeDefined();
     expect(req.user.userId).toBe('u3');
     expect(req.user.phoneVerified).toBe(true);
+  });
+
+  it('grants ADMIN role when email is verified and matches configured administrator email', async () => {
+    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
+    mockFirebaseAdmin.verifyIdToken.mockResolvedValue({
+      uid: 'admin_google_uid',
+      email: 'baburhussin660@gmail.com',
+      email_verified: true,
+    });
+    mockUserCache.get.mockResolvedValue({
+      userId: 'u_admin',
+      firebaseUid: 'admin_google_uid',
+      email: 'baburhussin660@gmail.com',
+      name: 'Babur',
+      roles: [UserRole.PLAYER],
+      memberships: [],
+      status: UserStatus.ACTIVE,
+      deletedAt: null,
+    });
+    mockUserRepo.updateRoles = vi.fn().mockResolvedValue(undefined);
+
+    const ctx = createMockContext({ authorization: 'Bearer valid_token' });
+    const result = await guard.canActivate(ctx);
+
+    expect(result).toBe(true);
+    const req = ctx.switchToHttp().getRequest();
+    expect(req.user.roles).toContain(UserRole.ADMIN);
+    expect(mockUserRepo.updateRoles).toHaveBeenCalledWith('u_admin', [
+      UserRole.PLAYER,
+      UserRole.ADMIN,
+    ]);
+  });
+
+  it('does not grant ADMIN role in production when email_verified is false', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
+      mockFirebaseAdmin.verifyIdToken.mockResolvedValue({
+        uid: 'spoofed_uid',
+        email: 'baburhussin660@gmail.com',
+        email_verified: false,
+      });
+      mockUserCache.get.mockResolvedValue({
+        userId: 'u_unverified',
+        firebaseUid: 'spoofed_uid',
+        email: 'baburhussin660@gmail.com',
+        roles: [UserRole.PLAYER],
+        memberships: [],
+        status: UserStatus.ACTIVE,
+        deletedAt: null,
+      });
+      mockUserRepo.updateRoles = vi.fn().mockResolvedValue(undefined);
+
+      const ctx = createMockContext({ authorization: 'Bearer valid_token' });
+      const result = await guard.canActivate(ctx);
+
+      expect(result).toBe(true);
+      const req = ctx.switchToHttp().getRequest();
+      expect(req.user.roles).not.toContain(UserRole.ADMIN);
+      expect(mockUserRepo.updateRoles).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
   });
 });

@@ -237,8 +237,9 @@ export const envSchema = z.object({
   EMAIL_FROM: z.string().default('notifications@turfhub.in'),
   EMAIL_FROM_NAME: z.string().default('TurfHub'),
 
-  // Admin Alerts
-  ADMIN_ALERT_EMAILS: z.string().default('admin@turfhub.in'),
+  // Admin Access & Alerts
+  ADMIN_EMAILS: z.string().default('baburhussin660@gmail.com'),
+  ADMIN_ALERT_EMAILS: z.string().default('baburhussin660@gmail.com'),
   ADMIN_ALERT_SLACK_WEBHOOK: z.string().optional(),
 
   // Channel Rate Limits (per second) & Hourly Abuse Caps per user

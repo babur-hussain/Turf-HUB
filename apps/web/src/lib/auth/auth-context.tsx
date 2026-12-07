@@ -59,6 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentVenueId, setCurrentVenueIdState] = React.useState<string | null>(null);
 
   const queryClient = useQueryClient();
+  const currentTenantIdRef = React.useRef<string | null>(currentTenantId);
+  currentTenantIdRef.current = currentTenantId;
 
   // Load active tenant/venue from session storage on mount
   React.useEffect(() => {
@@ -92,52 +94,96 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Sync token changes with Firebase
+  // Sync token changes with Firebase and authoritative backend roles
   React.useEffect(() => {
+    let cancelled = false;
     const unsubscribe = onIdTokenChanged(auth, async currentUser => {
       setUser(currentUser);
 
       if (currentUser) {
+        setIsLoading(true);
+        let roles: string[] = ['PLAYER'];
+        let tenantId: string | undefined;
+        let resolvedEmail = currentUser.email || undefined;
+        let resolvedName = currentUser.displayName || undefined;
+        let resolvedPhone = currentUser.phoneNumber || undefined;
+
         try {
           const tokenResult = await currentUser.getIdTokenResult();
-          const roles = (tokenResult.claims.roles as string[]) || ['PLAYER'];
-          const tenantId = (tokenResult.claims.tenantId as string) || undefined;
+          if (Array.isArray(tokenResult.claims.roles) && tokenResult.claims.roles.length > 0) {
+            roles = tokenResult.claims.roles as string[];
+          }
+          tenantId = (tokenResult.claims.tenantId as string) || undefined;
 
-          setProfile({
-            id: currentUser.uid,
-            phone: currentUser.phoneNumber || undefined,
-            email: currentUser.email || undefined,
-            displayName: currentUser.displayName || undefined,
-            roles,
-            tenantId,
-            status: 'ACTIVE',
+          const apiBase = (
+            process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
+          ).replace(/\/+$/, '');
+          const sessionRes = await fetch(`${apiBase}/auth/session`, {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tokenResult.token}`,
+            },
+            body: '{}',
           });
-
-          // Default active tenant from token claims if not yet selected
-          if (tenantId && !currentTenantId) {
-            setCurrentTenantId(tenantId);
+          if (sessionRes.ok) {
+            const session = (await sessionRes.json()) as {
+              roles?: string[];
+              memberships?: Array<{ tenantId: string }>;
+              email?: string;
+              name?: string;
+              phone?: string;
+            };
+            if (Array.isArray(session.roles) && session.roles.length > 0) {
+              roles = Array.from(new Set([...roles, ...session.roles]));
+            }
+            if (
+              !tenantId &&
+              Array.isArray(session.memberships) &&
+              session.memberships[0]?.tenantId
+            ) {
+              tenantId = session.memberships[0].tenantId;
+            }
+            resolvedEmail = session.email || resolvedEmail;
+            resolvedName = session.name || resolvedName;
+            resolvedPhone = session.phone || resolvedPhone;
           }
         } catch {
-          // Fallback to basic profile
-          setProfile({
-            id: currentUser.uid,
-            phone: currentUser.phoneNumber || undefined,
-            email: currentUser.email || undefined,
-            displayName: currentUser.displayName || undefined,
-            roles: ['PLAYER'],
-            status: 'ACTIVE',
-          });
+          // Retain claim-based / default PLAYER profile if backend session sync fails
+        }
+
+        if (cancelled) return;
+
+        setProfile({
+          id: currentUser.uid,
+          phone: resolvedPhone,
+          email: resolvedEmail,
+          displayName: resolvedName,
+          roles,
+          tenantId,
+          status: 'ACTIVE',
+        });
+
+        // Default active tenant from token/session if not yet selected
+        if (tenantId && !currentTenantIdRef.current) {
+          setCurrentTenantId(tenantId);
         }
       } else {
         setUser(null);
         setProfile(null);
       }
 
-      setIsLoading(false);
+      if (!cancelled) {
+        setIsLoading(false);
+      }
     });
 
-    return () => unsubscribe();
-  }, [currentTenantId, setCurrentTenantId]);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [setCurrentTenantId]);
 
   const getIdToken = React.useCallback(
     async (forceRefresh = false): Promise<string | null> => {

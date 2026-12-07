@@ -28,7 +28,12 @@ import { toast } from 'sonner';
 
 interface ApprovalItem {
   id: string;
-  action: 'MANUAL_REFUND' | 'FORCE_REFUND' | 'EARLY_TRANSFER_RELEASE' | 'COMMISSION_OVERRIDE' | 'SUSPEND_TENANT_WITH_BOOKINGS';
+  action:
+    | 'MANUAL_REFUND'
+    | 'FORCE_REFUND'
+    | 'EARLY_TRANSFER_RELEASE'
+    | 'COMMISSION_OVERRIDE'
+    | 'SUSPEND_TENANT_WITH_BOOKINGS';
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXECUTED' | 'EXPIRED';
   requestedBy: {
     id: string;
@@ -114,55 +119,56 @@ export default function ApprovalsQueuePage() {
     retry: 1,
   });
 
-  const allApprovals: ApprovalItem[] = (approvalsData as RawApprovalRecord[])?.map((item) => {
-    const reqUser = typeof item.requestedBy === 'object' ? item.requestedBy : null;
-    const reqId = reqUser?._id?.toString() || reqUser?.id || (typeof item.requestedBy === 'string' ? item.requestedBy : '');
-    const decUser = typeof item.decidedBy === 'object' ? item.decidedBy : null;
-    const decId = decUser?._id?.toString() || decUser?.id || (typeof item.decidedBy === 'string' ? item.decidedBy : '');
+  const allApprovals: ApprovalItem[] =
+    (approvalsData as RawApprovalRecord[])?.map(item => {
+      const reqUser = typeof item.requestedBy === 'object' ? item.requestedBy : null;
+      const reqId =
+        reqUser?._id?.toString() ||
+        reqUser?.id ||
+        (typeof item.requestedBy === 'string' ? item.requestedBy : '');
+      const decUser = typeof item.decidedBy === 'object' ? item.decidedBy : null;
+      const decId =
+        decUser?._id?.toString() ||
+        decUser?.id ||
+        (typeof item.decidedBy === 'string' ? item.decidedBy : '');
 
-    return {
-      id: item._id?.toString() || item.id || '',
-      action: item.action,
-      status: item.status,
-      requestedBy: {
-        id: reqId,
-        email: reqUser?.email || 'admin@turfhub.in',
-        displayName: reqUser?.displayName || reqUser?.name || item.requestedByName || 'Supervisor Admin',
-      },
-      reason: item.reason || '',
-      createdAt: item.createdAt || new Date().toISOString(),
-      expiresAt: item.expiresAt || new Date(Date.now() + 86400000).toISOString(),
-      params: item.params || {},
-      decidedBy: item.decidedBy
-        ? {
-            id: decId,
-            email: decUser?.email || '',
-            displayName: decUser?.displayName || decUser?.name || item.decidedByName || 'Checker Admin',
-          }
-        : undefined,
-      decidedAt: item.decidedAt,
-      rejectionReason: item.rejectionReason,
-    };
-  }) || [];
+      return {
+        id: item._id?.toString() || item.id || '',
+        action: item.action,
+        status: item.status,
+        requestedBy: {
+          id: reqId,
+          email: reqUser?.email || 'baburhussin660@gmail.com',
+          displayName:
+            reqUser?.displayName || reqUser?.name || item.requestedByName || 'Supervisor Admin',
+        },
+        reason: item.reason || '',
+        createdAt: item.createdAt || new Date().toISOString(),
+        expiresAt: item.expiresAt || new Date(Date.now() + 86400000).toISOString(),
+        params: item.params || {},
+        decidedBy: item.decidedBy
+          ? {
+              id: decId,
+              email: decUser?.email || '',
+              displayName:
+                decUser?.displayName || decUser?.name || item.decidedByName || 'Checker Admin',
+            }
+          : undefined,
+        decidedAt: item.decidedAt,
+        rejectionReason: item.rejectionReason,
+      };
+    }) || [];
 
-  const pendingForMe = allApprovals.filter(
-    (a) => a.status === 'PENDING'
-  );
+  const pendingForMe = allApprovals.filter(a => a.status === 'PENDING');
 
   const myRequests = allApprovals.filter(
-    (a) => a.requestedBy?.id === currentAdminId && !!currentAdminId
+    a => a.requestedBy?.id === currentAdminId && !!currentAdminId,
   );
 
-  const historyRequests = allApprovals.filter(
-    (a) => a.status !== 'PENDING'
-  );
+  const historyRequests = allApprovals.filter(a => a.status !== 'PENDING');
 
   const displayedList =
-    activeTab === 'pending'
-      ? pendingForMe
-      : activeTab === 'mine'
-      ? myRequests
-      : historyRequests;
+    activeTab === 'pending' ? pendingForMe : activeTab === 'mine' ? myRequests : historyRequests;
 
   // Handlers
   const handleApprove = async () => {
@@ -219,7 +225,8 @@ export default function ApprovalsQueuePage() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Enforces dual authorization on high-risk marketplace operations. Requesters cannot approve their own actions.
+            Enforces dual authorization on high-risk marketplace operations. Requesters cannot
+            approve their own actions.
           </p>
         </div>
       </div>
@@ -233,17 +240,24 @@ export default function ApprovalsQueuePage() {
           <div>
             <span className="font-bold text-foreground text-sm flex items-center gap-2">
               Looking for Sports Turf & Arena Approvals?
-              <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono text-[10px]">
+              <Badge
+                variant="outline"
+                className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono text-[10px]"
+              >
                 Ground Operator Moderation
               </Badge>
             </span>
             <p className="text-muted-foreground mt-0.5">
-              Newly registered turfs and court pricing submitted by turf owners are reviewed and approved in the <strong>Venues Queue</strong>.
+              Newly registered turfs and court pricing submitted by turf owners are reviewed and
+              approved in the <strong>Venues Queue</strong>.
             </p>
           </div>
         </div>
         <Link href="/admin/venues" className="shrink-0 w-full sm:w-auto">
-          <Button size="sm" className="w-full sm:w-auto gap-1.5 font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs">
+          <Button
+            size="sm"
+            className="w-full sm:w-auto gap-1.5 font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+          >
             <Building2 className="w-3.5 h-3.5" />
             <span>Go to Venues Queue</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -257,7 +271,10 @@ export default function ApprovalsQueuePage() {
         <div className="space-y-1">
           <span className="font-bold">Dual-Custody Governance Invariant:</span>
           <p className="leading-relaxed">
-            Per OWASP & RBI payment governance standards, any high-value money refund ($&gt; ₹1,000$), early transfer release, or tenant suspension requires two independent administrators: one Maker who submits the case with justification, and one Checker who verifies and authorizes execution.
+            Per OWASP & RBI payment governance standards, any high-value money refund ($&gt;
+            ₹1,000$), early transfer release, or tenant suspension requires two independent
+            administrators: one Maker who submits the case with justification, and one Checker who
+            verifies and authorizes execution.
           </p>
         </div>
       </div>
@@ -330,14 +347,14 @@ export default function ApprovalsQueuePage() {
             activeTab === 'pending'
               ? 'All dual-approval actions have been reviewed. High-risk actions will appear here when submitted by fellow admins.'
               : activeTab === 'mine'
-              ? "You haven't submitted any high-risk requests currently awaiting checker approval."
-              : 'No historical approvals or rejections found.'
+                ? "You haven't submitted any high-risk requests currently awaiting checker approval."
+                : 'No historical approvals or rejections found.'
           }
           icon={CheckCircle2}
         />
       ) : (
         <div className="space-y-4">
-          {displayedList.map((item) => {
+          {displayedList.map(item => {
             const isRequester = item.requestedBy?.id === currentAdminId;
             const canApprove = item.status === 'PENDING' && !isRequester;
 
@@ -361,7 +378,8 @@ export default function ApprovalsQueuePage() {
                   <div className="flex items-center gap-3 text-xs text-muted-foreground font-mono">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
-                      Created: {new Date(item.createdAt).toLocaleString('en-IN', {
+                      Created:{' '}
+                      {new Date(item.createdAt).toLocaleString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         hour: 'numeric',
@@ -392,7 +410,9 @@ export default function ApprovalsQueuePage() {
                           <span>#{item.params.bookingCode}</span>
                           <ExternalLink className="w-3 h-3" />
                         </Link>
-                        {item.params.tenantName && <span className="text-muted-foreground">({item.params.tenantName})</span>}
+                        {item.params.tenantName && (
+                          <span className="text-muted-foreground">({item.params.tenantName})</span>
+                        )}
                       </div>
                     )}
                     {item.params?.tenantName && !item.params.bookingCode && (
@@ -428,7 +448,8 @@ export default function ApprovalsQueuePage() {
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground">New Rate:</span>
                         <span className="font-mono font-bold text-foreground">
-                          {(item.params.newCommissionBps / 100).toFixed(2)}% ({item.params.newCommissionBps} bps)
+                          {(item.params.newCommissionBps / 100).toFixed(2)}% (
+                          {item.params.newCommissionBps} bps)
                         </span>
                       </div>
                     )}

@@ -13,6 +13,7 @@ import { FirebaseAdminService, VerifiedFirebaseUser } from '../../firebase/fireb
 import { UserRepository } from '../../modules/users/repositories/user.repository';
 import { UserCacheService } from '../../modules/users/services/user-cache.service';
 import { UserRole, UserStatus } from '@turfhub/shared';
+import { isConfiguredAdminEmail } from '../utils/admin-email.util';
 
 @Injectable()
 export class FirebaseAuthGuard implements CanActivate {
@@ -175,25 +176,6 @@ export class FirebaseAuthGuard implements CanActivate {
       }
 
       if (dbUser) {
-        const adminEmails = (this.config.get<string>('ADMIN_EMAILS') || '')
-          .toLowerCase()
-          .split(',')
-          .map(e => e.trim())
-          .filter(Boolean);
-
-        const userEmail = (decoded.email || dbUser.email || '').toLowerCase();
-        const emailVerified = Boolean(decoded.email_verified) || isDevOrMock;
-        const isAdminEmail = Boolean(userEmail && emailVerified && adminEmails.includes(userEmail));
-
-        // Ensure configured platform admins and dev admin always have ADMIN role
-        if (
-          (isAdminEmail || (isDevOrMock && decoded.uid === 'usr_admin_mock_01')) &&
-          !dbUser.roles.includes(UserRole.ADMIN)
-        ) {
-          dbUser.roles = Array.from(new Set([...(dbUser.roles || []), UserRole.ADMIN]));
-          await this.userRepo.updateRoles((dbUser._id || dbUser.id).toString(), dbUser.roles);
-        }
-
         user = {
           userId: (dbUser._id || dbUser.id).toString(),
           firebaseUid: dbUser.firebaseUid,
@@ -227,6 +209,24 @@ export class FirebaseAuthGuard implements CanActivate {
         code: 'USER_NOT_REGISTERED',
         message: 'User profile does not exist. Call POST /v1/auth/session to initialize.',
       });
+    }
+
+    // Ensure configured administrator emails (and dev mock admin) retain ADMIN role
+    const emailVerified = Boolean(decoded.email_verified) || isDevOrMock;
+    const shouldPromoteAdmin =
+      isConfiguredAdminEmail(
+        this.config.get<string>('ADMIN_EMAILS'),
+        decoded.email || user.email,
+        emailVerified,
+      ) ||
+      (isDevOrMock && decoded.uid === 'usr_admin_mock_01');
+    if (shouldPromoteAdmin && !user.roles.includes(UserRole.ADMIN)) {
+      const promotedRoles = Array.from(new Set([...(user.roles || []), UserRole.ADMIN]));
+      user = { ...user, roles: promotedRoles };
+      if (typeof this.userRepo?.updateRoles === 'function') {
+        await this.userRepo.updateRoles(user.userId, promotedRoles);
+      }
+      await this.userCache.set(decoded.uid, user);
     }
 
     // 5. Account Status checks
