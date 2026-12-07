@@ -364,6 +364,7 @@ describe('Group 7A: Privacy, Minor Masking, Archival/Rehydration, DPDP Anonymisa
       { record: vi.fn() } as any,
       harness.models.tenant as any,
       harness.models.booking as any,
+      undefined,
       harness.app.get(MatchRepository),
     );
     const exported = await usersService.exportData(playerId.toString());
