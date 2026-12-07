@@ -98,6 +98,7 @@ interface RuleModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingRule: PricingRuleDto | null;
+  defaultRuleKind?: PricingRuleKindType;
   availableGrounds?: Array<{ id: string; name: string; sport: string }>;
   selectedGroundId: string;
   allowMultiGround?: boolean;
@@ -109,6 +110,7 @@ export function PricingRuleFormModal({
   open,
   onOpenChange,
   editingRule,
+  defaultRuleKind = 'DYNAMIC',
   availableGrounds = [],
   selectedGroundId,
   allowMultiGround = false,
@@ -177,8 +179,8 @@ export function PricingRuleFormModal({
       setTargetGroundIds([editingRule.groundId]);
     } else {
       setName('');
-      setRuleKind('DYNAMIC');
-      setAdjustmentMode('PERCENT_DELTA');
+      setRuleKind(defaultRuleKind);
+      setAdjustmentMode(defaultRuleKind === 'BASE' ? 'FIXED_PAISE' : 'PERCENT_DELTA');
       setRupeesPrice('1200');
       setPercentDelta('15');
       setFlatRupeesDelta('200');
@@ -198,7 +200,7 @@ export function PricingRuleFormModal({
       setActive(true);
       setTargetGroundIds([selectedGroundId]);
     }
-  }, [open, editingRule, selectedGroundId]);
+  }, [open, editingRule, selectedGroundId, defaultRuleKind]);
 
   const applyPreset = (preset: (typeof SMART_RULE_PRESETS)[number]) => {
     setName(preset.label);

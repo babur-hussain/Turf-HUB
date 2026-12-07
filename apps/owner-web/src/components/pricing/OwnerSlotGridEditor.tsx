@@ -1,0 +1,640 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import type {
+  ManualOverridePayload,
+  OverrideDurationModeType,
+  PricingAdjustmentModeType,
+  PricingPreviewResponseDto,
+  PricingPreviewSlotDto,
+} from '@turfhub/api-client';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { ToggleSwitch } from '@/components/ui/ModalShell';
+import {
+  CalendarClock,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  Lock,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface CellCoord {
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+const keyFor = (date: string, startTime: string) => `${date}::${startTime}`;
+
+function formatShortRs(paise: number): string {
+  return `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+}
+
+function formatLen(mins: number): string {
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+export function OwnerSlotGridEditor({
+  previewData,
+  loading = false,
+  fromDate,
+  toDate,
+  occupancyPct,
+  sessionDurationMinutes,
+  allowedSessions,
+  isSubmitting = false,
+  onShiftWeek,
+  onChangeOccupancy,
+  onChangeSessionDuration,
+  onApplyBatchOverride,
+}: {
+  previewData: PricingPreviewResponseDto | null;
+  loading?: boolean;
+  fromDate: string;
+  toDate: string;
+  occupancyPct: number;
+  sessionDurationMinutes: number;
+  allowedSessions: number[];
+  isSubmitting?: boolean;
+  onShiftWeek: (delta: number) => void;
+  onChangeOccupancy: (pct: number) => void;
+  onChangeSessionDuration: (mins: number) => void;
+  onApplyBatchOverride: (payload: ManualOverridePayload) => Promise<void>;
+}) {
+  const [selected, setSelected] = useState<Map<string, CellCoord>>(new Map());
+  const [dragging, setDragging] = useState(false);
+  const [dragMode, setDragMode] = useState<'add' | 'remove'>('add');
+  const [inspected, setInspected] = useState<{ date: string; slot: PricingPreviewSlotDto } | null>(
+    null,
+  );
+
+  const [scope, setScope] = useState<'SELECTED_DATES' | 'TEMPORARY_N' | 'PERMANENT'>(
+    'SELECTED_DATES',
+  );
+  const [daysCount, setDaysCount] = useState('1');
+  const [adjMode, setAdjMode] = useState<PricingAdjustmentModeType>('FIXED_PAISE');
+  const [rupees, setRupees] = useState('1500');
+  const [percent, setPercent] = useState('20');
+  const [flatRupees, setFlatRupees] = useState('200');
+  const [lockPrice, setLockPrice] = useState(true);
+  const [label, setLabel] = useState('');
+
+  useEffect(() => {
+    const stop = () => setDragging(false);
+    window.addEventListener('mouseup', stop);
+    return () => window.removeEventListener('mouseup', stop);
+  }, []);
+
+  const { days, rows, lookup } = useMemo(() => {
+    const grid = previewData?.grid || [];
+    const rMap = new Map<string, { startTime: string; endTime: string }>();
+    const map = new Map<string, PricingPreviewSlotDto>();
+    for (const d of grid) {
+      for (const s of d.slots) {
+        if (!rMap.has(s.startTime))
+          rMap.set(s.startTime, { startTime: s.startTime, endTime: s.endTime });
+        map.set(keyFor(d.date, s.startTime), s);
+      }
+    }
+    return {
+      days: grid,
+      rows: Array.from(rMap.values()).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      lookup: map,
+    };
+  }, [previewData]);
+
+  const toggle = (c: CellCoord, force?: 'add' | 'remove') => {
+    const k = keyFor(c.date, c.startTime);
+    setSelected(prev => {
+      const next = new Map(prev);
+      const add = force ? force === 'add' : !next.has(k);
+      if (add) next.set(k, c);
+      else next.delete(k);
+      return next;
+    });
+  };
+
+  const toggleRow = (row: { startTime: string; endTime: string }) => {
+    const coords = days
+      .filter(d => lookup.has(keyFor(d.date, row.startTime)))
+      .map(d => ({ date: d.date, startTime: row.startTime, endTime: row.endTime }));
+    const allSel = coords.every(c => selected.has(keyFor(c.date, c.startTime)));
+    setSelected(prev => {
+      const next = new Map(prev);
+      coords.forEach(c =>
+        allSel
+          ? next.delete(keyFor(c.date, c.startTime))
+          : next.set(keyFor(c.date, c.startTime), c),
+      );
+      return next;
+    });
+  };
+
+  const toggleCol = (date: string) => {
+    const coords = rows
+      .filter(r => lookup.has(keyFor(date, r.startTime)))
+      .map(r => ({ date, startTime: r.startTime, endTime: r.endTime }));
+    const allSel = coords.every(c => selected.has(keyFor(c.date, c.startTime)));
+    setSelected(prev => {
+      const next = new Map(prev);
+      coords.forEach(c =>
+        allSel
+          ? next.delete(keyFor(c.date, c.startTime))
+          : next.set(keyFor(c.date, c.startTime), c),
+      );
+      return next;
+    });
+  };
+
+  const quickPreset = (preset: 'EVENINGS' | 'MORNINGS' | 'WEEKENDS') => {
+    const next = new Map<string, CellCoord>();
+    for (const d of days) {
+      const isWknd = d.dayName === 'Sat' || d.dayName === 'Sun';
+      if (preset === 'WEEKENDS' && !isWknd) continue;
+      for (const r of rows) {
+        if (!lookup.has(keyFor(d.date, r.startTime))) continue;
+        if (preset === 'EVENINGS' && (r.startTime < '18:00' || r.startTime >= '22:00')) continue;
+        if (preset === 'MORNINGS' && (r.startTime < '06:00' || r.startTime >= '11:00')) continue;
+        next.set(keyFor(d.date, r.startTime), {
+          date: d.date,
+          startTime: r.startTime,
+          endTime: r.endTime,
+        });
+      }
+    }
+    setSelected(next);
+  };
+
+  const summary = useMemo(() => {
+    const items = Array.from(selected.values());
+    const dates = Array.from(new Set(items.map(i => i.date))).sort();
+    const winMap = new Map<string, { startTime: string; endTime: string }>();
+    items.forEach(i =>
+      winMap.set(`${i.startTime}-${i.endTime}`, { startTime: i.startTime, endTime: i.endTime }),
+    );
+    return {
+      count: items.length,
+      dates,
+      windows: Array.from(winMap.values()).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    };
+  }, [selected]);
+
+  const handleApply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (summary.count === 0) return;
+
+    const overrideMode: OverrideDurationModeType =
+      scope === 'PERMANENT' ? 'PERMANENT' : 'TEMPORARY';
+    await onApplyBatchOverride({
+      name:
+        label.trim() ||
+        (scope === 'PERMANENT'
+          ? 'Grid Permanent Slot Rate'
+          : scope === 'TEMPORARY_N'
+            ? `${daysCount}D Grid Override`
+            : `Grid Override (${summary.dates.length}d)`),
+      timeWindows: summary.windows,
+      overrideMode,
+      ...(scope === 'SELECTED_DATES'
+        ? { specificDates: summary.dates }
+        : scope === 'TEMPORARY_N'
+          ? {
+              startDate: summary.dates[0] || fromDate,
+              durationDays: Math.max(1, Number(daysCount || 1)),
+            }
+          : {}),
+      adjustmentMode: adjMode,
+      pricePaise: adjMode === 'FIXED_PAISE' ? Math.round(Number(rupees || 0) * 100) : undefined,
+      adjustmentBps:
+        adjMode === 'PERCENT_DELTA' ? Math.round(Number(percent || 0) * 100) : undefined,
+      adjustmentPaise:
+        adjMode === 'FLAT_DELTA' ? Math.round(Number(flatRupees || 0) * 100) : undefined,
+      lockPrice,
+      priority: scope === 'PERMANENT' ? 130 : 210,
+      reason: 'Applied via Owner Slot Matrix Grid',
+    });
+    setSelected(new Map());
+    setLabel('');
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <Card className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2"
+              onClick={() => {
+                setSelected(new Map());
+                onShiftWeek(-7);
+              }}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="px-2.5 text-xs font-semibold">
+              {fromDate} → {toDate}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2"
+              onClick={() => {
+                setSelected(new Map());
+                onShiftWeek(7);
+              }}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => quickPreset('EVENINGS')}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
+          >
+            Evenings (18–22)
+          </button>
+          <button
+            type="button"
+            onClick={() => quickPreset('MORNINGS')}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
+          >
+            Mornings (6–11)
+          </button>
+          <button
+            type="button"
+            onClick={() => quickPreset('WEEKENDS')}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/40 hover:bg-primary/15"
+          >
+            Weekends
+          </button>
+          {selected.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelected(new Map())}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-destructive/30 text-destructive hover:bg-destructive/10"
+            >
+              Clear ({selected.size})
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Occupancy Sim: <strong className="text-foreground">{occupancyPct}%</strong>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={occupancyPct}
+              onChange={e => onChangeOccupancy(Number(e.target.value))}
+              className="w-24 accent-primary"
+            />
+          </div>
+
+          <select
+            value={sessionDurationMinutes}
+            onChange={e => onChangeSessionDuration(Number(e.target.value))}
+            className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold"
+          >
+            <option value={0}>Single Slot Rate</option>
+            {allowedSessions.map(d => (
+              <option key={d} value={d}>
+                {formatLen(d)} Session Pack
+              </option>
+            ))}
+          </select>
+        </div>
+      </Card>
+
+      {/* Matrix Grid */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden select-none">
+        {loading ? (
+          <div className="p-12 text-center text-sm text-muted-foreground">
+            Rendering interactive slot matrix...
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-12 text-center text-sm text-muted-foreground">
+            No operating hours configured for this pitch in this window.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[780px]">
+              <thead>
+                <tr className="border-b border-border bg-muted/40">
+                  <th className="sticky left-0 z-20 bg-muted/95 px-3 py-2.5 text-left text-xs font-bold uppercase text-muted-foreground border-r border-border w-28">
+                    Slot
+                  </th>
+                  {days.map(d => (
+                    <th
+                      key={d.date}
+                      onClick={() => toggleCol(d.date)}
+                      className="px-2 py-2.5 text-center border-r last:border-r-0 border-border/60 cursor-pointer hover:bg-primary/10"
+                      title="Click column header to toggle full day"
+                    >
+                      <div className="flex items-center justify-center gap-1 text-xs font-bold">
+                        <span>{d.dayName}</span>
+                        {(d.dayName === 'Sat' || d.dayName === 'Sun') && (
+                          <span className="text-[9px] px-1 rounded bg-sky-500/15 text-sky-400">
+                            WKND
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">{d.date.slice(5)}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.startTime} className="border-b last:border-b-0 border-border/60">
+                    <th
+                      onClick={() => toggleRow(row)}
+                      className="sticky left-0 z-10 bg-card/95 px-3 py-2 text-left border-r border-border cursor-pointer hover:bg-primary/10"
+                      title="Click row header to toggle all days for this time"
+                    >
+                      <div className="text-xs font-bold">{row.startTime}</div>
+                      <div className="text-[10px] text-muted-foreground">to {row.endTime}</div>
+                    </th>
+                    {days.map(d => {
+                      const slot = lookup.get(keyFor(d.date, row.startTime));
+                      if (!slot) {
+                        return (
+                          <td
+                            key={d.date}
+                            className="p-1.5 border-r last:border-r-0 border-border/40 bg-muted/20 text-center text-[10px] text-muted-foreground/40"
+                          >
+                            Closed
+                          </td>
+                        );
+                      }
+
+                      const k = keyFor(d.date, row.startTime);
+                      const isSel = selected.has(k);
+                      const shown = slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise;
+                      const isSurge = !slot.hasManualOverride && slot.dynamicDeltaPaise > 0;
+                      const isDeal = !slot.hasManualOverride && slot.dynamicDeltaPaise < 0;
+
+                      return (
+                        <td
+                          key={d.date}
+                          onMouseDown={e => {
+                            if (e.button !== 0) return;
+                            const next = isSel ? 'remove' : 'add';
+                            setDragMode(next);
+                            setDragging(true);
+                            toggle(
+                              { date: d.date, startTime: row.startTime, endTime: row.endTime },
+                              next,
+                            );
+                          }}
+                          onMouseEnter={() => {
+                            if (dragging) {
+                              toggle(
+                                { date: d.date, startTime: row.startTime, endTime: row.endTime },
+                                dragMode,
+                              );
+                            }
+                          }}
+                          className="p-1 border-r last:border-r-0 border-border/50"
+                        >
+                          <div
+                            className={cn(
+                              'group relative rounded-xl p-2 border text-center cursor-pointer transition-all min-h-[54px] flex flex-col items-center justify-center',
+                              isSel
+                                ? 'bg-primary text-primary-foreground border-primary ring-2 ring-primary/40'
+                                : slot.hasManualOverride
+                                  ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-400'
+                                  : isSurge
+                                    ? 'bg-rose-500/10 border-rose-500/40 hover:border-rose-400'
+                                    : isDeal
+                                      ? 'bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400'
+                                      : 'bg-background/60 border-border hover:border-primary/50',
+                            )}
+                          >
+                            <div className="flex items-center gap-1 text-xs font-black">
+                              <span>{formatShortRs(shown)}</span>
+                              {slot.isLockedOverride && (
+                                <Lock className="h-2.5 w-2.5 text-amber-400" />
+                              )}
+                              {isSurge && <TrendingUp className="h-2.5 w-2.5 text-rose-400" />}
+                              {isDeal && <TrendingDown className="h-2.5 w-2.5 text-emerald-400" />}
+                            </div>
+                            {slot.dynamicDeltaPaise !== 0 && !slot.sessionPreview && (
+                              <span className="text-[10px] line-through opacity-70">
+                                {formatShortRs(slot.basePricePaise)}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={e => {
+                                e.stopPropagation();
+                                setInspected({ date: d.date, slot });
+                              }}
+                              className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 p-0.5 text-muted-foreground hover:text-foreground"
+                            >
+                              <Info className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {inspected && (
+        <Card className="p-4 border-primary/40 bg-primary/5 flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-xs font-bold flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Rule Trace — {inspected.date} ({inspected.slot.startTime}–{inspected.slot.endTime})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {inspected.slot.appliedRules.map((st, idx) => (
+                <span
+                  key={idx}
+                  className="px-2 py-0.5 rounded border border-border bg-card text-xs"
+                >
+                  {st.name} ({st.ruleKind}) →{' '}
+                  <strong className="text-primary">{formatShortRs(st.resultingPricePaise)}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setInspected(null)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </Card>
+      )}
+
+      {summary.count > 0 && (
+        <Card className="p-4 border-amber-500/50 shadow-xl sticky bottom-4 z-30 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+            <div className="flex items-center gap-2 text-xs">
+              <Badge variant="default" className="gap-1">
+                <CheckSquare className="h-3 w-3" />
+                {summary.count} cells selected
+              </Badge>
+              <span className="text-muted-foreground">
+                {summary.windows.length} time slot(s) across {summary.dates.length} day(s)
+              </span>
+            </div>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
+              Clear Selection
+            </Button>
+          </div>
+
+          <form onSubmit={handleApply} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className="md:col-span-3">
+              <label className="text-xs font-semibold block mb-1">Apply Duration Scope</label>
+              <select
+                value={scope}
+                onChange={e =>
+                  setScope(e.target.value as 'SELECTED_DATES' | 'TEMPORARY_N' | 'PERMANENT')
+                }
+                className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold"
+              >
+                <option value="SELECTED_DATES">
+                  Exact Selected Dates ({summary.dates.length}d)
+                </option>
+                <option value="TEMPORARY_N">Temporary N Days (1d / 2d / 1w / 9d)</option>
+                <option value="PERMANENT">Permanent (Recurring Always)</option>
+              </select>
+            </div>
+
+            {scope === 'TEMPORARY_N' && (
+              <div className="md:col-span-2">
+                <label className="text-xs font-semibold block mb-1">Span (Days)</label>
+                <div className="flex gap-1">
+                  {[1, 2, 7, 9].map(d => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDaysCount(String(d))}
+                      className={cn(
+                        'px-2 py-1.5 rounded border text-xs font-bold',
+                        Number(daysCount) === d
+                          ? 'bg-amber-500 text-white border-amber-500'
+                          : 'border-border',
+                      )}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={daysCount}
+                    onChange={e => setDaysCount(e.target.value)}
+                    className="h-8 w-14 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold block mb-1">Price Mode</label>
+              <select
+                value={adjMode}
+                onChange={e => setAdjMode(e.target.value as PricingAdjustmentModeType)}
+                className="w-full h-9 rounded-lg border border-border bg-background px-2 text-xs font-semibold"
+              >
+                <option value="FIXED_PAISE">Exact Price (₹)</option>
+                <option value="PERCENT_DELTA">% Delta (+/-)</option>
+                <option value="FLAT_DELTA">Flat ₹ (+/-)</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold block mb-1">Value</label>
+              {adjMode === 'FIXED_PAISE' ? (
+                <Input
+                  type="number"
+                  min={100}
+                  value={rupees}
+                  onChange={e => setRupees(e.target.value)}
+                  className="h-9 text-xs"
+                  required
+                />
+              ) : adjMode === 'PERCENT_DELTA' ? (
+                <Input
+                  type="number"
+                  min={-90}
+                  max={300}
+                  value={percent}
+                  onChange={e => setPercent(e.target.value)}
+                  className="h-9 text-xs"
+                  required
+                />
+              ) : (
+                <Input
+                  type="number"
+                  value={flatRupees}
+                  onChange={e => setFlatRupees(e.target.value)}
+                  className="h-9 text-xs"
+                  required
+                />
+              )}
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="text-xs font-semibold block mb-1">Title (optional)</label>
+              <Input
+                value={label}
+                onChange={e => setLabel(e.target.value)}
+                placeholder="e.g. Weekend Prime"
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div
+              className="md:col-span-1 flex items-center gap-1.5 pb-1.5"
+              title="Lock final price"
+            >
+              <ToggleSwitch checked={lockPrice} onChange={setLockPrice} />
+              <Lock className="h-3.5 w-3.5 text-amber-400" />
+            </div>
+
+            <div className="md:col-span-12 flex justify-end">
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+              >
+                <CalendarClock className="h-4 w-4" />
+                {isSubmitting ? 'Applying...' : `Apply to ${summary.windows.length} Slot Window(s)`}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+    </div>
+  );
+}

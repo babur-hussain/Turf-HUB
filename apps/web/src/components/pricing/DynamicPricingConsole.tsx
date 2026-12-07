@@ -9,8 +9,8 @@ import {
   type GlobalPricingPolicyDto,
   type ManualOverridePayload,
   type PricingPreviewResponseDto,
-  type PricingPreviewSlotDto,
   type PricingRuleDto,
+  type PricingRuleKindType,
   type SessionPackageDiscountConfig,
 } from '@turfhub/api-client';
 import { getBrowserApiClient } from '@/lib/api/browser';
@@ -28,19 +28,19 @@ import {
   Clock,
   Sliders,
   Trash2,
-  Pencil,
   Lock,
   ShieldCheck,
   Search,
-  TrendingUp,
-  TrendingDown,
   RefreshCw,
   Layers,
-  Eye,
+  Grid3X3,
+  KanbanSquare,
   AlertTriangle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PricingRuleFormModal, ManualSlotOverrideModal } from './PricingRuleFormModal';
+import { PricingRulesKanbanBoard } from './PricingRulesKanbanBoard';
+import { SlotPricingGridEditor } from './SlotPricingGridEditor';
 
 const BASE_GRID_OPTIONS = [
   { value: 30, label: '30 min (Best for mixing 1h, 1.5h, 2h, 3h)' },
@@ -99,12 +99,11 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
   const [loadingGround, setLoadingGround] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<
-    'rules' | 'overrides' | 'durations' | 'simulator' | 'policy'
-  >('rules');
+  const [activeTab, setActiveTab] = useState<ConsoleTab>('rules');
 
   // Rule & Override modals
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [defaultRuleKind, setDefaultRuleKind] = useState<PricingRuleKindType>('DYNAMIC');
   const [editingRule, setEditingRule] = useState<PricingRuleDto | null>(null);
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
 
@@ -116,7 +115,7 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
   const [maxSlots, setMaxSlots] = useState('6');
   const [packageDiscounts, setPackageDiscounts] = useState<SessionPackageDiscountConfig[]>([]);
 
-  // Simulator state
+  // Simulator / Interactive Grid state
   const todayStr = new Date().toISOString().slice(0, 10);
   const [simFrom, setSimFrom] = useState(todayStr);
   const [simTo, setSimTo] = useState(() => {
@@ -128,10 +127,6 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
   const [simSessionDuration, setSimSessionDuration] = useState<number>(0);
   const [previewData, setPreviewData] = useState<PricingPreviewResponseDto | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
-  const [inspectedSlot, setInspectedSlot] = useState<{
-    date: string;
-    slot: PricingPreviewSlotDto;
-  } | null>(null);
 
   // Admin Policy editor state
   const [policyDraft, setPolicyDraft] = useState<GlobalPricingPolicyDto | null>(null);
@@ -411,6 +406,56 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
     }
   };
 
+  const handleMoveRuleColumn = async (
+    rule: PricingRuleDto,
+    targetColumn: 'BASE' | 'DYNAMIC' | 'MANUAL_OVERRIDE' | 'PAUSED',
+  ) => {
+    const id = rule._id || rule.id || '';
+    const patch: Partial<CreateRuleInput> =
+      targetColumn === 'PAUSED' ? { active: false } : { active: true, ruleKind: targetColumn };
+    try {
+      if (mode === 'admin') {
+        await pricingApi.adminUpdateRule(id, patch);
+      } else {
+        await pricingApi.ownerUpdateRule(id, patch);
+      }
+      toast.success(
+        targetColumn === 'PAUSED'
+          ? `Paused "${rule.name}"`
+          : `Moved "${rule.name}" to ${targetColumn}`,
+      );
+      await loadGroundWorkspace(selectedGroundId);
+      await loadSimulation();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Could not move rule between columns'));
+    }
+  };
+
+  const handleAdjustPriority = async (rule: PricingRuleDto, delta: number) => {
+    const id = rule._id || rule.id || '';
+    const nextPriority = (rule.priority ?? 0) + delta;
+    try {
+      if (mode === 'admin') {
+        await pricingApi.adminUpdateRule(id, { priority: nextPriority });
+      } else {
+        await pricingApi.ownerUpdateRule(id, { priority: nextPriority });
+      }
+      await loadGroundWorkspace(selectedGroundId);
+      await loadSimulation();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Could not update priority'));
+    }
+  };
+
+  const handleShiftWeek = (daysDelta: number) => {
+    const fromD = new Date(`${simFrom}T00:00:00Z`);
+    const toD = new Date(`${simTo}T00:00:00Z`);
+    fromD.setUTCDate(fromD.getUTCDate() + daysDelta);
+    toD.setUTCDate(toD.getUTCDate() + daysDelta);
+    setSimFrom(fromD.toISOString().slice(0, 10));
+    setSimTo(toD.toISOString().slice(0, 10));
+  };
+
   const toggleAllowedSession = (mins: number) => {
     setAllowedSessions(prev =>
       prev.includes(mins)
@@ -665,10 +710,10 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-2">
         {[
-          { id: 'rules', label: 'Smart Rules Engine', icon: Sparkles },
-          { id: 'overrides', label: 'Manual Slot Overrides (1d–9d / Perm)', icon: CalendarClock },
+          { id: 'rules', label: 'Rules Kanban Board', icon: KanbanSquare },
+          { id: 'simulator', label: 'Interactive Slot Grid', icon: Grid3X3 },
+          { id: 'overrides', label: 'Slot Overrides (1d–9d / Perm)', icon: CalendarClock },
           { id: 'durations', label: 'Custom Slot & Session Durations', icon: Clock },
-          { id: 'simulator', label: 'Live Simulator & Matrix', icon: Eye },
           ...(mode === 'admin'
             ? [{ id: 'policy', label: 'Platform Guardrails', icon: ShieldCheck }]
             : []),
@@ -694,186 +739,27 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
         })}
       </div>
 
-      {/* TAB 1: Smart Rules & Base Slabs */}
+      {/* TAB 1: Interactive Kanban Rules Pipeline Board */}
       {activeTab === 'rules' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">
-              Active Pricing Layers ({baseAndDynamicRules.length})
-            </h2>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingRule(null);
-                setRuleModalOpen(true);
-              }}
-              disabled={!selectedGroundId}
-              className="gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              New Rule
-            </Button>
-          </div>
-
-          {loadingGround ? (
-            <Card>
-              <CardContent className="p-8 text-center text-sm text-muted-foreground">
-                Loading pricing rules...
-              </CardContent>
-            </Card>
-          ) : baseAndDynamicRules.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  No pricing rules configured for this ground yet. Add a Base Rate Slab or Smart
-                  Dynamic Rule to start.
-                </p>
-                <Button
-                  onClick={() => {
-                    setEditingRule(null);
-                    setRuleModalOpen(true);
-                  }}
-                >
-                  Create First Pricing Rule
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              {baseAndDynamicRules.map(rule => {
-                const rid = rule._id || rule.id || rule.name;
-                const isDynamic = rule.ruleKind === 'DYNAMIC';
-                const isAdminProtected = mode === 'owner' && rule.managedByRole === 'ADMIN';
-                const rateDisplay =
-                  rule.adjustmentMode === 'PERCENT_DELTA'
-                    ? `${(rule.adjustmentBps || 0) >= 0 ? '+' : ''}${((rule.adjustmentBps || 0) / 100).toFixed(1)}%`
-                    : rule.adjustmentMode === 'FLAT_DELTA'
-                      ? `${(rule.adjustmentPaise || 0) >= 0 ? '+' : ''}${formatPaise(rule.adjustmentPaise)}`
-                      : formatPaise(rule.pricePaise);
-
-                return (
-                  <Card key={rid} className={cn(!rule.active && 'opacity-60 border-dashed')}>
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-sm">{rule.name}</span>
-                            <Badge
-                              variant={isDynamic ? 'default' : 'secondary'}
-                              className="text-[10px]"
-                            >
-                              {isDynamic ? 'DYNAMIC' : 'BASE SLAB'}
-                            </Badge>
-                            {rule.managedByRole === 'ADMIN' && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] border-sky-500/40 text-sky-600"
-                              >
-                                ADMIN
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="text-xs text-muted-foreground flex flex-wrap gap-2">
-                            <span>
-                              {rule.startTime} – {rule.endTime}
-                            </span>
-                            <span>•</span>
-                            <span>{rule.dayType}</span>
-                            {rule.daysOfWeek && rule.daysOfWeek.length > 0 && (
-                              <span>({rule.daysOfWeek.join(',')})</span>
-                            )}
-                            <span>• Priority {rule.priority}</span>
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <div
-                            className={cn(
-                              'text-lg font-bold',
-                              rule.adjustmentMode === 'PERCENT_DELTA' &&
-                                (rule.adjustmentBps || 0) < 0
-                                ? 'text-emerald-600'
-                                : isDynamic
-                                  ? 'text-primary'
-                                  : 'text-foreground',
-                            )}
-                          >
-                            {rateDisplay}
-                          </div>
-                          {isDynamic && (
-                            <div className="text-[10px] text-muted-foreground uppercase">
-                              {rule.stackMode || 'STACK'}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Smart Conditions Chips */}
-                      <div className="flex flex-wrap gap-1.5">
-                        {rule.occupancyThresholdPct !== undefined && (
-                          <Badge variant="outline" className="text-[10px]">
-                            Occupancy ≥ {rule.occupancyThresholdPct}%
-                          </Badge>
-                        )}
-                        {rule.minLeadMinutes !== undefined && (
-                          <Badge variant="outline" className="text-[10px]">
-                            Early-Bird ≥ {Math.round(rule.minLeadMinutes / 60)}h ahead
-                          </Badge>
-                        )}
-                        {rule.maxLeadMinutes !== undefined && (
-                          <Badge variant="outline" className="text-[10px]">
-                            Last-Minute ≤ {Math.round(rule.maxLeadMinutes / 60)}h left
-                          </Badge>
-                        )}
-                        {rule.validFrom && (
-                          <Badge variant="outline" className="text-[10px]">
-                            {rule.validFrom.slice(0, 10)} → {rule.validTo?.slice(0, 10) || '∞'}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-border">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={rule.active}
-                            disabled={isAdminProtected}
-                            onCheckedChange={val => handleToggleRuleActive(rule, val)}
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            {isAdminProtected ? 'Admin Managed' : rule.active ? 'Active' : 'Paused'}
-                          </span>
-                        </div>
-
-                        {!isAdminProtected && (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setEditingRule(rule);
-                                setRuleModalOpen(true);
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => handleDeleteRule(rule)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <PricingRulesKanbanBoard
+          mode={mode}
+          rules={rules}
+          loading={loadingGround}
+          onAddRule={kind => {
+            setEditingRule(null);
+            setDefaultRuleKind(kind || 'DYNAMIC');
+            setRuleModalOpen(true);
+          }}
+          onAddOverride={() => setOverrideModalOpen(true)}
+          onEditRule={rule => {
+            setEditingRule(rule);
+            setRuleModalOpen(true);
+          }}
+          onDeleteRule={handleDeleteRule}
+          onToggleActive={handleToggleRuleActive}
+          onMoveRuleColumn={handleMoveRuleColumn}
+          onAdjustPriority={handleAdjustPriority}
+        />
       )}
 
       {/* TAB 2: Manual Slot Overrides */}
@@ -1276,163 +1162,22 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
         </div>
       )}
 
-      {/* TAB 4: Live Pricing Simulator & Weekly Matrix */}
+      {/* TAB 4: Interactive Spreadsheet Slot Grid Editor */}
       {activeTab === 'simulator' && (
-        <div className="space-y-4">
-          <Card>
-            <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-              <div>
-                <Label className="text-xs">From Date</Label>
-                <Input type="date" value={simFrom} onChange={e => setSimFrom(e.target.value)} />
-              </div>
-              <div>
-                <Label className="text-xs">To Date</Label>
-                <Input type="date" value={simTo} onChange={e => setSimTo(e.target.value)} />
-              </div>
-              <div>
-                <Label className="text-xs">
-                  Simulated Demand Occupancy: <strong>{simOccupancy}%</strong>
-                </Label>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={simOccupancy}
-                  onChange={e => setSimOccupancy(Number(e.target.value))}
-                  className="w-full mt-2 accent-primary"
-                />
-              </div>
-              <div>
-                <Label className="text-xs">Preview Session Length</Label>
-                <div className="flex gap-2">
-                  <select
-                    value={simSessionDuration}
-                    onChange={e => setSimSessionDuration(Number(e.target.value))}
-                    className="flex-1 h-10 rounded-lg border border-border bg-background px-3 text-sm"
-                  >
-                    <option value={0}>Single Base Slot</option>
-                    {allowedSessions.map(d => (
-                      <option key={d} value={d}>
-                        {formatDurationLabel(d)}
-                      </option>
-                    ))}
-                  </select>
-                  <Button onClick={loadSimulation} disabled={loadingPreview}>
-                    {loadingPreview ? '...' : 'Run'}
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {inspectedSlot && (
-            <Card className="border-primary/40 bg-primary/5">
-              <CardContent className="p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold text-sm">
-                    Rule Resolution Trace — {inspectedSlot.date} ({inspectedSlot.slot.startTime}–
-                    {inspectedSlot.slot.endTime})
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setInspectedSlot(null)}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {inspectedSlot.slot.appliedRules.map((step, i) => (
-                    <div
-                      key={i}
-                      className="px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs"
-                    >
-                      <span className="font-semibold">{step.name}</span>{' '}
-                      <span className="text-muted-foreground">({step.ruleKind})</span> →{' '}
-                      <strong className="text-primary">
-                        {formatPaise(step.resultingPricePaise)}
-                      </strong>
-                      {step.deltaPaise !== 0 && (
-                        <span
-                          className={cn(
-                            'ml-1 font-medium',
-                            step.deltaPaise > 0 ? 'text-amber-600' : 'text-emerald-600',
-                          )}
-                        >
-                          ({step.deltaPaise > 0 ? '+' : ''}
-                          {formatPaise(step.deltaPaise)})
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="space-y-3">
-            {(previewData?.grid || []).map(day => (
-              <Card key={day.date}>
-                <CardContent className="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="font-semibold text-sm">
-                      {day.date} <span className="text-muted-foreground">({day.dayName})</span>
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      {day.slots.length} slots (tap any slot to inspect rule calculation)
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
-                    {day.slots.map(slot => {
-                      const shownPaise = slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise;
-                      return (
-                        <button
-                          key={`${day.date}-${slot.startTime}`}
-                          type="button"
-                          onClick={() => setInspectedSlot({ date: day.date, slot })}
-                          className={cn(
-                            'p-2 rounded-lg border text-left transition-all hover:border-primary',
-                            slot.hasManualOverride
-                              ? 'border-amber-500/50 bg-amber-500/10'
-                              : slot.dynamicDeltaPaise > 0
-                                ? 'border-rose-500/40 bg-rose-500/5'
-                                : slot.dynamicDeltaPaise < 0
-                                  ? 'border-emerald-500/40 bg-emerald-500/5'
-                                  : 'border-border bg-card',
-                          )}
-                        >
-                          <div className="text-[11px] text-muted-foreground flex items-center justify-between">
-                            <span>{slot.startTime}</span>
-                            {slot.isLockedOverride && (
-                              <Lock className="h-2.5 w-2.5 text-amber-500" />
-                            )}
-                            {!slot.hasManualOverride && slot.dynamicDeltaPaise > 0 && (
-                              <TrendingUp className="h-2.5 w-2.5 text-rose-500" />
-                            )}
-                            {!slot.hasManualOverride && slot.dynamicDeltaPaise < 0 && (
-                              <TrendingDown className="h-2.5 w-2.5 text-emerald-500" />
-                            )}
-                          </div>
-                          <div className="font-bold text-sm mt-0.5">{formatPaise(shownPaise)}</div>
-                          {slot.sessionPreview?.packageDiscountPaise ? (
-                            <div className="text-[10px] text-emerald-600 font-medium">
-                              Pack saved {formatPaise(slot.sessionPreview.packageDiscountPaise)}
-                            </div>
-                          ) : slot.dynamicDeltaPaise !== 0 ? (
-                            <div className="text-[10px] text-muted-foreground line-through">
-                              {formatPaise(slot.basePricePaise)}
-                            </div>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
+        <SlotPricingGridEditor
+          previewData={previewData}
+          loading={loadingPreview}
+          fromDate={simFrom}
+          toDate={simTo}
+          occupancyPct={simOccupancy}
+          sessionDurationMinutes={simSessionDuration}
+          allowedSessions={allowedSessions}
+          isSubmitting={submitting}
+          onShiftWeek={handleShiftWeek}
+          onChangeOccupancy={setSimOccupancy}
+          onChangeSessionDuration={setSimSessionDuration}
+          onApplyBatchOverride={handleSaveManualOverride}
+        />
       )}
 
       {/* TAB 5: Admin Platform Guardrails */}
@@ -1575,6 +1320,7 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
         open={ruleModalOpen}
         onOpenChange={setRuleModalOpen}
         editingRule={editingRule}
+        defaultRuleKind={defaultRuleKind}
         availableGrounds={venueGrounds}
         selectedGroundId={selectedGroundId}
         allowMultiGround={mode === 'admin'}
