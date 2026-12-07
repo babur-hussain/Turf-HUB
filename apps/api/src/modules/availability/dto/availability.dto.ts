@@ -99,6 +99,21 @@ export class SlotItemDto {
   pricePaise!: number;
 
   @ApiPropertyOptional({
+    example: 100000,
+    description: 'Underlying base rate in integer paise before dynamic modifiers',
+  })
+  basePricePaise?: number;
+
+  @ApiPropertyOptional({ example: true })
+  isDynamic?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  hasManualOverride?: boolean;
+
+  @ApiPropertyOptional({ example: 'Peak Surge' })
+  priceTag?: string;
+
+  @ApiPropertyOptional({
     example: 540,
     description: 'Seconds remaining if held by authenticated user',
   })
@@ -126,6 +141,24 @@ export class GroundAvailabilityDto {
 
   @ApiProperty({ example: 60 })
   slotDurationMinutes!: number;
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [60, 90, 120, 180],
+    description: 'Custom bookable session durations configured on this ground',
+  })
+  allowedSessionDurations?: number[];
+
+  @ApiPropertyOptional({
+    description: 'Multi-hour session package discounts or fixed bundle rates',
+  })
+  sessionPackageDiscounts?: Array<{
+    durationMinutes: number;
+    label?: string;
+    discountBps?: number;
+    fixedTotalPaise?: number;
+    active?: boolean;
+  }>;
 
   @ApiProperty({ example: 1 })
   minBookingSlots!: number;

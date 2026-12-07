@@ -57,7 +57,7 @@ export function getResponsiveMetrics(
 
   const gridColumns = safeWidth >= 1060 ? 3 : isTablet ? 2 : 1;
   const twoColumnOnTablet = isTablet ? 2 : 1;
-  const slotColumns = safeWidth >= 960 ? 5 : safeWidth >= 680 ? 4 : 3;
+  const slotColumns = safeWidth >= 960 ? 5 : safeWidth >= 680 ? 4 : safeWidth >= 350 ? 3 : 2;
 
   const effectiveContainerWidth = Math.min(safeWidth, contentMaxWidth);
   const contentInnerWidth = Math.max(effectiveContainerWidth - horizontalPadding * 2, 240);
@@ -83,9 +83,14 @@ export function getResponsiveMetrics(
 /**
  * Computes exact equal-width pixel card size for a fixed column count and gap.
  */
-export function getGridCardWidth(containerWidth: number, columns: number, gap: number): number {
+export function getGridCardWidth(
+  containerWidth: number,
+  columns: number,
+  gap: number,
+  minCardWidth = 48,
+): number {
   const safeCols = Math.max(1, columns);
-  return Math.max(Math.floor((containerWidth - gap * (safeCols - 1)) / safeCols), 120);
+  return Math.max(Math.floor((containerWidth - gap * (safeCols - 1)) / safeCols), minCardWidth);
 }
 
 /**

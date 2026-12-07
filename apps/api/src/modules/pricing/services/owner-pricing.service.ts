@@ -1,40 +1,36 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
-import { format, toZonedTime } from 'date-fns-tz';
-import { DayType, DEFAULT_TIMEZONE, VenueStatus } from '@turfhub/shared';
+import {
+  DEFAULT_TIMEZONE,
+  PricingAdjustmentMode,
+  PricingRuleKind,
+  VenueStatus,
+} from '@turfhub/shared';
 import { PricingRuleRepository } from '../repositories/pricing-rule.repository';
 import { GroundRepository } from '../../venues/repositories/ground.repository';
 import { VenueRepository } from '../../venues/repositories/venue.repository';
 import { PricingCoverageService } from './pricing-coverage.service';
-import { PricingHelper } from '../helpers/pricing.helper';
+import { PricingHelper, PricingResolutionContext } from '../helpers/pricing.helper';
 import { AuditLogService } from '../../admin/services/audit-log.service';
+import { AdminSettingsService } from '../../admin/services/admin-settings.service';
+import {
+  buildManualOverrideRulePayloads,
+  buildPricingSimulationGrid,
+  ManualOverrideBuilderInput,
+  NormalizedPricingRuleInput,
+  RulePolicyBounds,
+  validateRuleFieldsAgainstBounds,
+} from '../helpers/pricing-rule-builder.helper';
 
-export interface CreatePricingRuleDto {
-  name: string;
-  dayType: DayType;
-  dates?: Date[];
-  startTime: string; // HH:mm
-  endTime: string; // HH:mm
-  pricePaise: number;
-  priority?: number;
-  validFrom?: Date;
-  validTo?: Date;
-  active?: boolean;
-}
-
-export interface UpdatePricingRuleDto {
-  name?: string;
-  dayType?: DayType;
-  dates?: Date[];
-  startTime?: string;
-  endTime?: string;
-  pricePaise?: number;
-  priority?: number;
-  validFrom?: Date;
-  validTo?: Date;
-  active?: boolean;
-}
+export type CreatePricingRuleDto = NormalizedPricingRuleInput;
+export type UpdatePricingRuleDto = Partial<NormalizedPricingRuleInput>;
 
 @Injectable()
 export class OwnerPricingService {
@@ -46,12 +42,48 @@ export class OwnerPricingService {
     private readonly groundRepo: GroundRepository,
     private readonly venueRepo: VenueRepository,
     private readonly coverageService: PricingCoverageService,
-    private readonly pricingHelper: PricingHelper,
+    _pricingHelper: PricingHelper,
     private readonly auditLog: AuditLogService,
     private readonly configService: ConfigService,
+    @Optional() private readonly adminSettingsService?: AdminSettingsService,
   ) {
     this.minPricePaise = Number(this.configService.get('MIN_SLOT_PRICE_PAISE')) || 10000;
     this.maxPricePaise = Number(this.configService.get('MAX_SLOT_PRICE_PAISE')) || 5000000;
+  }
+
+  private async getEffectiveBounds(): Promise<
+    RulePolicyBounds & {
+      allowOwnerDynamicRules: boolean;
+      allowOwnerManualOverrides: boolean;
+    }
+  > {
+    if (!this.adminSettingsService) {
+      return {
+        minSlotPricePaise: this.minPricePaise,
+        maxSlotPricePaise: this.maxPricePaise,
+        allowOwnerDynamicRules: true,
+        allowOwnerManualOverrides: true,
+      };
+    }
+    try {
+      const policy = await this.adminSettingsService.getPricingPolicy();
+      return {
+        minSlotPricePaise: policy.minSlotPricePaise ?? this.minPricePaise,
+        maxSlotPricePaise: policy.maxSlotPricePaise ?? this.maxPricePaise,
+        maxSurgeBps: policy.maxSurgeBps,
+        maxDiscountBps: policy.maxDiscountBps,
+        dynamicPricingEnabled: policy.dynamicPricingEnabled,
+        allowOwnerDynamicRules: policy.allowOwnerDynamicRules ?? true,
+        allowOwnerManualOverrides: policy.allowOwnerManualOverrides ?? true,
+      };
+    } catch {
+      return {
+        minSlotPricePaise: this.minPricePaise,
+        maxSlotPricePaise: this.maxPricePaise,
+        allowOwnerDynamicRules: true,
+        allowOwnerManualOverrides: true,
+      };
+    }
   }
 
   async getPricingRules(groundId: string) {
@@ -68,10 +100,19 @@ export class OwnerPricingService {
       throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
     }
 
-    if (dto.pricePaise < this.minPricePaise || dto.pricePaise > this.maxPricePaise) {
+    const bounds = await this.getEffectiveBounds();
+    try {
+      validateRuleFieldsAgainstBounds(
+        {
+          ...dto,
+          adjustmentMode: dto.adjustmentMode ?? PricingAdjustmentMode.FIXED_PAISE,
+        },
+        bounds,
+      );
+    } catch (err: any) {
       return {
         valid: false,
-        error: `Price must be between ${this.minPricePaise} and ${this.maxPricePaise} paise`,
+        error: err?.response?.message || err?.message || 'Invalid pricing rule bounds',
       };
     }
 
@@ -81,6 +122,7 @@ export class OwnerPricingService {
       startTime: dto.startTime,
       endTime: dto.endTime,
       priority: dto.priority ?? 0,
+      ruleKind: dto.ruleKind ?? PricingRuleKind.BASE,
     });
 
     if (overlap) {
@@ -106,12 +148,29 @@ export class OwnerPricingService {
       throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
     }
 
-    if (dto.pricePaise < this.minPricePaise || dto.pricePaise > this.maxPricePaise) {
-      throw new BadRequestException({
-        code: 'PRICE_OUT_OF_BOUNDS',
-        message: `Price must be between ${this.minPricePaise} and ${this.maxPricePaise} paise`,
+    const bounds = await this.getEffectiveBounds();
+    const ruleKind = dto.ruleKind ?? PricingRuleKind.BASE;
+
+    if (ruleKind === PricingRuleKind.DYNAMIC && !bounds.allowOwnerDynamicRules) {
+      throw new ForbiddenException({
+        code: 'OWNER_DYNAMIC_RULES_DISABLED',
+        message: 'Dynamic pricing rules are currently restricted to Admin governance.',
       });
     }
+    if (ruleKind === PricingRuleKind.MANUAL_OVERRIDE && !bounds.allowOwnerManualOverrides) {
+      throw new ForbiddenException({
+        code: 'OWNER_MANUAL_OVERRIDES_DISABLED',
+        message: 'Manual slot overrides are currently restricted to Admin governance.',
+      });
+    }
+
+    validateRuleFieldsAgainstBounds(
+      {
+        ...dto,
+        adjustmentMode: dto.adjustmentMode ?? PricingAdjustmentMode.FIXED_PAISE,
+      },
+      bounds,
+    );
 
     const overlap = await this.pricingRuleRepo.findOverlappingRule(groundId, {
       dayType: dto.dayType,
@@ -119,6 +178,7 @@ export class OwnerPricingService {
       startTime: dto.startTime,
       endTime: dto.endTime,
       priority: dto.priority ?? 0,
+      ruleKind,
     });
 
     if (overlap) {
@@ -131,12 +191,27 @@ export class OwnerPricingService {
     const rule = await this.pricingRuleRepo.create({
       groundId: new Types.ObjectId(groundId),
       name: dto.name,
+      ruleKind,
+      adjustmentMode: dto.adjustmentMode ?? PricingAdjustmentMode.FIXED_PAISE,
       dayType: dto.dayType,
+      daysOfWeek: dto.daysOfWeek || [],
       dates: dto.dates || [],
       startTime: dto.startTime,
       endTime: dto.endTime,
-      pricePaise: dto.pricePaise,
+      pricePaise: dto.pricePaise ?? 0,
+      adjustmentBps: dto.adjustmentBps,
+      adjustmentPaise: dto.adjustmentPaise,
+      stackMode: dto.stackMode,
       priority: dto.priority ?? 0,
+      occupancyThresholdPct: dto.occupancyThresholdPct,
+      minLeadMinutes: dto.minLeadMinutes,
+      maxLeadMinutes: dto.maxLeadMinutes,
+      overrideMode: dto.overrideMode,
+      overrideDays: dto.overrideDays,
+      lockPrice: dto.lockPrice ?? true,
+      reason: dto.reason,
+      managedByRole: 'OWNER',
+      createdBy: Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : undefined,
       validFrom: dto.validFrom,
       validTo: dto.validTo,
       active: dto.active ?? true,
@@ -150,12 +225,73 @@ export class OwnerPricingService {
       action: 'PRICING_RULE_CREATED',
       entity: 'PricingRule',
       entityId: rule.id,
-      after: { name: rule.name, groundId, pricePaise: rule.pricePaise },
+      after: {
+        name: rule.name,
+        groundId,
+        ruleKind: rule.ruleKind,
+        pricePaise: rule.pricePaise,
+      },
       ip,
       userAgent,
     });
 
     return rule;
+  }
+
+  async createManualOverride(
+    groundId: string,
+    dto: ManualOverrideBuilderInput,
+    userId: string,
+    ip?: string,
+    userAgent?: string,
+  ) {
+    const ground = await this.groundRepo.findById(groundId);
+    if (!ground) {
+      throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
+    }
+
+    const bounds = await this.getEffectiveBounds();
+    if (!bounds.allowOwnerManualOverrides) {
+      throw new ForbiddenException({
+        code: 'OWNER_MANUAL_OVERRIDES_DISABLED',
+        message: 'Manual slot overrides are currently restricted to Admin governance.',
+      });
+    }
+
+    const venue = await this.venueRepo.findById(ground.venueId.toString());
+    const timezone = venue?.timezone || DEFAULT_TIMEZONE;
+
+    const payloads = buildManualOverrideRulePayloads(dto, timezone, 'OWNER', userId, bounds);
+
+    const created = [];
+    for (const p of payloads) {
+      const rule = await this.pricingRuleRepo.create({
+        ...p,
+        groundId: new Types.ObjectId(groundId),
+        createdBy: Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : undefined,
+      } as any);
+      created.push(rule);
+    }
+
+    await this.recomputeVenuePricing(ground.venueId.toString());
+
+    await this.auditLog.record({
+      actorId: userId,
+      tenantId: ground.tenantId.toString(),
+      action: 'MANUAL_SLOT_OVERRIDE_CREATED',
+      entity: 'PricingRule',
+      entityId: created[0]?.id || groundId,
+      after: {
+        groundId,
+        overrideMode: dto.overrideMode,
+        count: created.length,
+        name: dto.name,
+      },
+      ip,
+      userAgent,
+    });
+
+    return created;
   }
 
   async updatePricingRule(
@@ -170,17 +306,31 @@ export class OwnerPricingService {
       throw new NotFoundException({ code: 'RULE_NOT_FOUND', message: 'Pricing rule not found' });
     }
 
+    if ((rule as any).managedByRole === 'ADMIN') {
+      throw new ForbiddenException({
+        code: 'ADMIN_RULE_PROTECTED',
+        message:
+          'This pricing rule was configured by Super-Admin and can only be edited from Admin Console.',
+      });
+    }
+
     const ground = await this.groundRepo.findById(rule.groundId.toString());
     const venue = ground ? await this.venueRepo.findById(ground.venueId.toString()) : null;
+    const bounds = await this.getEffectiveBounds();
 
-    if (dto.pricePaise !== undefined) {
-      if (dto.pricePaise < this.minPricePaise || dto.pricePaise > this.maxPricePaise) {
-        throw new BadRequestException({
-          code: 'PRICE_OUT_OF_BOUNDS',
-          message: `Price must be between ${this.minPricePaise} and ${this.maxPricePaise} paise`,
-        });
-      }
-    }
+    const effectiveMode =
+      dto.adjustmentMode ?? (rule as any).adjustmentMode ?? PricingAdjustmentMode.FIXED_PAISE;
+    validateRuleFieldsAgainstBounds(
+      {
+        adjustmentMode: effectiveMode,
+        pricePaise: dto.pricePaise ?? rule.pricePaise,
+        adjustmentBps: dto.adjustmentBps ?? (rule as any).adjustmentBps,
+        adjustmentPaise: dto.adjustmentPaise ?? (rule as any).adjustmentPaise,
+        minLeadMinutes: dto.minLeadMinutes ?? (rule as any).minLeadMinutes,
+        maxLeadMinutes: dto.maxLeadMinutes ?? (rule as any).maxLeadMinutes,
+      },
+      bounds,
+    );
 
     const merged = {
       dayType: dto.dayType ?? rule.dayType,
@@ -188,6 +338,7 @@ export class OwnerPricingService {
       startTime: dto.startTime ?? rule.startTime,
       endTime: dto.endTime ?? rule.endTime,
       priority: dto.priority ?? rule.priority,
+      ruleKind: dto.ruleKind ?? (rule as any).ruleKind ?? PricingRuleKind.BASE,
     };
 
     const overlap = await this.pricingRuleRepo.findOverlappingRule(
@@ -209,10 +360,10 @@ export class OwnerPricingService {
     if (venue && venue.status === VenueStatus.LIVE) {
       const coverage = await this.coverageService.check(rule.groundId.toString());
       if (!coverage.covered) {
-        // Rollback change
         await this.pricingRuleRepo.findByIdAndUpdate(ruleId, {
           $set: {
             name: rule.name,
+            ruleKind: (rule as any).ruleKind,
             dayType: rule.dayType,
             dates: rule.dates,
             startTime: rule.startTime,
@@ -255,26 +406,37 @@ export class OwnerPricingService {
       throw new NotFoundException({ code: 'RULE_NOT_FOUND', message: 'Pricing rule not found' });
     }
 
+    if ((rule as any).managedByRole === 'ADMIN') {
+      throw new ForbiddenException({
+        code: 'ADMIN_RULE_PROTECTED',
+        message:
+          'This pricing rule was configured by Super-Admin and can only be deleted from Admin Console.',
+      });
+    }
+
     const ground = await this.groundRepo.findById(rule.groundId.toString());
     const venue = ground ? await this.venueRepo.findById(ground.venueId.toString()) : null;
 
-    // Check if venue is LIVE: test if deleting would create gap
     await this.pricingRuleRepo.deleteById(ruleId);
 
     if (venue && venue.status === VenueStatus.LIVE) {
       const coverage = await this.coverageService.check(rule.groundId.toString());
       if (!coverage.covered) {
-        // Restore rule
         await this.pricingRuleRepo.create({
           _id: rule._id,
           tenantId: rule.tenantId,
           groundId: rule.groundId,
           name: rule.name,
+          ruleKind: (rule as any).ruleKind,
+          adjustmentMode: (rule as any).adjustmentMode,
           dayType: rule.dayType,
+          daysOfWeek: (rule as any).daysOfWeek,
           dates: rule.dates,
           startTime: rule.startTime,
           endTime: rule.endTime,
           pricePaise: rule.pricePaise,
+          adjustmentBps: (rule as any).adjustmentBps,
+          adjustmentPaise: (rule as any).adjustmentPaise,
           priority: rule.priority,
           validFrom: rule.validFrom,
           validTo: rule.validTo,
@@ -307,7 +469,12 @@ export class OwnerPricingService {
     return { success: true, message: 'Pricing rule deleted' };
   }
 
-  async pricingPreview(groundId: string, fromDateStr: string, toDateStr: string) {
+  async pricingPreview(
+    groundId: string,
+    fromDateStr: string,
+    toDateStr: string,
+    options?: { simulatedOccupancyPct?: number; sessionDurationMinutes?: number },
+  ) {
     const ground = await this.groundRepo.findById(groundId);
     if (!ground) {
       throw new NotFoundException({ code: 'GROUND_NOT_FOUND', message: 'Ground not found' });
@@ -315,63 +482,40 @@ export class OwnerPricingService {
 
     const venue = await this.venueRepo.findById(ground.venueId.toString());
     const timezone = venue?.timezone || DEFAULT_TIMEZONE;
+    const weekendDays: number[] = (venue as any)?.weekendDays || [0, 6];
+    const rules = await this.pricingRuleRepo.findActiveByGround(groundId);
+    const bounds = await this.getEffectiveBounds();
 
-    const from = new Date(fromDateStr);
-    const to = new Date(toDateStr);
+    const context: PricingResolutionContext = {
+      now: new Date(),
+      occupancyPct: options?.simulatedOccupancyPct,
+      dynamicPricingEnabled: bounds.dynamicPricingEnabled,
+      minPricePaise: bounds.minSlotPricePaise,
+      maxPricePaise: bounds.maxSlotPricePaise,
+      maxSurgeBps: bounds.maxSurgeBps,
+      maxDiscountBps: bounds.maxDiscountBps,
+    };
 
-    const previewGrid: Array<{
-      date: string;
-      slots: Array<{ startTime: string; endTime: string; pricePaise: number }>;
-    }> = [];
+    const previewGrid = buildPricingSimulationGrid({
+      ground,
+      rules,
+      timezone,
+      weekendDays,
+      fromDateStr,
+      toDateStr,
+      context,
+      sessionDurationMinutes: options?.sessionDurationMinutes,
+    });
 
-    const current = new Date(from);
-    while (current <= to) {
-      const zonedDay = toZonedTime(current, timezone);
-      const dateStr = format(zonedDay, 'yyyy-MM-dd', { timeZone: timezone });
-      const dayOfWeek = zonedDay.getDay();
-
-      const windows = ground.operatingHours.filter(h => h.dayOfWeek === dayOfWeek);
-      const daySlots: Array<{ startTime: string; endTime: string; pricePaise: number }> = [];
-
-      for (const w of windows) {
-        const [openH, openM] = w.open.split(':').map(Number);
-        const [closeH, closeM] = w.close.split(':').map(Number);
-        const openMin = (openH || 0) * 60 + (openM || 0);
-        let closeMin = (closeH || 0) * 60 + (closeM || 0);
-        if (closeMin <= openMin) closeMin += 24 * 60;
-
-        let cur = openMin;
-        const dur = ground.slotDurationMinutes || 60;
-        while (cur + dur <= closeMin) {
-          const sH = Math.floor((cur % 1440) / 60);
-          const sM = cur % 60;
-          const eH = Math.floor(((cur + dur) % 1440) / 60);
-          const eM = (cur + dur) % 60;
-
-          const sTime = `${String(sH).padStart(2, '0')}:${String(sM).padStart(2, '0')}`;
-          const eTime = `${String(eH).padStart(2, '0')}:${String(eM).padStart(2, '0')}`;
-
-          const slotDateStr =
-            cur >= 1440 ? format(new Date(current.getTime() + 86400000), 'yyyy-MM-dd') : dateStr;
-          const dateObj = new Date(`${slotDateStr}T${sTime}:00`);
-
-          let pricePaise = 0;
-          try {
-            pricePaise = await this.pricingHelper.resolvePrice(groundId, dateObj);
-          } catch {
-            pricePaise = 0;
-          }
-
-          daySlots.push({ startTime: sTime, endTime: eTime, pricePaise });
-          cur += dur;
-        }
-      }
-
-      previewGrid.push({ date: dateStr, slots: daySlots });
-      current.setDate(current.getDate() + 1);
-    }
-
-    return { groundId, from: fromDateStr, to: toDateStr, grid: previewGrid };
+    return {
+      groundId,
+      slotDurationMinutes: ground.slotDurationMinutes,
+      allowedSessionDurations: ground.allowedSessionDurations || [ground.slotDurationMinutes || 60],
+      sessionPackageDiscounts: ground.sessionPackageDiscounts || [],
+      from: fromDateStr,
+      to: toDateStr,
+      grid: previewGrid,
+    };
   }
 
   async recomputeVenuePricing(venueId: string) {

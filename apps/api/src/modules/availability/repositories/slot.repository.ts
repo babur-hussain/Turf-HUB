@@ -44,16 +44,22 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     fromDate: Date,
     toDate: Date,
     session?: ClientSession,
+    explicitTenantId?: Types.ObjectId,
   ): Promise<{ generatedCount: number }> {
     const groundOid = new Types.ObjectId(groundId);
+    const tenantId = explicitTenantId || this.getTenantId();
+    const queryOpts: Record<string, any> = {
+      ...(session ? { session } : {}),
+      ...(explicitTenantId ? { bypassTenantGuard: true } : {}),
+    };
     const ground = await this.groundModel
       .findOne(
         {
           _id: groundOid,
-          tenantId: this.getTenantId(),
+          tenantId,
         },
         null,
-        session ? { session } : undefined,
+        Object.keys(queryOpts).length ? queryOpts : undefined,
       )
       .exec();
 
@@ -65,10 +71,10 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
       .findOne(
         {
           _id: ground.venueId,
-          tenantId: this.getTenantId(),
+          tenantId,
         },
         null,
-        session ? { session } : undefined,
+        Object.keys(queryOpts).length ? queryOpts : undefined,
       )
       .exec();
 
@@ -135,7 +141,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
           const utcEnd = fromZonedTime(endStr, timezone);
 
           slotsToInsert.push({
-            tenantId: this.getTenantId(),
+            tenantId,
             venueId: ground.venueId,
             groundId: ground._id as Types.ObjectId,
             startTime: utcStart,
@@ -317,9 +323,10 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     groundId: string | Types.ObjectId,
     fromDate: Date,
     session?: ClientSession,
+    explicitTenantId?: Types.ObjectId,
   ): Promise<{ deletedCount: number }> {
     const groundOid = new Types.ObjectId(groundId);
-    const tenantId = this.getTenantId();
+    const tenantId = explicitTenantId || this.getTenantId();
 
     const res = await this.model.deleteMany(
       {
@@ -328,7 +335,10 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
         startTime: { $gte: fromDate },
         status: SlotStatus.AVAILABLE,
       },
-      { session },
+      {
+        ...(session ? { session } : {}),
+        ...(explicitTenantId ? { bypassTenantGuard: true } : {}),
+      } as any,
     );
 
     return { deletedCount: res.deletedCount || 0 };
@@ -340,17 +350,22 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
   async findFutureConflictingSlots(
     groundId: string | Types.ObjectId,
     fromDate: Date,
+    explicitTenantId?: Types.ObjectId,
   ): Promise<SlotDocument[]> {
     const groundOid = new Types.ObjectId(groundId);
-    const tenantId = this.getTenantId();
+    const tenantId = explicitTenantId || this.getTenantId();
 
     return this.model
-      .find({
-        groundId: groundOid,
-        tenantId,
-        startTime: { $gte: fromDate },
-        status: { $in: [SlotStatus.BOOKED, SlotStatus.HELD] },
-      })
+      .find(
+        {
+          groundId: groundOid,
+          tenantId,
+          startTime: { $gte: fromDate },
+          status: { $in: [SlotStatus.BOOKED, SlotStatus.HELD] },
+        },
+        null,
+        explicitTenantId ? { bypassTenantGuard: true } : undefined,
+      )
       .exec();
   }
 

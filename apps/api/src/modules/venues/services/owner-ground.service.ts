@@ -8,7 +8,12 @@ import { ConfigService } from '@nestjs/config';
 import { ClientSession, Connection, Types } from 'mongoose';
 import { InjectConnection } from '@nestjs/mongoose';
 import { addDays } from 'date-fns';
-import { GroundStatus, SportType, BlockRecurrenceType } from '@turfhub/shared';
+import {
+  GroundSlotDurationMinutes,
+  GroundStatus,
+  SportType,
+  BlockRecurrenceType,
+} from '@turfhub/shared';
 import { GroundRepository } from '../repositories/ground.repository';
 import { VenueRepository } from '../repositories/venue.repository';
 import { VenueBlockRepository } from '../repositories/venue-block.repository';
@@ -67,13 +72,53 @@ export function validateOperatingHours(
   }
 }
 
+export interface SessionPackageDiscountInput {
+  durationMinutes: number;
+  label?: string;
+  discountBps?: number;
+  fixedTotalPaise?: number;
+  active?: boolean;
+}
+
+export function validateSessionDurations(
+  slotDurationMinutes: number,
+  allowedSessionDurations?: number[],
+  sessionPackageDiscounts?: SessionPackageDiscountInput[],
+): void {
+  if (allowedSessionDurations && allowedSessionDurations.length > 0) {
+    for (const dur of allowedSessionDurations) {
+      if (dur < slotDurationMinutes || dur % slotDurationMinutes !== 0) {
+        throw new BadRequestException({
+          code: 'SESSION_DURATION_NOT_DIVISIBLE',
+          message: `Session duration ${dur} minutes must be a multiple of base slot duration ${slotDurationMinutes} minutes (switch base slot duration to 30 minutes to mix 60/90/120/180 min sessions).`,
+        });
+      }
+    }
+  }
+  if (sessionPackageDiscounts && sessionPackageDiscounts.length > 0) {
+    for (const pkg of sessionPackageDiscounts) {
+      if (
+        pkg.durationMinutes < slotDurationMinutes ||
+        pkg.durationMinutes % slotDurationMinutes !== 0
+      ) {
+        throw new BadRequestException({
+          code: 'PACKAGE_DURATION_NOT_DIVISIBLE',
+          message: `Package duration ${pkg.durationMinutes} minutes must be a multiple of base slot duration ${slotDurationMinutes} minutes.`,
+        });
+      }
+    }
+  }
+}
+
 export interface CreateGroundDto {
   name: string;
   sport: SportType;
   sizeLabel: string;
   surface: string;
   capacity?: number;
-  slotDurationMinutes: 30 | 60 | 90 | 120;
+  slotDurationMinutes: GroundSlotDurationMinutes;
+  allowedSessionDurations?: number[];
+  sessionPackageDiscounts?: SessionPackageDiscountInput[];
   operatingHours: OperatingHourDto[];
   minBookingSlots?: number;
   maxBookingSlots?: number;
@@ -89,7 +134,9 @@ export interface UpdateGroundDto {
   sizeLabel?: string;
   surface?: string;
   capacity?: number;
-  slotDurationMinutes?: 30 | 60 | 90 | 120;
+  slotDurationMinutes?: GroundSlotDurationMinutes;
+  allowedSessionDurations?: number[];
+  sessionPackageDiscounts?: SessionPackageDiscountInput[];
   operatingHours?: OperatingHourDto[];
   minBookingSlots?: number;
   maxBookingSlots?: number;
@@ -151,6 +198,19 @@ export class OwnerGroundService {
     }
 
     validateOperatingHours(dto.operatingHours, dto.slotDurationMinutes);
+    validateSessionDurations(
+      dto.slotDurationMinutes,
+      dto.allowedSessionDurations,
+      dto.sessionPackageDiscounts,
+    );
+
+    const normalizedSessions = dto.allowedSessionDurations?.length
+      ? Array.from(new Set(dto.allowedSessionDurations)).sort((a, b) => a - b)
+      : [dto.slotDurationMinutes];
+    const maxRequiredSlots = Math.max(
+      dto.maxBookingSlots ?? 6,
+      ...normalizedSessions.map(d => Math.ceil(d / dto.slotDurationMinutes)),
+    );
 
     const ground = await this.groundRepo.create({
       tenantId: venue.tenantId,
@@ -161,11 +221,17 @@ export class OwnerGroundService {
       surface: dto.surface,
       capacity: dto.capacity ?? 10,
       slotDurationMinutes: dto.slotDurationMinutes,
+      allowedSessionDurations: normalizedSessions,
+      sessionPackageDiscounts: (dto.sessionPackageDiscounts || []).map(p => ({
+        ...p,
+        active: p.active ?? true,
+      })),
       operatingHours: dto.operatingHours,
       minBookingSlots: dto.minBookingSlots ?? 1,
-      maxBookingSlots: dto.maxBookingSlots ?? 4,
+      maxBookingSlots: maxRequiredSlots,
       advanceBookingDays: dto.advanceBookingDays ?? 14,
       bufferMinutes: dto.bufferMinutes ?? 0,
+      bookingCutoffMinutes: dto.bookingCutoffMinutes ?? 30,
       status: dto.status ?? GroundStatus.ACTIVE,
       deletedAt: null,
     } as any);
@@ -202,6 +268,30 @@ export class OwnerGroundService {
 
     const newDuration = dto.slotDurationMinutes ?? ground.slotDurationMinutes;
     const newHours = dto.operatingHours ?? ground.operatingHours;
+    const newSessions = dto.allowedSessionDurations ?? ground.allowedSessionDurations;
+    const newPackages = dto.sessionPackageDiscounts ?? ground.sessionPackageDiscounts;
+
+    validateSessionDurations(newDuration, newSessions, newPackages as any);
+
+    const updatePayload: Record<string, any> = { ...dto };
+    if (dto.allowedSessionDurations) {
+      updatePayload.allowedSessionDurations = Array.from(new Set(dto.allowedSessionDurations)).sort(
+        (a, b) => a - b,
+      );
+    }
+    if (dto.sessionPackageDiscounts) {
+      updatePayload.sessionPackageDiscounts = dto.sessionPackageDiscounts.map(p => ({
+        ...p,
+        active: p.active ?? true,
+      }));
+    }
+    if (newSessions && newSessions.length > 0) {
+      const neededMaxSlots = Math.max(...newSessions.map(d => Math.ceil(d / newDuration)));
+      const requestedMax = dto.maxBookingSlots ?? ground.maxBookingSlots ?? 6;
+      if (neededMaxSlots > requestedMax) {
+        updatePayload.maxBookingSlots = neededMaxSlots;
+      }
+    }
 
     const isScheduleChanging =
       dto.slotDurationMinutes !== undefined || dto.operatingHours !== undefined;
@@ -230,7 +320,7 @@ export class OwnerGroundService {
       return withTransaction(this.connection, async (session: ClientSession) => {
         const updated = await this.groundRepo.findByIdAndUpdate(
           groundId,
-          { $set: dto },
+          { $set: updatePayload },
           { session },
         );
 
@@ -259,7 +349,7 @@ export class OwnerGroundService {
       });
     }
 
-    const updated = await this.groundRepo.findByIdAndUpdate(groundId, { $set: dto });
+    const updated = await this.groundRepo.findByIdAndUpdate(groundId, { $set: updatePayload });
 
     await this.auditLog.record({
       actorId: userId,

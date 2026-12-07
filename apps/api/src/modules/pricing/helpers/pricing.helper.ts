@@ -2,9 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { format, toZonedTime } from 'date-fns-tz';
-import { DayType, DEFAULT_TIMEZONE } from '@turfhub/shared';
+import {
+  DayType,
+  DEFAULT_TIMEZONE,
+  OverrideDurationMode,
+  PricingAdjustmentMode,
+  PricingRuleKind,
+  PricingStackMode,
+} from '@turfhub/shared';
 import { PricingRule, PricingRuleDocument } from '../schemas/pricing-rule.schema';
-import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
+import { Ground, GroundDocument, SessionPackageDiscount } from '../../venues/schemas/ground.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 
 export function matchesTimeWindow(timeStr: string, startTime: string, endTime: string): boolean {
@@ -16,6 +23,205 @@ export function matchesTimeWindow(timeStr: string, startTime: string, endTime: s
   return startTime <= timeStr && timeStr < endTime;
 }
 
+export interface AppliedPricingRuleTrace {
+  ruleId?: string;
+  name: string;
+  ruleKind: PricingRuleKind;
+  adjustmentMode: PricingAdjustmentMode;
+  deltaPaise: number;
+  resultingPricePaise: number;
+  reason?: string;
+  lockPrice?: boolean;
+}
+
+export interface ResolvedSlotPriceDetail {
+  basePricePaise: number;
+  finalPricePaise: number;
+  isDynamic: boolean;
+  dynamicDeltaPaise: number;
+  hasManualOverride: boolean;
+  isLockedOverride: boolean;
+  overrideName?: string;
+  appliedRules: AppliedPricingRuleTrace[];
+}
+
+export interface PricingResolutionContext {
+  now?: Date;
+  occupancyPct?: number;
+  occupancyPctByDate?: Map<string, number> | Record<string, number>;
+  dynamicPricingEnabled?: boolean;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  maxSurgeBps?: number;
+  maxDiscountBps?: number;
+}
+
+export interface SessionPackageResolution {
+  durationMinutes: number;
+  slotCount: number;
+  rawSlotSubtotalPaise: number;
+  packageDiscountPaise: number;
+  finalSubtotalPaise: number;
+  packageLabel?: string;
+  appliedPackage: boolean;
+}
+
+function getRuleIdString(rule: PricingRule | PricingRuleDocument): string | undefined {
+  const anyRule = rule as any;
+  if (anyRule._id) return String(anyRule._id);
+  if (anyRule.id) return String(anyRule.id);
+  return undefined;
+}
+
+function matchesScheduleAndConditions(
+  rule: PricingRule | PricingRuleDocument,
+  slotStart: Date,
+  dateStr: string,
+  timeStr: string,
+  dayOfWeek: number,
+  isWeekend: boolean,
+  timezone: string,
+  context?: PricingResolutionContext,
+): boolean {
+  if (!rule.active) return false;
+
+  // Date bounds in venue timezone
+  if (rule.validFrom && rule.validFrom > slotStart) {
+    const fromDateStr = format(toZonedTime(rule.validFrom, timezone), 'yyyy-MM-dd', {
+      timeZone: timezone,
+    });
+    if (fromDateStr > dateStr) {
+      return false;
+    }
+    // If validFrom is later on the same date, allow full calendar day unless it has a non-midnight time
+    if (fromDateStr === dateStr) {
+      const fromTimeStr = format(toZonedTime(rule.validFrom, timezone), 'HH:mm', {
+        timeZone: timezone,
+      });
+      if (fromTimeStr !== '00:00' && timeStr < fromTimeStr) {
+        return false;
+      }
+    }
+  }
+
+  if (rule.validTo && rule.validTo < slotStart) {
+    const toDateStr = format(toZonedTime(rule.validTo, timezone), 'yyyy-MM-dd', {
+      timeZone: timezone,
+    });
+    // If validTo was stored as midnight YYYY-MM-DDT00:00:00, include slots on that end calendar date
+    const toTimeStr = format(toZonedTime(rule.validTo, timezone), 'HH:mm', {
+      timeZone: timezone,
+    });
+    if (toDateStr < dateStr) return false;
+    if (toDateStr === dateStr && toTimeStr !== '00:00') {
+      return false;
+    }
+  }
+
+  // Time window check
+  if (!matchesTimeWindow(timeStr, rule.startTime, rule.endTime)) {
+    return false;
+  }
+
+  // Day-of-week & DayType check
+  const daysOfWeek = (rule as any).daysOfWeek as number[] | undefined;
+  if (Array.isArray(daysOfWeek) && daysOfWeek.length > 0 && !daysOfWeek.includes(dayOfWeek)) {
+    return false;
+  }
+
+  if (rule.dayType === DayType.SPECIFIC_DATES) {
+    if (!rule.dates?.length) return false;
+    const matchesDate = rule.dates.some(d => {
+      const dStr = format(toZonedTime(d, timezone), 'yyyy-MM-dd', { timeZone: timezone });
+      return dStr === dateStr;
+    });
+    if (!matchesDate) return false;
+  } else if (rule.dayType === DayType.WEEKEND && !isWeekend) {
+    return false;
+  } else if (rule.dayType === DayType.WEEKDAY && isWeekend) {
+    return false;
+  }
+
+  // Real-time occupancy surge condition
+  const threshold = (rule as any).occupancyThresholdPct as number | undefined;
+  if (threshold !== undefined && threshold !== null && threshold > 0) {
+    let occ: number | undefined;
+    if (context?.occupancyPctByDate instanceof Map) {
+      occ = context.occupancyPctByDate.get(dateStr);
+    } else if (context?.occupancyPctByDate && typeof context.occupancyPctByDate === 'object') {
+      occ = context.occupancyPctByDate[dateStr];
+    }
+    if (occ === undefined) {
+      occ = context?.occupancyPct;
+    }
+    if (occ === undefined || occ < threshold) {
+      return false;
+    }
+  }
+
+  // Lead-time conditions (Early-bird / Last-minute)
+  const minLead = (rule as any).minLeadMinutes as number | undefined;
+  const maxLead = (rule as any).maxLeadMinutes as number | undefined;
+  if ((minLead !== undefined && minLead !== null) || (maxLead !== undefined && maxLead !== null)) {
+    const refNow = context?.now ?? new Date();
+    const leadMinutes = Math.floor((slotStart.getTime() - refNow.getTime()) / 60000);
+    if (minLead !== undefined && minLead !== null && leadMinutes < minLead) {
+      return false;
+    }
+    if (maxLead !== undefined && maxLead !== null && (leadMinutes < 0 || leadMinutes > maxLead)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function getSpecificityScore(rule: PricingRule | PricingRuleDocument): number {
+  let score = 0;
+  if (rule.dayType === DayType.SPECIFIC_DATES) score += 400;
+  else if ((rule as any).daysOfWeek?.length) score += 300;
+  else if (rule.dayType === DayType.WEEKEND || rule.dayType === DayType.WEEKDAY) score += 200;
+  else score += 100;
+
+  // Temporary bounded overrides rank higher than permanent broad overrides when same priority
+  if ((rule as any).overrideMode === OverrideDurationMode.TEMPORARY) {
+    score += 50;
+  }
+  if ((rule as any).managedByRole === 'ADMIN') {
+    score += 10;
+  }
+  return score;
+}
+
+function clampPaise(value: number, minPaise?: number, maxPaise?: number): number {
+  let rounded = Math.round(value);
+  if (minPaise !== undefined && rounded < minPaise) rounded = minPaise;
+  if (maxPaise !== undefined && rounded > maxPaise) rounded = maxPaise;
+  return Math.max(100, rounded); // Always keep strictly positive integer paise (>= ₹1)
+}
+
+function applyRuleAdjustment(
+  currentPaise: number,
+  rule: PricingRule | PricingRuleDocument,
+): number {
+  const mode =
+    ((rule as any).adjustmentMode as PricingAdjustmentMode | undefined) ||
+    PricingAdjustmentMode.FIXED_PAISE;
+
+  if (mode === PricingAdjustmentMode.PERCENT_DELTA) {
+    const bps = Math.round(Number((rule as any).adjustmentBps ?? 0));
+    const delta = Math.round((currentPaise * bps) / 10000);
+    return currentPaise + delta;
+  }
+
+  if (mode === PricingAdjustmentMode.FLAT_DELTA) {
+    const flat = Math.round(Number((rule as any).adjustmentPaise ?? 0));
+    return currentPaise + flat;
+  }
+
+  return Math.round(Number(rule.pricePaise ?? currentPaise));
+}
+
 @Injectable()
 export class PricingHelper {
   constructor(
@@ -24,19 +230,12 @@ export class PricingHelper {
     @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
   ) {}
 
-  /**
-   * Resolves the price in paise for a given ground at slotStart timestamp.
-   * Priority hierarchy:
-   * 1. SPECIFIC_DATES
-   * 2. WEEKDAY / WEEKEND (venue/tenant weekend definition)
-   * 3. ALL
-   * Tie-breaker: higher priority descending, then most recent createdAt descending.
-   */
-  async resolvePrice(
+  async resolveDetailedPrice(
     groundId: string | Types.ObjectId,
     slotStart: Date,
     tenantId?: string | Types.ObjectId,
-  ): Promise<number> {
+    context?: PricingResolutionContext,
+  ): Promise<ResolvedSlotPriceDetail> {
     const groundOid = new Types.ObjectId(groundId);
     const groundFilter: any = { _id: groundOid };
     if (tenantId) {
@@ -58,20 +257,6 @@ export class PricingHelper {
     const filter: Record<string, any> = {
       groundId: groundOid,
       active: true,
-      $or: [
-        { validFrom: { $exists: false } },
-        { validFrom: null },
-        { validFrom: { $lte: slotStart } },
-      ],
-      $and: [
-        {
-          $or: [
-            { validTo: { $exists: false } },
-            { validTo: null },
-            { validTo: { $gte: slotStart } },
-          ],
-        },
-      ],
     };
 
     const effectiveTenantId = tenantId || (ground as any)?.tenantId || venue?.tenantId;
@@ -79,17 +264,242 @@ export class PricingHelper {
       filter.tenantId = new Types.ObjectId(effectiveTenantId);
     }
 
-    // Sort by priority desc, createdAt desc
     const rules = await this.pricingRuleModel
       .find(filter, null, { bypassTenantGuard: true })
       .sort({ priority: -1, createdAt: -1 })
       .exec();
 
-    return PricingHelper.resolveSlotPriceInMemory(slotStart, rules, timezone, weekendDays);
+    return PricingHelper.resolveSlotPriceDetailed(slotStart, rules, timezone, weekendDays, context);
   }
 
   /**
-   * Pure in-memory price resolution for a single slot.
+   * Resolves the integer paise price for a single slot (backwards-compatible wrapper).
+   */
+  async resolvePrice(
+    groundId: string | Types.ObjectId,
+    slotStart: Date,
+    tenantId?: string | Types.ObjectId,
+    context?: PricingResolutionContext,
+  ): Promise<number> {
+    const detail = await this.resolveDetailedPrice(groundId, slotStart, tenantId, context);
+    return detail.finalPricePaise;
+  }
+
+  /**
+   * Pure in-memory smart price resolution for a single slot with full explanation trace.
+   * Layered hierarchy:
+   * 1. MANUAL_OVERRIDE (Permanent or Temporary N-day/date-range) — if locked, returns immediately.
+   * 2. BASE rule (SPECIFIC_DATES > WEEKEND/WEEKDAY/daysOfWeek > ALL, priority desc, createdAt desc).
+   * 3. DYNAMIC modifiers (Occupancy surge, Early-bird/Last-minute lead time, time/weekend/event adjustments).
+   */
+  static resolveSlotPriceDetailed(
+    slotStart: Date,
+    rules: (PricingRule | PricingRuleDocument)[],
+    timezone: string,
+    weekendDays: number[] = [0, 6],
+    context?: PricingResolutionContext,
+  ): ResolvedSlotPriceDetail {
+    const zonedTime = toZonedTime(slotStart, timezone);
+    const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: timezone });
+    const timeStr = format(zonedTime, 'HH:mm', { timeZone: timezone });
+    const dayOfWeek = zonedTime.getDay();
+    const isWeekend = weekendDays.includes(dayOfWeek);
+
+    const matching = rules.filter(r =>
+      matchesScheduleAndConditions(
+        r,
+        slotStart,
+        dateStr,
+        timeStr,
+        dayOfWeek,
+        isWeekend,
+        timezone,
+        context,
+      ),
+    );
+
+    const byPriorityAndCreated = (
+      a: PricingRule | PricingRuleDocument,
+      b: PricingRule | PricingRuleDocument,
+    ) => {
+      if ((b.priority ?? 0) !== (a.priority ?? 0)) return (b.priority ?? 0) - (a.priority ?? 0);
+      const specDiff = getSpecificityScore(b) - getSpecificityScore(a);
+      if (specDiff !== 0) return specDiff;
+      const bCreated = (b as any).createdAt ? new Date((b as any).createdAt).getTime() : 0;
+      const aCreated = (a as any).createdAt ? new Date((a as any).createdAt).getTime() : 0;
+      return bCreated - aCreated;
+    };
+
+    const manualOverrides = matching
+      .filter(r => (r as any).ruleKind === PricingRuleKind.MANUAL_OVERRIDE)
+      .sort((a, b) => {
+        const specDiff = getSpecificityScore(b) - getSpecificityScore(a);
+        if (specDiff !== 0) return specDiff;
+        return byPriorityAndCreated(a, b);
+      });
+
+    const baseRules = matching
+      .filter(r => !(r as any).ruleKind || (r as any).ruleKind === PricingRuleKind.BASE)
+      .sort(byPriorityAndCreated);
+
+    const dynamicRules = matching
+      .filter(r => (r as any).ruleKind === PricingRuleKind.DYNAMIC)
+      .sort(byPriorityAndCreated);
+
+    // Resolve underlying base rule using exact hierarchy: SPECIFIC_DATES > WEEKDAY/WEEKEND/daysOfWeek > ALL
+    const pickBaseRule = (): (PricingRule | PricingRuleDocument) | undefined => {
+      const specificDate = baseRules.find(r => r.dayType === DayType.SPECIFIC_DATES);
+      if (specificDate) return specificDate;
+
+      const explicitDays = baseRules.find(r => (r as any).daysOfWeek?.length);
+      if (explicitDays) return explicitDays;
+
+      const targetDayType = isWeekend ? DayType.WEEKEND : DayType.WEEKDAY;
+      const dayTypeRule = baseRules.find(r => r.dayType === targetDayType);
+      if (dayTypeRule) return dayTypeRule;
+
+      return baseRules.find(r => r.dayType === DayType.ALL);
+    };
+
+    const winningBase = pickBaseRule();
+    const winningOverride = manualOverrides[0];
+
+    if (!winningBase && !winningOverride) {
+      throw new Error(`No active pricing rule found at ${dateStr} ${timeStr} (${timezone}).`);
+    }
+
+    const appliedRules: AppliedPricingRuleTrace[] = [];
+
+    let basePricePaise = winningBase
+      ? Math.round(Number(winningBase.pricePaise))
+      : Math.round(Number(winningOverride!.pricePaise || 0));
+
+    if (winningBase) {
+      appliedRules.push({
+        ruleId: getRuleIdString(winningBase),
+        name: winningBase.name,
+        ruleKind: PricingRuleKind.BASE,
+        adjustmentMode: PricingAdjustmentMode.FIXED_PAISE,
+        deltaPaise: 0,
+        resultingPricePaise: basePricePaise,
+      });
+    }
+
+    let currentPricePaise = basePricePaise;
+    let hasManualOverride = false;
+    let isLockedOverride = false;
+    let overrideName: string | undefined;
+
+    if (winningOverride) {
+      hasManualOverride = true;
+      isLockedOverride = (winningOverride as any).lockPrice !== false;
+      overrideName = winningOverride.name;
+
+      const nextRaw = applyRuleAdjustment(currentPricePaise, winningOverride);
+      const nextClamped = clampPaise(nextRaw, context?.minPricePaise, context?.maxPricePaise);
+      const deltaPaise = nextClamped - currentPricePaise;
+      const mode =
+        ((winningOverride as any).adjustmentMode as PricingAdjustmentMode | undefined) ||
+        PricingAdjustmentMode.FIXED_PAISE;
+
+      currentPricePaise = nextClamped;
+      if (!winningBase) {
+        basePricePaise = nextClamped;
+      }
+
+      appliedRules.push({
+        ruleId: getRuleIdString(winningOverride),
+        name: winningOverride.name,
+        ruleKind: PricingRuleKind.MANUAL_OVERRIDE,
+        adjustmentMode: mode,
+        deltaPaise,
+        resultingPricePaise: currentPricePaise,
+        reason: (winningOverride as any).reason,
+        lockPrice: isLockedOverride,
+      });
+
+      if (isLockedOverride) {
+        return {
+          basePricePaise,
+          finalPricePaise: currentPricePaise,
+          isDynamic: false,
+          dynamicDeltaPaise: currentPricePaise - basePricePaise,
+          hasManualOverride: true,
+          isLockedOverride: true,
+          overrideName,
+          appliedRules,
+        };
+      }
+    }
+
+    // Apply Smart Dynamic Modifiers (unless globally disabled via context or override locked)
+    const dynamicEnabled = context?.dynamicPricingEnabled !== false;
+    let appliedDynamicCount = 0;
+
+    if (dynamicEnabled && dynamicRules.length > 0) {
+      const referenceBase = currentPricePaise;
+      const maxAllowedPaise =
+        context?.maxSurgeBps !== undefined
+          ? referenceBase + Math.round((referenceBase * context.maxSurgeBps) / 10000)
+          : undefined;
+      const minAllowedByDiscountPaise =
+        context?.maxDiscountBps !== undefined
+          ? referenceBase - Math.round((referenceBase * context.maxDiscountBps) / 10000)
+          : undefined;
+
+      for (const dyn of dynamicRules) {
+        const nextRaw = applyRuleAdjustment(currentPricePaise, dyn);
+        let nextBounded = nextRaw;
+        if (maxAllowedPaise !== undefined && nextBounded > maxAllowedPaise) {
+          nextBounded = maxAllowedPaise;
+        }
+        if (minAllowedByDiscountPaise !== undefined && nextBounded < minAllowedByDiscountPaise) {
+          nextBounded = minAllowedByDiscountPaise;
+        }
+        nextBounded = clampPaise(nextBounded, context?.minPricePaise, context?.maxPricePaise);
+
+        const deltaPaise = nextBounded - currentPricePaise;
+        currentPricePaise = nextBounded;
+        appliedDynamicCount += 1;
+
+        appliedRules.push({
+          ruleId: getRuleIdString(dyn),
+          name: dyn.name,
+          ruleKind: PricingRuleKind.DYNAMIC,
+          adjustmentMode:
+            ((dyn as any).adjustmentMode as PricingAdjustmentMode | undefined) ||
+            PricingAdjustmentMode.FIXED_PAISE,
+          deltaPaise,
+          resultingPricePaise: currentPricePaise,
+          reason: (dyn as any).reason,
+        });
+
+        if ((dyn as any).stackMode === PricingStackMode.EXCLUSIVE) {
+          break;
+        }
+      }
+    }
+
+    const finalPricePaise = clampPaise(
+      currentPricePaise,
+      context?.minPricePaise,
+      context?.maxPricePaise,
+    );
+
+    return {
+      basePricePaise,
+      finalPricePaise,
+      isDynamic: appliedDynamicCount > 0 && finalPricePaise !== basePricePaise,
+      dynamicDeltaPaise: finalPricePaise - basePricePaise,
+      hasManualOverride,
+      isLockedOverride,
+      overrideName,
+      appliedRules,
+    };
+  }
+
+  /**
+   * Pure in-memory price resolution returning final integer paise.
    * Shared by resolvePrice and resolveBatchPrices for 100% equivalence.
    */
   static resolveSlotPriceInMemory(
@@ -97,85 +507,111 @@ export class PricingHelper {
     rules: (PricingRule | PricingRuleDocument)[],
     timezone: string,
     weekendDays: number[] = [0, 6],
+    context?: PricingResolutionContext,
   ): number {
-    const zonedTime = toZonedTime(slotStart, timezone);
-    const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: timezone });
-    const timeStr = format(zonedTime, 'HH:mm', { timeZone: timezone });
-    const dayOfWeek = zonedTime.getDay();
-    const isWeekend = weekendDays.includes(dayOfWeek);
-
-    // Active rules sorted: specific dates > weekend/weekday > all (with priority desc, createdAt desc)
-    // Filter active validFrom/validTo for this slotStart
-    const validRules = rules.filter(r => {
-      if (!r.active) return false;
-      if (r.validFrom && r.validFrom > slotStart) {
-        // If validFrom is on the same calendar date in venue timezone as the slot, it applies to the entire day
-        const ruleDateStr = format(toZonedTime(r.validFrom, timezone), 'yyyy-MM-dd', {
-          timeZone: timezone,
-        });
-        if (ruleDateStr !== dateStr) {
-          return false;
-        }
-      }
-      if (r.validTo && r.validTo < slotStart) return false;
-      return true;
-    });
-
-    // 1. SPECIFIC_DATES
-    const specificDateRule = validRules.find(r => {
-      if (r.dayType !== DayType.SPECIFIC_DATES || !r.dates?.length) return false;
-      const matchesDate = r.dates.some(d => {
-        const dStr = format(toZonedTime(d, timezone), 'yyyy-MM-dd', { timeZone: timezone });
-        return dStr === dateStr;
-      });
-      return matchesDate && matchesTimeWindow(timeStr, r.startTime, r.endTime);
-    });
-
-    if (specificDateRule) {
-      return specificDateRule.pricePaise;
-    }
-
-    // 2. WEEKDAY / WEEKEND
-    const targetDayType = isWeekend ? DayType.WEEKEND : DayType.WEEKDAY;
-    const dayTypeRule = validRules.find(
-      r => r.dayType === targetDayType && matchesTimeWindow(timeStr, r.startTime, r.endTime),
-    );
-
-    if (dayTypeRule) {
-      return dayTypeRule.pricePaise;
-    }
-
-    // 3. ALL
-    const allRule = validRules.find(
-      r => r.dayType === DayType.ALL && matchesTimeWindow(timeStr, r.startTime, r.endTime),
-    );
-
-    if (allRule) {
-      return allRule.pricePaise;
-    }
-
-    throw new Error(`No active pricing rule found at ${dateStr} ${timeStr} (${timezone}).`);
+    return PricingHelper.resolveSlotPriceDetailed(slotStart, rules, timezone, weekendDays, context)
+      .finalPricePaise;
   }
 
   /**
-   * Resolves prices for multiple slots in memory with ZERO N+1 queries.
+   * Resolves detailed prices for multiple slots in memory with ZERO N+1 queries.
    */
-  static resolveBatchPrices(
+  static resolveBatchDetailedPrices(
     slots: { startTime: Date }[],
     rules: (PricingRule | PricingRuleDocument)[],
     timezone: string,
     weekendDays: number[] = [0, 6],
-  ): number[] {
-    // Sort rules once: priority desc, createdAt desc
+    context?: PricingResolutionContext,
+  ): ResolvedSlotPriceDetail[] {
     const sortedRules = [...rules].sort((a, b) => {
-      if (b.priority !== a.priority) return b.priority - a.priority;
+      if ((b.priority ?? 0) !== (a.priority ?? 0)) return (b.priority ?? 0) - (a.priority ?? 0);
       const bCreated = (b as any).createdAt ? new Date((b as any).createdAt).getTime() : 0;
       const aCreated = (a as any).createdAt ? new Date((a as any).createdAt).getTime() : 0;
       return bCreated - aCreated;
     });
 
     return slots.map(s =>
-      PricingHelper.resolveSlotPriceInMemory(s.startTime, sortedRules, timezone, weekendDays),
+      PricingHelper.resolveSlotPriceDetailed(
+        s.startTime,
+        sortedRules,
+        timezone,
+        weekendDays,
+        context,
+      ),
     );
+  }
+
+  /**
+   * Resolves prices for multiple slots in memory returning integer paise array.
+   */
+  static resolveBatchPrices(
+    slots: { startTime: Date }[],
+    rules: (PricingRule | PricingRuleDocument)[],
+    timezone: string,
+    weekendDays: number[] = [0, 6],
+    context?: PricingResolutionContext,
+  ): number[] {
+    return PricingHelper.resolveBatchDetailedPrices(
+      slots,
+      rules,
+      timezone,
+      weekendDays,
+      context,
+    ).map(d => d.finalPricePaise);
+  }
+
+  /**
+   * Applies custom multi-slot / session package pricing (e.g. 90m / 2h / 3h bundle rates)
+   * using strictly integer paise math. Locked manual overrides are respected proportionally.
+   */
+  static resolveSessionPackageSummary(
+    slotDetails: ResolvedSlotPriceDetail[],
+    durationMinutes: number,
+    packageDiscounts?: SessionPackageDiscount[],
+    context?: { minPricePaise?: number },
+  ): SessionPackageResolution {
+    const rawSlotSubtotalPaise = slotDetails.reduce((sum, s) => sum + s.finalPricePaise, 0);
+    const activePkg = (packageDiscounts || []).find(
+      p => p.active !== false && p.durationMinutes === durationMinutes,
+    );
+
+    if (!activePkg || slotDetails.length === 0) {
+      return {
+        durationMinutes,
+        slotCount: slotDetails.length,
+        rawSlotSubtotalPaise,
+        packageDiscountPaise: 0,
+        finalSubtotalPaise: rawSlotSubtotalPaise,
+        appliedPackage: false,
+      };
+    }
+
+    const hasLockedSlots = slotDetails.some(d => d.isLockedOverride);
+    const minTotalFloor = (context?.minPricePaise ?? 100) * slotDetails.length;
+
+    let finalSubtotalPaise = rawSlotSubtotalPaise;
+    let packageDiscountPaise = 0;
+
+    if (!hasLockedSlots) {
+      if (activePkg.fixedTotalPaise && activePkg.fixedTotalPaise > 0) {
+        const clampedFixed = Math.max(minTotalFloor, Math.round(activePkg.fixedTotalPaise));
+        packageDiscountPaise = Math.max(0, rawSlotSubtotalPaise - clampedFixed);
+        finalSubtotalPaise = clampedFixed;
+      } else if (activePkg.discountBps && activePkg.discountBps > 0) {
+        const discount = Math.round((rawSlotSubtotalPaise * activePkg.discountBps) / 10000);
+        finalSubtotalPaise = Math.max(minTotalFloor, rawSlotSubtotalPaise - discount);
+        packageDiscountPaise = Math.max(0, rawSlotSubtotalPaise - finalSubtotalPaise);
+      }
+    }
+
+    return {
+      durationMinutes,
+      slotCount: slotDetails.length,
+      rawSlotSubtotalPaise,
+      packageDiscountPaise,
+      finalSubtotalPaise,
+      packageLabel: activePkg.label,
+      appliedPackage: packageDiscountPaise > 0 || (activePkg.fixedTotalPaise ?? 0) > 0,
+    };
   }
 }

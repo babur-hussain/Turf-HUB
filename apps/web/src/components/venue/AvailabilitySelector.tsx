@@ -36,6 +36,14 @@ import { getBrowserApiClient } from '@/lib/api/browser';
 import { queryKeys } from '@/lib/api/query-keys';
 import { toast } from 'sonner';
 
+export interface SessionPackageRule {
+  durationMinutes: number;
+  label?: string;
+  discountBps?: number;
+  fixedTotalPaise?: number;
+  active?: boolean;
+}
+
 export interface GroundOption {
   id: string;
   name: string;
@@ -44,6 +52,11 @@ export interface GroundOption {
   dimensions?: string;
   maxPlayers?: number;
   description?: string;
+  slotDurationMinutes?: number;
+  allowedSessionDurations?: number[];
+  sessionPackageDiscounts?: SessionPackageRule[];
+  minBookingSlots?: number;
+  maxBookingSlots?: number;
   slots?: SlotItem[];
 }
 
@@ -56,10 +69,22 @@ export interface SlotItem {
   startTime: string;
   endTime: string;
   pricePaise: number;
+  basePricePaise?: number;
+  isDynamic?: boolean;
+  hasManualOverride?: boolean;
+  priceTag?: string;
   status:
     'AVAILABLE' | 'HOLD' | 'HELD' | 'BOOKED' | 'MAINTENANCE' | 'PAST' | 'TOO_SOON' | 'UNAVAILABLE';
   state?: string;
   reason?: string;
+}
+
+function formatMatchDuration(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '1 hr';
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} hr${h > 1 ? 's' : ''}` : `${h} hr ${m} min`;
 }
 
 export interface AmenityOption {
@@ -165,6 +190,7 @@ export function AvailabilitySelector({
 
   const [selectedDate, setSelectedDate] = useState<string>(dateOptions[0]?.dateStr || '');
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [selectedSessionDuration, setSelectedSessionDuration] = useState<number | null>(null);
 
   // 10-minute hold countdown timer (600s)
   const [secondsRemaining, setSecondsRemaining] = useState<number>(600);
@@ -332,6 +358,11 @@ export function AvailabilitySelector({
           dimensions?: string;
           maxPlayers?: number;
           description?: string;
+          slotDurationMinutes?: number;
+          allowedSessionDurations?: number[];
+          sessionPackageDiscounts?: SessionPackageRule[];
+          minBookingSlots?: number;
+          maxBookingSlots?: number;
           slots?: SlotItem[];
         }>
       ).map(g => ({
@@ -342,6 +373,11 @@ export function AvailabilitySelector({
         dimensions: g.dimensions || g.sizeLabel,
         maxPlayers: g.maxPlayers,
         description: g.description,
+        slotDurationMinutes: g.slotDurationMinutes,
+        allowedSessionDurations: g.allowedSessionDurations,
+        sessionPackageDiscounts: g.sessionPackageDiscounts,
+        minBookingSlots: g.minBookingSlots,
+        maxBookingSlots: g.maxBookingSlots,
         slots: g.slots,
       }));
     }
@@ -394,12 +430,36 @@ export function AvailabilitySelector({
         startTime: s.startTime,
         endTime: s.endTime,
         pricePaise: s.pricePaise || 120000,
+        basePricePaise: s.basePricePaise,
+        isDynamic: s.isDynamic,
+        hasManualOverride: s.hasManualOverride,
+        priceTag: s.priceTag,
         status: state,
         state: state,
         reason: s.reason,
       };
     });
   }, [activeGround, availabilityData, activeGroundId]);
+
+  const groundBaseDuration = activeGround?.slotDurationMinutes || 60;
+  const groundAllowedDurations = useMemo(() => {
+    if (activeGround?.allowedSessionDurations && activeGround.allowedSessionDurations.length > 0) {
+      return activeGround.allowedSessionDurations;
+    }
+    return [groundBaseDuration, groundBaseDuration * 2, groundBaseDuration * 3].filter(
+      d => d <= 240,
+    );
+  }, [activeGround, groundBaseDuration]);
+
+  const groundMaxSlots = useMemo(
+    () =>
+      Math.max(
+        activeGround?.maxBookingSlots || 6,
+        ...groundAllowedDurations.map(d => Math.ceil(d / groundBaseDuration)),
+        6,
+      ),
+    [activeGround?.maxBookingSlots, groundAllowedDurations, groundBaseDuration],
+  );
 
   // Filter out any selected slots that became unavailable
   useEffect(() => {
@@ -440,19 +500,55 @@ export function AvailabilitySelector({
     return buckets;
   }, [groundSlots]);
 
-  // Slot click handler with contiguity enforcement (max 6 slots)
+  // Slot click handler with contiguity + custom session duration enforcement
   const handleSlotToggle = (slot: SlotItem) => {
     const slotId = slot.slotId || slot.id || '';
     const isAvail = slot.status === 'AVAILABLE' || slot.state === 'AVAILABLE';
     if (!isAvail) return;
+
+    if (selectedSessionDuration !== null) {
+      const sorted = [...groundSlots].sort(
+        (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+      );
+      const startIdx = sorted.findIndex(s => (s.slotId || s.id) === slotId);
+      if (startIdx === -1) return;
+
+      const collectedIds: string[] = [];
+      let accumMinutes = 0;
+      for (let i = startIdx; i < sorted.length; i++) {
+        const cur = sorted[i]!;
+        const avail = cur.status === 'AVAILABLE' || cur.state === 'AVAILABLE';
+        if (!avail) break;
+        if (i > startIdx) {
+          const prev = sorted[i - 1]!;
+          if (new Date(prev.endTime).getTime() !== new Date(cur.startTime).getTime()) break;
+        }
+        collectedIds.push(cur.slotId || cur.id || '');
+        accumMinutes += Math.max(
+          1,
+          Math.round((new Date(cur.endTime).getTime() - new Date(cur.startTime).getTime()) / 60000),
+        );
+        if (accumMinutes >= selectedSessionDuration) break;
+      }
+
+      if (accumMinutes < selectedSessionDuration) {
+        toast.error(
+          `Not enough consecutive available slots here for a ${formatMatchDuration(selectedSessionDuration)} session.`,
+        );
+        return;
+      }
+
+      setSelectedSlotIds(collectedIds);
+      return;
+    }
 
     if (selectedSlotIds.includes(slotId)) {
       setSelectedSlotIds(prev => prev.filter(id => id !== slotId));
       return;
     }
 
-    if (selectedSlotIds.length >= 6) {
-      toast.error('Maximum 6 slots can be booked in a single reservation.');
+    if (selectedSlotIds.length >= groundMaxSlots) {
+      toast.error(`Maximum ${groundMaxSlots} slots can be booked in a single reservation.`);
       return;
     }
 
@@ -530,6 +626,16 @@ export function AvailabilitySelector({
     enabled: selectedSlotIds.length > 0 && Boolean(activeGroundId),
     staleTime: 30000,
   });
+
+  const selectedDurationMinutes = useMemo(() => {
+    if (selectedSlotsList.length === 0) return 0;
+    const first = selectedSlotsList[0]!;
+    const last = selectedSlotsList[selectedSlotsList.length - 1]!;
+    return Math.max(
+      0,
+      Math.round((new Date(last.endTime).getTime() - new Date(first.startTime).getTime()) / 60000),
+    );
+  }, [selectedSlotsList]);
 
   const slotsBasePricePaise = useMemo(() => {
     if (quoteData?.subtotalPaise) return quoteData.subtotalPaise;
@@ -816,6 +922,62 @@ export function AvailabilitySelector({
         </div>
       </div>
 
+      {/* Session Duration Quick Selector */}
+      {groundAllowedDurations.length > 0 && (
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+            Session Duration (One-Tap Window)
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedSessionDuration(null)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                selectedSessionDuration === null
+                  ? 'bg-primary border-primary text-primary-foreground shadow-sm'
+                  : 'bg-card border-border text-muted-foreground hover:border-primary/50'
+              }`}
+            >
+              Tap Slots
+            </button>
+            {groundAllowedDurations.map(dur => {
+              const isSelected = selectedSessionDuration === dur;
+              const pkg = (activeGround?.sessionPackageDiscounts || []).find(
+                p => p.active !== false && p.durationMinutes === dur,
+              );
+              return (
+                <button
+                  key={dur}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSessionDuration(dur);
+                    setSelectedSlotIds([]);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-primary border-primary text-primary-foreground shadow-sm'
+                      : 'bg-card border-border text-foreground hover:border-primary/50'
+                  }`}
+                >
+                  <span>{formatMatchDuration(dur)}</span>
+                  {pkg?.discountBps ? (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                        isSelected
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          : 'bg-emerald-500/15 text-emerald-600'
+                      }`}
+                    >
+                      -{Math.round(pkg.discountBps / 100)}%
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Slots Grid by Time Buckets */}
       <div className="space-y-5">
         {isLoadingSlots ? (
@@ -889,7 +1051,7 @@ export function AvailabilitySelector({
                   {selectedSlotIds.length} slot{selectedSlotIds.length > 1 ? 's' : ''} selected
                 </span>
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
-                  {selectedSlotIds.length} hr{selectedSlotIds.length > 1 ? 's' : ''}
+                  {formatMatchDuration(selectedDurationMinutes)}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5 font-medium">
@@ -1218,6 +1380,15 @@ export function AvailabilitySelector({
               </span>
             </div>
 
+            {quoteData?.packageDiscountPaise > 0 && (
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span>{quoteData.packageLabel || 'Multi-Hour Session Saver'}</span>
+                <span>
+                  Included (- <MoneyText amountPaise={quoteData.packageDiscountPaise} />)
+                </span>
+              </div>
+            )}
+
             {addOnsTotalPaise > 0 && (
               <div className="flex justify-between text-muted-foreground">
                 <span>Equipment & Add-ons</span>
@@ -1335,13 +1506,33 @@ function SlotBucketRow({
             >
               <span className="text-xs font-bold leading-tight">{startStr}</span>
               <span className="text-[10px] opacity-80 mt-0.5">{endStr}</span>
-              <span className="text-[11px] font-semibold mt-1">
+              <span className="text-[11px] font-semibold mt-1 flex items-center gap-1">
                 {isAvailable ? (
-                  <MoneyText amountPaise={s.pricePaise || 120000} />
+                  <>
+                    <MoneyText amountPaise={s.pricePaise || 120000} />
+                    {s.basePricePaise && s.basePricePaise !== s.pricePaise && (
+                      <span className="text-[9px] line-through opacity-65">
+                        ₹{Math.round(s.basePricePaise / 100)}
+                      </span>
+                    )}
+                  </>
                 ) : (
                   s.reason || 'Booked'
                 )}
               </span>
+              {isAvailable && s.priceTag && (
+                <span
+                  className={`text-[9px] font-bold mt-0.5 px-1.5 rounded ${
+                    isSelected
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : s.hasManualOverride
+                        ? 'bg-amber-500/15 text-amber-600'
+                        : 'bg-primary/10 text-primary'
+                  }`}
+                >
+                  {s.priceTag}
+                </span>
+              )}
             </button>
           );
         })}

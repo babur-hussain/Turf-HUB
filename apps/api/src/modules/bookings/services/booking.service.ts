@@ -305,8 +305,13 @@ export class BookingService {
       });
     }
 
-    // 4. Validate slot count (max 6 or ground override)
-    const maxAllowedSlots = 6;
+    // 4. Validate slot count (honors ground maxBookingSlots and custom session durations up to 16 slots)
+    const baseDuration = ground.slotDurationMinutes || 60;
+    const maxSessionSlots = (ground.allowedSessionDurations || []).reduce(
+      (maxS, d) => Math.max(maxS, Math.ceil(d / baseDuration)),
+      1,
+    );
+    const maxAllowedSlots = Math.min(24, Math.max(6, ground.maxBookingSlots ?? 6, maxSessionSlots));
     if (requestedSlots.length === 0) {
       throw new BadRequestException({ code: 'EMPTY_SLOTS', message: 'No slots specified.' });
     }
@@ -580,11 +585,15 @@ export class BookingService {
         pricing: {
           subtotalPaise: quote.subtotalPaise + addOnsTotalPaise,
           discountPaise,
+          packageDiscountPaise: quote.packageDiscountPaise || 0,
           totalPaise: calculatedTotalPaise,
           platformFeePaise: effectivePlatformFeePaise,
           gatewayFeePaise: 0,
           ownerAmountPaise: effectiveOwnerAmountPaise,
           commissionBpsApplied: quote.commissionBps,
+          ...(quote.pricingBreakdownSnapshot
+            ? { pricingBreakdownSnapshot: quote.pricingBreakdownSnapshot }
+            : {}),
           ...(appliedCoupon ? { couponId: appliedCoupon._id as Types.ObjectId } : {}),
         },
         customer,

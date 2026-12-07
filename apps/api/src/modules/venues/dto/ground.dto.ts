@@ -5,6 +5,8 @@ import {
   IsArray,
   IsEnum,
   IsNumber,
+  IsBoolean,
+  IsInt,
   Min,
   Max,
   ValidateNested,
@@ -12,7 +14,44 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SportType, GroundStatus, BlockRecurrenceType } from '@turfhub/shared';
+import {
+  ALLOWED_GROUND_SLOT_DURATIONS,
+  GroundSlotDurationMinutes,
+  SportType,
+  GroundStatus,
+  BlockRecurrenceType,
+} from '@turfhub/shared';
+
+export class SessionPackageDiscountDto {
+  @ApiProperty({ example: 120, description: 'Session duration in minutes (e.g. 90, 120, 180)' })
+  @IsInt()
+  @Min(30)
+  @Max(720)
+  durationMinutes!: number;
+
+  @ApiPropertyOptional({ example: '2 Hour Power Pack' })
+  @IsString()
+  @IsOptional()
+  label?: string;
+
+  @ApiPropertyOptional({ example: 500, description: 'Discount in integer basis points (500 = 5%)' })
+  @IsInt()
+  @Min(0)
+  @Max(7000)
+  @IsOptional()
+  discountBps?: number;
+
+  @ApiPropertyOptional({ example: 220000, description: 'Fixed package total in integer paise' })
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  fixedTotalPaise?: number;
+
+  @ApiPropertyOptional({ default: true })
+  @IsBoolean()
+  @IsOptional()
+  active?: boolean;
+}
 
 export class OperatingHourDto {
   @ApiProperty({ example: 0, description: 'Day of week: 0 = Sunday, 6 = Saturday' })
@@ -60,10 +99,29 @@ export class CreateGroundDto {
   @IsOptional()
   capacity?: number;
 
-  @ApiProperty({ example: 60, enum: [30, 60, 90, 120] })
+  @ApiProperty({ example: 60, enum: [...ALLOWED_GROUND_SLOT_DURATIONS] })
   @IsNumber()
-  @IsEnum([30, 60, 90, 120])
-  slotDurationMinutes!: 30 | 60 | 90 | 120;
+  @IsEnum([...ALLOWED_GROUND_SLOT_DURATIONS])
+  slotDurationMinutes!: GroundSlotDurationMinutes;
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [60, 90, 120, 180],
+    description: 'Allowed custom session durations in minutes (multiples of slotDurationMinutes)',
+  })
+  @IsArray()
+  @IsInt({ each: true })
+  @Min(30, { each: true })
+  @Max(720, { each: true })
+  @IsOptional()
+  allowedSessionDurations?: number[];
+
+  @ApiPropertyOptional({ type: [SessionPackageDiscountDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SessionPackageDiscountDto)
+  @IsOptional()
+  sessionPackageDiscounts?: SessionPackageDiscountDto[];
 
   @ApiProperty({ type: [OperatingHourDto] })
   @IsArray()
@@ -134,11 +192,29 @@ export class UpdateGroundDto {
   @IsOptional()
   capacity?: number;
 
-  @ApiPropertyOptional({ example: 60, enum: [30, 60, 90, 120] })
+  @ApiPropertyOptional({ example: 60, enum: [...ALLOWED_GROUND_SLOT_DURATIONS] })
   @IsNumber()
-  @IsEnum([30, 60, 90, 120])
+  @IsEnum([...ALLOWED_GROUND_SLOT_DURATIONS])
   @IsOptional()
-  slotDurationMinutes?: 30 | 60 | 90 | 120;
+  slotDurationMinutes?: GroundSlotDurationMinutes;
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [60, 90, 120, 180],
+  })
+  @IsArray()
+  @IsInt({ each: true })
+  @Min(30, { each: true })
+  @Max(720, { each: true })
+  @IsOptional()
+  allowedSessionDurations?: number[];
+
+  @ApiPropertyOptional({ type: [SessionPackageDiscountDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SessionPackageDiscountDto)
+  @IsOptional()
+  sessionPackageDiscounts?: SessionPackageDiscountDto[];
 
   @ApiPropertyOptional({ type: [OperatingHourDto] })
   @IsArray()

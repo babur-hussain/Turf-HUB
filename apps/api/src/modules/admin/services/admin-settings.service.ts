@@ -9,6 +9,8 @@ import {
   ADMIN_SETTINGS_GLOBAL_KEY,
   AdminSetting,
   AdminSettingDocument,
+  GlobalPricingPolicy,
+  createDefaultGlobalPricingPolicy,
 } from '../schemas/admin-settings.schema';
 import { UpdateAdminSettingsDto } from '../dto/admin-settings.dto';
 
@@ -25,6 +27,7 @@ export interface AdminSettingsView {
   scoring: {
     enabledPacks: string[];
   };
+  pricingPolicy: GlobalPricingPolicy;
   updatedAt?: string;
 }
 
@@ -48,6 +51,8 @@ export class AdminSettingsService {
     const enabledPacks = Array.isArray(doc?.scoringEnabledPacks)
       ? doc.scoringEnabledPacks.map(s => String(s).toUpperCase())
       : allRegistered;
+    const defaults = createDefaultGlobalPricingPolicy();
+    const policy = doc?.pricingPolicy;
 
     return {
       defaultCommissionBps: doc?.defaultCommissionBps ?? DEFAULT_COMMISSION_BPS,
@@ -57,8 +62,26 @@ export class AdminSettingsService {
       scoring: {
         enabledPacks,
       },
+      pricingPolicy: {
+        dynamicPricingEnabled: policy?.dynamicPricingEnabled ?? defaults.dynamicPricingEnabled,
+        minSlotPricePaise: policy?.minSlotPricePaise ?? defaults.minSlotPricePaise,
+        maxSlotPricePaise: policy?.maxSlotPricePaise ?? defaults.maxSlotPricePaise,
+        maxSurgeBps: policy?.maxSurgeBps ?? defaults.maxSurgeBps,
+        maxDiscountBps: policy?.maxDiscountBps ?? defaults.maxDiscountBps,
+        allowOwnerDynamicRules: policy?.allowOwnerDynamicRules ?? defaults.allowOwnerDynamicRules,
+        allowOwnerManualOverrides:
+          policy?.allowOwnerManualOverrides ?? defaults.allowOwnerManualOverrides,
+        defaultAllowedSessionDurations: Array.isArray(policy?.defaultAllowedSessionDurations)
+          ? policy.defaultAllowedSessionDurations
+          : defaults.defaultAllowedSessionDurations,
+      },
       ...(doc?.updatedAt ? { updatedAt: new Date(doc.updatedAt).toISOString() } : {}),
     };
+  }
+
+  async getPricingPolicy(): Promise<GlobalPricingPolicy> {
+    const settings = await this.getSettings();
+    return settings.pricingPolicy;
   }
 
   async invalidateCache(): Promise<void> {
@@ -162,6 +185,19 @@ export class AdminSettingsService {
         }
       }
       $set.scoringEnabledPacks = normalized;
+    }
+    if (dto.pricingPolicy) {
+      const mergedPolicy: GlobalPricingPolicy = {
+        ...before.pricingPolicy,
+        ...dto.pricingPolicy,
+      };
+      if (mergedPolicy.minSlotPricePaise > mergedPolicy.maxSlotPricePaise) {
+        throw new BadRequestException({
+          code: 'INVALID_PRICE_BOUNDS',
+          message: 'Minimum slot price cannot exceed maximum slot price.',
+        });
+      }
+      $set.pricingPolicy = mergedPolicy;
     }
     if (Types.ObjectId.isValid(adminUserId)) {
       $set.updatedBy = new Types.ObjectId(adminUserId);

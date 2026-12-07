@@ -7,6 +7,26 @@ export interface SlotLike {
   endTime: string | Date;
   state?: string;
   pricePaise?: number;
+  basePricePaise?: number;
+  isDynamic?: boolean;
+  hasManualOverride?: boolean;
+  priceTag?: string;
+}
+
+export interface SessionPackageRuleLike {
+  durationMinutes: number;
+  label?: string;
+  discountBps?: number;
+  fixedTotalPaise?: number;
+  active?: boolean;
+}
+
+export function formatSlotDurationLabel(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return '1 hr';
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} hr${h > 1 ? 's' : ''}` : `${h} hr ${m} min`;
 }
 
 export function getSlotIdentifier(slot: SlotLike): string {
@@ -124,10 +144,67 @@ export function toggleConsecutiveSlot(
   };
 }
 
+export interface SelectDurationResult {
+  nextSelectedIds: string[];
+  notice: 'INSUFFICIENT_CONTIGUOUS_SLOTS' | 'MAX_SLOTS_EXCEEDED' | null;
+}
+
+/**
+ * Selects a contiguous range of slots starting at `startSlotId` covering `targetDurationMinutes`.
+ */
+export function selectConsecutiveDurationWindow(
+  slots: SlotLike[],
+  startSlotId: string,
+  targetDurationMinutes: number,
+  maxSlots: number = MAX_CONSECUTIVE_SLOTS,
+): SelectDurationResult {
+  const sorted = getSortedSlots(slots);
+  const startIdx = sorted.findIndex(s => getSlotIdentifier(s) === startSlotId);
+  if (startIdx === -1 || sorted[startIdx]?.state !== 'AVAILABLE') {
+    return { nextSelectedIds: [], notice: 'INSUFFICIENT_CONTIGUOUS_SLOTS' };
+  }
+
+  const collected: SlotLike[] = [];
+  let accumulatedMinutes = 0;
+
+  for (let i = startIdx; i < sorted.length; i++) {
+    const curr = sorted[i]!;
+    if (curr.state !== 'AVAILABLE') break;
+
+    if (collected.length > 0) {
+      const prev = collected[collected.length - 1]!;
+      if (new Date(prev.endTime).getTime() !== new Date(curr.startTime).getTime()) {
+        break;
+      }
+    }
+
+    collected.push(curr);
+    const slotDur = Math.max(
+      1,
+      Math.round((new Date(curr.endTime).getTime() - new Date(curr.startTime).getTime()) / 60000),
+    );
+    accumulatedMinutes += slotDur;
+
+    if (collected.length > maxSlots) {
+      return { nextSelectedIds: [], notice: 'MAX_SLOTS_EXCEEDED' };
+    }
+
+    if (accumulatedMinutes >= targetDurationMinutes) {
+      return { nextSelectedIds: collected.map(getSlotIdentifier), notice: null };
+    }
+  }
+
+  return { nextSelectedIds: [], notice: 'INSUFFICIENT_CONTIGUOUS_SLOTS' };
+}
+
 export interface SlotSelectionSummary<T extends SlotLike = SlotLike> {
   selectedSlots: T[];
   selectedSlotIds: string[];
   count: number;
+  durationMinutes: number;
+  rawSlotSubtotalPaise: number;
+  packageDiscountPaise: number;
+  packageLabel?: string;
   totalPaise: number;
   startTime: string;
   endTime: string;
@@ -136,23 +213,56 @@ export interface SlotSelectionSummary<T extends SlotLike = SlotLike> {
 export function summarizeSelectedSlots<T extends SlotLike>(
   slots: T[],
   selectedIds: string[],
+  packageDiscounts?: SessionPackageRuleLike[],
 ): SlotSelectionSummary<T> | null {
   if (selectedIds.length === 0) return null;
   const selectedSet = new Set(selectedIds);
   const selectedSlots = getSortedSlots(slots).filter(s => selectedSet.has(getSlotIdentifier(s)));
   if (selectedSlots.length === 0) return null;
 
-  const totalPaise = selectedSlots.reduce(
+  const rawSlotSubtotalPaise = selectedSlots.reduce(
     (sum, s) => sum + Math.max(0, Math.round(Number(s.pricePaise || 0))),
     0,
   );
   const first = selectedSlots[0]!;
   const last = selectedSlots[selectedSlots.length - 1]!;
+  const durationMinutes = Math.max(
+    0,
+    Math.round((new Date(last.endTime).getTime() - new Date(first.startTime).getTime()) / 60000),
+  );
+
+  let packageDiscountPaise = 0;
+  let totalPaise = rawSlotSubtotalPaise;
+  let packageLabel: string | undefined;
+
+  const hasLockedOverride = selectedSlots.some(s => Boolean(s.hasManualOverride));
+  const pkg = (packageDiscounts || []).find(
+    p => p.active !== false && p.durationMinutes === durationMinutes,
+  );
+  if (pkg && !hasLockedOverride && rawSlotSubtotalPaise > 0) {
+    if (pkg.fixedTotalPaise && pkg.fixedTotalPaise > 0) {
+      const clampedFixed = Math.max(100 * selectedSlots.length, Math.round(pkg.fixedTotalPaise));
+      packageDiscountPaise = Math.max(0, rawSlotSubtotalPaise - clampedFixed);
+      totalPaise = clampedFixed;
+      packageLabel = pkg.label;
+    } else if (pkg.discountBps && pkg.discountBps > 0) {
+      packageDiscountPaise = Math.round((rawSlotSubtotalPaise * pkg.discountBps) / 10000);
+      totalPaise = Math.max(
+        100 * selectedSlots.length,
+        rawSlotSubtotalPaise - packageDiscountPaise,
+      );
+      packageLabel = pkg.label;
+    }
+  }
 
   return {
     selectedSlots,
     selectedSlotIds: selectedSlots.map(getSlotIdentifier),
     count: selectedSlots.length,
+    durationMinutes,
+    rawSlotSubtotalPaise,
+    packageDiscountPaise,
+    packageLabel,
     totalPaise,
     startTime: String(first.startTime),
     endTime: String(last.endTime),

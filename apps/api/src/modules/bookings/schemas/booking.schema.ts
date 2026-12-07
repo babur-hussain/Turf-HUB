@@ -31,6 +31,24 @@ export class BookingPricing {
 
   @Prop({ type: Types.ObjectId, ref: 'Coupon' })
   couponId?: Types.ObjectId;
+
+  @Prop({ type: Number, default: 0 })
+  packageDiscountPaise?: number;
+
+  @Prop({ type: Object })
+  pricingBreakdownSnapshot?: {
+    baseSubtotalPaise: number;
+    dynamicDeltaPaise: number;
+    manualOverrideCount: number;
+    packageDiscountPaise: number;
+    appliedRules: Array<{
+      ruleId?: string;
+      name: string;
+      ruleKind: string;
+      adjustmentMode: string;
+      deltaPaise: number;
+    }>;
+  };
 }
 
 export const BookingPricingSchema = SchemaFactory.createForClass(BookingPricing);

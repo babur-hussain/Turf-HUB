@@ -701,6 +701,72 @@
     "handler": "ApiOperation",
     "path": "/owner/grounds/:groundId/pricing-rules/validate"
   },
+  "POST /owner/grounds/:groundId/manual-overrides": {
+    "policy": "OWNER",
+    "controller": "modules/pricing/controllers/owner-pricing.controller.ts",
+    "handler": "createManualOverride",
+    "path": "/owner/grounds/:groundId/manual-overrides"
+  },
+  "GET /admin/pricing/policy": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "getPolicy",
+    "path": "/admin/pricing/policy"
+  },
+  "PATCH /admin/pricing/policy": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "updatePolicy",
+    "path": "/admin/pricing/policy"
+  },
+  "GET /admin/pricing/venues": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "listVenues",
+    "path": "/admin/pricing/venues"
+  },
+  "GET /admin/pricing/grounds/:groundId": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "getGroundWorkspace",
+    "path": "/admin/pricing/grounds/:groundId"
+  },
+  "POST /admin/pricing/rules": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "createRules",
+    "path": "/admin/pricing/rules"
+  },
+  "POST /admin/pricing/overrides": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "createManualOverrides",
+    "path": "/admin/pricing/overrides"
+  },
+  "PATCH /admin/pricing/rules/:ruleId": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "updateRule",
+    "path": "/admin/pricing/rules/:ruleId"
+  },
+  "DELETE /admin/pricing/rules/:ruleId": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "deleteRule",
+    "path": "/admin/pricing/rules/:ruleId"
+  },
+  "PATCH /admin/pricing/grounds/:groundId/durations": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "updateGroundDurations",
+    "path": "/admin/pricing/grounds/:groundId/durations"
+  },
+  "GET /admin/pricing/grounds/:groundId/preview": {
+    "policy": "ADMIN",
+    "controller": "modules/pricing/controllers/admin-pricing.controller.ts",
+    "handler": "simulatePreview",
+    "path": "/admin/pricing/grounds/:groundId/preview"
+  },
   "GET /admin/tenants": {
     "policy": "ADMIN",
     "controller": "modules/tenants/controllers/admin-tenant.controller.ts",

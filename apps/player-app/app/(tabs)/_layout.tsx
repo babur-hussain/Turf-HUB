@@ -6,14 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform, StyleSheet } from 'react-native';
 
 export default function TabLayout() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { locale } = useTranslation();
   const { width, isTablet } = useResponsiveLayout();
   const insets = useSafeAreaInsets();
   const isHi = locale === 'hi';
 
-  const bottomInset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 10;
-  const tabHeight = Platform.OS === 'ios' ? (isTablet ? 60 : 56) + bottomInset : isTablet ? 68 : 64;
+  const bottomInset = Platform.OS === 'ios' ? Math.max(insets.bottom - 10, 10) : 10;
+  const tabHeight = Platform.OS === 'ios' ? (isTablet ? 54 : 50) + bottomInset : isTablet ? 68 : 64;
   // Center tab icons inside a comfortable band on wide iPad screens instead of spreading 5 tabs across 1024pt
   const tabletSidePad = isTablet ? Math.max(24, Math.floor((width - 680) / 2)) : 0;
 
@@ -31,12 +31,12 @@ export default function TabLayout() {
         },
         tabBarItemStyle: isTablet ? { maxWidth: 136 } : undefined,
         tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
+          backgroundColor: isDark ? '#0B1324' : colors.card,
+          borderTopColor: isDark ? '#1E293B' : colors.border,
+          borderTopWidth: 1,
           height: tabHeight,
           paddingBottom: bottomInset,
-          paddingTop: 8,
+          paddingTop: 6,
           paddingHorizontal: Math.max(tabletSidePad, insets.left, insets.right),
           elevation: 0,
         },

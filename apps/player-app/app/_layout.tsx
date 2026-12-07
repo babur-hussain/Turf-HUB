@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { VideoSplashScreen } from '../components/VideoSplashScreen';
 import {
@@ -23,7 +24,7 @@ import {
 } from '@turfhub/mobile-core';
 
 function RootLayoutNav() {
-  const { isDark, colors } = useTheme();
+  const { isDark, themeMode, colors } = useTheme();
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const { locale } = useTranslation();
@@ -96,12 +97,20 @@ function RootLayoutNav() {
     });
   }, [isAuthenticated, locale, user?.uid]);
 
+  useEffect(() => {
+    setStatusBarStyle(isDark ? 'light' : 'dark', true);
+    if (Platform.OS === 'ios' || Platform.OS === 'android') {
+      Appearance.setColorScheme?.(themeMode === 'system' ? 'unspecified' : themeMode);
+    }
+  }, [isDark, themeMode]);
+
   return (
     <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={isDark ? 'light' : 'dark'} animated />
       <Stack
         screenOptions={{
           headerShown: false,
+          statusBarStyle: isDark ? 'light' : 'dark',
           contentStyle: { backgroundColor: colors.background },
         }}
       >

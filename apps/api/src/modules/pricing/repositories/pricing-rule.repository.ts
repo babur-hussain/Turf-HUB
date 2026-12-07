@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { PricingRule, PricingRuleDocument } from '../schemas/pricing-rule.schema';
 import { TenantScopedRepository } from '../../../common/database/tenant-scoped.repository';
-import { DayType } from '@turfhub/shared';
+import { DayType, PricingRuleKind } from '@turfhub/shared';
 
 export function timeWindowsOverlap(
   start1: string,
@@ -61,14 +61,22 @@ export class PricingRuleRepository extends TenantScopedRepository<PricingRuleDoc
       startTime: string;
       endTime: string;
       priority: number;
+      ruleKind?: PricingRuleKind;
     },
     excludeId?: string | Types.ObjectId,
   ): Promise<PricingRuleDocument | null> {
+    const ruleKind = rule.ruleKind || PricingRuleKind.BASE;
+    // Dynamic modifiers and manual overrides layer by design and do not reject overlaps
+    if (ruleKind !== PricingRuleKind.BASE) {
+      return null;
+    }
+
     const filter: Record<string, any> = {
       groundId: new Types.ObjectId(groundId),
       dayType: rule.dayType,
       priority: rule.priority,
       active: true,
+      $or: [{ ruleKind: PricingRuleKind.BASE }, { ruleKind: { $exists: false } }],
     };
     if (excludeId) {
       filter._id = { $ne: new Types.ObjectId(excludeId) };
@@ -91,5 +99,49 @@ export class PricingRuleRepository extends TenantScopedRepository<PricingRuleDoc
     }
 
     return null;
+  }
+
+  async findByGroundUnscoped(groundId: string | Types.ObjectId): Promise<PricingRuleDocument[]> {
+    return this.model
+      .find({ groundId: new Types.ObjectId(groundId) }, null, { bypassTenantGuard: true })
+      .sort({ ruleKind: -1, priority: -1, createdAt: -1 })
+      .exec();
+  }
+
+  async findByIdUnscoped(ruleId: string | Types.ObjectId): Promise<PricingRuleDocument | null> {
+    return this.model
+      .findById(new Types.ObjectId(ruleId), null, { bypassTenantGuard: true })
+      .exec();
+  }
+
+  async createWithTenant(
+    tenantId: Types.ObjectId,
+    doc: Partial<PricingRule>,
+  ): Promise<PricingRuleDocument> {
+    const created = await this.model.create({
+      ...doc,
+      tenantId,
+    });
+    return created as PricingRuleDocument;
+  }
+
+  async updateByIdWithTenant(
+    ruleId: string | Types.ObjectId,
+    tenantId: Types.ObjectId,
+    update: Record<string, any>,
+  ): Promise<PricingRuleDocument | null> {
+    return this.model
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(ruleId), tenantId },
+        { $set: update },
+        { new: true, bypassTenantGuard: true },
+      )
+      .exec();
+  }
+
+  async deleteByIdWithTenant(ruleId: string | Types.ObjectId, tenantId: Types.ObjectId) {
+    return this.model
+      .deleteOne({ _id: new Types.ObjectId(ruleId), tenantId }, { bypassTenantGuard: true })
+      .exec();
   }
 }

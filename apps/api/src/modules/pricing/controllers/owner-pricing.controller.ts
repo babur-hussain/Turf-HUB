@@ -7,6 +7,7 @@ import {
   CreatePricingRuleDto,
   UpdatePricingRuleDto,
   PricingPreviewQueryDto,
+  CreateManualOverrideDto,
 } from '../dto/pricing.dto';
 
 @ApiTags('Owner Pricing')
@@ -83,6 +84,22 @@ export class OwnerPricingController {
     return this.pricingService.deletePricingRule(ruleId, userId, ip, userAgent);
   }
 
+  @Post('grounds/:groundId/manual-overrides')
+  @ApiOperation({
+    summary: 'Create permanent or temporary (N-day / date-range) manual slot price override',
+  })
+  @ApiResponse({ status: 201, description: 'Manual slot override(s) created' })
+  async createManualOverride(
+    @Param('groundId') groundId: string,
+    @Body() dto: CreateManualOverrideDto,
+    @Req() req: any,
+  ) {
+    const userId = req.user.userId;
+    const ip = req.ip;
+    const userAgent = req.headers['user-agent'];
+    return this.pricingService.createManualOverride(groundId, dto, userId, ip, userAgent);
+  }
+
   @Get('grounds/:groundId/pricing-preview')
   @ApiOperation({ summary: 'Preview resolved prices grid for date range' })
   @ApiResponse({ status: 200, description: 'Pricing preview grid' })
@@ -90,7 +107,18 @@ export class OwnerPricingController {
     @Param('groundId') groundId: string,
     @Query() query: PricingPreviewQueryDto,
   ) {
-    return this.pricingService.pricingPreview(groundId, query.from, query.to);
+    const simulatedOccupancyPct =
+      query.simulatedOccupancyPct !== undefined ? Number(query.simulatedOccupancyPct) : undefined;
+    const sessionDurationMinutes =
+      query.sessionDurationMinutes !== undefined ? Number(query.sessionDurationMinutes) : undefined;
+    return this.pricingService.pricingPreview(groundId, query.from, query.to, {
+      simulatedOccupancyPct: Number.isFinite(simulatedOccupancyPct)
+        ? simulatedOccupancyPct
+        : undefined,
+      sessionDurationMinutes: Number.isFinite(sessionDurationMinutes)
+        ? sessionDurationMinutes
+        : undefined,
+    });
   }
 
   @Post('grounds/:groundId/pricing-rules/validate')

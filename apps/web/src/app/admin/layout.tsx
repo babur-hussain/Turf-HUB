@@ -27,6 +27,7 @@ import {
   Clock,
   Landmark,
   Radio,
+  Sparkles,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
@@ -105,6 +106,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             badgeCount: navCounts?.pendingApprovals || 0,
             badgeVariant: 'destructive' as const,
           },
+          { label: 'Dynamic Pricing', href: '/admin/pricing', icon: Sparkles },
           { label: 'Promotional Coupons', href: '/admin/coupons', icon: Tag },
           { label: 'Push & Notifications', href: '/admin/notifications', icon: Bell },
           { label: 'Users & Admins', href: '/admin/users', icon: Users },

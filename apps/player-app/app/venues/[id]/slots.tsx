@@ -26,6 +26,8 @@ import {
   mobileApi,
   haptic,
   toggleConsecutiveSlot,
+  selectConsecutiveDurationWindow,
+  formatSlotDurationLabel,
   summarizeSelectedSlots,
   MAX_CONSECUTIVE_SLOTS,
 } from '@turfhub/mobile-core';
@@ -52,7 +54,7 @@ export default function VenueSlotSelectionScreen() {
   const slotContainerWidth =
     slotsGridWidth > 0
       ? slotsGridWidth
-      : Math.max(Math.min(windowWidth, 880) - horizontalPadding * 2 - 32, 240);
+      : Math.max(Math.min(windowWidth, 880) - horizontalPadding * 2 - 34, 210);
   const slotCardWidth = getGridCardWidth(slotContainerWidth, slotColumns, 8);
 
   // Generate 7 upcoming dates (YYYY-MM-DD)
@@ -84,6 +86,7 @@ export default function VenueSlotSelectionScreen() {
   );
   const [selectedGroundId, setSelectedGroundId] = useState<string | null>(null);
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [selectedSessionDuration, setSelectedSessionDuration] = useState<number | null>(null);
 
   const { data: venue } = useQuery({
     queryKey: ['venue-detail', id],
@@ -168,14 +171,28 @@ export default function VenueSlotSelectionScreen() {
   const grounds = availability?.grounds || [];
   const activeGround = grounds.find(g => g.id === selectedGroundId) || grounds[0] || null;
   const currentSlots = activeGround?.slots || [];
+  const groundAllowedDurations: number[] = useMemo(() => {
+    const base = activeGround?.slotDurationMinutes || 60;
+    const configured = activeGround?.allowedSessionDurations;
+    if (Array.isArray(configured) && configured.length > 0) {
+      return configured;
+    }
+    return [base, base * 2, base * 3].filter(d => d <= 240);
+  }, [activeGround]);
+
+  const groundMaxSlots = Math.max(
+    activeGround?.maxBookingSlots || MAX_CONSECUTIVE_SLOTS,
+    ...groundAllowedDurations.map(d => Math.ceil(d / (activeGround?.slotDurationMinutes || 60))),
+  );
 
   const selectionSummary = useMemo(
     () =>
       summarizeSelectedSlots(
         currentSlots.filter((s: any) => s.state === 'AVAILABLE'),
         selectedSlotIds,
+        activeGround?.sessionPackageDiscounts,
       ),
-    [currentSlots, selectedSlotIds],
+    [currentSlots, selectedSlotIds, activeGround?.sessionPackageDiscounts],
   );
 
   const selectedSlotSet = useMemo(
@@ -259,6 +276,9 @@ export default function VenueSlotSelectionScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            automaticallyAdjustContentInsets={false}
+            contentInsetAdjustmentBehavior="never"
+            style={styles.datesScroll}
             contentContainerStyle={styles.datesRow}
           >
             {availableDates.map(item => {
@@ -371,9 +391,77 @@ export default function VenueSlotSelectionScreen() {
               </TouchableOpacity>
             )}
           </View>
-          <Text variant="caption" color={colors.mutedForeground} style={{ marginBottom: 12 }}>
-            Tap consecutive open slots (up to {MAX_CONSECUTIVE_SLOTS}) to book longer sessions
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginBottom: 10 }}>
+            Pick a session duration for one-tap booking, or tap consecutive slots (up to{' '}
+            {groundMaxSlots})
           </Text>
+
+          {/* Session Duration Quick Chips */}
+          {groundAllowedDurations.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -16, marginBottom: 12 }}
+              contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setSelectedSessionDuration(null);
+                }}
+                style={[
+                  styles.durationChip,
+                  {
+                    backgroundColor:
+                      selectedSessionDuration === null ? colors.primary : colors.muted,
+                    borderColor: selectedSessionDuration === null ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  variant="caption"
+                  color={
+                    selectedSessionDuration === null ? colors.primaryForeground : colors.foreground
+                  }
+                  style={{ fontWeight: '700' }}
+                >
+                  Tap Slots
+                </Text>
+              </TouchableOpacity>
+              {groundAllowedDurations.map(dur => {
+                const active = selectedSessionDuration === dur;
+                const pkg = (activeGround?.sessionPackageDiscounts || []).find(
+                  (p: any) => p.active !== false && p.durationMinutes === dur,
+                );
+                return (
+                  <TouchableOpacity
+                    key={dur}
+                    onPress={() => {
+                      haptic.selection();
+                      setSelectedSessionDuration(dur);
+                      setSelectedSlotIds([]);
+                    }}
+                    style={[
+                      styles.durationChip,
+                      {
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      variant="caption"
+                      color={active ? colors.primaryForeground : colors.foreground}
+                      style={{ fontWeight: '700' }}
+                    >
+                      {formatSlotDurationLabel(dur)}
+                      {pkg?.discountBps ? ` (-${Math.round(pkg.discountBps / 100)}%)` : ''}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
 
           {slotsLoading ? (
             <View style={{ paddingVertical: 28, alignItems: 'center' }}>
@@ -491,18 +579,36 @@ export default function VenueSlotSelectionScreen() {
                     return;
                   }
                   haptic.selection();
+                  if (selectedSessionDuration !== null) {
+                    const durationResult = selectConsecutiveDurationWindow(
+                      currentSlots,
+                      slotKey,
+                      selectedSessionDuration,
+                      groundMaxSlots,
+                    );
+                    if (durationResult.nextSelectedIds.length > 0) {
+                      setSelectedSlotIds(durationResult.nextSelectedIds);
+                      return;
+                    }
+                    haptic.warning();
+                    Alert.alert(
+                      'Session Window Unavailable',
+                      `Not enough consecutive available slots starting here for a ${formatSlotDurationLabel(selectedSessionDuration)} session.`,
+                    );
+                    return;
+                  }
                   const result = toggleConsecutiveSlot(
                     currentSlots,
                     selectedSlotIds,
                     slotKey,
-                    MAX_CONSECUTIVE_SLOTS,
+                    groundMaxSlots,
                   );
                   setSelectedSlotIds(result.nextSelectedIds);
                   if (result.notice === 'MAX_SLOTS_EXCEEDED') {
                     haptic.warning();
                     Alert.alert(
                       'Maximum Slots Reached',
-                      `You can book up to ${MAX_CONSECUTIVE_SLOTS} consecutive slots in a single reservation.`,
+                      `You can book up to ${groundMaxSlots} consecutive slots in a single reservation.`,
                     );
                   }
                 };
@@ -540,6 +646,9 @@ export default function VenueSlotSelectionScreen() {
                   >
                     <Text
                       variant="caption"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                       color={
                         isSelected
                           ? colors.primaryForeground
@@ -553,6 +662,9 @@ export default function VenueSlotSelectionScreen() {
                     </Text>
                     <Text
                       variant="caption"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                       color={
                         isSelected
                           ? colors.primaryForeground
@@ -628,12 +740,43 @@ export default function VenueSlotSelectionScreen() {
                         Closed
                       </Text>
                     ) : (
-                      <MoneyText
-                        paise={slot.pricePaise ?? 0}
-                        variant="caption"
-                        color={isSelected ? colors.primaryForeground : colors.primary}
-                        style={{ fontWeight: '700', marginTop: 4 }}
-                      />
+                      <View style={{ alignItems: 'center', marginTop: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <MoneyText
+                            paise={slot.pricePaise ?? 0}
+                            variant="caption"
+                            color={isSelected ? colors.primaryForeground : colors.primary}
+                            style={{ fontWeight: '700' }}
+                          />
+                          {slot.basePricePaise && slot.basePricePaise !== slot.pricePaise ? (
+                            <MoneyText
+                              paise={slot.basePricePaise}
+                              variant="caption"
+                              color={isSelected ? colors.primaryForeground : colors.mutedForeground}
+                              style={{
+                                fontSize: 9,
+                                textDecorationLine: 'line-through',
+                                opacity: 0.75,
+                              }}
+                            />
+                          ) : null}
+                        </View>
+                        {slot.priceTag ? (
+                          <Text
+                            variant="caption"
+                            color={
+                              isSelected
+                                ? colors.primaryForeground
+                                : slot.hasManualOverride
+                                  ? '#D97706'
+                                  : colors.primary
+                            }
+                            style={{ fontSize: 9, fontWeight: '700', marginTop: 1 }}
+                          >
+                            {slot.priceTag}
+                          </Text>
+                        ) : null}
+                      </View>
                     )}
                   </TouchableOpacity>
                 );
@@ -669,15 +812,23 @@ export default function VenueSlotSelectionScreen() {
           >
             <View style={{ flex: 1, marginRight: 12 }}>
               <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
-                {selectionSummary.count} {selectionSummary.count === 1 ? 'Slot' : 'Slots'} ·{' '}
+                {formatSlotDurationLabel(selectionSummary.durationMinutes)} (
+                {selectionSummary.count} {selectionSummary.count === 1 ? 'Slot' : 'Slots'}) ·{' '}
                 {formatShortTime(selectionSummary.startTime)} –{' '}
                 {formatShortTime(selectionSummary.endTime)}
               </Text>
-              <MoneyText
-                paise={selectionSummary.totalPaise}
-                variant="title2"
-                color={colors.primary}
-              />
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                <MoneyText
+                  paise={selectionSummary.totalPaise}
+                  variant="title2"
+                  color={colors.primary}
+                />
+                {selectionSummary.packageDiscountPaise > 0 ? (
+                  <Text variant="caption" color="#10B981" style={{ fontWeight: '700' }}>
+                    Saved ₹{Math.round(selectionSummary.packageDiscountPaise / 100)}
+                  </Text>
+                ) : null}
+              </View>
             </View>
 
             <TouchableOpacity
@@ -722,18 +873,31 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontWeight: '700',
   },
+  datesScroll: {
+    marginHorizontal: -16,
+  },
   datesRow: {
     flexDirection: 'row',
     gap: 10,
-    paddingBottom: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
   },
   dateChip: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
-    minWidth: 78,
+    minWidth: 76,
+    flexShrink: 0,
+  },
+  durationChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dateChipActive: {
     ...Platform.select({
@@ -779,6 +943,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexGrow: 0,
+    flexShrink: 0,
     marginBottom: 4,
   },
   bookedTag: {

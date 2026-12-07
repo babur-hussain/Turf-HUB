@@ -46,9 +46,15 @@ describe('responsive layout metrics', () => {
     expect(ipadLandscape.horizontalPadding).toBe(28);
   });
 
-  it('computes symmetric grid card widths without overflow', () => {
+  it('computes symmetric grid card widths without overflow across phones and iPads', () => {
     expect(getGridCardWidth(964, 3, 16)).toBe(310);
     expect(getGridCardWidth(712, 2, 16)).toBe(348);
     expect(getGridCardWidth(350, 1, 16)).toBe(350);
+
+    // 3-column slot tiles inside a padded Card on a 390pt iPhone must never overflow containerWidth
+    const phoneSlotContainer = 316;
+    const phoneTile = getGridCardWidth(phoneSlotContainer, 3, 8);
+    expect(phoneTile).toBe(100);
+    expect(phoneTile * 3 + 8 * 2).toBeLessThanOrEqual(phoneSlotContainer);
   });
 });

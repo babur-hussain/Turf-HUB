@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   toggleConsecutiveSlot,
+  selectConsecutiveDurationWindow,
+  formatSlotDurationLabel,
   summarizeSelectedSlots,
   parseSlotIdsParam,
   type SlotLike,
@@ -87,5 +89,45 @@ describe('Multi-Slot Consecutive Booking Helpers', () => {
     expect(parseSlotIdsParam('a, b, c')).toEqual(['a', 'b', 'c']);
     expect(parseSlotIdsParam(undefined, 'single_1')).toEqual(['single_1']);
     expect(parseSlotIdsParam(undefined, undefined)).toEqual([]);
+  });
+
+  it('selects contiguous custom duration windows (90m, 120m, 180m) and applies integer-paise package discounts', () => {
+    const slots30: SlotLike[] = Array.from({ length: 8 }, (_, idx) => {
+      const startTotalMin = 6 * 60 + idx * 30;
+      const endTotalMin = startTotalMin + 30;
+      const sH = String(Math.floor(startTotalMin / 60)).padStart(2, '0');
+      const sM = String(startTotalMin % 60).padStart(2, '0');
+      const eH = String(Math.floor(endTotalMin / 60)).padStart(2, '0');
+      const eM = String(endTotalMin % 60).padStart(2, '0');
+      return {
+        slotId: `s_${idx}`,
+        startTime: `2026-12-07T${sH}:${sM}:00.000Z`,
+        endTime: `2026-12-07T${eH}:${eM}:00.000Z`,
+        state: idx === 5 ? 'BOOKED' : 'AVAILABLE',
+        pricePaise: 60000, // ₹600 per 30m slot
+      };
+    });
+
+    // 90 min (1 hr 30 min) starting at s_0 -> picks 3 slots (s_0, s_1, s_2)
+    const r90 = selectConsecutiveDurationWindow(slots30, 's_0', 90, 8);
+    expect(r90.notice).toBeNull();
+    expect(r90.nextSelectedIds).toEqual(['s_0', 's_1', 's_2']);
+
+    // Cannot bridge over booked slot s_5 for 180 min starting at s_2
+    const rBlocked = selectConsecutiveDurationWindow(slots30, 's_2', 180, 8);
+    expect(rBlocked.notice).toBe('INSUFFICIENT_CONTIGUOUS_SLOTS');
+
+    // Summary with 10% package discount for 120 min (4 slots)
+    const summary120 = summarizeSelectedSlots(
+      slots30,
+      ['s_0', 's_1', 's_2', 's_3'],
+      [{ durationMinutes: 120, discountBps: 1000, label: '2 Hr Pack', active: true }],
+    );
+    expect(summary120?.durationMinutes).toBe(120);
+    expect(summary120?.rawSlotSubtotalPaise).toBe(240000);
+    expect(summary120?.packageDiscountPaise).toBe(24000);
+    expect(summary120?.totalPaise).toBe(216000);
+    expect(formatSlotDurationLabel(90)).toBe('1 hr 30 min');
+    expect(formatSlotDurationLabel(180)).toBe('3 hrs');
   });
 });

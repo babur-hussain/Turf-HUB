@@ -23,6 +23,7 @@ import { VenuesModule } from '../venues/venues.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { UsersModule } from '../users/users.module';
+import { AdminModule } from '../admin/admin.module';
 import { DatabaseModule } from '../../database/database.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { DatabaseModule } from '../../database/database.module';
     forwardRef(() => PricingModule),
     forwardRef(() => TenantsModule),
     forwardRef(() => UsersModule),
+    forwardRef(() => AdminModule),
     DatabaseModule,
   ],
   controllers: [PublicAvailabilityController, OwnerCalendarController, SlotWaitlistController],

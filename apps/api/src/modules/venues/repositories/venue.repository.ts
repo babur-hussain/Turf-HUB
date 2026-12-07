@@ -187,6 +187,29 @@ export class VenueRepository extends TenantScopedRepository<VenueDocument> {
     return cities.filter(Boolean).sort();
   }
 
+  async updatePricingSummaryWithTenant(
+    venueId: string | Types.ObjectId,
+    tenantId: Types.ObjectId,
+    summary: {
+      minPricePaise?: number;
+      priceRange?: { minPaise: number; maxPaise: number };
+      sports?: SportType[];
+    },
+  ): Promise<VenueDocument | null> {
+    const $set: Record<string, any> = {};
+    if (summary.minPricePaise !== undefined) $set.minPricePaise = summary.minPricePaise;
+    if (summary.priceRange !== undefined) $set.priceRange = summary.priceRange;
+    if (summary.sports !== undefined) $set.sports = summary.sports;
+
+    return (this.model as any)
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(venueId), tenantId },
+        { $set },
+        { new: true, bypassTenantGuard: true },
+      )
+      .exec();
+  }
+
   async getSitemapData(): Promise<Array<{ slug: string; updatedAt: Date }>> {
     const docs = await (this.model as any)
       .find(

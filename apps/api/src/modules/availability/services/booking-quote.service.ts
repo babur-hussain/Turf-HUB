@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { addDays } from 'date-fns';
-import { fromZonedTime } from 'date-fns-tz';
+import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
 import {
   calcPlatformFee,
   SlotStatus,
@@ -16,8 +16,13 @@ import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { Tenant, TenantDocument } from '../../tenants/schemas/tenant.schema';
 import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-rule.schema';
-import { PricingHelper } from '../../pricing/helpers/pricing.helper';
+import {
+  AppliedPricingRuleTrace,
+  PricingHelper,
+  PricingResolutionContext,
+} from '../../pricing/helpers/pricing.helper';
 import { TenantReadinessService } from '../../tenants/services/tenant-readiness.service';
+import { AdminSettingsService } from '../../admin/services/admin-settings.service';
 
 export type QuoteErrorCode =
   | 'SLOT_UNAVAILABLE'
@@ -55,11 +60,22 @@ export interface PlayerBookingQuote {
   slots: SlotQuoteItem[];
   startTime: Date;
   endTime: Date;
+  durationMinutes: number;
   perSlotPricePaise: number[];
+  rawSlotSubtotalPaise: number;
+  packageDiscountPaise: number;
+  packageLabel?: string;
   subtotalPaise: number;
   totalPaise: number;
   cancellationPolicy: CancellationPolicy;
   validUntil: Date;
+  pricingBreakdownSnapshot?: {
+    baseSubtotalPaise: number;
+    dynamicDeltaPaise: number;
+    manualOverrideCount: number;
+    packageDiscountPaise: number;
+    appliedRules: AppliedPricingRuleTrace[];
+  };
 }
 
 export interface OwnerBookingQuote extends PlayerBookingQuote {
@@ -84,6 +100,7 @@ export class BookingQuoteService {
     @InjectModel(Tenant.name) private readonly tenantModel: Model<TenantDocument>,
     @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
     private readonly tenantReadinessService: TenantReadinessService,
+    @Optional() private readonly adminSettingsService?: AdminSettingsService,
   ) {}
 
   /**
@@ -100,11 +117,16 @@ export class BookingQuoteService {
       slots: fullQuote.slots,
       startTime: fullQuote.startTime,
       endTime: fullQuote.endTime,
+      durationMinutes: fullQuote.durationMinutes,
       perSlotPricePaise: fullQuote.perSlotPricePaise,
+      rawSlotSubtotalPaise: fullQuote.rawSlotSubtotalPaise,
+      packageDiscountPaise: fullQuote.packageDiscountPaise,
+      packageLabel: fullQuote.packageLabel,
       subtotalPaise: fullQuote.subtotalPaise,
       totalPaise: fullQuote.totalPaise,
       cancellationPolicy: fullQuote.cancellationPolicy,
       validUntil: fullQuote.validUntil,
+      pricingBreakdownSnapshot: fullQuote.pricingBreakdownSnapshot,
     };
   }
 
@@ -297,9 +319,14 @@ export class BookingQuoteService {
       }
     }
 
-    // 9. Validate Min / Max Slots
+    // 9. Validate Min / Max Slots (honoring custom allowedSessionDurations if configured)
     const minSlots = ground.minBookingSlots ?? 1;
-    const maxSlots = ground.maxBookingSlots ?? 4;
+    const baseDuration = ground.slotDurationMinutes || 60;
+    const maxSessionSlots = (ground.allowedSessionDurations || []).reduce(
+      (maxS, d) => Math.max(maxS, Math.ceil(d / baseDuration)),
+      1,
+    );
+    const maxSlots = Math.max(ground.maxBookingSlots ?? 4, maxSessionSlots);
     if (requestedSlots.length < minSlots) {
       throw new BookingQuoteException(
         'BELOW_MIN_SLOTS',
@@ -315,7 +342,7 @@ export class BookingQuoteService {
       );
     }
 
-    // 10. Batch Price Resolution
+    // 10. Batch Price Resolution + Occupancy + Session Package Pricing
     const pricingRules = await this.pricingRuleModel
       .find(
         {
@@ -327,19 +354,94 @@ export class BookingQuoteService {
       )
       .exec();
 
+    const policy = this.adminSettingsService
+      ? await this.adminSettingsService.getPricingPolicy().catch(() => undefined)
+      : undefined;
+
+    const occupancyPctByDate = new Map<string, number>();
+    const hasOccupancyRules = pricingRules.some(
+      r => (r as any).occupancyThresholdPct !== undefined && (r as any).occupancyThresholdPct > 0,
+    );
+    if (hasOccupancyRules) {
+      const uniqueDates = Array.from(
+        new Set(
+          requestedSlots.map(s =>
+            format(toZonedTime(s.startTime, timezone), 'yyyy-MM-dd', { timeZone: timezone }),
+          ),
+        ),
+      );
+      for (const dStr of uniqueDates) {
+        const dayStart = fromZonedTime(`${dStr} 00:00:00`, timezone);
+        const dayEnd = fromZonedTime(`${dStr} 23:59:59.999`, timezone);
+        const daySlots = await this.slotModel
+          .find(
+            {
+              groundId: ground._id,
+              startTime: { $gte: dayStart, $lte: dayEnd },
+            },
+            { status: 1, heldUntil: 1 },
+            { bypassTenantGuard: true },
+          )
+          .lean()
+          .exec();
+        const busyCount = daySlots.filter(
+          ds =>
+            ds.status === SlotStatus.BOOKED ||
+            (ds.status === SlotStatus.HELD && ds.heldUntil && ds.heldUntil > now),
+        ).length;
+        const pct = daySlots.length > 0 ? Math.round((busyCount * 100) / daySlots.length) : 0;
+        occupancyPctByDate.set(dStr, pct);
+      }
+    }
+
     const weekendDays: number[] = (venue as any).weekendDays || [0, 6];
-    const perSlotPricePaise = PricingHelper.resolveBatchPrices(
+    const pricingContext: PricingResolutionContext = {
+      now,
+      occupancyPctByDate,
+      dynamicPricingEnabled: policy?.dynamicPricingEnabled,
+      minPricePaise: policy?.minSlotPricePaise,
+      maxPricePaise: policy?.maxSlotPricePaise,
+      maxSurgeBps: policy?.maxSurgeBps,
+      maxDiscountBps: policy?.maxDiscountBps,
+    };
+
+    const perSlotDetails = PricingHelper.resolveBatchDetailedPrices(
       requestedSlots,
       pricingRules,
       timezone,
       weekendDays,
+      pricingContext,
+    );
+    const perSlotPricePaise = perSlotDetails.map(d => d.finalPricePaise);
+    const totalDurationMinutes = Math.round(
+      (lastSlot.endTime.getTime() - firstSlot.startTime.getTime()) / 60000,
     );
 
-    const subtotalPaise = perSlotPricePaise.reduce((sum, p) => sum + p, 0);
+    const packageResolution = PricingHelper.resolveSessionPackageSummary(
+      perSlotDetails,
+      totalDurationMinutes,
+      ground.sessionPackageDiscounts,
+      { minPricePaise: policy?.minSlotPricePaise },
+    );
+
+    const subtotalPaise = packageResolution.finalSubtotalPaise;
     const totalPaise = subtotalPaise; // Player pays total
     const commissionBps = tenant.commissionBps ?? 250;
     const platformFeePaise = calcPlatformFee(totalPaise, commissionBps);
     const ownerAmountPaise = totalPaise - platformFeePaise;
+
+    const baseSubtotalPaise = perSlotDetails.reduce((sum, d) => sum + d.basePricePaise, 0);
+    const dynamicDeltaPaise = perSlotDetails.reduce((sum, d) => sum + d.dynamicDeltaPaise, 0);
+    const manualOverrideCount = perSlotDetails.filter(d => d.hasManualOverride).length;
+    const appliedRulesMap = new Map<string, AppliedPricingRuleTrace>();
+    for (const d of perSlotDetails) {
+      for (const r of d.appliedRules) {
+        const key = r.ruleId || `${r.name}:${r.ruleKind}`;
+        if (!appliedRulesMap.has(key)) {
+          appliedRulesMap.set(key, { ...r });
+        }
+      }
+    }
 
     // 11. Quote Validity
     // If slots are held by this user, validUntil is the earliest heldUntil.
@@ -365,11 +467,22 @@ export class BookingQuoteService {
       slots: slotItems,
       startTime: firstSlot.startTime,
       endTime: lastSlot.endTime,
+      durationMinutes: totalDurationMinutes,
       perSlotPricePaise,
+      rawSlotSubtotalPaise: packageResolution.rawSlotSubtotalPaise,
+      packageDiscountPaise: packageResolution.packageDiscountPaise,
+      packageLabel: packageResolution.packageLabel,
       subtotalPaise,
       totalPaise,
       cancellationPolicy: venue.cancellationPolicy,
       validUntil,
+      pricingBreakdownSnapshot: {
+        baseSubtotalPaise,
+        dynamicDeltaPaise,
+        manualOverrideCount,
+        packageDiscountPaise: packageResolution.packageDiscountPaise,
+        appliedRules: Array.from(appliedRulesMap.values()),
+      },
       platformFeePaise,
       ownerAmountPaise,
       commissionBps,

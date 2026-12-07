@@ -9,7 +9,24 @@ import {
   ActivityIndicator,
   Platform,
   Image,
+  ViewProps,
+  ScrollViewProps,
+  StyleProp,
 } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+
+const AnimatedView = Animated.View as unknown as React.ComponentType<
+  Omit<ViewProps, 'style'> & { style?: StyleProp<any> }
+>;
+const AnimatedScrollView = Animated.ScrollView as unknown as React.ComponentType<
+  Omit<ScrollViewProps, 'style'> & { style?: StyleProp<any> }
+>;
 import { useRouter } from 'expo-router';
 import {
   Screen,
@@ -164,10 +181,25 @@ export default function PlayerHomeScreen() {
     await Promise.all([refetchVenues(), refetchBookings(), refetchLive(), refetchUnread()]);
   };
 
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = Math.max(0, event.contentOffset.y);
+    },
+  });
+
+  const headerAnimatedStyle = useAnimatedStyle(() => ({
+    height: interpolate(scrollY.value, [0, 84], [92, 0], Extrapolation.CLAMP),
+    paddingTop: interpolate(scrollY.value, [0, 84], [6, 0], Extrapolation.CLAMP),
+    paddingBottom: interpolate(scrollY.value, [0, 84], [8, 0], Extrapolation.CLAMP),
+    opacity: interpolate(scrollY.value, [0, 56], [1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.value, [0, 84], [0, -14], Extrapolation.CLAMP) }],
+  }));
+
   return (
     <Screen edges={['top', 'left', 'right']}>
-      {/* 1. Header: Spacious 2-tier Modern Mobile Header */}
-      <View
+      {/* 1. Header: Collapses smoothly on scroll for full-screen browsing */}
+      <AnimatedView
         style={[
           styles.headerContainer,
           {
@@ -176,7 +208,9 @@ export default function PlayerHomeScreen() {
             maxWidth: contentMaxWidth,
             width: '100%',
             alignSelf: 'center',
+            overflow: 'hidden',
           },
+          headerAnimatedStyle,
         ]}
       >
         {/* Tier 1: Logo Brand + Quick Action Controls */}
@@ -290,7 +324,7 @@ export default function PlayerHomeScreen() {
           </View>
         </View>
 
-        {/* Tier 2: Location Chip + Tagline */}
+        {/* Tier 2: Single-Line Location Chip + Live Slots */}
         <View style={styles.locationRow}>
           <TactilePressable
             hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
@@ -298,28 +332,22 @@ export default function PlayerHomeScreen() {
             style={[styles.cityChip, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={openCityPicker}
           >
-            <View style={[styles.cityPinDot, { backgroundColor: colors.primary }]}>
-              <MapPin size={11} color="#FFFFFF" />
-            </View>
-            <View>
+            <View style={styles.cityInlineLeft}>
+              <View style={[styles.cityPinDot, { backgroundColor: colors.primary }]}>
+                <MapPin size={11} color="#FFFFFF" />
+              </View>
               <Text variant="caption" color={colors.mutedForeground} style={styles.cityOverline}>
                 Your Location
               </Text>
-              <View style={styles.cityNameRow}>
-                <Text variant="subheadline" style={styles.cityName}>
-                  {selectedCity}
-                </Text>
-                {isDetecting ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.primary}
-                    style={{ marginLeft: 3 }}
-                  />
-                ) : (
-                  <ChevronDown size={14} color={colors.primary} />
-                )}
-              </View>
+              <Text variant="subheadline" style={styles.cityName} numberOfLines={1}>
+                {selectedCity}
+              </Text>
             </View>
+            {isDetecting ? (
+              <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 4 }} />
+            ) : (
+              <ChevronDown size={14} color={colors.primary} />
+            )}
           </TactilePressable>
 
           <View style={[styles.liveStatusPill, { backgroundColor: `${colors.primary}12` }]}>
@@ -329,10 +357,12 @@ export default function PlayerHomeScreen() {
             </Text>
           </View>
         </View>
-      </View>
+      </AnimatedView>
 
       {/* Main Content Area */}
-      <ScrollView
+      <AnimatedScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
           {
@@ -862,7 +892,7 @@ export default function PlayerHomeScreen() {
             })}
           </View>
         )}
-      </ScrollView>
+      </AnimatedScrollView>
     </Screen>
   );
 }
@@ -870,8 +900,8 @@ export default function PlayerHomeScreen() {
 const styles = StyleSheet.create({
   headerContainer: {
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 14,
+    paddingTop: 6,
+    paddingBottom: 8,
   },
   topRow: {
     flexDirection: 'row',
@@ -896,6 +926,10 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontWeight: '900',
     letterSpacing: -0.5,
+  },
+  headerHairline: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
   },
   topActionGroup: {
     flexDirection: 'row',
@@ -966,44 +1000,56 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    gap: 8,
+    marginTop: 8,
   },
   cityChip: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    height: 30,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
+    borderRadius: 15,
+    minWidth: 0,
+  },
+  cityInlineLeft: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
   },
   cityPinDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
   cityOverline: {
-    fontSize: 10,
-    lineHeight: 12,
-  },
-  cityNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
+    fontSize: 11,
+    lineHeight: 14,
+    flexShrink: 0,
   },
   cityName: {
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 12,
+    lineHeight: 16,
+    flexShrink: 1,
   },
   liveStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    height: 30,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    paddingVertical: 0,
+    borderRadius: 15,
+    flexShrink: 0,
   },
   livePulseDot: {
     width: 7,
@@ -1016,7 +1062,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 2,
     paddingBottom: 44,
   },
   searchBar: {

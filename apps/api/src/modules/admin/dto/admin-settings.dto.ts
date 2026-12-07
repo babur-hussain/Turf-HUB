@@ -13,6 +13,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { AdminPricingPolicyPatchDto } from '../../pricing/dto/pricing.dto';
+
 export class ScoringSettingsPatchDto {
   @ApiProperty({ type: [String], description: 'Typed value for scoring.enabledPacks' })
   @IsOptional()
@@ -52,6 +54,12 @@ export class UpdateAdminSettingsDto {
   @ValidateNested()
   @Type(() => ScoringSettingsPatchDto)
   scoring?: ScoringSettingsPatchDto;
+
+  @ApiPropertyOptional({ type: AdminPricingPolicyPatchDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AdminPricingPolicyPatchDto)
+  pricingPolicy?: AdminPricingPolicyPatchDto;
 
   @ApiProperty({
     minLength: 10,

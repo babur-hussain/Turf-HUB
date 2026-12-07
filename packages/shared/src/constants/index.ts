@@ -89,6 +89,33 @@ export enum DayType {
   ALL = 'ALL',
 }
 
+export enum PricingRuleKind {
+  BASE = 'BASE',
+  DYNAMIC = 'DYNAMIC',
+  MANUAL_OVERRIDE = 'MANUAL_OVERRIDE',
+}
+
+export enum PricingAdjustmentMode {
+  FIXED_PAISE = 'FIXED_PAISE',
+  PERCENT_DELTA = 'PERCENT_DELTA',
+  FLAT_DELTA = 'FLAT_DELTA',
+}
+
+export enum PricingStackMode {
+  EXCLUSIVE = 'EXCLUSIVE',
+  STACK = 'STACK',
+}
+
+export enum OverrideDurationMode {
+  PERMANENT = 'PERMANENT',
+  TEMPORARY = 'TEMPORARY',
+}
+
+export const ALLOWED_GROUND_SLOT_DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 360] as const;
+export type GroundSlotDurationMinutes = (typeof ALLOWED_GROUND_SLOT_DURATIONS)[number];
+
+export const COMMON_SESSION_DURATIONS = [30, 60, 90, 120, 150, 180, 240] as const;
+
 export enum SlotStatus {
   AVAILABLE = 'AVAILABLE',
   HELD = 'HELD',

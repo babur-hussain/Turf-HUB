@@ -1323,6 +1323,369 @@
         ]
       }
     },
+    "/v1/admin/pricing/grounds/{groundId}": {
+      "get": {
+        "operationId": "AdminPricingController_getGroundWorkspace",
+        "parameters": [
+          {
+            "name": "groundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ground pricing workspace"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get ground workspace including rules, overrides, durations, and policy",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/grounds/{groundId}/durations": {
+      "patch": {
+        "operationId": "AdminPricingController_updateGroundDurations",
+        "parameters": [
+          {
+            "name": "groundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGroundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ground durations updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Configure ground base slot size, custom session durations, and multi-hour packages",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/grounds/{groundId}/preview": {
+      "get": {
+        "operationId": "AdminPricingController_simulatePreview",
+        "parameters": [
+          {
+            "name": "groundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "simulatedOccupancyPct",
+            "required": false,
+            "in": "query",
+            "description": "Simulated occupancy percentage (0-100) for previewing surge rules",
+            "schema": {
+              "example": 75,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionDurationMinutes",
+            "required": false,
+            "in": "query",
+            "description": "Simulated session duration in minutes to preview package pricing",
+            "schema": {
+              "example": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulated pricing grid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Simulate resolved prices with occupancy & custom session durations",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/overrides": {
+      "post": {
+        "operationId": "AdminPricingController_createManualOverrides",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateManualOverrideDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Manual slot overrides created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create permanent or temporary (1d/2d/7d/9d/custom) manual slot override(s)",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/policy": {
+      "get": {
+        "operationId": "AdminPricingController_getPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Global pricing guardrails policy"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get global dynamic pricing guardrails policy",
+        "tags": [
+          "Admin Pricing"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminPricingController_updatePolicy",
+        "parameters": [
+          {
+            "name": "reason",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPricingPolicyPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated pricing guardrails policy"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update global dynamic pricing guardrails policy",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/rules": {
+      "post": {
+        "operationId": "AdminPricingController_createRules",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateRulePayloadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pricing rules created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create smart dynamic or base pricing rule across one or more grounds",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/rules/{ruleId}": {
+      "patch": {
+        "operationId": "AdminPricingController_updateRule",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePricingRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pricing rule updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update any pricing rule or manual override",
+        "tags": [
+          "Admin Pricing"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminPricingController_deleteRule",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pricing rule deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a pricing rule or manual override",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
+    "/v1/admin/pricing/venues": {
+      "get": {
+        "operationId": "AdminPricingController_listVenues",
+        "parameters": [
+          {
+            "name": "search",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Venues and grounds pricing summary"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List venues & grounds with pricing rule counts and session durations",
+        "tags": [
+          "Admin Pricing"
+        ]
+      }
+    },
     "/v1/admin/reconciliation/recover-webhooks": {
       "post": {
         "operationId": "AdminFinanceController_triggerMissedWebhookRecovery",
@@ -4926,6 +5289,54 @@
         ]
       }
     },
+    "/v1/owner/grounds/{groundId}/manual-overrides": {
+      "post": {
+        "operationId": "OwnerPricingController_createManualOverride",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "Tenant ID context",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groundId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateManualOverrideDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Manual slot override(s) created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create permanent or temporary (N-day / date-range) manual slot price override",
+        "tags": [
+          "Owner Pricing"
+        ]
+      }
+    },
     "/v1/owner/grounds/{groundId}/pricing-preview": {
       "get": {
         "operationId": "OwnerPricingController_pricingPreview",
@@ -4961,7 +5372,27 @@
             "required": true,
             "in": "query",
             "schema": {
-              "example": "2026-12-03",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "simulatedOccupancyPct",
+            "required": false,
+            "in": "query",
+            "description": "Simulated occupancy percentage (0-100) for previewing surge rules",
+            "schema": {
+              "example": 75,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionDurationMinutes",
+            "required": false,
+            "in": "query",
+            "description": "Simulated session duration in minutes to preview package pricing",
+            "schema": {
+              "example": 120,
               "type": "string"
             }
           }
@@ -9210,6 +9641,48 @@
           "enabledPacks"
         ]
       },
+      "AdminPricingPolicyPatchDto": {
+        "type": "object",
+        "properties": {
+          "dynamicPricingEnabled": {
+            "type": "boolean"
+          },
+          "minSlotPricePaise": {
+            "type": "number",
+            "example": 10000
+          },
+          "maxSlotPricePaise": {
+            "type": "number",
+            "example": 5000000
+          },
+          "maxSurgeBps": {
+            "type": "number",
+            "example": 10000
+          },
+          "maxDiscountBps": {
+            "type": "number",
+            "example": 7000
+          },
+          "allowOwnerDynamicRules": {
+            "type": "boolean"
+          },
+          "allowOwnerManualOverrides": {
+            "type": "boolean"
+          },
+          "defaultAllowedSessionDurations": {
+            "example": [
+              60,
+              90,
+              120,
+              180
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "UpdateAdminSettingsDto": {
         "type": "object",
         "properties": {
@@ -9236,6 +9709,9 @@
           },
           "scoring": {
             "$ref": "#/components/schemas/ScoringSettingsPatchDto"
+          },
+          "pricingPolicy": {
+            "$ref": "#/components/schemas/AdminPricingPolicyPatchDto"
           },
           "reason": {
             "type": "string",
@@ -9720,6 +10196,23 @@
             "example": 120000,
             "description": "Price in integer paise"
           },
+          "basePricePaise": {
+            "type": "number",
+            "example": 100000,
+            "description": "Underlying base rate in integer paise before dynamic modifiers"
+          },
+          "isDynamic": {
+            "type": "boolean",
+            "example": true
+          },
+          "hasManualOverride": {
+            "type": "boolean",
+            "example": false
+          },
+          "priceTag": {
+            "type": "string",
+            "example": "Peak Surge"
+          },
           "secondsLeft": {
             "type": "number",
             "example": 540,
@@ -9774,6 +10267,26 @@
           "slotDurationMinutes": {
             "type": "number",
             "example": 60
+          },
+          "allowedSessionDurations": {
+            "example": [
+              60,
+              90,
+              120,
+              180
+            ],
+            "description": "Custom bookable session durations configured on this ground",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sessionPackageDiscounts": {
+            "description": "Multi-hour session package discounts or fixed bundle rates",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "minBookingSlots": {
             "type": "number",
@@ -10679,12 +11192,30 @@
           }
         }
       },
-      "CreatePricingRuleDto": {
+      "AdminCreateRulePayloadDto": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
             "example": "Prime Evening Peak"
+          },
+          "ruleKind": {
+            "type": "string",
+            "enum": [
+              "BASE",
+              "DYNAMIC",
+              "MANUAL_OVERRIDE"
+            ],
+            "default": "BASE"
+          },
+          "adjustmentMode": {
+            "type": "string",
+            "enum": [
+              "FIXED_PAISE",
+              "PERCENT_DELTA",
+              "FLAT_DELTA"
+            ],
+            "default": "FIXED_PAISE"
           },
           "dayType": {
             "type": "string",
@@ -10695,6 +11226,18 @@
               "ALL"
             ],
             "example": "ALL"
+          },
+          "daysOfWeek": {
+            "example": [
+              5,
+              6,
+              0
+            ],
+            "description": "0=Sun..6=Sat",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "dates": {
             "example": [
@@ -10718,12 +11261,66 @@
           "pricePaise": {
             "type": "number",
             "example": 150000,
-            "description": "Price in paise (e.g. 150000 = ₹1,500)"
+            "description": "Price in integer paise when adjustmentMode is FIXED_PAISE"
+          },
+          "adjustmentBps": {
+            "type": "number",
+            "example": 1500,
+            "description": "Percentage delta in integer basis points (+1500 = +15%, -1000 = -10%)"
+          },
+          "adjustmentPaise": {
+            "type": "number",
+            "example": 20000,
+            "description": "Flat delta in integer paise (+20000 = +₹200, -10000 = -₹100)"
+          },
+          "stackMode": {
+            "type": "string",
+            "enum": [
+              "EXCLUSIVE",
+              "STACK"
+            ],
+            "default": "STACK"
           },
           "priority": {
             "type": "number",
             "example": 1,
             "default": 0
+          },
+          "occupancyThresholdPct": {
+            "type": "number",
+            "example": 70,
+            "description": "Minimum occupancy % (0-100) to trigger surge"
+          },
+          "minLeadMinutes": {
+            "type": "number",
+            "example": 10080,
+            "description": "Early-bird min lead time in minutes"
+          },
+          "maxLeadMinutes": {
+            "type": "number",
+            "example": 180,
+            "description": "Last-minute max lead time in minutes"
+          },
+          "overrideMode": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "TEMPORARY"
+            ]
+          },
+          "overrideDays": {
+            "type": "number",
+            "example": 9,
+            "description": "Temporary override span in calendar days"
+          },
+          "lockPrice": {
+            "type": "boolean",
+            "default": true,
+            "description": "Lock manual override price against further dynamic surge/discounts"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Tournament Night Rate"
           },
           "validFrom": {
             "type": "string",
@@ -10736,6 +11333,13 @@
           "active": {
             "type": "boolean",
             "default": true
+          },
+          "groundIds": {
+            "description": "One or more ground IDs to apply this rule to",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -10743,7 +11347,137 @@
           "dayType",
           "startTime",
           "endTime",
-          "pricePaise"
+          "groundIds"
+        ]
+      },
+      "TimeWindowDto": {
+        "type": "object",
+        "properties": {
+          "startTime": {
+            "type": "string",
+            "example": "18:00"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "20:00"
+          }
+        },
+        "required": [
+          "startTime",
+          "endTime"
+        ]
+      },
+      "AdminCreateManualOverrideDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "9-Day Navratri Floodlight Special"
+          },
+          "timeWindows": {
+            "description": "One or more time slot windows to override",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeWindowDto"
+            }
+          },
+          "overrideMode": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "TEMPORARY"
+            ],
+            "example": "TEMPORARY"
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2026-12-10",
+            "description": "Start calendar date (YYYY-MM-DD in venue timezone) for TEMPORARY overrides"
+          },
+          "durationDays": {
+            "type": "number",
+            "example": 9,
+            "description": "Number of days including startDate (e.g. 1, 2, 7, 9, or custom N days)"
+          },
+          "endDate": {
+            "type": "string",
+            "example": "2026-12-18",
+            "description": "Optional explicit end calendar date (YYYY-MM-DD); takes precedence over durationDays"
+          },
+          "specificDates": {
+            "description": "Optional specific dates instead of contiguous range",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "WEEKDAY",
+              "WEEKEND",
+              "SPECIFIC_DATES",
+              "ALL"
+            ],
+            "default": "ALL"
+          },
+          "daysOfWeek": {
+            "example": [
+              5,
+              6,
+              0
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "adjustmentMode": {
+            "type": "string",
+            "enum": [
+              "FIXED_PAISE",
+              "PERCENT_DELTA",
+              "FLAT_DELTA"
+            ],
+            "default": "FIXED_PAISE"
+          },
+          "pricePaise": {
+            "type": "number",
+            "example": 180000
+          },
+          "adjustmentBps": {
+            "type": "number",
+            "example": 2000
+          },
+          "adjustmentPaise": {
+            "type": "number",
+            "example": 30000
+          },
+          "priority": {
+            "type": "number",
+            "default": 100
+          },
+          "lockPrice": {
+            "type": "boolean",
+            "default": true
+          },
+          "reason": {
+            "type": "string",
+            "example": "Tournament Night Rate"
+          },
+          "groundIds": {
+            "description": "One or more ground IDs to override",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "timeWindows",
+          "overrideMode",
+          "groundIds"
         ]
       },
       "UpdatePricingRuleDto": {
@@ -10753,6 +11487,22 @@
             "type": "string",
             "example": "Prime Evening Peak"
           },
+          "ruleKind": {
+            "type": "string",
+            "enum": [
+              "BASE",
+              "DYNAMIC",
+              "MANUAL_OVERRIDE"
+            ]
+          },
+          "adjustmentMode": {
+            "type": "string",
+            "enum": [
+              "FIXED_PAISE",
+              "PERCENT_DELTA",
+              "FLAT_DELTA"
+            ]
+          },
           "dayType": {
             "type": "string",
             "enum": [
@@ -10761,6 +11511,12 @@
               "SPECIFIC_DATES",
               "ALL"
             ]
+          },
+          "daysOfWeek": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "dates": {
             "type": "array",
@@ -10780,9 +11536,50 @@
             "type": "number",
             "example": 180000
           },
+          "adjustmentBps": {
+            "type": "number",
+            "example": 1500
+          },
+          "adjustmentPaise": {
+            "type": "number",
+            "example": 20000
+          },
+          "stackMode": {
+            "type": "string",
+            "enum": [
+              "EXCLUSIVE",
+              "STACK"
+            ]
+          },
           "priority": {
             "type": "number",
             "example": 2
+          },
+          "occupancyThresholdPct": {
+            "type": "number",
+            "example": 70
+          },
+          "minLeadMinutes": {
+            "type": "number"
+          },
+          "maxLeadMinutes": {
+            "type": "number"
+          },
+          "overrideMode": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "TEMPORARY"
+            ]
+          },
+          "overrideDays": {
+            "type": "number"
+          },
+          "lockPrice": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
           },
           "validFrom": {
             "type": "string",
@@ -10796,6 +11593,421 @@
             "type": "boolean"
           }
         }
+      },
+      "SessionPackageDiscountDto": {
+        "type": "object",
+        "properties": {
+          "durationMinutes": {
+            "type": "number",
+            "example": 120,
+            "description": "Session duration in minutes (e.g. 90, 120, 180)"
+          },
+          "label": {
+            "type": "string",
+            "example": "2 Hour Power Pack"
+          },
+          "discountBps": {
+            "type": "number",
+            "example": 500,
+            "description": "Discount in integer basis points (500 = 5%)"
+          },
+          "fixedTotalPaise": {
+            "type": "number",
+            "example": 220000,
+            "description": "Fixed package total in integer paise"
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "durationMinutes"
+        ]
+      },
+      "OperatingHourDto": {
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "number",
+            "example": 0,
+            "description": "Day of week: 0 = Sunday, 6 = Saturday"
+          },
+          "open": {
+            "type": "string",
+            "example": "06:00",
+            "description": "Opening time in HH:mm format"
+          },
+          "close": {
+            "type": "string",
+            "example": "02:00",
+            "description": "Closing time in HH:mm format (overnight supported)"
+          }
+        },
+        "required": [
+          "dayOfWeek",
+          "open",
+          "close"
+        ]
+      },
+      "UpdateGroundDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ground Alpha"
+          },
+          "sport": {
+            "type": "string",
+            "enum": [
+              "CRICKET",
+              "FOOTBALL",
+              "BADMINTON",
+              "TENNIS",
+              "PADEL",
+              "TABLE_TENNIS",
+              "PICKLEBALL",
+              "BASKETBALL",
+              "VOLLEYBALL",
+              "KABADDI",
+              "HOCKEY"
+            ]
+          },
+          "sizeLabel": {
+            "type": "string",
+            "example": "7-a-side"
+          },
+          "surface": {
+            "type": "string",
+            "example": "FIFA Pro Synthetic"
+          },
+          "capacity": {
+            "type": "number",
+            "example": 14
+          },
+          "slotDurationMinutes": {
+            "type": "number",
+            "example": 60,
+            "enum": [
+              30,
+              45,
+              60,
+              90,
+              120,
+              150,
+              180,
+              240,
+              360
+            ]
+          },
+          "allowedSessionDurations": {
+            "example": [
+              60,
+              90,
+              120,
+              180
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sessionPackageDiscounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionPackageDiscountDto"
+            }
+          },
+          "operatingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingHourDto"
+            }
+          },
+          "minBookingSlots": {
+            "type": "number",
+            "example": 1
+          },
+          "maxBookingSlots": {
+            "type": "number",
+            "example": 4
+          },
+          "advanceBookingDays": {
+            "type": "number",
+            "example": 30
+          },
+          "bufferMinutes": {
+            "type": "number",
+            "example": 0
+          },
+          "bookingCutoffMinutes": {
+            "type": "number",
+            "example": 30
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "MAINTENANCE"
+            ]
+          }
+        }
+      },
+      "CreatePricingRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Prime Evening Peak"
+          },
+          "ruleKind": {
+            "type": "string",
+            "enum": [
+              "BASE",
+              "DYNAMIC",
+              "MANUAL_OVERRIDE"
+            ],
+            "default": "BASE"
+          },
+          "adjustmentMode": {
+            "type": "string",
+            "enum": [
+              "FIXED_PAISE",
+              "PERCENT_DELTA",
+              "FLAT_DELTA"
+            ],
+            "default": "FIXED_PAISE"
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "WEEKDAY",
+              "WEEKEND",
+              "SPECIFIC_DATES",
+              "ALL"
+            ],
+            "example": "ALL"
+          },
+          "daysOfWeek": {
+            "example": [
+              5,
+              6,
+              0
+            ],
+            "description": "0=Sun..6=Sat",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "dates": {
+            "example": [
+              "2026-12-31"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startTime": {
+            "type": "string",
+            "example": "18:00",
+            "description": "Start time in HH:mm format"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "02:00",
+            "description": "End time in HH:mm format (overnight supported)"
+          },
+          "pricePaise": {
+            "type": "number",
+            "example": 150000,
+            "description": "Price in integer paise when adjustmentMode is FIXED_PAISE"
+          },
+          "adjustmentBps": {
+            "type": "number",
+            "example": 1500,
+            "description": "Percentage delta in integer basis points (+1500 = +15%, -1000 = -10%)"
+          },
+          "adjustmentPaise": {
+            "type": "number",
+            "example": 20000,
+            "description": "Flat delta in integer paise (+20000 = +₹200, -10000 = -₹100)"
+          },
+          "stackMode": {
+            "type": "string",
+            "enum": [
+              "EXCLUSIVE",
+              "STACK"
+            ],
+            "default": "STACK"
+          },
+          "priority": {
+            "type": "number",
+            "example": 1,
+            "default": 0
+          },
+          "occupancyThresholdPct": {
+            "type": "number",
+            "example": 70,
+            "description": "Minimum occupancy % (0-100) to trigger surge"
+          },
+          "minLeadMinutes": {
+            "type": "number",
+            "example": 10080,
+            "description": "Early-bird min lead time in minutes"
+          },
+          "maxLeadMinutes": {
+            "type": "number",
+            "example": 180,
+            "description": "Last-minute max lead time in minutes"
+          },
+          "overrideMode": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "TEMPORARY"
+            ]
+          },
+          "overrideDays": {
+            "type": "number",
+            "example": 9,
+            "description": "Temporary override span in calendar days"
+          },
+          "lockPrice": {
+            "type": "boolean",
+            "default": true,
+            "description": "Lock manual override price against further dynamic surge/discounts"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Tournament Night Rate"
+          },
+          "validFrom": {
+            "type": "string",
+            "example": "2026-01-01T00:00:00.000Z"
+          },
+          "validTo": {
+            "type": "string",
+            "example": "2026-12-31T23:59:59.000Z"
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "name",
+          "dayType",
+          "startTime",
+          "endTime"
+        ]
+      },
+      "CreateManualOverrideDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "9-Day Navratri Floodlight Special"
+          },
+          "timeWindows": {
+            "description": "One or more time slot windows to override",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeWindowDto"
+            }
+          },
+          "overrideMode": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "TEMPORARY"
+            ],
+            "example": "TEMPORARY"
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2026-12-10",
+            "description": "Start calendar date (YYYY-MM-DD in venue timezone) for TEMPORARY overrides"
+          },
+          "durationDays": {
+            "type": "number",
+            "example": 9,
+            "description": "Number of days including startDate (e.g. 1, 2, 7, 9, or custom N days)"
+          },
+          "endDate": {
+            "type": "string",
+            "example": "2026-12-18",
+            "description": "Optional explicit end calendar date (YYYY-MM-DD); takes precedence over durationDays"
+          },
+          "specificDates": {
+            "description": "Optional specific dates instead of contiguous range",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "WEEKDAY",
+              "WEEKEND",
+              "SPECIFIC_DATES",
+              "ALL"
+            ],
+            "default": "ALL"
+          },
+          "daysOfWeek": {
+            "example": [
+              5,
+              6,
+              0
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "adjustmentMode": {
+            "type": "string",
+            "enum": [
+              "FIXED_PAISE",
+              "PERCENT_DELTA",
+              "FLAT_DELTA"
+            ],
+            "default": "FIXED_PAISE"
+          },
+          "pricePaise": {
+            "type": "number",
+            "example": 180000
+          },
+          "adjustmentBps": {
+            "type": "number",
+            "example": 2000
+          },
+          "adjustmentPaise": {
+            "type": "number",
+            "example": 30000
+          },
+          "priority": {
+            "type": "number",
+            "default": 100
+          },
+          "lockPrice": {
+            "type": "boolean",
+            "default": true
+          },
+          "reason": {
+            "type": "string",
+            "example": "Tournament Night Rate"
+          }
+        },
+        "required": [
+          "name",
+          "timeWindows",
+          "overrideMode"
+        ]
       },
       "ValidateCouponDto": {
         "type": "object",
@@ -11846,31 +13058,6 @@
           }
         }
       },
-      "OperatingHourDto": {
-        "type": "object",
-        "properties": {
-          "dayOfWeek": {
-            "type": "number",
-            "example": 0,
-            "description": "Day of week: 0 = Sunday, 6 = Saturday"
-          },
-          "open": {
-            "type": "string",
-            "example": "06:00",
-            "description": "Opening time in HH:mm format"
-          },
-          "close": {
-            "type": "string",
-            "example": "02:00",
-            "description": "Closing time in HH:mm format (overnight supported)"
-          }
-        },
-        "required": [
-          "dayOfWeek",
-          "open",
-          "close"
-        ]
-      },
       "CreateGroundDto": {
         "type": "object",
         "properties": {
@@ -11913,10 +13100,34 @@
             "example": 60,
             "enum": [
               30,
+              45,
               60,
               90,
-              120
+              120,
+              150,
+              180,
+              240,
+              360
             ]
+          },
+          "allowedSessionDurations": {
+            "example": [
+              60,
+              90,
+              120,
+              180
+            ],
+            "description": "Allowed custom session durations in minutes (multiples of slotDurationMinutes)",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sessionPackageDiscounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionPackageDiscountDto"
+            }
           },
           "operatingHours": {
             "type": "array",
@@ -11967,87 +13178,6 @@
           "slotDurationMinutes",
           "operatingHours"
         ]
-      },
-      "UpdateGroundDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "Ground Alpha"
-          },
-          "sport": {
-            "type": "string",
-            "enum": [
-              "CRICKET",
-              "FOOTBALL",
-              "BADMINTON",
-              "TENNIS",
-              "PADEL",
-              "TABLE_TENNIS",
-              "PICKLEBALL",
-              "BASKETBALL",
-              "VOLLEYBALL",
-              "KABADDI",
-              "HOCKEY"
-            ]
-          },
-          "sizeLabel": {
-            "type": "string",
-            "example": "7-a-side"
-          },
-          "surface": {
-            "type": "string",
-            "example": "FIFA Pro Synthetic"
-          },
-          "capacity": {
-            "type": "number",
-            "example": 14
-          },
-          "slotDurationMinutes": {
-            "type": "number",
-            "example": 60,
-            "enum": [
-              30,
-              60,
-              90,
-              120
-            ]
-          },
-          "operatingHours": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OperatingHourDto"
-            }
-          },
-          "minBookingSlots": {
-            "type": "number",
-            "example": 1
-          },
-          "maxBookingSlots": {
-            "type": "number",
-            "example": 4
-          },
-          "advanceBookingDays": {
-            "type": "number",
-            "example": 30
-          },
-          "bufferMinutes": {
-            "type": "number",
-            "example": 0
-          },
-          "bookingCutoffMinutes": {
-            "type": "number",
-            "example": 30
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "INACTIVE",
-              "MAINTENANCE"
-            ]
-          }
-        }
       },
       "BlockRecurrenceDto": {
         "type": "object",

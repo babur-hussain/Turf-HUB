@@ -14,9 +14,14 @@ import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-rule.schema';
 import { PublicSlotReader } from './public-slot-reader.service';
-import { PricingHelper } from '../../pricing/helpers/pricing.helper';
+import {
+  PricingHelper,
+  PricingResolutionContext,
+  ResolvedSlotPriceDetail,
+} from '../../pricing/helpers/pricing.helper';
 import { RedisService } from '../../../database/redis.service';
 import { SlotWaitlistRepository } from '../repositories/slot-waitlist.repository';
+import { AdminSettingsService } from '../../admin/services/admin-settings.service';
 import {
   DayAvailabilityResponseDto,
   RangeAvailabilityResponseDto,
@@ -36,6 +41,7 @@ export class AvailabilityService {
     private readonly publicSlotReader: PublicSlotReader,
     private readonly redisService: RedisService,
     @Optional() private readonly waitlistRepo?: SlotWaitlistRepository,
+    @Optional() private readonly adminSettingsService?: AdminSettingsService,
   ) {}
 
   /**
@@ -214,16 +220,50 @@ export class AvailabilityService {
         });
 
       const groundRules = rulesByGround.get(gid) || [];
-      let perSlotPrices: number[] = [];
+      const policy = this.adminSettingsService
+        ? await this.adminSettingsService.getPricingPolicy().catch(() => undefined)
+        : undefined;
+
+      const bookedOrHeldSlotsCount = groundSlots.filter(
+        s =>
+          s.status === SlotStatus.BOOKED ||
+          (s.status === SlotStatus.HELD && s.heldUntil && s.heldUntil > now),
+      ).length;
+      const occupancyPct =
+        groundSlots.length > 0
+          ? Math.round((bookedOrHeldSlotsCount * 100) / groundSlots.length)
+          : 0;
+
+      const pricingContext: PricingResolutionContext = {
+        now,
+        occupancyPct,
+        dynamicPricingEnabled: policy?.dynamicPricingEnabled,
+        minPricePaise: policy?.minSlotPricePaise,
+        maxPricePaise: policy?.maxSlotPricePaise,
+        maxSurgeBps: policy?.maxSurgeBps,
+        maxDiscountBps: policy?.maxDiscountBps,
+      };
+
+      let slotPriceDetails: ResolvedSlotPriceDetail[] = [];
       try {
-        perSlotPrices = PricingHelper.resolveBatchPrices(
+        slotPriceDetails = PricingHelper.resolveBatchDetailedPrices(
           groundSlots,
           groundRules,
           timezone,
           weekendDays,
+          pricingContext,
         );
       } catch {
-        perSlotPrices = groundSlots.map(() => venue.minPricePaise || 100000);
+        const fallback = venue.minPricePaise || 100000;
+        slotPriceDetails = groundSlots.map(() => ({
+          basePricePaise: fallback,
+          finalPricePaise: fallback,
+          isDynamic: false,
+          dynamicDeltaPaise: 0,
+          hasManualOverride: false,
+          isLockedOverride: false,
+          appliedRules: [],
+        }));
       }
 
       const slotItems: SlotItemDto[] = [];
@@ -231,7 +271,17 @@ export class AvailabilityService {
 
       for (let i = 0; i < groundSlots.length; i++) {
         const slot = groundSlots[i]!;
-        const pricePaise = perSlotPrices[i] || venue.minPricePaise || 100000;
+        const detail = slotPriceDetails[i];
+        const pricePaise = detail?.finalPricePaise || venue.minPricePaise || 100000;
+        const basePricePaise = detail?.basePricePaise ?? pricePaise;
+        const isDynamic = Boolean(detail?.isDynamic);
+        const hasManualOverride = Boolean(detail?.hasManualOverride);
+        let priceTag: string | undefined;
+        if (hasManualOverride) {
+          priceTag = detail?.overrideName || 'Special Rate';
+        } else if (isDynamic && detail) {
+          priceTag = detail.dynamicDeltaPaise > 0 ? 'Surge' : 'Deal';
+        }
 
         let state: SlotItemDto['state'];
         let reason: string | undefined;
@@ -283,6 +333,10 @@ export class AvailabilityService {
           state,
           reason,
           pricePaise,
+          basePricePaise,
+          isDynamic,
+          hasManualOverride,
+          ...(priceTag ? { priceTag } : {}),
           secondsLeft,
           isWaitlisted: currentUserId ? waitlistedSet.has(slotId) : undefined,
         });
@@ -300,8 +354,14 @@ export class AvailabilityService {
         sport: ground.sport,
         sizeLabel: ground.sizeLabel,
         slotDurationMinutes: ground.slotDurationMinutes,
+        allowedSessionDurations: ground.allowedSessionDurations?.length
+          ? ground.allowedSessionDurations
+          : [ground.slotDurationMinutes || 60],
+        sessionPackageDiscounts: (ground.sessionPackageDiscounts || []).filter(
+          p => p.active !== false,
+        ),
         minBookingSlots: ground.minBookingSlots || 1,
-        maxBookingSlots: ground.maxBookingSlots || 4,
+        maxBookingSlots: ground.maxBookingSlots || 6,
         bookingCutoffMinutes: cutoffMinutes,
         minPricePaise,
         maxPricePaise,

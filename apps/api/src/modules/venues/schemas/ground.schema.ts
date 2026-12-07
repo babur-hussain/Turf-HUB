@@ -1,9 +1,36 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
-import { GroundStatus, SportType } from '@turfhub/shared';
+import { ALLOWED_GROUND_SLOT_DURATIONS, GroundStatus, SportType } from '@turfhub/shared';
 import { tenantGuardPlugin } from '../../../common/database/plugins/tenant-guard.plugin';
 
 export type GroundDocument = Ground & Document;
+
+@Schema({ _id: false })
+export class SessionPackageDiscount {
+  @Prop({ type: Number, required: true, min: 30, max: 720 })
+  durationMinutes!: number;
+
+  @Prop({ type: String, trim: true })
+  label?: string;
+
+  /**
+   * Percentage discount in integer basis points (e.g. 500 = 5% off, 1000 = 10% off).
+   */
+  @Prop({ type: Number, default: 0, min: 0, max: 7000 })
+  discountBps?: number;
+
+  /**
+   * Optional explicit fixed total price in integer paise for this session duration.
+   * When set (> 0), overrides per-slot sum minus discountBps.
+   */
+  @Prop({ type: Number, min: 0 })
+  fixedTotalPaise?: number;
+
+  @Prop({ type: Boolean, default: true })
+  active!: boolean;
+}
+
+export const SessionPackageDiscountSchema = SchemaFactory.createForClass(SessionPackageDiscount);
 
 @Schema({ _id: false })
 export class OperatingHour {
@@ -42,8 +69,21 @@ export class Ground {
   @Prop({ type: Number, default: 10 })
   capacity!: number;
 
-  @Prop({ type: Number, enum: [30, 60, 90, 120], default: 60 })
+  @Prop({ type: Number, enum: [...ALLOWED_GROUND_SLOT_DURATIONS], default: 60 })
   slotDurationMinutes!: number;
+
+  /**
+   * Custom bookable session durations in minutes (e.g. [60, 90, 120, 180]).
+   * Each entry must be a multiple of slotDurationMinutes.
+   */
+  @Prop({ type: [Number], default: [] })
+  allowedSessionDurations!: number[];
+
+  /**
+   * Optional multi-hour / package pricing incentives per session duration.
+   */
+  @Prop({ type: [SessionPackageDiscountSchema], default: [] })
+  sessionPackageDiscounts!: SessionPackageDiscount[];
 
   @Prop({ type: [OperatingHourSchema], default: [] })
   operatingHours!: OperatingHour[];

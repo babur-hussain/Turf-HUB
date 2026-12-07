@@ -74,7 +74,7 @@ interface CourtForm {
   sizeLabel: string;
   surface: string;
   capacity: number;
-  slotDurationMinutes: 30 | 60 | 90 | 120;
+  slotDurationMinutes: 30 | 45 | 60 | 90 | 120 | 150 | 180 | 240;
   openTime: string;
   closeTime: string;
   hourlyPriceRupees: number;
@@ -947,15 +947,20 @@ export default function NewTurfRegistrationPage() {
                         handleUpdateCourt(
                           idx,
                           'slotDurationMinutes',
-                          (parseInt(e.target.value, 10) || 60) as 30 | 60 | 90 | 120,
+                          (parseInt(e.target.value, 10) || 60) as
+                            30 | 45 | 60 | 90 | 120 | 150 | 180 | 240,
                         )
                       }
                       className="w-full h-10 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
                     >
-                      <option value={30}>30 Minutes</option>
+                      <option value={30}>30 Minutes (Enables 1h / 1.5h / 2h / 3h)</option>
+                      <option value={45}>45 Minutes</option>
                       <option value={60}>60 Minutes (Standard 1 Hour)</option>
-                      <option value={90}>90 Minutes</option>
+                      <option value={90}>90 Minutes (1 Hour 30 Min)</option>
                       <option value={120}>120 Minutes (2 Hours)</option>
+                      <option value={150}>150 Minutes (2 Hours 30 Min)</option>
+                      <option value={180}>180 Minutes (3 Hours)</option>
+                      <option value={240}>240 Minutes (4 Hours)</option>
                     </select>
                   </div>
 
