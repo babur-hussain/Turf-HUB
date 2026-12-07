@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Platform,
+  TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -20,16 +21,20 @@ import {
   useTranslation,
   useAuth,
   useQuery,
+  useQueryClient,
   mobileApi,
   haptic,
+  resolveNotificationRoute,
 } from '@turfhub/mobile-core';
-import { CheckCircle2, Tag, Bell, BellOff } from 'lucide-react-native';
+import { CheckCircle2, Tag, Bell, BellOff, CheckCheck, ChevronRight } from 'lucide-react-native';
 
 export default function InboxScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { t } = useTranslation();
   const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+  const [markingAll, setMarkingAll] = useState(false);
 
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['notifications', user?.uid],
@@ -41,28 +46,60 @@ export default function InboxScreen() {
   });
 
   const notifications = data?.items || [];
+  const hasUnread = notifications.some(item => !item.read);
 
-  const handleMarkRead = useCallback(
-    async (id: string) => {
-      try {
-        await mobileApi.post(`/notifications/${id}/read`);
-        refetch();
-      } catch {
-        // Ignore
+  const handleMarkAllRead = useCallback(async () => {
+    if (!hasUnread || markingAll) return;
+    setMarkingAll(true);
+    haptic.selection();
+    try {
+      await mobileApi.post('/notifications/read-all');
+      haptic.success();
+      queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      await refetch();
+    } catch {
+      haptic.error();
+    } finally {
+      setMarkingAll(false);
+    }
+  }, [hasUnread, markingAll, queryClient, refetch]);
+
+  const handleNotificationPress = useCallback(
+    async (item: any) => {
+      const id = String(item._id || item.id || '');
+      if (id && !item.read) {
+        try {
+          await mobileApi.post(`/notifications/${id}/read`);
+          queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+          refetch();
+        } catch {
+          // Ignore network glitches while navigating
+        }
+      }
+
+      const route = resolveNotificationRoute({
+        deepLink: item.deepLink,
+        data: item.data,
+      });
+      if (route) {
+        router.push(route as any);
       }
     },
-    [refetch],
+    [queryClient, refetch, router],
   );
 
   const renderNotification = useCallback(
     ({ item }: { item: any }) => {
       const isTag = item.type === 'MARKETING' || item.type === 'PROMOTION';
+      const hasDeepLink = Boolean(
+        resolveNotificationRoute({ deepLink: item.deepLink, data: item.data }),
+      );
       return (
         <TactilePressable
           accessibilityRole="button"
           scaleTo={MOTION.PRESS_SCALE_SUBTLE}
           hapticFeedback="light"
-          onPress={() => handleMarkRead(item._id || item.id)}
+          onPress={() => handleNotificationPress(item)}
           style={[
             styles.notificationCard,
             {
@@ -83,27 +120,37 @@ export default function InboxScreen() {
               )}
             </View>
             <View style={styles.content}>
-              <Text variant="subheadline" style={styles.title}>
-                {item.title}
-              </Text>
+              <View style={styles.titleRow}>
+                <Text variant="subheadline" style={[styles.title, { flex: 1 }]}>
+                  {item.title}
+                </Text>
+                {!item.read && (
+                  <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
+                )}
+              </View>
               <Text variant="caption" color={colors.mutedForeground} style={styles.bodyText}>
                 {item.body || item.message}
               </Text>
-              {item.createdAt && (
-                <DateTimeText
-                  date={item.createdAt}
-                  formatString="d MMM, h:mm a"
-                  variant="caption"
-                  color={colors.mutedForeground}
-                  containerStyle={styles.time}
-                />
-              )}
+              <View style={styles.metaRow}>
+                {item.createdAt ? (
+                  <DateTimeText
+                    date={item.createdAt}
+                    formatString="d MMM, h:mm a"
+                    variant="caption"
+                    color={colors.mutedForeground}
+                    containerStyle={styles.time}
+                  />
+                ) : (
+                  <View />
+                )}
+                {hasDeepLink && <ChevronRight size={14} color={colors.mutedForeground} />}
+              </View>
             </View>
           </View>
         </TactilePressable>
       );
     },
-    [colors, handleMarkRead],
+    [colors, handleNotificationPress],
   );
 
   return (
@@ -112,6 +159,22 @@ export default function InboxScreen() {
         <Text variant="title1" style={styles.headerTitle}>
           {t('inbox.title')}
         </Text>
+        {isAuthenticated && hasUnread && (
+          <TouchableOpacity
+            onPress={handleMarkAllRead}
+            disabled={markingAll}
+            activeOpacity={0.75}
+            style={[
+              styles.markAllBtn,
+              { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}35` },
+            ]}
+          >
+            <CheckCheck size={14} color={colors.primary} />
+            <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+              {markingAll ? 'Marking...' : 'Mark all read'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {!isAuthenticated ? (
@@ -197,6 +260,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  markAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
   },
   headerTitle: {
     fontWeight: '900',

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Turf Host",
     "slug": "turfhub-player",
-    "version": "1.0.3",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "turfhub-player",
@@ -15,9 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.turfhost.app",
-      "associatedDomains": [
-        "applinks:turfhub.in"
-      ],
+      "associatedDomains": ["applinks:turfhub.in"],
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
@@ -65,17 +63,11 @@
               "pathPrefix": "/matches"
             }
           ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
+          "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
     },
-    "plugins": [
-      "expo-router",
-      "./plugins/withUpiQueries"
-    ],
+    "plugins": ["expo-router", "./plugins/withUpiQueries"],
     "experiments": {
       "typedRoutes": true
     }

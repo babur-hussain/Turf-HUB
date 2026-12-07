@@ -4,6 +4,7 @@ export * from './i18n';
 export * from './utils/haptics';
 export * from './utils/motion';
 export * from './utils/money';
+export * from './utils/multi-slot';
 export * from './utils/app-info';
 export * from './auth';
 export * from './api';

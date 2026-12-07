@@ -234,6 +234,34 @@ export class UserRepository {
   }
 
   /**
+   * Atomically adds a venue ID to the player's favorites list.
+   */
+  async addFavoriteVenue(userId: string, venueId: string): Promise<string[]> {
+    const updated = await this.userModel
+      .findByIdAndUpdate(
+        userId,
+        { $addToSet: { favoriteVenueIds: new Types.ObjectId(venueId) } },
+        { new: true, select: 'favoriteVenueIds' },
+      )
+      .exec();
+    return (updated?.favoriteVenueIds || []).map(id => id.toString());
+  }
+
+  /**
+   * Atomically removes a venue ID from the player's favorites list.
+   */
+  async removeFavoriteVenue(userId: string, venueId: string): Promise<string[]> {
+    const updated = await this.userModel
+      .findByIdAndUpdate(
+        userId,
+        { $pull: { favoriteVenueIds: new Types.ObjectId(venueId) } },
+        { new: true, select: 'favoriteVenueIds' },
+      )
+      .exec();
+    return (updated?.favoriteVenueIds || []).map(id => id.toString());
+  }
+
+  /**
    * Soft deletes a user account.
    */
   async softDelete(userId: string): Promise<UserDocument | null> {

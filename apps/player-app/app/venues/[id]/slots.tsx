@@ -19,20 +19,27 @@ import {
   useTheme,
   useAuth,
   useQuery,
+  useMutation,
+  useQueryClient,
   mobileApi,
   haptic,
+  toggleConsecutiveSlot,
+  summarizeSelectedSlots,
+  MAX_CONSECUTIVE_SLOTS,
 } from '@turfhub/mobile-core';
-import { Clock, Calendar, ArrowRight, Sparkles } from 'lucide-react-native';
+import { Clock, Calendar, ArrowRight, Sparkles, Bell, BellRing } from 'lucide-react-native';
 
 export default function VenueSlotSelectionScreen() {
   const {
     id,
     venueId: paramVenueId,
     venueName,
+    date: paramDate,
   } = useLocalSearchParams<{
     id: string;
     venueId?: string;
     venueName?: string;
+    date?: string;
   }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -61,9 +68,13 @@ export default function VenueSlotSelectionScreen() {
     return list;
   }, []);
 
-  const [selectedDate, setSelectedDate] = useState(availableDates[0]?.dateStr || '');
+  const [selectedDate, setSelectedDate] = useState(
+    (paramDate && availableDates.find(d => d.dateStr === paramDate)?.dateStr) ||
+      availableDates[0]?.dateStr ||
+      '',
+  );
   const [selectedGroundId, setSelectedGroundId] = useState<string | null>(null);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
 
   const { data: venue } = useQuery({
     queryKey: ['venue-detail', id],
@@ -74,6 +85,54 @@ export default function VenueSlotSelectionScreen() {
 
   const resolvedVenueId = paramVenueId || venue?._id || venue?.id || id;
   const resolvedVenueName = venueName || venue?.name || 'Select Slot';
+  const queryClient = useQueryClient();
+
+  const waitlistMutation = useMutation({
+    mutationFn: async ({
+      slotId,
+      waitlisted,
+    }: {
+      slotId: string;
+      waitlisted: boolean;
+    }): Promise<{
+      joined: boolean;
+      slotId: string;
+      alreadyAvailable?: boolean;
+      message?: string;
+    }> => {
+      if (waitlisted) {
+        return mobileApi.delete<{ joined: boolean; slotId: string }>(
+          `/venues/${resolvedVenueId}/slots/${slotId}/waitlist`,
+        );
+      }
+      return mobileApi.post<{
+        joined: boolean;
+        alreadyAvailable?: boolean;
+        message?: string;
+        slotId: string;
+      }>(`/venues/${resolvedVenueId}/slots/${slotId}/waitlist`);
+    },
+    onSuccess: (res, vars) => {
+      haptic.success();
+      queryClient.invalidateQueries({
+        queryKey: ['venue-availability', resolvedVenueId, selectedDate],
+      });
+      if (res.alreadyAvailable) {
+        Alert.alert('Slot Available!', res.message || 'This slot is open to book right now.');
+      } else if (!vars.waitlisted && res.joined) {
+        Alert.alert(
+          'Waitlist Active 🔔',
+          'We will notify you immediately if this slot is released or its hold expires.',
+        );
+      } else {
+        Alert.alert('Alert Removed', 'You were removed from the waitlist for this slot.');
+      }
+    },
+    onError: (err: any) => {
+      haptic.error();
+      Alert.alert('Waitlist Error', err?.message || 'Unable to update slot alert right now.');
+    },
+  });
 
   const {
     data: availability,
@@ -100,7 +159,34 @@ export default function VenueSlotSelectionScreen() {
   const grounds = availability?.grounds || [];
   const activeGround = grounds.find(g => g.id === selectedGroundId) || grounds[0] || null;
   const currentSlots = activeGround?.slots || [];
-  const selectedSlot = currentSlots.find((s: any) => (s.slotId || s.id) === selectedSlotId) || null;
+
+  const selectionSummary = useMemo(
+    () =>
+      summarizeSelectedSlots(
+        currentSlots.filter((s: any) => s.state === 'AVAILABLE'),
+        selectedSlotIds,
+      ),
+    [currentSlots, selectedSlotIds],
+  );
+
+  const selectedSlotSet = useMemo(
+    () => new Set(selectionSummary?.selectedSlotIds || []),
+    [selectionSummary],
+  );
+
+  const formatShortTime = (rawTime?: string) => {
+    if (!rawTime) return '';
+    try {
+      const d = new Date(rawTime);
+      if (Number.isNaN(d.getTime())) return String(rawTime);
+      const h = d.getHours();
+      const m = String(d.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      return `${String(h % 12 || 12).padStart(2, '0')}:${m} ${ampm}`;
+    } catch {
+      return String(rawTime);
+    }
+  };
 
   const handleProceedToCheckout = async () => {
     if (!isAuthenticated) {
@@ -109,8 +195,8 @@ export default function VenueSlotSelectionScreen() {
       return;
     }
 
-    if (!activeGround || !selectedSlot) {
-      Alert.alert('Select a Slot', 'Please tap an available time slot to proceed.');
+    if (!activeGround || !selectionSummary) {
+      Alert.alert('Select a Slot', 'Please tap one or more consecutive available slots.');
       return;
     }
 
@@ -124,11 +210,13 @@ export default function VenueSlotSelectionScreen() {
         groundId: activeGround.id,
         groundName: activeGround.name,
         sport: activeGround.sport,
-        slotId: selectedSlot.slotId || selectedSlot.id,
+        slotId: selectionSummary.selectedSlotIds[0],
+        slotIds: JSON.stringify(selectionSummary.selectedSlotIds),
+        slotCount: String(selectionSummary.count),
         date: selectedDate,
-        startTime: selectedSlot.startTime,
-        endTime: selectedSlot.endTime,
-        pricePaise: (selectedSlot.pricePaise || 120000).toString(),
+        startTime: selectionSummary.startTime,
+        endTime: selectionSummary.endTime,
+        pricePaise: String(selectionSummary.totalPaise),
       },
     } as any);
   };
@@ -140,7 +228,7 @@ export default function VenueSlotSelectionScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingBottom: selectedSlot ? Math.max(insets.bottom, 16) + 96 : 40 },
+          { paddingBottom: selectionSummary ? Math.max(insets.bottom, 16) + 96 : 40 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -166,7 +254,7 @@ export default function VenueSlotSelectionScreen() {
                   onPress={() => {
                     haptic.selection();
                     setSelectedDate(item.dateStr);
-                    setSelectedSlotId(null);
+                    setSelectedSlotIds([]);
                   }}
                   activeOpacity={0.8}
                   style={[
@@ -221,7 +309,7 @@ export default function VenueSlotSelectionScreen() {
                     onPress={() => {
                       haptic.selection();
                       setSelectedGroundId(g.id);
-                      setSelectedSlotId(null);
+                      setSelectedSlotIds([]);
                     }}
                     activeOpacity={0.8}
                     style={[
@@ -247,12 +335,30 @@ export default function VenueSlotSelectionScreen() {
 
         {/* 3. Available Slots Grid */}
         <Card style={styles.card}>
-          <View style={styles.sectionHeaderRow}>
-            <Clock size={18} color={colors.primary} />
-            <Text variant="title3" style={styles.sectionHeader}>
-              Available Slots ({activeGround?.name || 'Pitch 1'})
-            </Text>
+          <View style={styles.slotsHeaderWrap}>
+            <View style={[styles.sectionHeaderRow, { marginBottom: 4, flex: 1 }]}>
+              <Clock size={18} color={colors.primary} />
+              <Text variant="title3" style={[styles.sectionHeader, { flexShrink: 1 }]}>
+                Available Slots ({activeGround?.name || 'Pitch 1'})
+              </Text>
+            </View>
+            {selectionSummary && (
+              <TouchableOpacity
+                onPress={() => {
+                  haptic.selection();
+                  setSelectedSlotIds([]);
+                }}
+                hitSlop={8}
+              >
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                  Clear ({selectionSummary.count})
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
+          <Text variant="caption" color={colors.mutedForeground} style={{ marginBottom: 12 }}>
+            Tap consecutive open slots (up to {MAX_CONSECUTIVE_SLOTS}) to book longer sessions
+          </Text>
 
           {slotsLoading ? (
             <View style={{ paddingVertical: 28, alignItems: 'center' }}>
@@ -276,7 +382,7 @@ export default function VenueSlotSelectionScreen() {
               {currentSlots.map((slot: any, index: number) => {
                 const slotKey = slot.slotId || slot.id || `slot-${index}`;
                 const isAvailable = slot.state === 'AVAILABLE';
-                const isSelected = selectedSlotId === slotKey;
+                const isSelected = selectedSlotSet.has(slotKey);
 
                 let startFormatted = '';
                 let endFormatted = '';
@@ -307,20 +413,49 @@ export default function VenueSlotSelectionScreen() {
                 const isPast = slot.state === 'PAST';
                 const isTooSoon = slot.state === 'TOO_SOON';
 
+                const isWaitlisted = Boolean(slot.isWaitlisted);
+
+                const promptWaitlistAction = (title: string, description: string) => {
+                  if (!isAuthenticated) {
+                    Alert.alert(title, description, [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Sign In for Alert',
+                        onPress: () => router.push('/(auth)/login'),
+                      },
+                    ]);
+                    return;
+                  }
+
+                  Alert.alert(title, description, [
+                    { text: 'Close', style: 'cancel' },
+                    {
+                      text: isWaitlisted ? 'Remove Alert' : 'Notify Me if Released 🔔',
+                      style: isWaitlisted ? 'destructive' : 'default',
+                      onPress: () =>
+                        waitlistMutation.mutate({ slotId: slotKey, waitlisted: isWaitlisted }),
+                    },
+                  ]);
+                };
+
                 const handleSlotPress = () => {
                   if (isBooked) {
                     haptic.error();
-                    Alert.alert(
+                    promptWaitlistAction(
                       'Slot Already Booked',
-                      'This court slot is already booked for a confirmed match. Please choose an open slot.',
+                      isWaitlisted
+                        ? 'You are already on the waitlist for this slot. We will alert you if it is cancelled.'
+                        : 'This court slot is already booked. Want an instant alert if the player cancels?',
                     );
                     return;
                   }
                   if (isHeld) {
                     haptic.warning();
-                    Alert.alert(
+                    promptWaitlistAction(
                       'Slot on Hold',
-                      'Another player is currently checking out this slot. It will unlock if payment is not completed within 10 minutes.',
+                      isWaitlisted
+                        ? 'You are on the waitlist. We will notify you immediately if the checkout hold expires.'
+                        : 'Another player is currently checking out this slot (10 min hold). Want an instant alert if it expires?',
                     );
                     return;
                   }
@@ -333,7 +468,20 @@ export default function VenueSlotSelectionScreen() {
                     return;
                   }
                   haptic.selection();
-                  setSelectedSlotId(slotKey);
+                  const result = toggleConsecutiveSlot(
+                    currentSlots,
+                    selectedSlotIds,
+                    slotKey,
+                    MAX_CONSECUTIVE_SLOTS,
+                  );
+                  setSelectedSlotIds(result.nextSelectedIds);
+                  if (result.notice === 'MAX_SLOTS_EXCEEDED') {
+                    haptic.warning();
+                    Alert.alert(
+                      'Maximum Slots Reached',
+                      `You can book up to ${MAX_CONSECUTIVE_SLOTS} consecutive slots in a single reservation.`,
+                    );
+                  }
                 };
 
                 return (
@@ -397,30 +545,46 @@ export default function VenueSlotSelectionScreen() {
                       <View
                         style={[
                           styles.bookedTag,
-                          { backgroundColor: '#EF444425', borderColor: '#EF4444' },
+                          {
+                            backgroundColor: isWaitlisted ? '#10B98122' : '#EF444425',
+                            borderColor: isWaitlisted ? '#10B981' : '#EF4444',
+                            flexDirection: 'row',
+                            gap: 3,
+                          },
                         ]}
                       >
+                        {isWaitlisted && <BellRing size={9} color="#10B981" />}
                         <Text
                           variant="caption"
-                          color="#EF4444"
+                          color={isWaitlisted ? '#10B981' : '#EF4444'}
                           style={{ fontSize: 9, fontWeight: '800' }}
                         >
-                          Already Booked
+                          {isWaitlisted ? 'Waitlisted' : 'Already Booked'}
                         </Text>
                       </View>
                     ) : isHeld ? (
                       <View
                         style={[
                           styles.bookedTag,
-                          { backgroundColor: '#F59E0B25', borderColor: '#F59E0B' },
+                          {
+                            backgroundColor: isWaitlisted ? '#10B98122' : '#F59E0B25',
+                            borderColor: isWaitlisted ? '#10B981' : '#F59E0B',
+                            flexDirection: 'row',
+                            gap: 3,
+                          },
                         ]}
                       >
+                        {isWaitlisted ? (
+                          <BellRing size={9} color="#10B981" />
+                        ) : (
+                          <Bell size={9} color="#F59E0B" />
+                        )}
                         <Text
                           variant="caption"
-                          color="#F59E0B"
+                          color={isWaitlisted ? '#10B981' : '#F59E0B'}
                           style={{ fontSize: 9, fontWeight: '800' }}
                         >
-                          Slot on Hold
+                          {isWaitlisted ? 'Waitlisted' : 'Slot on Hold'}
                         </Text>
                       </View>
                     ) : isPast ? (
@@ -456,7 +620,7 @@ export default function VenueSlotSelectionScreen() {
       </ScrollView>
 
       {/* Sticky Floating Bottom Bar -> Proceeds to Checkout (Page 3) */}
-      {selectedSlot && (
+      {selectionSummary && (
         <View
           style={[
             styles.floatingBottomBar,
@@ -467,12 +631,14 @@ export default function VenueSlotSelectionScreen() {
             },
           ]}
         >
-          <View>
+          <View style={{ flex: 1, marginRight: 12 }}>
             <Text variant="caption" color={colors.mutedForeground} style={{ fontWeight: '600' }}>
-              Selected Slot Fee
+              {selectionSummary.count} {selectionSummary.count === 1 ? 'Slot' : 'Slots'} ·{' '}
+              {formatShortTime(selectionSummary.startTime)} –{' '}
+              {formatShortTime(selectionSummary.endTime)}
             </Text>
             <MoneyText
-              paise={selectedSlot.pricePaise ?? 0}
+              paise={selectionSummary.totalPaise}
               variant="title2"
               color={colors.primary}
             />
@@ -509,6 +675,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 12,
+  },
+  slotsHeaderWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   sectionHeader: {
     fontWeight: '700',

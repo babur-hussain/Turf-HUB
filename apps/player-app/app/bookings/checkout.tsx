@@ -37,6 +37,7 @@ import {
   useQueryClient,
   mobileApi,
   haptic,
+  parseSlotIdsParam,
 } from '@turfhub/mobile-core';
 import { BOOKING_ADDONS_CATALOG } from '@turfhub/shared';
 import {
@@ -203,11 +204,23 @@ export default function BookingCheckoutScreen() {
     groundName?: string;
     sport?: string;
     slotId?: string;
+    slotIds?: string;
+    slotCount?: string;
     date?: string;
     startTime?: string;
     endTime?: string;
     pricePaise?: string;
   }>();
+
+  const selectedSlotIds = useMemo(
+    () => parseSlotIdsParam(params.slotIds, params.slotId),
+    [params.slotIds, params.slotId],
+  );
+  const slotCount = useMemo(() => {
+    if (selectedSlotIds.length > 0) return selectedSlotIds.length;
+    const parsed = parseInt(params.slotCount || '1', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  }, [selectedSlotIds.length, params.slotCount]);
 
   const venueName = params.venueName || 'Turf Host Sports Arena';
   const groundName = params.groundName || 'Main Pitch';
@@ -615,7 +628,7 @@ export default function BookingCheckoutScreen() {
   };
 
   const executeBooking = async (phoneDigits: string, shouldSaveProfile: boolean) => {
-    if (!params.groundId || !params.slotId) {
+    if (!params.groundId || selectedSlotIds.length === 0) {
       Alert.alert('Booking Error', 'Missing ground or slot identifier. Please reselect slot.');
       return;
     }
@@ -658,7 +671,7 @@ export default function BookingCheckoutScreen() {
 
       const bookingPayload = {
         groundId: params.groundId,
-        slotIds: [params.slotId],
+        slotIds: selectedSlotIds,
         date: dateStr,
         customer: {
           name: hostDisplayName,
@@ -802,6 +815,18 @@ export default function BookingCheckoutScreen() {
                 {formattedTimeRange}
               </Text>
             </View>
+            {slotCount > 1 && (
+              <View
+                style={[
+                  styles.metaPill,
+                  { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}40` },
+                ]}
+              >
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                  {slotCount} Consecutive Slots
+                </Text>
+              </View>
+            )}
           </View>
         </Card>
 
@@ -1521,7 +1546,7 @@ export default function BookingCheckoutScreen() {
         <Card variant="outlined" style={styles.card}>
           <View style={styles.billRow}>
             <Text variant="body" color={colors.mutedForeground}>
-              Court Slot Fee
+              {slotCount > 1 ? `Court Slot Fee (${slotCount} slots)` : 'Court Slot Fee'}
             </Text>
             <MoneyText paise={slotPricePaise} variant="bodyBold" color={colors.foreground} />
           </View>

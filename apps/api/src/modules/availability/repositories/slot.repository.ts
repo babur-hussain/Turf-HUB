@@ -1,5 +1,6 @@
 import { Injectable, ConflictException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ClientSession, Model, Types } from 'mongoose';
 import { addDays } from 'date-fns';
 import { format, fromZonedTime, toZonedTime } from 'date-fns-tz';
@@ -25,6 +26,7 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
     @InjectModel(Ground.name) private readonly groundModel: Model<GroundDocument>,
     @InjectModel(Venue.name) private readonly venueModel: Model<VenueDocument>,
     @Optional() private readonly streamService?: AvailabilityStreamService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {
     super(slotModel);
   }
@@ -556,6 +558,12 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
 
     await this.notifyStream(oids, 'AVAILABLE');
 
+    if (res.modifiedCount > 0 && this.eventEmitter) {
+      this.eventEmitter.emit('slots.released', {
+        slotIds: oids.map(id => id.toString()),
+      });
+    }
+
     return { modifiedCount: res.modifiedCount };
   }
 
@@ -563,20 +571,49 @@ export class SlotRepository extends TenantScopedRepository<SlotDocument> {
    * Releases expired holds across the system (can run via cron/worker).
    */
   async releaseExpiredHolds(now = new Date()): Promise<{ releasedCount: number }> {
+    const expiredSlots = await this.model
+      .find(
+        {
+          status: SlotStatus.HELD,
+          heldUntil: { $lte: now },
+        },
+        { _id: 1 },
+        { bypassTenantGuard: true } as any,
+      )
+      .lean()
+      .exec();
+
+    if (expiredSlots.length === 0) {
+      return { releasedCount: 0 };
+    }
+
+    const expiredOids = expiredSlots.map(s => s._id as Types.ObjectId);
     const res = await this.model.updateMany(
       {
+        _id: { $in: expiredOids },
         status: SlotStatus.HELD,
         heldUntil: { $lte: now },
       },
       {
         $set: {
           status: SlotStatus.AVAILABLE,
-          heldByUserId: undefined,
-          heldUntil: undefined,
+        },
+        $unset: {
+          heldByUserId: '',
+          heldUntil: '',
         },
       },
       { bypassTenantGuard: true } as any,
     );
+
+    if (res.modifiedCount > 0) {
+      await this.notifyStream(expiredOids, 'AVAILABLE');
+      if (this.eventEmitter) {
+        this.eventEmitter.emit('slots.released', {
+          slotIds: expiredOids.map(id => id.toString()),
+        });
+      }
+    }
 
     return { releasedCount: res.modifiedCount };
   }

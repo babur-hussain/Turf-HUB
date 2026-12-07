@@ -63,9 +63,7 @@ export class ReviewService {
       const nameParts = rawName.trim().split(/\s+/);
       const lastName = nameParts[nameParts.length - 1];
       const maskedName =
-        nameParts.length > 1 && lastName
-          ? `${nameParts[0]} ${lastName[0]}.`
-          : rawName;
+        nameParts.length > 1 && lastName ? `${nameParts[0]} ${lastName[0]}.` : rawName;
 
       return {
         id: r._id.toString(),
@@ -189,6 +187,20 @@ export class ReviewService {
     if (dto.photos !== undefined) review.photos = dto.photos;
 
     await review.save();
+
+    if (dto.rating !== undefined) {
+      const stats = await this.reviewModel.aggregate([
+        { $match: { venueId: review.venueId } },
+        { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },
+      ]);
+      if (stats.length > 0) {
+        await this.venueRepo.updateRating(
+          review.venueId,
+          Number(stats[0].avgRating.toFixed(1)),
+          stats[0].count,
+        );
+      }
+    }
 
     return {
       id: review._id.toString(),

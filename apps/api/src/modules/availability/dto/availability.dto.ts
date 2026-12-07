@@ -89,7 +89,10 @@ export class SlotItemDto {
   })
   state!: 'AVAILABLE' | 'BOOKED' | 'HELD' | 'UNAVAILABLE' | 'PAST' | 'TOO_SOON' | 'HELD_BY_YOU';
 
-  @ApiPropertyOptional({ example: 'Already Booked', description: 'Reason why slot is not bookable' })
+  @ApiPropertyOptional({
+    example: 'Already Booked',
+    description: 'Reason why slot is not bookable',
+  })
   reason?: string;
 
   @ApiProperty({ example: 120000, description: 'Price in integer paise' })
@@ -100,6 +103,12 @@ export class SlotItemDto {
     description: 'Seconds remaining if held by authenticated user',
   })
   secondsLeft?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Whether authenticated user is subscribed to release alerts for this slot',
+  })
+  isWaitlisted?: boolean;
 }
 
 export class GroundAvailabilityDto {

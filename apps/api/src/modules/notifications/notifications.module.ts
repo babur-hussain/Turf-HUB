@@ -13,6 +13,7 @@ import {
 import { WhatsAppTemplate, WhatsAppTemplateSchema } from './schemas/whatsapp-template.schema';
 import { EmailSuppression, EmailSuppressionSchema } from './schemas/email-suppression.schema';
 import { DevOutbox, DevOutboxSchema } from './schemas/dev-outbox.schema';
+import { AdminBroadcast, AdminBroadcastSchema } from './schemas/admin-broadcast.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
@@ -30,6 +31,7 @@ import { NotificationQueueService } from './queues/notification-queue.service';
 import { NotificationConsumerService } from './queues/notification-consumer.service';
 import { NotificationRoutingService } from './services/notification-routing.service';
 import { AlertService } from './services/alert.service';
+import { AdminBroadcastService } from './services/admin-broadcast.service';
 import { NotificationService } from './services/notification.service';
 import { NotificationJobsService } from './services/notification-jobs.service';
 import { WhatsAppWebhookProcessor } from './webhooks/whatsapp-webhook.processor';
@@ -41,6 +43,7 @@ import { TenantNotificationListener } from './listeners/tenant.listener';
 import { VenueNotificationListener } from './listeners/venue.listener';
 import { PaymentNotificationListener } from './listeners/payment.listener';
 import { ScoringNotificationListener } from './listeners/scoring.listener';
+import { WaitlistNotificationListener } from './listeners/waitlist.listener';
 
 // Controllers
 import { NotificationsController } from './controllers/notifications.controller';
@@ -63,6 +66,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       { name: WhatsAppTemplate.name, schema: WhatsAppTemplateSchema },
       { name: EmailSuppression.name, schema: EmailSuppressionSchema },
       { name: DevOutbox.name, schema: DevOutboxSchema },
+      { name: AdminBroadcast.name, schema: AdminBroadcastSchema },
       { name: User.name, schema: UserSchema },
       { name: Booking.name, schema: BookingSchema },
       { name: Tenant.name, schema: TenantSchema },
@@ -94,6 +98,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     NotificationConsumerService,
     NotificationRoutingService,
     AlertService,
+    AdminBroadcastService,
     NotificationService,
     NotificationJobsService,
     WhatsAppWebhookProcessor,
@@ -103,6 +108,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     VenueNotificationListener,
     PaymentNotificationListener,
     ScoringNotificationListener,
+    WaitlistNotificationListener,
   ],
   exports: [
     NotificationService,

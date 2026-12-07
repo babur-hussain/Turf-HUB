@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { differenceInCalendarDays, parseISO, addDays } from 'date-fns';
@@ -16,6 +16,7 @@ import { PricingRule, PricingRuleDocument } from '../../pricing/schemas/pricing-
 import { PublicSlotReader } from './public-slot-reader.service';
 import { PricingHelper } from '../../pricing/helpers/pricing.helper';
 import { RedisService } from '../../../database/redis.service';
+import { SlotWaitlistRepository } from '../repositories/slot-waitlist.repository';
 import {
   DayAvailabilityResponseDto,
   RangeAvailabilityResponseDto,
@@ -34,6 +35,7 @@ export class AvailabilityService {
     @InjectModel(PricingRule.name) private readonly pricingRuleModel: Model<PricingRuleDocument>,
     private readonly publicSlotReader: PublicSlotReader,
     private readonly redisService: RedisService,
+    @Optional() private readonly waitlistRepo?: SlotWaitlistRepository,
   ) {}
 
   /**
@@ -142,6 +144,16 @@ export class AvailabilityService {
     const now = new Date();
     const weekendDays: number[] = (venue as any).weekendDays || [0, 6];
     let containsHeldByYou = false;
+    const waitlistedSet =
+      currentUserId && this.waitlistRepo && slots.length > 0
+        ? new Set(
+            await this.waitlistRepo.findActiveSlotIdsForUserAtVenue(
+              currentUserId,
+              venue.id,
+              slots.map(s => s._id),
+            ),
+          )
+        : new Set<string>();
 
     const groundsResponse: GroundAvailabilityDto[] = [];
 
@@ -263,14 +275,16 @@ export class AvailabilityService {
           }
         }
 
+        const slotId = slot._id.toString();
         slotItems.push({
-          slotId: slot._id.toString(),
+          slotId,
           startTime: slot.startTime,
           endTime: slot.endTime,
           state,
           reason,
           pricePaise,
           secondsLeft,
+          isWaitlisted: currentUserId ? waitlistedSet.has(slotId) : undefined,
         });
       }
 

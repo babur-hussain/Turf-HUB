@@ -1169,6 +1169,94 @@ export const TEMPLATES: Record<string, TemplateDefinition> = {
       };
     },
   },
+
+  slot_waitlist_available: {
+    key: 'slot_waitlist_available',
+    category: NotificationCategory.BOOKINGS,
+    metaCategory: 'UTILITY',
+    metaTemplateName: 'th_waitlist_slot_v1',
+    dltTemplateId: '',
+    schema: z.object({
+      venueId: z.string(),
+      venueName: z.string(),
+      groundName: z.string(),
+      slotId: z.string(),
+      date: z.string(),
+      time: z.string(),
+    }),
+    render: (_channel, lang, data) => {
+      const isHi = lang === 'hi';
+      const title = isHi
+        ? `स्लॉट खाली हुआ! · ${data.venueName}`
+        : `Slot Released! · ${data.venueName}`;
+      const body = isHi
+        ? `${data.groundName} पर ${data.date} को ${data.time} का स्लॉट अब बुकिंग के लिए उपलब्ध है।`
+        : `The ${data.time} slot on ${data.groundName} (${data.date}) is now open to book.`;
+
+      return {
+        push: {
+          title,
+          body,
+          deepLink: `turfhub://venues/${data.venueId}/slots?date=${data.date}`,
+          androidChannelId: 'bookings_channel',
+          collapseKey: `waitlist_${data.slotId}`,
+          data: {
+            venueId: data.venueId,
+            slotId: data.slotId,
+            date: data.date,
+          },
+        },
+        inbox: {
+          title,
+          body,
+          data: {
+            venueId: data.venueId,
+            slotId: data.slotId,
+            date: data.date,
+          },
+        },
+      };
+    },
+  },
+
+  admin_custom_broadcast: {
+    key: 'admin_custom_broadcast',
+    category: NotificationCategory.PROMOTIONS,
+    metaCategory: 'MARKETING',
+    metaTemplateName: 'th_admin_broadcast_v1',
+    dltTemplateId: '',
+    schema: z.object({
+      broadcastId: z.string(),
+      title: z.string(),
+      body: z.string(),
+      deepLink: z.string().optional().default(''),
+      androidChannelId: z.string().optional().default('promotions'),
+    }),
+    render: (_channel, _lang, data) => {
+      const deepLink = data.deepLink || '';
+      return {
+        push: {
+          title: data.title,
+          body: data.body,
+          deepLink: deepLink || undefined,
+          androidChannelId: data.androidChannelId || 'promotions',
+          collapseKey: `admin_bc_${data.broadcastId}`,
+          data: {
+            broadcastId: data.broadcastId,
+            ...(deepLink ? { deepLink } : {}),
+          },
+        },
+        inbox: {
+          title: data.title,
+          body: data.body,
+          data: {
+            broadcastId: data.broadcastId,
+            ...(deepLink ? { deepLink } : {}),
+          },
+        },
+      };
+    },
+  },
 };
 
 /**

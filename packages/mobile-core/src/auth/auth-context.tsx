@@ -4,6 +4,7 @@ import { tokenStorage, StoredSession } from './auth-tokens';
 import { extractPhoneCallbackVerificationId, normalizeMobilePhone } from './phone-otp-helpers';
 import { haptic } from '../utils/haptics';
 import { getFirebaseAuth } from './firebase';
+import { notificationService } from '../notifications/notification-service';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -353,6 +354,7 @@ export function AuthProvider({
   }, []);
 
   const signOut = useCallback(async () => {
+    await notificationService.unregisterCurrentToken().catch(() => {});
     try {
       const a = getFirebaseAuth();
       if (a) {

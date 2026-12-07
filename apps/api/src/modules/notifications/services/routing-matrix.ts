@@ -257,4 +257,18 @@ export const DEFAULT_CHANNEL_MATRIX: Record<string, RouteRule> = {
     defaultChannels: [NotificationChannel.PUSH],
     fallbackAllowed: false,
   },
+  // Waitlist Slot Released Alert
+  'waitlist.slot_released': {
+    category: NotificationCategory.BOOKINGS,
+    priority: NotificationPriority.CRITICAL,
+    defaultChannels: [NotificationChannel.INBOX, NotificationChannel.PUSH],
+    fallbackAllowed: false,
+  },
+  // Super Admin Custom Broadcast Notification
+  'admin.custom.broadcast': {
+    category: NotificationCategory.PROMOTIONS,
+    priority: NotificationPriority.NORMAL,
+    defaultChannels: [NotificationChannel.PUSH, NotificationChannel.INBOX],
+    fallbackAllowed: false,
+  },
 };

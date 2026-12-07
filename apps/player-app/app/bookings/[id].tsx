@@ -89,6 +89,7 @@ import {
   X,
   MessageCircle,
   Phone,
+  Star,
 } from 'lucide-react-native';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -117,6 +118,12 @@ export default function BookingPassScreen() {
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [cancellingPending, setCancellingPending] = useState(false);
 
+  // Post-Match Review State
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>('');
+  const [isEditingReview, setIsEditingReview] = useState<boolean>(false);
+  const [submittingReview, setSubmittingReview] = useState<boolean>(false);
+
   // 1. Fetch live booking details
   const {
     data: booking,
@@ -134,10 +141,81 @@ export default function BookingPassScreen() {
   });
 
   const isConfirmed = booking?.status === 'CONFIRMED';
+  const isCompleted = booking?.status === 'COMPLETED';
+  const isCheckedIn = booking?.status === 'CHECKED_IN';
+  const bookingHasEnded = booking?.endTime
+    ? new Date(booking.endTime).getTime() <= Date.now()
+    : false;
+  const isReviewEligible = Boolean(
+    id && (isCompleted || isCheckedIn || (isConfirmed && bookingHasEnded)),
+  );
   const isPendingPayment = booking?.status === 'PENDING_PAYMENT';
   const isCancelledOrExpired = booking?.status === 'CANCELLED' || booking?.status === 'EXPIRED';
-  const isPassAvailable =
-    isConfirmed || booking?.status === 'COMPLETED' || booking?.status === 'CHECKED_IN';
+  const isPassAvailable = isConfirmed || isCompleted || isCheckedIn;
+
+  const { data: myReviewsData, refetch: refetchMyReviews } = useQuery({
+    queryKey: ['my-reviews'],
+    queryFn: async () =>
+      mobileApi.get<
+        Array<{
+          id: string;
+          bookingId: string;
+          venueId: string;
+          rating: number;
+          comment?: string;
+          reply?: string;
+          createdAt: string;
+        }>
+      >('/users/me/reviews'),
+    enabled: isReviewEligible,
+    staleTime: 60 * 1000,
+  });
+
+  const existingReview = useMemo(
+    () => (myReviewsData || []).find(r => r.bookingId === String(id)),
+    [myReviewsData, id],
+  );
+  const canEditExistingReview = Boolean(
+    existingReview &&
+    Date.now() - new Date(existingReview.createdAt).getTime() <= 24 * 60 * 60 * 1000,
+  );
+
+  const handleSubmitReview = async () => {
+    if (!id) return;
+    if (reviewRating < 1 || reviewRating > 5) {
+      Alert.alert('Select Rating', 'Please tap 1 to 5 stars before submitting.');
+      return;
+    }
+    setSubmittingReview(true);
+    haptic.selection();
+    try {
+      const payload = {
+        rating: reviewRating,
+        comment: reviewComment.trim() || undefined,
+      };
+      if (existingReview) {
+        await mobileApi.patch(`/bookings/${id}/reviews`, payload);
+      } else {
+        await mobileApi.post(`/bookings/${id}/reviews`, payload);
+      }
+      haptic.success();
+      setIsEditingReview(false);
+      await refetchMyReviews();
+      queryClient.invalidateQueries({ queryKey: ['venue-reviews'] });
+      queryClient.invalidateQueries({ queryKey: ['venue-detail'] });
+      Alert.alert(
+        existingReview ? 'Review Updated' : 'Thank You!',
+        existingReview
+          ? 'Your venue review has been updated.'
+          : 'Your verified player review has been published.',
+      );
+    } catch (err: any) {
+      haptic.error();
+      Alert.alert('Review Error', err?.message || 'Unable to submit review right now.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   // Fetch live payment & refund status when pending, expired, or cancelled
   const { data: livePaymentStatus, refetch: refetchPaymentStatus } = useQuery({
@@ -1167,6 +1245,144 @@ export default function BookingPassScreen() {
           </Card>
         )}
 
+        {/* Post-Match Verified Review Card */}
+        {isReviewEligible && (
+          <Card style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardHeaderLeft}>
+                <Star size={18} color="#F59E0B" fill="#F59E0B" />
+                <Text variant="title3" style={styles.cardHeaderTitle}>
+                  {existingReview && !isEditingReview
+                    ? 'Your Verified Review'
+                    : 'Rate Your Match Experience'}
+                </Text>
+              </View>
+            </View>
+
+            {existingReview && !isEditingReview ? (
+              <View style={{ gap: 8 }}>
+                <View style={styles.ratingStarsRow}>
+                  {[1, 2, 3, 4, 5].map(starVal => (
+                    <Star
+                      key={starVal}
+                      size={20}
+                      color="#F59E0B"
+                      fill={existingReview.rating >= starVal ? '#F59E0B' : 'transparent'}
+                    />
+                  ))}
+                  <Text variant="subheadline" style={{ fontWeight: '700', marginLeft: 6 }}>
+                    {existingReview.rating}/5
+                  </Text>
+                </View>
+
+                {existingReview.comment ? (
+                  <Text variant="body" color={colors.foreground} style={{ lineHeight: 20 }}>
+                    {existingReview.comment}
+                  </Text>
+                ) : null}
+
+                {existingReview.reply ? (
+                  <View
+                    style={[
+                      styles.reviewReplyBanner,
+                      { backgroundColor: colors.muted, borderLeftColor: colors.primary },
+                    ]}
+                  >
+                    <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                      Venue Host Reply
+                    </Text>
+                    <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 2 }}>
+                      {existingReview.reply}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {canEditExistingReview && (
+                  <Button
+                    title="Edit Review"
+                    variant="outline"
+                    style={{ marginTop: 4 }}
+                    onPress={() => {
+                      haptic.selection();
+                      setReviewRating(existingReview.rating);
+                      setReviewComment(existingReview.comment || '');
+                      setIsEditingReview(true);
+                    }}
+                  />
+                )}
+              </View>
+            ) : (
+              <View style={{ gap: 12 }}>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Tap a star to rate pitch condition, lighting, and facilities at{' '}
+                  {booking.venueName || 'this venue'}.
+                </Text>
+                <View style={styles.ratingStarsRow}>
+                  {[1, 2, 3, 4, 5].map(starVal => (
+                    <TouchableOpacity
+                      key={starVal}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        haptic.selection();
+                        setReviewRating(starVal);
+                      }}
+                      style={styles.starTapTarget}
+                    >
+                      <Star
+                        size={28}
+                        color="#F59E0B"
+                        fill={reviewRating >= starVal ? '#F59E0B' : 'transparent'}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <TextInput
+                  style={[
+                    styles.reviewInput,
+                    {
+                      borderColor: colors.border,
+                      backgroundColor: colors.muted,
+                      color: colors.foreground,
+                    },
+                  ]}
+                  placeholder="Share how the turf, lights, and host experience were (optional)..."
+                  placeholderTextColor={colors.mutedForeground}
+                  multiline
+                  numberOfLines={3}
+                  value={reviewComment}
+                  onChangeText={setReviewComment}
+                  textAlignVertical="top"
+                />
+
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {isEditingReview && (
+                    <Button
+                      title="Cancel"
+                      variant="outline"
+                      style={{ flex: 1 }}
+                      onPress={() => setIsEditingReview(false)}
+                    />
+                  )}
+                  <Button
+                    title={
+                      submittingReview
+                        ? 'Submitting...'
+                        : existingReview
+                          ? 'Save Changes'
+                          : 'Submit Verified Review'
+                    }
+                    variant="primary"
+                    loading={submittingReview}
+                    style={{ flex: 1 }}
+                    onPress={handleSubmitReview}
+                  />
+                </View>
+              </View>
+            )}
+          </Card>
+        )}
+
         {/* Cancellation Section */}
         {isConfirmed && (
           <Card style={styles.card}>
@@ -1707,5 +1923,26 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     marginTop: 18,
+  },
+  ratingStarsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  starTapTarget: {
+    padding: 4,
+  },
+  reviewInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    minHeight: 80,
+  },
+  reviewReplyBanner: {
+    padding: 10,
+    borderRadius: 10,
+    borderLeftWidth: 3,
+    marginTop: 4,
   },
 });

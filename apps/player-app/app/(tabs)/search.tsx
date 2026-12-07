@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,6 +9,8 @@ import {
   RefreshControl,
   Platform,
   Image,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
 import {
   Screen,
@@ -19,8 +21,10 @@ import {
   MOTION,
   useTheme,
   useTranslation,
+  useAuth,
   useQuery,
   useCity,
+  locationService,
   mobileApi,
   haptic,
 } from '@turfhub/mobile-core';
@@ -33,41 +37,116 @@ import {
   Zap,
   ArrowRight,
   X,
+  Heart,
+  Navigation,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { SPORTS_LIST, getTurfImage, getSportEmoji } from '../../constants/turf-assets';
+import { useFavorites } from '../../hooks/useFavorites';
+
+type SearchMode = 'default' | 'distance' | 'rating' | 'price' | 'saved';
 
 export default function SearchScreen() {
   const { colors } = useTheme();
   const { t, locale } = useTranslation();
+  const { isAuthenticated } = useAuth();
   const router = useRouter();
   const { selectedCity, openCityPicker } = useCity();
+  const { favoriteVenues, isFavorite, toggleFavorite, refetch: refetchFavorites } = useFavorites();
 
   const [query, setQuery] = useState('');
   const [selectedSport, setSelectedSport] = useState('ALL');
+  const [searchMode, setSearchMode] = useState<SearchMode>('default');
+  const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(
+    null,
+  );
+  const [locatingNearMe, setLocatingNearMe] = useState(false);
+
+  const handleSelectMode = async (mode: SearchMode) => {
+    haptic.selection();
+    if (mode === 'distance') {
+      if (!userCoords) {
+        setLocatingNearMe(true);
+        try {
+          const detected = await locationService.detectCurrentCity(true);
+          if (detected.coords) {
+            setUserCoords(detected.coords);
+          } else {
+            Alert.alert(
+              'Location Unavailable',
+              'Enable location permission or GPS to sort turfs nearest to you.',
+            );
+            setLocatingNearMe(false);
+            return;
+          }
+        } finally {
+          setLocatingNearMe(false);
+        }
+      }
+    }
+    setSearchMode(mode);
+  };
 
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ['search-venues', query, selectedSport, selectedCity],
+    queryKey: [
+      'search-venues',
+      query,
+      selectedSport,
+      selectedCity,
+      searchMode,
+      userCoords?.latitude,
+      userCoords?.longitude,
+    ],
     queryFn: async () => {
-      let url = `/venues?city=${encodeURIComponent(selectedCity)}&limit=30`;
+      const params: string[] = ['limit=30'];
+      if (searchMode === 'distance' && userCoords) {
+        params.push(`lat=${encodeURIComponent(String(userCoords.latitude))}`);
+        params.push(`lng=${encodeURIComponent(String(userCoords.longitude))}`);
+        params.push('radiusKm=50');
+        params.push('sort=distance');
+      } else {
+        params.push(`city=${encodeURIComponent(selectedCity)}`);
+        if (searchMode === 'rating' || searchMode === 'price') {
+          params.push(`sort=${searchMode}`);
+        }
+      }
       if (query.trim()) {
-        url += `&search=${encodeURIComponent(query.trim())}`;
+        params.push(`search=${encodeURIComponent(query.trim())}`);
       }
       if (selectedSport !== 'ALL') {
-        url += `&sport=${selectedSport}`;
+        params.push(`sport=${encodeURIComponent(selectedSport)}`);
       }
-      return mobileApi.get<{ items: any[]; totalCount?: number }>(url);
+      return mobileApi.get<{ items: any[]; totalCount?: number }>(`/venues?${params.join('&')}`);
     },
+    enabled: searchMode !== 'saved',
     staleTime: 30 * 1000,
   });
 
-  const venues = data?.items || [];
+  const venues = useMemo(() => {
+    if (searchMode === 'saved') {
+      const qLower = query.trim().toLowerCase();
+      return favoriteVenues.filter(v => {
+        const matchesSport =
+          selectedSport === 'ALL' || (Array.isArray(v.sports) && v.sports.includes(selectedSport));
+        const matchesQuery =
+          !qLower ||
+          v.name?.toLowerCase().includes(qLower) ||
+          v.city?.toLowerCase().includes(qLower) ||
+          v.address?.area?.toLowerCase().includes(qLower);
+        return matchesSport && matchesQuery;
+      });
+    }
+    return data?.items || [];
+  }, [data?.items, favoriteVenues, query, searchMode, selectedSport]);
 
   const renderVenueCard = useCallback(
     ({ item: venue }: { item: any }) => {
       const turfImg = getTurfImage(venue);
       const sportLabel = getSportEmoji(venue.sports?.[0]);
-      const ratingScore = venue.rating?.avg ? Number(venue.rating.avg).toFixed(1) : '5.0';
+      const ratingCount = venue.rating?.count ?? 0;
+      const ratingScore = venue.rating?.avg ? Number(venue.rating.avg).toFixed(1) : 'New';
+      const venueId = String(venue.id || venue._id || '');
+      const saved = isFavorite(venueId);
 
       return (
         <TactilePressable
@@ -93,14 +172,32 @@ export default function SearchScreen() {
                 <Text style={styles.sportBadgeText}>{sportLabel}</Text>
               </View>
 
-              <View style={styles.ratingBadge}>
-                <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                <Text tabular style={styles.ratingBadgeText}>
-                  {ratingScore}
-                </Text>
-                <Text tabular style={styles.ratingCountText}>
-                  (40+)
-                </Text>
+              <View style={styles.topRightOverlayGroup}>
+                <View style={styles.ratingBadge}>
+                  <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                  <Text tabular style={styles.ratingBadgeText}>
+                    {ratingScore}
+                  </Text>
+                  <Text tabular style={styles.ratingCountText}>
+                    ({ratingCount})
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  accessibilityLabel={saved ? 'Remove from saved venues' : 'Save venue'}
+                  onPress={e => {
+                    e.stopPropagation();
+                    toggleFavorite(venueId);
+                  }}
+                  style={styles.cardFavBtn}
+                >
+                  <Heart
+                    size={14}
+                    color={saved ? '#EF4444' : '#FFFFFF'}
+                    fill={saved ? '#EF4444' : 'transparent'}
+                  />
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -183,7 +280,7 @@ export default function SearchScreen() {
         </TactilePressable>
       );
     },
-    [colors, locale, router, selectedCity, t],
+    [colors, isFavorite, locale, router, selectedCity, t, toggleFavorite],
   );
 
   return (
@@ -278,11 +375,70 @@ export default function SearchScreen() {
             );
           })}
         </ScrollView>
+
+        {/* Discovery & Sort Chips (Near Me GPS / Rating / Price / Saved) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.sortChipsRow}
+        >
+          {[
+            { key: 'default' as SearchMode, label: 'All Venues' },
+            { key: 'distance' as SearchMode, label: locatingNearMe ? 'Locating...' : 'Near Me' },
+            { key: 'rating' as SearchMode, label: 'Top Rated' },
+            { key: 'price' as SearchMode, label: 'Lowest Price' },
+            {
+              key: 'saved' as SearchMode,
+              label: favoriteVenues.length > 0 ? `Saved (${favoriteVenues.length})` : 'Saved',
+            },
+          ].map(chip => {
+            const active = searchMode === chip.key;
+            return (
+              <TactilePressable
+                key={chip.key}
+                onPress={() => handleSelectMode(chip.key)}
+                hapticFeedback="selection"
+                style={[
+                  styles.sortChip,
+                  {
+                    backgroundColor: active ? `${colors.primary}18` : colors.card,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                {chip.key === 'distance' && (
+                  <Navigation size={12} color={active ? colors.primary : colors.mutedForeground} />
+                )}
+                {chip.key === 'saved' && (
+                  <Heart
+                    size={12}
+                    color={active ? '#EF4444' : colors.mutedForeground}
+                    fill={active ? '#EF4444' : 'transparent'}
+                  />
+                )}
+                {chip.key === 'rating' && (
+                  <Star
+                    size={12}
+                    color={active ? '#F59E0B' : colors.mutedForeground}
+                    fill={active ? '#F59E0B' : 'transparent'}
+                  />
+                )}
+                <Text
+                  variant="caption"
+                  color={active ? colors.primary : colors.foreground}
+                  style={styles.sortChipLabel}
+                >
+                  {chip.label}
+                </Text>
+              </TactilePressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* Virtualized Venues Feed */}
       <FlatList
-        data={isLoading ? [] : venues}
+        data={searchMode !== 'saved' && isLoading ? [] : venues}
         keyExtractor={venue => String(venue.id || venue.slug)}
         renderItem={renderVenueCard}
         contentContainerStyle={styles.list}
@@ -298,19 +454,47 @@ export default function SearchScreen() {
             refreshing={isRefetching}
             onRefresh={() => {
               haptic.light();
-              refetch();
+              if (searchMode === 'saved') {
+                refetchFavorites();
+              } else {
+                refetch();
+              }
             }}
             tintColor={colors.primary}
           />
         }
         ListEmptyComponent={
-          isLoading ? (
+          searchMode !== 'saved' && isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
               <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 10 }}>
-                {t('search.loadingCity', { city: selectedCity })}
+                {searchMode === 'distance'
+                  ? 'Finding nearest live turfs...'
+                  : t('search.loadingCity', { city: selectedCity })}
               </Text>
             </View>
+          ) : searchMode === 'saved' && !isAuthenticated ? (
+            <Card style={styles.emptyCard}>
+              <Heart size={36} color="#EF4444" style={{ alignSelf: 'center', marginBottom: 10 }} />
+              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                Sign in to view saved turfs
+              </Text>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ textAlign: 'center', marginTop: 4, marginBottom: 14 }}
+              >
+                Tap the heart icon on any turf to bookmark it for instant booking.
+              </Text>
+              <TactilePressable
+                onPress={() => router.push('/(auth)/login')}
+                style={[styles.signInSavedBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text variant="subheadline" style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                  Sign In
+                </Text>
+              </TactilePressable>
+            </Card>
           ) : (
             <Card style={styles.emptyCard}>
               <Calendar
@@ -319,14 +503,16 @@ export default function SearchScreen() {
                 style={{ alignSelf: 'center', marginBottom: 10 }}
               />
               <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
-                {t('search.emptyTitle')}
+                {searchMode === 'saved' ? 'No saved turfs yet' : t('search.emptyTitle')}
               </Text>
               <Text
                 variant="caption"
                 color={colors.mutedForeground}
                 style={{ textAlign: 'center', marginTop: 4 }}
               >
-                {t('search.emptyBody')}
+                {searchMode === 'saved'
+                  ? 'Tap the heart icon on any venue card to add it to your favorites.'
+                  : t('search.emptyBody')}
               </Text>
             </Card>
           )
@@ -595,5 +781,41 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 13,
+  },
+  sortChipsRow: {
+    gap: 8,
+    paddingTop: 6,
+    paddingBottom: 2,
+  },
+  sortChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  sortChipLabel: {
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  topRightOverlayGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardFavBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signInSavedBtn: {
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: 20,
   },
 });

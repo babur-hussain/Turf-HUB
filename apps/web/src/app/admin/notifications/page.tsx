@@ -13,6 +13,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Save,
+  Send,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -21,6 +22,7 @@ import { StatusBadge, type EntityStatus } from '@/components/common/StatusBadge'
 import { AdminLoadingSkeleton } from '@/components/admin/AdminLoadingSkeleton';
 import { AdminErrorState } from '@/components/admin/AdminErrorState';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminCustomBroadcastSection } from '@/components/admin/AdminCustomBroadcastSection';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
@@ -76,9 +78,13 @@ interface AdminVenueWhatsAppConfig {
 }
 
 export default function AdminNotificationsPage() {
-  const [activeTab, setActiveTab] = useState<'logs' | 'whatsapp-templates'>('logs');
+  const [activeTab, setActiveTab] = useState<'logs' | 'whatsapp-templates' | 'custom-broadcast'>(
+    'custom-broadcast',
+  );
   const [search, setSearch] = useState('');
-  const [channelFilter, setChannelFilter] = useState<'ALL' | 'WHATSAPP' | 'SMS' | 'EMAIL' | 'PUSH'>('ALL');
+  const [channelFilter, setChannelFilter] = useState<'ALL' | 'WHATSAPP' | 'SMS' | 'EMAIL' | 'PUSH'>(
+    'ALL',
+  );
   const client = getBrowserApiClient();
   const queryClient = useQueryClient();
 
@@ -225,9 +231,9 @@ export default function AdminNotificationsPage() {
     }
   };
 
-  const deliveredCount = items.filter((i) => i.status === 'DELIVERED' || i.status === 'READ').length;
-  const failedCount = items.filter((i) => i.status === 'FAILED').length;
-  const pendingCount = items.filter((i) => i.status === 'PENDING' || i.status === 'SENT').length;
+  const deliveredCount = items.filter(i => i.status === 'DELIVERED' || i.status === 'READ').length;
+  const failedCount = items.filter(i => i.status === 'FAILED').length;
+  const pendingCount = items.filter(i => i.status === 'PENDING' || i.status === 'SENT').length;
 
   return (
     <div className="space-y-6">
@@ -239,11 +245,24 @@ export default function AdminNotificationsPage() {
             <span>Notification Deliveries & WhatsApp Templates</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Monitor gateway deliveries and enforce Meta-approved WhatsApp template dispatch configured by admin.
+            Monitor gateway deliveries and enforce Meta-approved WhatsApp template dispatch
+            configured by admin.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-muted/30 p-1 rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-2 bg-muted/30 p-1 rounded-xl border border-border">
+          <button
+            type="button"
+            onClick={() => setActiveTab('custom-broadcast')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'custom-broadcast'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Send className="w-3.5 h-3.5" />
+            Send Custom Push
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
@@ -270,14 +289,17 @@ export default function AdminNotificationsPage() {
         </div>
       </div>
 
-      {activeTab === 'whatsapp-templates' ? (
+      {activeTab === 'custom-broadcast' ? (
+        <AdminCustomBroadcastSection />
+      ) : activeTab === 'whatsapp-templates' ? (
         <div className="space-y-6">
           <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 flex items-center gap-3 text-xs text-emerald-700 dark:text-emerald-300">
             <ShieldCheck className="w-5 h-5 shrink-0" />
             <span>
               <strong>Strict Approved-Only Policy Active:</strong> Only Meta{' '}
               <code className="font-mono font-bold">APPROVED</code> templates selected below can be
-              dispatched over WhatsApp. Plain-text direct messages and unapproved templates are blocked.
+              dispatched over WhatsApp. Plain-text direct messages and unapproved templates are
+              blocked.
             </span>
           </div>
 
@@ -295,10 +317,10 @@ export default function AdminNotificationsPage() {
                   <label className="text-xs font-bold text-foreground block">Select Venue</label>
                   <select
                     value={selectedVenue?.id || ''}
-                    onChange={(e) => setSelectedVenueId(e.target.value)}
+                    onChange={e => setSelectedVenueId(e.target.value)}
                     className="text-xs rounded-xl border border-border bg-background px-3 py-2 font-semibold text-foreground min-w-[260px]"
                   >
-                    {venuesList.map((v) => (
+                    {venuesList.map(v => (
                       <option key={v.id} value={v.id}>
                         {v.name} ({v.approvedTemplates.length} Approved)
                       </option>
@@ -315,7 +337,9 @@ export default function AdminNotificationsPage() {
                     onClick={() => syncTemplatesMutation.mutate(selectedVenue.id)}
                     className="gap-1.5 text-xs font-bold"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncTemplatesMutation.isPending ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${syncTemplatesMutation.isPending ? 'animate-spin' : ''}`}
+                    />
                     Sync Live Meta Templates
                   </Button>
                 )}
@@ -355,20 +379,20 @@ export default function AdminNotificationsPage() {
                         value: reviewTemplateName,
                         onChange: setReviewTemplateName,
                       },
-                    ].map((field) => (
+                    ].map(field => (
                       <div key={field.label} className="space-y-1.5">
                         <label className="text-xs font-bold text-foreground block">
                           {field.label}
                         </label>
                         <select
                           value={field.value}
-                          onChange={(e) => field.onChange(e.target.value)}
+                          onChange={e => field.onChange(e.target.value)}
                           className="w-full text-xs rounded-xl border border-border bg-background p-2.5 font-mono text-foreground"
                         >
                           {selectedVenue.approvedTemplates.length === 0 ? (
                             <option value="">No APPROVED templates available</option>
                           ) : (
-                            selectedVenue.approvedTemplates.map((t) => (
+                            selectedVenue.approvedTemplates.map(t => (
                               <option key={t.name} value={t.name}>
                                 {t.name} ({t.language} • {t.status})
                               </option>
@@ -385,7 +409,7 @@ export default function AdminNotificationsPage() {
                     </label>
                     <Input
                       value={adminPhonesInput}
-                      onChange={(e) => setAdminPhonesInput(e.target.value)}
+                      onChange={e => setAdminPhonesInput(e.target.value)}
                       placeholder="+919876543210, +919203580338"
                       className="text-xs font-mono"
                     />
@@ -393,7 +417,7 @@ export default function AdminNotificationsPage() {
 
                   <div className="pt-2 flex items-center justify-between border-t border-border">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {selectedVenue.approvedTemplates.map((t) => (
+                      {selectedVenue.approvedTemplates.map(t => (
                         <Badge
                           key={t.name}
                           variant="outline"
@@ -407,7 +431,9 @@ export default function AdminNotificationsPage() {
 
                     <Button
                       type="submit"
-                      disabled={saveConfigMutation.isPending || selectedVenue.approvedTemplates.length === 0}
+                      disabled={
+                        saveConfigMutation.isPending || selectedVenue.approvedTemplates.length === 0
+                      }
                       className="gap-1.5 text-xs font-bold"
                     >
                       <Save className="w-3.5 h-3.5" />
@@ -424,26 +450,40 @@ export default function AdminNotificationsPage() {
           {/* KPI Overview Strip */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase">Total Ingested</span>
-              <div className="text-xl font-mono font-black text-foreground mt-1">{items.length} Messages</div>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Total Ingested
+              </span>
+              <div className="text-xl font-mono font-black text-foreground mt-1">
+                {items.length} Messages
+              </div>
               <span className="text-[11px] text-muted-foreground">Across all channels</span>
             </div>
 
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase">Delivered</span>
-              <div className="text-xl font-mono font-black text-emerald-600 mt-1">{deliveredCount}</div>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Delivered
+              </span>
+              <div className="text-xl font-mono font-black text-emerald-600 mt-1">
+                {deliveredCount}
+              </div>
               <span className="text-[11px] text-muted-foreground">Confirmed deliveries</span>
             </div>
 
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase">In Flight / Pending</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                In Flight / Pending
+              </span>
               <div className="text-xl font-mono font-black text-amber-500 mt-1">{pendingCount}</div>
               <span className="text-[11px] text-muted-foreground">Queued in BullMQ</span>
             </div>
 
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase">Failed Dead Letters</span>
-              <div className="text-xl font-mono font-black text-destructive mt-1">{failedCount}</div>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                Failed Dead Letters
+              </span>
+              <div className="text-xl font-mono font-black text-destructive mt-1">
+                {failedCount}
+              </div>
               <span className="text-[11px] text-muted-foreground">Awaiting Retry</span>
             </div>
           </div>
@@ -451,7 +491,7 @@ export default function AdminNotificationsPage() {
           {/* Filter and Search */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex border-b sm:border-b-0 border-border gap-1 overflow-x-auto pb-2 sm:pb-0">
-              {(['ALL', 'WHATSAPP', 'SMS', 'EMAIL', 'PUSH'] as const).map((ch) => (
+              {(['ALL', 'WHATSAPP', 'SMS', 'EMAIL', 'PUSH'] as const).map(ch => (
                 <button
                   key={ch}
                   type="button"
@@ -471,7 +511,7 @@ export default function AdminNotificationsPage() {
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={e => setSearch(e.target.value)}
                 placeholder="Search template, recipient, title..."
                 className="pl-8 text-xs h-9"
               />
@@ -506,7 +546,7 @@ export default function AdminNotificationsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {items.map((n) => (
+                    {items.map(n => (
                       <tr key={n.id} className="hover:bg-muted/20 transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">
@@ -520,9 +560,7 @@ export default function AdminNotificationsPage() {
                           )}
                         </td>
 
-                        <td className="py-3 px-4 font-mono text-muted-foreground">
-                          {n.recipient}
-                        </td>
+                        <td className="py-3 px-4 font-mono text-muted-foreground">{n.recipient}</td>
 
                         <td className="py-3 px-4">
                           <Badge variant="outline" className="font-mono text-[10px]">

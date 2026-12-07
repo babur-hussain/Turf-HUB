@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Ip,
+  Param,
   Patch,
   Post,
   Headers,
@@ -106,5 +107,34 @@ export class UsersController {
     @Ip() ip: string,
   ) {
     return this.usersService.updateWhatsAppConsent(userId, dto, ip);
+  }
+
+  @Get('favorites')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @ApiOperation({ summary: 'Get authenticated player favorite venues' })
+  @ApiResponse({ status: 200, description: 'Favorite venues list' })
+  async getFavoriteVenues(@CurrentUser('userId') userId: string) {
+    return this.usersService.getFavoriteVenues(userId);
+  }
+
+  @Post('favorites/:venueId')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @ApiOperation({ summary: 'Save a venue to player favorites' })
+  @ApiResponse({ status: 200, description: 'Venue saved to favorites' })
+  async addFavoriteVenue(@CurrentUser('userId') userId: string, @Param('venueId') venueId: string) {
+    return this.usersService.addFavoriteVenue(userId, venueId);
+  }
+
+  @Delete('favorites/:venueId')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @ApiOperation({ summary: 'Remove a venue from player favorites' })
+  @ApiResponse({ status: 200, description: 'Venue removed from favorites' })
+  async removeFavoriteVenue(
+    @CurrentUser('userId') userId: string,
+    @Param('venueId') venueId: string,
+  ) {
+    return this.usersService.removeFavoriteVenue(userId, venueId);
   }
 }

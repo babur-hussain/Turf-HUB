@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -9,7 +10,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { UserRepository } from './repositories/user.repository';
 import { UserCacheService } from './services/user-cache.service';
 import { FirebaseAdminService } from '../../firebase/firebase.module';
@@ -17,7 +18,8 @@ import { AuditLogService } from '../admin/services/audit-log.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Tenant, TenantDocument } from '../tenants/schemas/tenant.schema';
 import { Booking, BookingDocument } from '../bookings/schemas/booking.schema';
-import { BookingStatus, TenantStatus } from '@turfhub/shared';
+import { Venue, VenueDocument } from '../venues/schemas/venue.schema';
+import { BookingStatus, TenantStatus, VenueStatus } from '@turfhub/shared';
 import { MatchRepository } from '../scoring/repositories/match.repository';
 
 @Injectable()
@@ -33,6 +35,9 @@ export class UsersService {
     private readonly tenantModel: Model<TenantDocument>,
     @InjectModel(Booking.name)
     private readonly bookingModel: Model<BookingDocument>,
+    @Optional()
+    @InjectModel(Venue.name)
+    private readonly venueModel?: Model<VenueDocument>,
     @Optional()
     @Inject(forwardRef(() => MatchRepository))
     private readonly matchRepo?: MatchRepository,
@@ -63,6 +68,7 @@ export class UsersService {
       phoneVerified: Boolean(user.phone),
       preferredSports: user.preferredSports || [],
       preferredCity: user.preferredCity,
+      favoriteVenueIds: (user.favoriteVenueIds || []).map(id => id.toString()),
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
     };
@@ -325,5 +331,130 @@ export class UsersService {
       grantedAt: user.whatsappConsent.grantedAt,
       revokedAt: user.whatsappConsent.revokedAt,
     };
+  }
+
+  /**
+   * Lists the authenticated player's saved/favorite live venues.
+   */
+  async getFavoriteVenues(userId: string) {
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const favIds = (user.favoriteVenueIds || []).map(id => id.toString());
+    if (!this.venueModel || favIds.length === 0) {
+      return { favoriteVenueIds: favIds, items: [] };
+    }
+
+    const venues = await this.venueModel
+      .find(
+        {
+          _id: { $in: favIds.map(id => new Types.ObjectId(id)) },
+          status: VenueStatus.LIVE,
+          deletedAt: null,
+        },
+        {
+          _id: 1,
+          slug: 1,
+          name: 1,
+          photos: 1,
+          address: 1,
+          sports: 1,
+          minPricePaise: 1,
+          rating: 1,
+        },
+        { bypassTenantGuard: true } as any,
+      )
+      .lean()
+      .exec();
+
+    const venueById = new Map(venues.map(v => [v._id.toString(), v]));
+    const items = favIds
+      .map(id => venueById.get(id))
+      .filter((v): v is NonNullable<typeof v> => Boolean(v))
+      .map(v => ({
+        id: v._id.toString(),
+        slug: v.slug,
+        name: v.name,
+        coverUrl: v.photos && v.photos.length > 0 ? v.photos[0] : null,
+        city: v.address?.city || '',
+        address: v.address,
+        sports: v.sports || [],
+        minPricePaise: v.minPricePaise || 0,
+        rating: {
+          avg: v.rating?.avg || 0,
+          count: v.rating?.count || 0,
+        },
+      }));
+
+    return {
+      favoriteVenueIds: favIds,
+      items,
+    };
+  }
+
+  /**
+   * Adds a LIVE venue to the authenticated player's favorites.
+   */
+  async addFavoriteVenue(userId: string, venueId: string) {
+    if (!Types.ObjectId.isValid(venueId)) {
+      throw new BadRequestException({
+        code: 'INVALID_VENUE_ID',
+        message: 'Invalid venue ID',
+      });
+    }
+
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    if (this.venueModel) {
+      const venue = await this.venueModel
+        .findOne(
+          { _id: new Types.ObjectId(venueId), status: VenueStatus.LIVE, deletedAt: null },
+          { _id: 1 },
+          { bypassTenantGuard: true } as any,
+        )
+        .lean()
+        .exec();
+      if (!venue) {
+        throw new NotFoundException({ code: 'VENUE_NOT_FOUND', message: 'Venue not found' });
+      }
+    }
+
+    const currentFavs = (user.favoriteVenueIds || []).map(id => id.toString());
+    if (!currentFavs.includes(venueId) && currentFavs.length >= 50) {
+      throw new BadRequestException({
+        code: 'FAVORITES_LIMIT_REACHED',
+        message: 'You can save up to 50 favorite venues.',
+      });
+    }
+
+    const favoriteVenueIds = await this.userRepo.addFavoriteVenue(userId, venueId);
+    await this.userCache.invalidate(user.firebaseUid);
+    return { favoriteVenueIds, favorited: true };
+  }
+
+  /**
+   * Removes a venue from the authenticated player's favorites.
+   */
+  async removeFavoriteVenue(userId: string, venueId: string) {
+    if (!Types.ObjectId.isValid(venueId)) {
+      throw new BadRequestException({
+        code: 'INVALID_VENUE_ID',
+        message: 'Invalid venue ID',
+      });
+    }
+
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const favoriteVenueIds = await this.userRepo.removeFavoriteVenue(userId, venueId);
+    await this.userCache.invalidate(user.firebaseUid);
+    return { favoriteVenueIds, favorited: false };
   }
 }

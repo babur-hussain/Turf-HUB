@@ -166,6 +166,21 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
       headlineHi: 'अर्धशतक पूरा!',
       scoreText: 'IND 142/2 (15.4 ov)',
     },
+    slot_waitlist_available: {
+      venueId: '507f1f77bcf86cd799439031',
+      venueName: 'Green Valley Turf',
+      groundName: 'Pitch 1',
+      slotId: '507f1f77bcf86cd799439032',
+      date: '2026-12-20',
+      time: '7:00 PM',
+    },
+    admin_custom_broadcast: {
+      broadcastId: '507f1f77bcf86cd799439041',
+      title: 'Weekend Cricket Bonanza!',
+      body: 'Book your evening pitch today and get instant entry pass confirmation.',
+      deepLink: 'turfhub://search',
+      androidChannelId: 'promotions',
+    },
   };
 
   const ALL_CHANNELS = [
@@ -176,9 +191,9 @@ describe('Notification Templates: Rendering, Validation & Privacy Lint', () => {
     NotificationChannel.EMAIL,
   ];
 
-  it('should have exactly 25 registered templates in TEMPLATES catalog', () => {
-    expect(Object.keys(TEMPLATES)).toHaveLength(25);
-    expect(Object.keys(sampleData)).toHaveLength(25);
+  it('should have exactly 27 registered templates in TEMPLATES catalog', () => {
+    expect(Object.keys(TEMPLATES)).toHaveLength(27);
+    expect(Object.keys(sampleData)).toHaveLength(27);
   });
 
   it('should render all templates in English (en) without throwing', () => {

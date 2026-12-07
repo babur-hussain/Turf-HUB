@@ -6,6 +6,7 @@ import {
   Param,
   Query,
   Body,
+  Req,
   UseGuards,
   NotFoundException,
   BadRequestException,
@@ -19,7 +20,9 @@ import { WhatsAppTemplate, WhatsAppTemplateDocument } from '../schemas/whatsapp-
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { escapeRegex } from '../../../common/utils/regex.util';
 import { QueryAdminNotificationsDto } from '../dto/query-admin-notifications.dto';
+import { PreviewAdminBroadcastQueryDto, SendAdminBroadcastDto } from '../dto/admin-broadcast.dto';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
+import { AdminBroadcastService } from '../services/admin-broadcast.service';
 import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provider';
 import { WhatsAppAutomationDto } from '../../venues/dto/venue-whatsapp.dto';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -50,6 +53,8 @@ export class AdminNotificationsController {
     private readonly waTemplateModel?: Model<WhatsAppTemplateDocument>,
     @Optional()
     private readonly loomiFlowProvider?: LoomiFlowWhatsAppProvider,
+    @Optional()
+    private readonly broadcastService?: AdminBroadcastService,
   ) {}
 
   @Get()
@@ -150,6 +155,49 @@ export class AdminNotificationsController {
       window: 'last_24h',
       stats: formatted,
     };
+  }
+
+  @Get('broadcasts/preview')
+  @ApiOperation({
+    summary: 'Preview matched user & push device count for a custom broadcast audience',
+  })
+  async previewBroadcast(@Query() query: PreviewAdminBroadcastQueryDto) {
+    if (!this.broadcastService) {
+      throw new BadRequestException('Broadcast service unavailable');
+    }
+    const userIds = query.userIds
+      ? query.userIds
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+      : undefined;
+
+    return this.broadcastService.previewAudience({
+      targetType: query.targetType,
+      city: query.city,
+      userIds,
+    });
+  }
+
+  @Get('broadcasts')
+  @ApiOperation({ summary: 'List custom notification broadcast campaigns sent by Super Admin' })
+  async listBroadcasts(@Query('page') page = '1', @Query('limit') limit = '20') {
+    if (!this.broadcastService) {
+      return { items: [], total: 0, page: 1, limit: 20 };
+    }
+    return this.broadcastService.listBroadcasts(parseInt(page, 10), parseInt(limit, 10));
+  }
+
+  @Post('broadcast')
+  @ApiOperation({ summary: 'Send a custom Firebase Push & In-App notification campaign' })
+  async sendBroadcast(@Req() req: any, @Body() dto: SendAdminBroadcastDto) {
+    if (!this.broadcastService) {
+      throw new BadRequestException('Broadcast service unavailable');
+    }
+    return this.broadcastService.sendBroadcast(dto, {
+      userId: req.user?.userId,
+      email: req.user?.email,
+    });
   }
 
   @Get('whatsapp/venues')

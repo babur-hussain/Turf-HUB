@@ -6,7 +6,7 @@ import { ReviewService } from '../services/review.service';
 
 @ApiTags('Public Reviews')
 @Throttle({ default: { limit: 60, ttl: 60000 } })
-@Controller('v1/venues')
+@Controller('venues')
 export class PublicReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 

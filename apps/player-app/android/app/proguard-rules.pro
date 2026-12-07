@@ -41,3 +41,10 @@
 
 # Keep line numbers for Sentry / Crashlytics / Google Play Vitals stacktraces
 -keepattributes SourceFile,LineNumberTable
+
+# Native Firebase Push Bridge & Messaging Service
+-keep class com.turfhost.app.TurfHubPushModule { *; }
+-keep class com.turfhost.app.TurfHubPushPackage { *; }
+-keep class com.turfhost.app.TurfHubPushEventEmitter { *; }
+-keep class com.turfhost.app.TurfHubPushChannelManager { *; }
+-keep class com.turfhost.app.TurfHubFirebaseMessagingService { *; }

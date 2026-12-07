@@ -9,7 +9,7 @@ import { CreateReviewDto, UpdateReviewDto } from '../dto/create-review.dto';
 export class PlayerReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 
-  @Post('v1/bookings/:id/reviews')
+  @Post('bookings/:id/reviews')
   @ApiOperation({ summary: 'Submit review for completed booking' })
   @ApiResponse({ status: 201, description: 'Review submitted' })
   async createReview(
@@ -21,7 +21,7 @@ export class PlayerReviewController {
     return this.reviewService.createReview(userId, bookingId, dto);
   }
 
-  @Patch('v1/bookings/:id/reviews')
+  @Patch('bookings/:id/reviews')
   @ApiOperation({ summary: 'Update review within 24 hours of posting' })
   @ApiResponse({ status: 200, description: 'Review updated' })
   async updateReview(
@@ -33,7 +33,7 @@ export class PlayerReviewController {
     return this.reviewService.updateReview(userId, bookingId, dto);
   }
 
-  @Get('v1/users/me/reviews')
+  @Get('users/me/reviews')
   @ApiOperation({ summary: 'Get reviews submitted by authenticated player' })
   @ApiResponse({ status: 200, description: 'Player reviews list' })
   async getMyReviews(@Req() req: any) {

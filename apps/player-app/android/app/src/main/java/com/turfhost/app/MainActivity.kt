@@ -1,5 +1,6 @@
 package com.turfhost.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 
@@ -16,6 +17,13 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     super.onCreate(null)
+    TurfHubPushEventEmitter.handleIntent(intent, true)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    TurfHubPushEventEmitter.handleIntent(intent, false)
   }
 
   /**

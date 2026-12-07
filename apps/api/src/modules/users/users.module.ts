@@ -9,6 +9,7 @@ import { AdminModule } from '../admin/admin.module';
 import { ScoringModule } from '../scoring/scoring.module';
 import { Tenant, TenantSchema } from '../tenants/schemas/tenant.schema';
 import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
+import { Venue, VenueSchema } from '../venues/schemas/venue.schema';
 
 @Global()
 @Module({
@@ -17,6 +18,7 @@ import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
       { name: User.name, schema: UserSchema },
       { name: Tenant.name, schema: TenantSchema },
       { name: Booking.name, schema: BookingSchema },
+      { name: Venue.name, schema: VenueSchema },
     ]),
     forwardRef(() => AdminModule),
     forwardRef(() => ScoringModule),

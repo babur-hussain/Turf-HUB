@@ -27,8 +27,18 @@ import {
   mobileApi,
   haptic,
 } from '@turfhub/mobile-core';
-import { MapPin, Star, CheckCircle, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react-native';
+import {
+  MapPin,
+  Star,
+  CheckCircle,
+  ArrowRight,
+  Sparkles,
+  ShieldCheck,
+  Heart,
+  MessageSquare,
+} from 'lucide-react-native';
 import { getTurfImage, getSportEmoji } from '../../../constants/turf-assets';
+import { useFavorites } from '../../../hooks/useFavorites';
 
 function extractVenueImages(venue: any): string[] {
   const candidates: string[] = [];
@@ -72,6 +82,8 @@ export default function VenueDetailsScreen() {
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const heroScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const thumbScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [reviewsLimit, setReviewsLimit] = useState(5);
+  const { isFavorite, toggleFavorite } = useFavorites();
 
   const {
     data: venue,
@@ -86,6 +98,33 @@ export default function VenueDetailsScreen() {
   });
 
   const venueId = venue?._id || venue?.id || id;
+  const resolvedVenueObjectId = venue?._id || venue?.id;
+
+  const { data: reviewsResponse, isLoading: reviewsLoading } = useQuery({
+    queryKey: ['venue-reviews', resolvedVenueObjectId, reviewsLimit],
+    queryFn: async () => {
+      return mobileApi.get<{
+        data: Array<{
+          id: string;
+          authorName: string;
+          rating: number;
+          comment?: string;
+          reply?: string;
+          createdAt: string;
+        }>;
+        meta: {
+          total: number;
+          averageRating: number;
+          ratingDistribution: Record<number, number>;
+        };
+      }>(`/venues/${resolvedVenueObjectId}/reviews?page=1&limit=${reviewsLimit}`);
+    },
+    enabled: Boolean(resolvedVenueObjectId),
+    staleTime: 60 * 1000,
+  });
+
+  const reviewsList = reviewsResponse?.data || [];
+  const reviewsMeta = reviewsResponse?.meta;
 
   const { data: venueLiveMatchesData } = useQuery({
     queryKey: ['venue-live-matches', venueId],
@@ -178,8 +217,11 @@ export default function VenueDetailsScreen() {
     );
   }
 
-  const ratingScore = venue.rating?.avg ? Number(venue.rating.avg).toFixed(1) : '5.0';
-  const ratingCount = venue.rating?.count ?? 40;
+  const ratingCount = reviewsMeta?.total ?? venue.rating?.count ?? 0;
+  const rawAvg =
+    reviewsMeta && reviewsMeta.total > 0 ? reviewsMeta.averageRating : venue.rating?.avg;
+  const ratingScore = rawAvg ? Number(rawAvg).toFixed(1) : 'New';
+  const isVenueSaved = isFavorite(resolvedVenueObjectId || venueId);
   const startingPricePaise: number | undefined =
     venue.startingPricePaise ?? venue.minPricePaise ?? venue.basePricePaise;
   const amenities: string[] = Array.isArray(venue.amenities) ? venue.amenities : [];
@@ -187,7 +229,31 @@ export default function VenueDetailsScreen() {
 
   return (
     <Screen edges={['top']}>
-      <Header title={venue.name} onBack={() => router.back()} />
+      <Header
+        title={venue.name}
+        onBack={() => router.back()}
+        rightAction={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={isVenueSaved ? 'Remove from favorites' : 'Save venue'}
+            activeOpacity={0.8}
+            onPress={() => toggleFavorite(resolvedVenueObjectId || venueId)}
+            style={[
+              styles.headerFavBtn,
+              {
+                backgroundColor: isVenueSaved ? '#EF444418' : colors.muted,
+                borderColor: isVenueSaved ? '#EF444455' : colors.border,
+              },
+            ]}
+          >
+            <Heart
+              size={18}
+              color={isVenueSaved ? '#EF4444' : colors.foreground}
+              fill={isVenueSaved ? '#EF4444' : 'transparent'}
+            />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={[
@@ -236,7 +302,9 @@ export default function VenueDetailsScreen() {
             <View style={styles.ratingBadge}>
               <Star size={12} color="#F59E0B" fill="#F59E0B" />
               <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
-              <Text style={styles.ratingCountText}>({ratingCount}+ reviews)</Text>
+              <Text style={styles.ratingCountText}>
+                ({ratingCount} {ratingCount === 1 ? 'review' : 'reviews'})
+              </Text>
             </View>
           </View>
 
@@ -415,6 +483,167 @@ export default function VenueDetailsScreen() {
             </View>
           </Card>
         )}
+
+        {/* 6. Verified Player Reviews */}
+        <Card style={styles.card}>
+          <View style={styles.sectionHeaderRow}>
+            <MessageSquare size={18} color={colors.primary} />
+            <Text variant="title3" style={styles.sectionHeader}>
+              Player Reviews &amp; Ratings
+            </Text>
+          </View>
+
+          {reviewsLoading ? (
+            <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : ratingCount === 0 && reviewsList.length === 0 ? (
+            <View style={[styles.emptyReviewsBox, { backgroundColor: colors.muted }]}>
+              <Star size={24} color="#F59E0B" />
+              <Text variant="subheadline" style={{ fontWeight: '700', marginTop: 8 }}>
+                No verified player reviews yet
+              </Text>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ textAlign: 'center', marginTop: 4 }}
+              >
+                Book a slot and rate your match experience right from your Booking Pass after play.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ gap: 14 }}>
+              {/* Summary & Distribution */}
+              <View
+                style={[
+                  styles.reviewSummaryBox,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.reviewScoreCol}>
+                  <Text variant="title1" style={{ fontWeight: '800', fontSize: 30 }}>
+                    {ratingScore}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 2, marginTop: 2 }}>
+                    {[1, 2, 3, 4, 5].map(starVal => (
+                      <Star
+                        key={starVal}
+                        size={12}
+                        color="#F59E0B"
+                        fill={Number(rawAvg || 0) >= starVal - 0.3 ? '#F59E0B' : 'transparent'}
+                      />
+                    ))}
+                  </View>
+                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+                    {ratingCount} {ratingCount === 1 ? 'review' : 'reviews'}
+                  </Text>
+                </View>
+
+                <View style={styles.reviewDistCol}>
+                  {[5, 4, 3, 2, 1].map(starVal => {
+                    const count = reviewsMeta?.ratingDistribution?.[starVal] ?? 0;
+                    const pct = ratingCount > 0 ? Math.round((count / ratingCount) * 100) : 0;
+                    return (
+                      <View key={starVal} style={styles.distRow}>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={{ width: 18, fontWeight: '600' }}
+                        >
+                          {starVal}★
+                        </Text>
+                        <View style={[styles.distTrack, { backgroundColor: `${colors.border}` }]}>
+                          <View
+                            style={[
+                              styles.distFill,
+                              { width: `${pct}%`, backgroundColor: '#F59E0B' },
+                            ]}
+                          />
+                        </View>
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={{ width: 22, textAlign: 'right' }}
+                        >
+                          {count}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Individual Reviews */}
+              {reviewsList.map(rev => (
+                <View key={rev.id} style={[styles.reviewItem, { borderTopColor: colors.border }]}>
+                  <View style={styles.reviewItemHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="subheadline" style={{ fontWeight: '700' }}>
+                        {rev.authorName || 'Verified Player'}
+                      </Text>
+                      <Text variant="caption" color={colors.mutedForeground}>
+                        {rev.createdAt
+                          ? new Date(rev.createdAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : 'Verified Booking'}
+                      </Text>
+                    </View>
+                    <View style={styles.reviewStarPill}>
+                      <Star size={11} color="#F59E0B" fill="#F59E0B" />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: colors.foreground }}>
+                        {rev.rating}.0
+                      </Text>
+                    </View>
+                  </View>
+
+                  {rev.comment ? (
+                    <Text
+                      variant="body"
+                      color={colors.foreground}
+                      style={{ marginTop: 6, lineHeight: 20 }}
+                    >
+                      {rev.comment}
+                    </Text>
+                  ) : null}
+
+                  {rev.reply ? (
+                    <View
+                      style={[
+                        styles.ownerReplyBox,
+                        { backgroundColor: colors.muted, borderLeftColor: colors.primary },
+                      ]}
+                    >
+                      <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                        Venue Host Reply
+                      </Text>
+                      <Text
+                        variant="caption"
+                        color={colors.mutedForeground}
+                        style={{ marginTop: 2, lineHeight: 17 }}
+                      >
+                        {rev.reply}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+
+              {(reviewsMeta?.total || 0) > reviewsList.length && (
+                <Button
+                  title={`Show More Reviews (${(reviewsMeta?.total || 0) - reviewsList.length} left)`}
+                  variant="outline"
+                  onPress={() => {
+                    haptic.selection();
+                    setReviewsLimit(prev => prev + 10);
+                  }}
+                />
+              )}
+            </View>
+          )}
+        </Card>
       </ScrollView>
 
       {/* Sticky Bottom Booking Button */}
@@ -680,5 +909,76 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+  headerFavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyReviewsBox: {
+    borderRadius: 14,
+    padding: 18,
+    alignItems: 'center',
+  },
+  reviewSummaryBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  reviewScoreCol: {
+    alignItems: 'center',
+    minWidth: 74,
+  },
+  reviewDistCol: {
+    flex: 1,
+    gap: 4,
+  },
+  distRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  distTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  distFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  reviewItem: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+  },
+  reviewItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  reviewStarPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF3C722',
+    borderColor: '#F59E0B55',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  ownerReplyBox: {
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderLeftWidth: 3,
   },
 });

@@ -106,7 +106,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             badgeVariant: 'destructive' as const,
           },
           { label: 'Promotional Coupons', href: '/admin/coupons', icon: Tag },
-          { label: 'Notification Delivery', href: '/admin/notifications', icon: Bell },
+          { label: 'Push & Notifications', href: '/admin/notifications', icon: Bell },
           { label: 'Users & Admins', href: '/admin/users', icon: Users },
         ],
       },

@@ -408,6 +408,25 @@ export class ApiClient {
     getNotifications: (params?: Record<string, any>) =>
       this.get('/admin/notifications', { params }),
     retryNotification: (id: string) => this.post(`/admin/notifications/${id}/retry`),
+    getBroadcastPreview: (params: {
+      targetType: 'ALL_PLAYERS' | 'CITY' | 'PUSH_ENABLED' | 'SPECIFIC_USERS';
+      city?: string;
+      userIds?: string;
+    }) => this.get('/admin/notifications/broadcasts/preview', { params }),
+    getBroadcastHistory: (params?: { page?: number; limit?: number }) =>
+      this.get('/admin/notifications/broadcasts', { params }),
+    sendCustomBroadcast: (payload: {
+      title: string;
+      body: string;
+      targetType: 'ALL_PLAYERS' | 'CITY' | 'PUSH_ENABLED' | 'SPECIFIC_USERS';
+      city?: string;
+      userIds?: string[];
+      channels?: Array<'PUSH' | 'INBOX'>;
+      category?: string;
+      priority?: 'NORMAL' | 'CRITICAL';
+      deepLink?: string;
+      androidChannelId?: 'promotions' | 'bookings_channel' | 'reminders' | 'system';
+    }) => this.post('/admin/notifications/broadcast', payload),
     getWhatsAppVenuesConfig: () => this.get('/admin/notifications/whatsapp/venues'),
     syncVenueWhatsAppAsAdmin: (venueId: string) =>
       this.post(`/admin/notifications/whatsapp/venues/${venueId}/sync`, {}),

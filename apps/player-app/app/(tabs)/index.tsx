@@ -44,8 +44,10 @@ import {
   Zap,
   X,
   Sparkles,
+  Heart,
 } from 'lucide-react-native';
 import { SPORTS_LIST, getTurfImage, getSportEmoji } from '../../constants/turf-assets';
+import { useFavorites } from '../../hooks/useFavorites';
 
 export default function PlayerHomeScreen() {
   const router = useRouter();
@@ -58,6 +60,17 @@ export default function PlayerHomeScreen() {
   const [selectedSport, setSelectedSport] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeUpcomingIndex, setActiveUpcomingIndex] = useState(0);
+  const { isFavorite, toggleFavorite } = useFavorites();
+
+  // Unread notifications badge count
+  const { data: unreadData, refetch: refetchUnread } = useQuery({
+    queryKey: ['notifications-unread-count', user?.uid],
+    queryFn: async () => mobileApi.get<{ unreadCount: number }>('/notifications/unread-count'),
+    enabled: isAuthenticated,
+    staleTime: 20 * 1000,
+    refetchInterval: 30 * 1000,
+  });
+  const unreadCount = isAuthenticated ? unreadData?.unreadCount || 0 : 0;
 
   // 1. Fetch live venues from backend API
   const {
@@ -139,7 +152,7 @@ export default function PlayerHomeScreen() {
 
   const onRefresh = async () => {
     haptic.light();
-    await Promise.all([refetchVenues(), refetchBookings(), refetchLive()]);
+    await Promise.all([refetchVenues(), refetchBookings(), refetchLive(), refetchUnread()]);
   };
 
   return (
@@ -191,7 +204,7 @@ export default function PlayerHomeScreen() {
               )}
             </TactilePressable>
 
-            {/* Notifications Bell */}
+            {/* Notifications Bell with Unread Badge */}
             <TactilePressable
               hitSlop={MOTION.MIN_TOUCH_HIT_SLOP}
               hapticFeedback="light"
@@ -202,6 +215,13 @@ export default function PlayerHomeScreen() {
               onPress={() => router.push('/(tabs)/inbox')}
             >
               <Bell size={15} color={colors.foreground} />
+              {unreadCount > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadBadgeText}>
+                    {unreadCount > 9 ? '9+' : String(unreadCount)}
+                  </Text>
+                </View>
+              )}
             </TactilePressable>
 
             {/* Profile Avatar */}
@@ -628,7 +648,10 @@ export default function PlayerHomeScreen() {
           venues.map(turf => {
             const turfImg = getTurfImage(turf);
             const sportLabel = getSportEmoji(turf.sports?.[0]);
-            const ratingScore = turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : '5.0';
+            const ratingCount = turf.rating?.count ?? 0;
+            const ratingScore = turf.rating?.avg ? Number(turf.rating.avg).toFixed(1) : 'New';
+            const turfId = String(turf.id || turf._id || '');
+            const saved = isFavorite(turfId);
 
             return (
               <TouchableOpacity
@@ -656,10 +679,27 @@ export default function PlayerHomeScreen() {
                       <Text style={styles.sportBadgeText}>{sportLabel}</Text>
                     </View>
 
-                    <View style={styles.ratingBadge}>
-                      <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                      <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
-                      <Text style={styles.ratingCountText}>(40+)</Text>
+                    <View style={styles.topRightOverlayGroup}>
+                      <View style={styles.ratingBadge}>
+                        <Star size={12} color="#F59E0B" fill="#F59E0B" />
+                        <Text style={styles.ratingBadgeText}>{ratingScore}</Text>
+                        <Text style={styles.ratingCountText}>({ratingCount})</Text>
+                      </View>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        accessibilityLabel={saved ? 'Remove from saved venues' : 'Save venue'}
+                        onPress={e => {
+                          e.stopPropagation();
+                          toggleFavorite(turfId);
+                        }}
+                        style={styles.cardFavBtn}
+                      >
+                        <Heart
+                          size={14}
+                          color={saved ? '#EF4444' : '#FFFFFF'}
+                          fill={saved ? '#EF4444' : 'transparent'}
+                        />
+                      </TouchableOpacity>
                     </View>
                   </View>
 
@@ -814,12 +854,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   circleActionBtn: {
+    position: 'relative',
     width: 34,
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  unreadBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  topRightOverlayGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardFavBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   locationRow: {
     flexDirection: 'row',

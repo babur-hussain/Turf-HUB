@@ -19,7 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name,
     slug,
-    version: '1.0.3',
+    version: '1.0.5',
     orientation: 'portrait',
     icon: './assets/icon.png',
     scheme: 'turfhub-player',

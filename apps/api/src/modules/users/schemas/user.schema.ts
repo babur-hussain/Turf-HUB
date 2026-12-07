@@ -106,6 +106,9 @@ export class User {
   @Prop({ type: String, trim: true })
   preferredCity?: string;
 
+  @Prop({ type: [Types.ObjectId], ref: 'Venue', default: [] })
+  favoriteVenueIds!: Types.ObjectId[];
+
   @Prop({ type: Date })
   lastLoginAt?: Date;
 
