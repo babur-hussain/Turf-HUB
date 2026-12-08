@@ -265,6 +265,7 @@ export class AdminPricingService {
         overrideMode: dto.overrideMode,
         overrideDays: dto.overrideDays,
         lockPrice: dto.lockPrice ?? true,
+        mergeSlots: Boolean(dto.mergeSlots),
         reason: dto.reason,
         managedByRole: 'ADMIN',
         createdBy: Types.ObjectId.isValid(adminId) ? new Types.ObjectId(adminId) : undefined,

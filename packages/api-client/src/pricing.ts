@@ -50,6 +50,7 @@ export interface PricingRuleDto {
   overrideMode?: OverrideDurationModeType;
   overrideDays?: number;
   lockPrice?: boolean;
+  mergeSlots?: boolean;
   managedByRole?: 'ADMIN' | 'OWNER';
   reason?: string;
   validFrom?: string;
@@ -101,6 +102,20 @@ export interface AppliedRuleTraceDto {
   lockPrice?: boolean;
 }
 
+export interface PricingPreviewMergedBlockDto {
+  groupKey: string;
+  ruleId?: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+  slotCount: number;
+  totalPricePaise: number;
+  baseTotalPricePaise: number;
+  isHead: boolean;
+  positionIndex: number;
+}
+
 export interface PricingPreviewSlotDto {
   startTime: string;
   endTime: string;
@@ -111,6 +126,7 @@ export interface PricingPreviewSlotDto {
   hasManualOverride: boolean;
   isLockedOverride: boolean;
   overrideName?: string;
+  mergedBlock?: PricingPreviewMergedBlockDto;
   appliedRules: AppliedRuleTraceDto[];
   sessionPreview?: {
     durationMinutes: number;
@@ -157,6 +173,7 @@ export interface CreateRuleInput {
   overrideMode?: OverrideDurationModeType;
   overrideDays?: number;
   lockPrice?: boolean;
+  mergeSlots?: boolean;
   reason?: string;
   validFrom?: string;
   validTo?: string;
@@ -179,6 +196,7 @@ export interface ManualOverridePayload {
   adjustmentPaise?: number;
   priority?: number;
   lockPrice?: boolean;
+  mergeSlots?: boolean;
   reason?: string;
 }
 

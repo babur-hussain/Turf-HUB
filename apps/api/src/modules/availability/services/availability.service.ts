@@ -269,67 +269,145 @@ export class AvailabilityService {
       const slotItems: SlotItemDto[] = [];
       let nextAvailableSlot: Date | null = null;
 
-      for (let i = 0; i < groundSlots.length; i++) {
-        const slot = groundSlots[i]!;
-        const detail = slotPriceDetails[i];
-        const pricePaise = detail?.finalPricePaise || venue.minPricePaise || 100000;
-        const basePricePaise = detail?.basePricePaise ?? pricePaise;
-        const isDynamic = Boolean(detail?.isDynamic);
-        const hasManualOverride = Boolean(detail?.hasManualOverride);
-        let priceTag: string | undefined;
-        if (hasManualOverride) {
-          priceTag = detail?.overrideName || 'Special Rate';
-        } else if (isDynamic && detail) {
-          priceTag = detail.dynamicDeltaPaise > 0 ? 'Surge' : 'Deal';
+      let idx = 0;
+      while (idx < groundSlots.length) {
+        const firstSlot = groundSlots[idx]!;
+        const firstDetail = slotPriceDetails[idx];
+        const mergedGroupKey = firstDetail?.mergedBlock?.groupKey;
+
+        // Collect all consecutive slots belonging to the same merged session block
+        const runIndices: number[] = [idx];
+        if (mergedGroupKey) {
+          let nextIdx = idx + 1;
+          while (nextIdx < groundSlots.length) {
+            const prevSlot = groundSlots[nextIdx - 1]!;
+            const nextSlot = groundSlots[nextIdx]!;
+            const nextDetail = slotPriceDetails[nextIdx];
+            if (
+              nextDetail?.mergedBlock?.groupKey === mergedGroupKey &&
+              prevSlot.endTime.getTime() === nextSlot.startTime.getTime()
+            ) {
+              runIndices.push(nextIdx);
+              nextIdx++;
+            } else {
+              break;
+            }
+          }
         }
 
+        const isMergedSession = Boolean(mergedGroupKey && runIndices.length > 1);
+        const lastSlot = groundSlots[runIndices[runIndices.length - 1]!]!;
+        const runSlots = runIndices.map(rIdx => groundSlots[rIdx]!);
+        const runDetails = runIndices.map(rIdx => slotPriceDetails[rIdx]);
+
+        const pricePaise = isMergedSession
+          ? runDetails.reduce(
+              (sum, d) => sum + (d?.finalPricePaise || venue.minPricePaise || 100000),
+              0,
+            )
+          : firstDetail?.finalPricePaise || venue.minPricePaise || 100000;
+        const basePricePaise = isMergedSession
+          ? runDetails.reduce((sum, d) => sum + (d?.basePricePaise ?? d?.finalPricePaise ?? 0), 0)
+          : (firstDetail?.basePricePaise ?? pricePaise);
+        const isDynamic = runDetails.some(d => Boolean(d?.isDynamic));
+        const hasManualOverride = runDetails.some(d => Boolean(d?.hasManualOverride));
+        const durationMinutes = Math.max(
+          15,
+          Math.round((lastSlot.endTime.getTime() - firstSlot.startTime.getTime()) / 60000),
+        );
+
+        let priceTag: string | undefined;
+        if (isMergedSession) {
+          priceTag =
+            firstDetail?.mergedBlock?.name || firstDetail?.overrideName || 'Merged Session';
+        } else if (hasManualOverride) {
+          priceTag = firstDetail?.overrideName || 'Special Rate';
+        } else if (isDynamic && firstDetail) {
+          priceTag = firstDetail.dynamicDeltaPaise > 0 ? 'Surge' : 'Deal';
+        }
+
+        const getSingleSlotState = (s: typeof firstSlot) => {
+          const isHeldByMe =
+            s.status === SlotStatus.HELD &&
+            s.heldUntil &&
+            s.heldUntil > now &&
+            currentUserId &&
+            s.heldByUserId?.toString() === currentUserId;
+          if (isHeldByMe) {
+            return {
+              state: 'HELD_BY_YOU' as const,
+              reason: 'Reserved by You',
+              secondsLeft: Math.max(0, Math.round((s.heldUntil!.getTime() - now.getTime()) / 1000)),
+            };
+          }
+          if (s.startTime < now) {
+            return { state: 'PAST' as const, reason: 'Past', secondsLeft: undefined };
+          }
+          if (s.startTime < cutoffTime) {
+            return { state: 'TOO_SOON' as const, reason: 'Cutoff Closed', secondsLeft: undefined };
+          }
+          if (
+            s.status === SlotStatus.AVAILABLE ||
+            (s.status === SlotStatus.HELD && s.heldUntil && s.heldUntil <= now)
+          ) {
+            return { state: 'AVAILABLE' as const, reason: undefined, secondsLeft: undefined };
+          }
+          return {
+            state: 'UNAVAILABLE' as const,
+            reason:
+              s.status === SlotStatus.BOOKED
+                ? 'Already Booked'
+                : s.status === SlotStatus.HELD
+                  ? 'Slot on Hold'
+                  : 'Unavailable',
+            secondsLeft: undefined,
+          };
+        };
+
+        const subStates = runSlots.map(getSingleSlotState);
         let state: SlotItemDto['state'];
         let reason: string | undefined;
         let secondsLeft: number | undefined;
 
-        const isHeldByCurrentUser =
-          slot.status === SlotStatus.HELD &&
-          slot.heldUntil &&
-          slot.heldUntil > now &&
-          currentUserId &&
-          slot.heldByUserId?.toString() === currentUserId;
-
-        if (isHeldByCurrentUser) {
+        if (subStates.every(st => st.state === 'HELD_BY_YOU')) {
           state = 'HELD_BY_YOU';
           reason = 'Reserved by You';
           containsHeldByYou = true;
-          secondsLeft = Math.max(0, Math.round((slot.heldUntil!.getTime() - now.getTime()) / 1000));
-        } else if (slot.startTime < now) {
-          state = 'PAST';
-          reason = 'Past';
-        } else if (slot.startTime < cutoffTime) {
-          state = 'TOO_SOON';
-          reason = 'Cutoff Closed';
-        } else if (
-          slot.status === SlotStatus.AVAILABLE ||
-          (slot.status === SlotStatus.HELD && slot.heldUntil && slot.heldUntil <= now)
-        ) {
+          const secs = subStates
+            .map(st => st.secondsLeft)
+            .filter((v): v is number => v !== undefined);
+          secondsLeft = secs.length > 0 ? Math.min(...secs) : undefined;
+        } else if (subStates.every(st => st.state === 'AVAILABLE')) {
           state = 'AVAILABLE';
           if (!nextAvailableSlot) {
-            nextAvailableSlot = slot.startTime;
+            nextAvailableSlot = firstSlot.startTime;
           }
-        } else {
-          // BOOKED, BLOCKED, or HELD by someone else
+        } else if (subStates.every(st => st.state === 'PAST')) {
+          state = 'PAST';
+          reason = 'Past';
+        } else if (subStates.some(st => st.state === 'UNAVAILABLE')) {
           state = 'UNAVAILABLE';
-          if (slot.status === SlotStatus.BOOKED) {
-            reason = 'Already Booked';
-          } else if (slot.status === SlotStatus.HELD) {
-            reason = 'Slot on Hold';
-          } else {
-            reason = 'Unavailable';
-          }
+          reason =
+            subStates.find(st => st.reason === 'Already Booked')?.reason ||
+            subStates.find(st => st.reason === 'Slot on Hold')?.reason ||
+            'Unavailable';
+        } else if (subStates.some(st => st.state === 'TOO_SOON')) {
+          state = 'TOO_SOON';
+          reason = 'Cutoff Closed';
+        } else {
+          state = 'UNAVAILABLE';
+          reason = 'Unavailable';
         }
 
-        const slotId = slot._id.toString();
+        const runSlotIds = runSlots.map(s => s._id.toString());
+        const primarySlotId = runSlotIds[0]!;
         slotItems.push({
-          slotId,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
+          slotId: primarySlotId,
+          ...(isMergedSession ? { slotIds: runSlotIds, mergedSlotCount: runSlotIds.length } : {}),
+          startTime: firstSlot.startTime,
+          endTime: lastSlot.endTime,
+          durationMinutes,
+          ...(isMergedSession ? { isMergedSession: true } : {}),
           state,
           reason,
           pricePaise,
@@ -338,8 +416,10 @@ export class AvailabilityService {
           hasManualOverride,
           ...(priceTag ? { priceTag } : {}),
           secondsLeft,
-          isWaitlisted: currentUserId ? waitlistedSet.has(slotId) : undefined,
+          isWaitlisted: currentUserId ? runSlotIds.some(id => waitlistedSet.has(id)) : undefined,
         });
+
+        idx += runIndices.length;
       }
 
       const availablePrices = slotItems.map(s => s.pricePaise);

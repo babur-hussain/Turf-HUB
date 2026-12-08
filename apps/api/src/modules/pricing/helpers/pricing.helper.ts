@@ -34,6 +34,20 @@ export interface AppliedPricingRuleTrace {
   lockPrice?: boolean;
 }
 
+export interface MergedBlockGroupInfo {
+  groupKey: string;
+  ruleId?: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+  slotCount: number;
+  totalPricePaise: number;
+  baseTotalPricePaise: number;
+  isHead: boolean;
+  positionIndex: number;
+}
+
 export interface ResolvedSlotPriceDetail {
   basePricePaise: number;
   finalPricePaise: number;
@@ -42,6 +56,7 @@ export interface ResolvedSlotPriceDetail {
   hasManualOverride: boolean;
   isLockedOverride: boolean;
   overrideName?: string;
+  mergedBlock?: MergedBlockGroupInfo;
   appliedRules: AppliedPricingRuleTrace[];
 }
 
@@ -286,19 +301,20 @@ export class PricingHelper {
   }
 
   /**
-   * Pure in-memory smart price resolution for a single slot with full explanation trace.
-   * Layered hierarchy:
-   * 1. MANUAL_OVERRIDE (Permanent or Temporary N-day/date-range) — if locked, returns immediately.
-   * 2. BASE rule (SPECIFIC_DATES > WEEKEND/WEEKDAY/daysOfWeek > ALL, priority desc, createdAt desc).
-   * 3. DYNAMIC modifiers (Occupancy surge, Early-bird/Last-minute lead time, time/weekend/event adjustments).
+   * Internal single-slot resolution returning merged-rule metadata for batch grouping.
    */
-  static resolveSlotPriceDetailed(
+  private static resolveSingleSlotInternal(
     slotStart: Date,
     rules: (PricingRule | PricingRuleDocument)[],
     timezone: string,
     weekendDays: number[] = [0, 6],
     context?: PricingResolutionContext,
-  ): ResolvedSlotPriceDetail {
+  ): {
+    detail: ResolvedSlotPriceDetail;
+    dateStr: string;
+    unmergedBasePaise: number;
+    mergedSourceRule?: PricingRule | PricingRuleDocument;
+  } {
     const zonedTime = toZonedTime(slotStart, timezone);
     const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: timezone });
     const timeStr = format(zonedTime, 'HH:mm', { timeZone: timezone });
@@ -390,6 +406,13 @@ export class PricingHelper {
     let isLockedOverride = false;
     let overrideName: string | undefined;
 
+    const mergedSourceRule =
+      winningOverride && Boolean((winningOverride as any).mergeSlots)
+        ? winningOverride
+        : !winningOverride && winningBase && Boolean((winningBase as any).mergeSlots)
+          ? winningBase
+          : undefined;
+
     if (winningOverride) {
       hasManualOverride = true;
       isLockedOverride = (winningOverride as any).lockPrice !== false;
@@ -420,14 +443,19 @@ export class PricingHelper {
 
       if (isLockedOverride) {
         return {
-          basePricePaise,
-          finalPricePaise: currentPricePaise,
-          isDynamic: false,
-          dynamicDeltaPaise: currentPricePaise - basePricePaise,
-          hasManualOverride: true,
-          isLockedOverride: true,
-          overrideName,
-          appliedRules,
+          detail: {
+            basePricePaise,
+            finalPricePaise: currentPricePaise,
+            isDynamic: false,
+            dynamicDeltaPaise: currentPricePaise - basePricePaise,
+            hasManualOverride: true,
+            isLockedOverride: true,
+            overrideName,
+            appliedRules,
+          },
+          dateStr,
+          unmergedBasePaise: basePricePaise,
+          mergedSourceRule,
         };
       }
     }
@@ -487,15 +515,38 @@ export class PricingHelper {
     );
 
     return {
-      basePricePaise,
-      finalPricePaise,
-      isDynamic: appliedDynamicCount > 0 && finalPricePaise !== basePricePaise,
-      dynamicDeltaPaise: finalPricePaise - basePricePaise,
-      hasManualOverride,
-      isLockedOverride,
-      overrideName,
-      appliedRules,
+      detail: {
+        basePricePaise,
+        finalPricePaise,
+        isDynamic: appliedDynamicCount > 0 && finalPricePaise !== basePricePaise,
+        dynamicDeltaPaise: finalPricePaise - basePricePaise,
+        hasManualOverride,
+        isLockedOverride,
+        overrideName,
+        appliedRules,
+      },
+      dateStr,
+      unmergedBasePaise: basePricePaise,
+      mergedSourceRule,
     };
+  }
+
+  /**
+   * Pure in-memory smart price resolution for a single slot with full explanation trace.
+   * Layered hierarchy:
+   * 1. MANUAL_OVERRIDE (Permanent or Temporary N-day/date-range) — if locked, returns immediately.
+   * 2. BASE rule (SPECIFIC_DATES > WEEKEND/WEEKDAY/daysOfWeek > ALL, priority desc, createdAt desc).
+   * 3. DYNAMIC modifiers (Occupancy surge, Early-bird/Last-minute lead time, time/weekend/event adjustments).
+   */
+  static resolveSlotPriceDetailed(
+    slotStart: Date,
+    rules: (PricingRule | PricingRuleDocument)[],
+    timezone: string,
+    weekendDays: number[] = [0, 6],
+    context?: PricingResolutionContext,
+  ): ResolvedSlotPriceDetail {
+    return PricingHelper.resolveSingleSlotInternal(slotStart, rules, timezone, weekendDays, context)
+      .detail;
   }
 
   /**
@@ -515,9 +566,11 @@ export class PricingHelper {
 
   /**
    * Resolves detailed prices for multiple slots in memory with ZERO N+1 queries.
+   * Also distributes merged-session block prices evenly in integer paise across contiguous
+   * slots governed by a `mergeSlots: true` rule.
    */
   static resolveBatchDetailedPrices(
-    slots: { startTime: Date }[],
+    slots: { startTime: Date; endTime?: Date }[],
     rules: (PricingRule | PricingRuleDocument)[],
     timezone: string,
     weekendDays: number[] = [0, 6],
@@ -530,8 +583,8 @@ export class PricingHelper {
       return bCreated - aCreated;
     });
 
-    return slots.map(s =>
-      PricingHelper.resolveSlotPriceDetailed(
+    const entries = slots.map(s =>
+      PricingHelper.resolveSingleSlotInternal(
         s.startTime,
         sortedRules,
         timezone,
@@ -539,6 +592,131 @@ export class PricingHelper {
         context,
       ),
     );
+
+    const timeWindowMinutes = (startHHmm: string, endHHmm: string): number => {
+      const [sH, sM] = startHHmm.split(':').map(Number);
+      const [eH, eM] = endHHmm.split(':').map(Number);
+      const sMin = (sH || 0) * 60 + (sM || 0);
+      let eMin = (eH || 0) * 60 + (eM || 0);
+      if (eMin <= sMin) eMin += 1440;
+      return Math.max(15, eMin - sMin);
+    };
+
+    let i = 0;
+    while (i < entries.length) {
+      const head = entries[i]!;
+      const rule = head.mergedSourceRule;
+      if (!rule) {
+        i++;
+        continue;
+      }
+
+      const ruleId = getRuleIdString(rule);
+      const ruleKey = ruleId || `${rule.name}:${rule.startTime}-${rule.endTime}`;
+      const groupIndices: number[] = [i];
+
+      let j = i + 1;
+      while (j < entries.length) {
+        const nextEntry = entries[j]!;
+        const nextRule = nextEntry.mergedSourceRule;
+        if (!nextRule) break;
+        const nextRuleKey =
+          getRuleIdString(nextRule) || `${nextRule.name}:${nextRule.startTime}-${nextRule.endTime}`;
+        if (nextRuleKey !== ruleKey) break;
+
+        // Require exact contiguity when endTime is available (including overnight windows)
+        const prevSlot = slots[j - 1];
+        const curSlot = slots[j];
+        if (prevSlot?.endTime && curSlot?.startTime) {
+          if (new Date(prevSlot.endTime).getTime() !== new Date(curSlot.startTime).getTime()) {
+            break;
+          }
+        } else if (nextEntry.dateStr !== head.dateStr) {
+          break;
+        }
+
+        groupIndices.push(j);
+        j++;
+      }
+
+      const slotCount = groupIndices.length;
+      const baseTotalPricePaise = groupIndices.reduce(
+        (sum, idx) => sum + entries[idx]!.unmergedBasePaise,
+        0,
+      );
+
+      const mode =
+        ((rule as any).adjustmentMode as PricingAdjustmentMode | undefined) ||
+        PricingAdjustmentMode.FIXED_PAISE;
+      let rawBlockTotal: number;
+      if (mode === PricingAdjustmentMode.PERCENT_DELTA) {
+        const bps = Math.round(Number((rule as any).adjustmentBps ?? 0));
+        rawBlockTotal = baseTotalPricePaise + Math.round((baseTotalPricePaise * bps) / 10000);
+      } else if (mode === PricingAdjustmentMode.FLAT_DELTA) {
+        const flat = Math.round(Number((rule as any).adjustmentPaise ?? 0));
+        rawBlockTotal = baseTotalPricePaise + flat;
+      } else {
+        rawBlockTotal = Math.round(Number(rule.pricePaise ?? baseTotalPricePaise));
+      }
+
+      const totalPricePaise = clampPaise(
+        rawBlockTotal,
+        context?.minPricePaise,
+        context?.maxPricePaise ? context.maxPricePaise * slotCount : undefined,
+      );
+
+      const firstSlot = slots[groupIndices[0]!]!;
+      const lastSlot = slots[groupIndices[slotCount - 1]!]!;
+      const durationMinutes =
+        firstSlot.startTime && lastSlot.endTime
+          ? Math.max(
+              15,
+              Math.round(
+                (new Date(lastSlot.endTime).getTime() - new Date(firstSlot.startTime).getTime()) /
+                  60000,
+              ),
+            )
+          : timeWindowMinutes(rule.startTime, rule.endTime);
+
+      const baseShare = Math.floor(totalPricePaise / slotCount);
+      const remainder = totalPricePaise % slotCount;
+      const groupKey = `${ruleKey}::${head.dateStr}::${rule.startTime}-${rule.endTime}`;
+
+      for (let pos = 0; pos < slotCount; pos++) {
+        const idx = groupIndices[pos]!;
+        const entry = entries[idx]!;
+        const sharePaise = baseShare + (pos < remainder ? 1 : 0);
+        const updatedRules = entry.detail.appliedRules.map((tr, rIdx) =>
+          rIdx === entry.detail.appliedRules.length - 1
+            ? { ...tr, resultingPricePaise: sharePaise }
+            : tr,
+        );
+
+        entry.detail = {
+          ...entry.detail,
+          finalPricePaise: sharePaise,
+          dynamicDeltaPaise: sharePaise - entry.detail.basePricePaise,
+          mergedBlock: {
+            groupKey,
+            ruleId,
+            name: rule.name,
+            startTime: rule.startTime,
+            endTime: rule.endTime,
+            durationMinutes,
+            slotCount,
+            totalPricePaise,
+            baseTotalPricePaise,
+            isHead: pos === 0,
+            positionIndex: pos,
+          },
+          appliedRules: updatedRules,
+        };
+      }
+
+      i = j;
+    }
+
+    return entries.map(e => e.detail);
   }
 
   /**

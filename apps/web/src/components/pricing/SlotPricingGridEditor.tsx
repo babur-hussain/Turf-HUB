@@ -83,6 +83,7 @@ export interface SlotPricingGridEditorProps {
   onChangeSessionDuration: (mins: number) => void;
   onApplyBatchOverride: (payload: ManualOverridePayload) => Promise<void>;
   onSaveCustomDuration?: (payload: CustomDurationQuickSavePayload) => Promise<void>;
+  onDeleteMergedRule?: (ruleId: string) => Promise<void>;
 }
 
 export function SlotPricingGridEditor({
@@ -100,6 +101,7 @@ export function SlotPricingGridEditor({
   onChangeSessionDuration,
   onApplyBatchOverride,
   onSaveCustomDuration,
+  onDeleteMergedRule,
 }: SlotPricingGridEditorProps) {
   const [selectedCells, setSelectedCells] = useState<Map<string, GridCellCoord>>(new Map());
   const [isDragging, setIsDragging] = useState(false);
@@ -127,6 +129,7 @@ export function SlotPricingGridEditor({
   const [batchPercent, setBatchPercent] = useState('20');
   const [batchFlatRupees, setBatchFlatRupees] = useState('200');
   const [batchLockPrice, setBatchLockPrice] = useState(true);
+  const [mergeSlotsBlock, setMergeSlotsBlock] = useState(true);
   const [batchName, setBatchName] = useState('');
 
   // Custom Duration toolbar & bundle inputs
@@ -178,6 +181,16 @@ export function SlotPricingGridEditor({
         }
         if (next.size > 0) {
           setSelectedCells(next);
+          if (next.size > 1) {
+            setMergeSlotsBlock(true);
+            let sumPaise = 0;
+            next.forEach(c => {
+              sumPaise += slotLookup.get(cellKey(c.date, c.startTime))?.pricePaise || 0;
+            });
+            if (sumPaise > 0) {
+              setBatchRupees(String(Math.round(sumPaise / 100)));
+            }
+          }
         }
       }
       setIsDragging(false);
@@ -187,17 +200,6 @@ export function SlotPricingGridEditor({
     window.addEventListener('mouseup', onMouseUp);
     return () => window.removeEventListener('mouseup', onMouseUp);
   }, [extendingAnchor, extendingEndRow, timeRows, slotLookup]);
-
-  const toggleCell = (coord: GridCellCoord, modeOverride?: 'add' | 'remove') => {
-    const k = cellKey(coord.date, coord.startTime);
-    setSelectedCells(prev => {
-      const next = new Map(prev);
-      const shouldAdd = modeOverride ? modeOverride === 'add' : !next.has(k);
-      if (shouldAdd) next.set(k, coord);
-      else next.delete(k);
-      return next;
-    });
-  };
 
   const selectRow = (rowIndex: number, row: { startTime: string; endTime: string }) => {
     const rowCoords: GridCellCoord[] = [];
@@ -338,10 +340,56 @@ export function SlotPricingGridEditor({
     };
   }, [extendingAnchor, extendingEndRow, timeRows, slotLookup]);
 
+  const { skipKeys, headSpanMap, headSlotsMap } = useMemo(() => {
+    const skip = new Set<string>();
+    const spans = new Map<string, number>();
+    const memberSlots = new Map<string, GridCellCoord[]>();
+
+    for (const d of days) {
+      let rIdx = 0;
+      while (rIdx < timeRows.length) {
+        const row = timeRows[rIdx]!;
+        const slot = slotLookup.get(cellKey(d.date, row.startTime));
+        const mb = slot?.mergedBlock;
+        if (!slot || !mb) {
+          rIdx++;
+          continue;
+        }
+        const coords: GridCellCoord[] = [
+          { date: d.date, rowIndex: rIdx, startTime: row.startTime, endTime: row.endTime },
+        ];
+        let nextIdx = rIdx + 1;
+        while (nextIdx < timeRows.length) {
+          const nRow = timeRows[nextIdx]!;
+          const nSlot = slotLookup.get(cellKey(d.date, nRow.startTime));
+          if (nSlot?.mergedBlock?.groupKey === mb.groupKey) {
+            coords.push({
+              date: d.date,
+              rowIndex: nextIdx,
+              startTime: nRow.startTime,
+              endTime: nRow.endTime,
+            });
+            skip.add(cellKey(d.date, nRow.startTime));
+            nextIdx++;
+          } else {
+            break;
+          }
+        }
+        spans.set(cellKey(d.date, row.startTime), coords.length);
+        memberSlots.set(cellKey(d.date, row.startTime), coords);
+        rIdx = nextIdx;
+      }
+    }
+    return { skipKeys: skip, headSpanMap: spans, headSlotsMap: memberSlots };
+  }, [days, timeRows, slotLookup]);
+
   const handleApplyBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectionSummary.count === 0) return;
 
+    const shouldMerge = Boolean(
+      mergeSlotsBlock && selectionSummary.extendedSpan && selectionSummary.count > 1,
+    );
     const targetWindows =
       selectionSummary.extendedSpan &&
       selectionSummary.extendedSpan.durationMinutes > baseSlotDurationMinutes
@@ -359,13 +407,15 @@ export function SlotPricingGridEditor({
     const payload: ManualOverridePayload = {
       name:
         batchName.trim() ||
-        (batchScope === 'PERMANENT'
-          ? 'Grid Permanent Slot Rate'
-          : batchScope === 'TEMPORARY_N'
-            ? `${batchDaysCount}D Grid Slot Override`
-            : selectionSummary.extendedSpan
-              ? `${formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} Extended Slot Rate`
-              : `Grid Override (${selectionSummary.uniqueDates.length}d)`),
+        (shouldMerge && selectionSummary.extendedSpan
+          ? `${formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} Merged Session`
+          : batchScope === 'PERMANENT'
+            ? 'Grid Permanent Slot Rate'
+            : batchScope === 'TEMPORARY_N'
+              ? `${batchDaysCount}D Grid Slot Override`
+              : selectionSummary.extendedSpan
+                ? `${formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} Extended Slot Rate`
+                : `Grid Override (${selectionSummary.uniqueDates.length}d)`),
       timeWindows: targetWindows,
       overrideMode,
       ...(batchScope === 'SELECTED_DATES'
@@ -384,8 +434,11 @@ export function SlotPricingGridEditor({
       adjustmentPaise:
         batchAdjMode === 'FLAT_DELTA' ? Math.round(Number(batchFlatRupees || 0) * 100) : undefined,
       lockPrice: batchLockPrice,
+      mergeSlots: shouldMerge,
       priority: batchScope === 'PERMANENT' ? 130 : 210,
-      reason: 'Applied via Interactive Slot Pricing Grid',
+      reason: shouldMerge
+        ? 'Merged session block via Interactive Slot Pricing Grid'
+        : 'Applied via Interactive Slot Pricing Grid',
     };
 
     await onApplyBatchOverride(payload);
@@ -678,7 +731,12 @@ export function SlotPricingGridEditor({
                       <div className="text-[10px] text-muted-foreground">to {row.endTime}</div>
                     </th>
                     {days.map(d => {
-                      const slot = slotLookup.get(cellKey(d.date, row.startTime));
+                      const k = cellKey(d.date, row.startTime);
+                      if (skipKeys.has(k)) {
+                        return null;
+                      }
+
+                      const slot = slotLookup.get(k);
                       if (!slot) {
                         return (
                           <td
@@ -690,73 +748,121 @@ export function SlotPricingGridEditor({
                         );
                       }
 
-                      const k = cellKey(d.date, row.startTime);
-                      const isSelected = selectedCells.has(k);
+                      const rowSpan = headSpanMap.get(k) || 1;
+                      const groupCoords = headSlotsMap.get(k) || [
+                        {
+                          date: d.date,
+                          rowIndex,
+                          startTime: row.startTime,
+                          endTime: row.endTime,
+                        },
+                      ];
+                      const isMergedCard = Boolean(slot.mergedBlock && rowSpan > 1);
+                      const isSelected = groupCoords.every(c =>
+                        selectedCells.has(cellKey(c.date, c.startTime)),
+                      );
+                      const groupEndRow = rowIndex + rowSpan - 1;
                       const isInLiveExtend =
                         liveExtendPreview !== null &&
                         liveExtendPreview.date === d.date &&
-                        rowIndex >= liveExtendPreview.minR &&
+                        groupEndRow >= liveExtendPreview.minR &&
                         rowIndex <= liveExtendPreview.maxR;
-                      const isExtendBottom = isInLiveExtend && rowIndex === liveExtendPreview?.maxR;
+                      const isExtendBottom =
+                        isInLiveExtend &&
+                        liveExtendPreview !== null &&
+                        liveExtendPreview.maxR >= rowIndex &&
+                        liveExtendPreview.maxR <= groupEndRow;
 
-                      const shownPaise = slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise;
+                      const shownPaise = isMergedCard
+                        ? slot.mergedBlock!.totalPricePaise
+                        : (slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise);
                       const isSurge = !slot.hasManualOverride && slot.dynamicDeltaPaise > 0;
                       const isDeal = !slot.hasManualOverride && slot.dynamicDeltaPaise < 0;
+
+                      const selectGroup = (mode: 'add' | 'remove') => {
+                        setSelectedCells(prev => {
+                          const next = new Map(prev);
+                          groupCoords.forEach(c => {
+                            const ck = cellKey(c.date, c.startTime);
+                            if (mode === 'add') next.set(ck, c);
+                            else next.delete(ck);
+                          });
+                          return next;
+                        });
+                      };
 
                       return (
                         <td
                           key={d.date}
+                          rowSpan={rowSpan > 1 ? rowSpan : undefined}
                           onMouseDown={e => {
                             if (e.button !== 0 || extendingAnchor) return;
                             const nextMode = isSelected ? 'remove' : 'add';
                             setDragSelectMode(nextMode);
                             setIsDragging(true);
-                            toggleCell(
-                              {
-                                date: d.date,
-                                rowIndex,
-                                startTime: row.startTime,
-                                endTime: row.endTime,
-                              },
-                              nextMode,
-                            );
+                            selectGroup(nextMode);
                           }}
                           onMouseEnter={() => {
                             if (extendingAnchor && extendingAnchor.date === d.date) {
-                              setExtendingEndRow(rowIndex);
+                              setExtendingEndRow(
+                                extendingAnchor.startRowIndex <= rowIndex ? groupEndRow : rowIndex,
+                              );
                               return;
                             }
                             if (isDragging) {
-                              toggleCell(
-                                {
-                                  date: d.date,
-                                  rowIndex,
-                                  startTime: row.startTime,
-                                  endTime: row.endTime,
-                                },
-                                dragSelectMode,
-                              );
+                              selectGroup(dragSelectMode);
                             }
                           }}
-                          className="p-1 border-r last:border-r-0 border-border/50 align-middle"
+                          className={cn(
+                            'p-1 border-r last:border-r-0 border-border/50',
+                            isMergedCard ? 'align-stretch' : 'align-middle',
+                          )}
                         >
                           <div
+                            style={isMergedCard ? { minHeight: `${rowSpan * 62}px` } : undefined}
                             className={cn(
-                              'group relative rounded-xl p-2 pb-3 border text-center transition-all cursor-pointer min-h-[60px] flex flex-col items-center justify-center',
+                              'group relative rounded-xl p-2 pb-3 border text-center transition-all cursor-pointer flex flex-col items-center justify-center',
+                              isMergedCard ? 'h-full' : 'min-h-[60px]',
                               isInLiveExtend
                                 ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40 text-foreground'
                                 : isSelected
                                   ? 'bg-primary text-primary-foreground border-primary shadow-md ring-2 ring-primary/40'
-                                  : slot.hasManualOverride
-                                    ? 'bg-amber-500/10 border-amber-500/45 hover:border-amber-500'
-                                    : isSurge
-                                      ? 'bg-rose-500/10 border-rose-500/35 hover:border-rose-500'
-                                      : isDeal
-                                        ? 'bg-emerald-500/10 border-emerald-500/35 hover:border-emerald-500'
-                                        : 'bg-background/60 border-border/70 hover:border-primary/50 hover:bg-muted/40',
+                                  : isMergedCard
+                                    ? 'bg-gradient-to-b from-amber-500/20 to-emerald-500/15 border-amber-500/70 hover:border-amber-400 shadow-sm'
+                                    : slot.hasManualOverride
+                                      ? 'bg-amber-500/10 border-amber-500/45 hover:border-amber-500'
+                                      : isSurge
+                                        ? 'bg-rose-500/10 border-rose-500/35 hover:border-rose-500'
+                                        : isDeal
+                                          ? 'bg-emerald-500/10 border-emerald-500/35 hover:border-emerald-500'
+                                          : 'bg-background/60 border-border/70 hover:border-primary/50 hover:bg-muted/40',
                             )}
                           >
-                            <div className="flex items-center gap-1 font-extrabold text-xs">
+                            {isMergedCard && slot.mergedBlock && (
+                              <div className="mb-1 flex flex-wrap items-center justify-center gap-1">
+                                <span
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider',
+                                    isSelected
+                                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                                      : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30',
+                                  )}
+                                >
+                                  {formatDurationLabel(slot.mergedBlock.durationMinutes)} Merged
+                                </span>
+                                <span className="text-[10px] font-semibold opacity-80">
+                                  {groupCoords[0]!.startTime}–
+                                  {groupCoords[groupCoords.length - 1]!.endTime}
+                                </span>
+                              </div>
+                            )}
+
+                            <div
+                              className={cn(
+                                'flex items-center gap-1 font-extrabold',
+                                isMergedCard ? 'text-sm' : 'text-xs',
+                              )}
+                            >
                               <span>{formatPaiseShort(shownPaise)}</span>
                               {slot.isLockedOverride && (
                                 <Lock
@@ -784,7 +890,21 @@ export function SlotPricingGridEditor({
                               )}
                             </div>
 
-                            {slot.dynamicDeltaPaise !== 0 && !slot.sessionPreview ? (
+                            {isMergedCard &&
+                            slot.mergedBlock &&
+                            slot.mergedBlock.baseTotalPricePaise !== shownPaise ? (
+                              <span
+                                className={cn(
+                                  'text-[10px] line-through opacity-75 mt-0.5',
+                                  isSelected ? 'text-primary-foreground' : 'text-muted-foreground',
+                                )}
+                              >
+                                {formatPaiseShort(slot.mergedBlock.baseTotalPricePaise)} (
+                                {slot.mergedBlock.slotCount} × base)
+                              </span>
+                            ) : slot.dynamicDeltaPaise !== 0 &&
+                              !slot.sessionPreview &&
+                              !isMergedCard ? (
                               <span
                                 className={cn(
                                   'text-[10px] line-through opacity-75',
@@ -793,7 +913,7 @@ export function SlotPricingGridEditor({
                               >
                                 {formatPaiseShort(slot.basePricePaise)}
                               </span>
-                            ) : slot.sessionPreview?.packageDiscountPaise ? (
+                            ) : slot.sessionPreview?.packageDiscountPaise && !isMergedCard ? (
                               <span
                                 className={cn(
                                   'text-[9px] font-bold',
@@ -803,6 +923,26 @@ export function SlotPricingGridEditor({
                                 Pack -{formatPaiseShort(slot.sessionPreview.packageDiscountPaise)}
                               </span>
                             ) : null}
+
+                            {isMergedCard && onDeleteMergedRule && slot.mergedBlock?.ruleId && (
+                              <button
+                                type="button"
+                                onMouseDown={e => e.stopPropagation()}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  onDeleteMergedRule(slot.mergedBlock!.ruleId!);
+                                }}
+                                title="Split merged block back into individual slots"
+                                className={cn(
+                                  'mt-1.5 px-2 py-0.5 rounded text-[9px] font-bold border transition-opacity opacity-80 group-hover:opacity-100',
+                                  isSelected
+                                    ? 'border-primary-foreground/40 hover:bg-primary-foreground/15'
+                                    : 'border-border bg-background/70 hover:bg-destructive/15 hover:text-destructive',
+                                )}
+                              >
+                                Unmerge / Split
+                              </button>
+                            )}
 
                             {isExtendBottom && liveExtendPreview && (
                               <div className="mt-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold">
@@ -835,7 +975,7 @@ export function SlotPricingGridEditor({
                                 e.stopPropagation();
                                 if (e.button !== 0) return;
                                 setExtendingAnchor({ date: d.date, startRowIndex: rowIndex });
-                                setExtendingEndRow(rowIndex);
+                                setExtendingEndRow(groupEndRow);
                               }}
                               title="Drag down with cursor to extend slot duration"
                               className={cn(
@@ -1115,6 +1255,27 @@ export function SlotPricingGridEditor({
                 </div>
               </div>
 
+              {selectionSummary.extendedSpan && selectionSummary.count > 1 && (
+                <div className="md:col-span-12 flex items-center justify-between gap-3 px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <Switch checked={mergeSlotsBlock} onCheckedChange={setMergeSlotsBlock} />
+                    <div>
+                      <div className="font-bold text-foreground">
+                        Combine into 1 merged{' '}
+                        {formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} session
+                        block ({selectionSummary.extendedSpan.startTime}–
+                        {selectionSummary.extendedSpan.endTime})
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {mergeSlotsBlock
+                          ? 'Entered rate applies ONCE as the combined session price (and merges cards in grid & player app).'
+                          : 'Applies rate separately to each individual slot window.'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="md:col-span-12 flex justify-end pt-1">
                 <Button
                   type="submit"
@@ -1125,7 +1286,9 @@ export function SlotPricingGridEditor({
                   {isSubmitting
                     ? 'Applying to Grid...'
                     : selectionSummary.extendedSpan && selectionSummary.count > 1
-                      ? `Apply Override to Extended ${selectionSummary.extendedSpan.startTime}–${selectionSummary.extendedSpan.endTime}`
+                      ? mergeSlotsBlock
+                        ? `Merge ${selectionSummary.extendedSpan.startTime}–${selectionSummary.extendedSpan.endTime} (${formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)})`
+                        : `Apply Override to Extended ${selectionSummary.extendedSpan.startTime}–${selectionSummary.extendedSpan.endTime}`
                       : `Apply Price Override to ${selectionSummary.uniqueWindows.length} Slot Window(s)`}
                 </Button>
               </div>

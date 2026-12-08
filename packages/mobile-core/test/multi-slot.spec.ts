@@ -130,4 +130,39 @@ describe('Multi-Slot Consecutive Booking Helpers', () => {
     expect(formatSlotDurationLabel(90)).toBe('1 hr 30 min');
     expect(formatSlotDurationLabel(180)).toBe('3 hrs');
   });
+
+  it('expands merged session cards into underlying atomic slotIds cleanly', () => {
+    const slots = [
+      {
+        slotId: 'slot_a',
+        slotIds: ['slot_a', 'slot_b', 'slot_c'],
+        startTime: '2026-12-09T00:30:00.000Z',
+        endTime: '2026-12-09T03:30:00.000Z',
+        durationMinutes: 180,
+        isMergedSession: true,
+        mergedSlotCount: 3,
+        state: 'AVAILABLE',
+        pricePaise: 300000,
+        hasManualOverride: true,
+      },
+      {
+        slotId: 'slot_d',
+        startTime: '2026-12-09T03:30:00.000Z',
+        endTime: '2026-12-09T04:30:00.000Z',
+        state: 'AVAILABLE',
+        pricePaise: 120000,
+      },
+    ];
+
+    const summary = summarizeSelectedSlots(slots, ['slot_a']);
+    expect(summary?.selectedCardIds).toEqual(['slot_a']);
+    expect(summary?.selectedSlotIds).toEqual(['slot_a', 'slot_b', 'slot_c']);
+    expect(summary?.count).toBe(3);
+    expect(summary?.durationMinutes).toBe(180);
+    expect(summary?.totalPaise).toBe(300000);
+
+    // Selecting a 1-hr quick chip cannot force-pick a 3-hr merged session card
+    const mismatch = selectConsecutiveDurationWindow(slots, 'slot_a', 60, 6);
+    expect(mismatch.notice).toBe('INSUFFICIENT_CONTIGUOUS_SLOTS');
+  });
 });

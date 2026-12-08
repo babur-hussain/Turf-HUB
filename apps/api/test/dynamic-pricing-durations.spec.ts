@@ -245,4 +245,75 @@ describe('Dynamic Pricing Engine, N-Day Manual Overrides & Custom Durations', ()
       validateOperatingHours([{ dayOfWeek: 1, open: '06:00', close: '23:00' }], 120, false),
     ).toThrow(/not divisible/);
   });
+
+  it('merges contiguous slots under mergeSlots overrides with exact integer-paise totals', () => {
+    // Wed 2026-12-09 06:00, 07:00, 08:00, 09:00 IST
+    const slotTimes = ['06:00', '07:00', '08:00', '09:00'].map(hhmm => {
+      const [h, m] = hhmm.split(':').map(Number);
+      // IST = UTC+05:30 -> UTC hour = h - 5, min = m - 30
+      const start = new Date(Date.UTC(2026, 11, 9, (h || 0) - 5, (m || 0) - 30, 0));
+      const end = new Date(start.getTime() + 60 * 60000);
+      return { startTime: start, endTime: end };
+    });
+
+    const baseRule: any = {
+      _id: 'base-rate',
+      name: 'Standard Hourly Rate',
+      ruleKind: PricingRuleKind.BASE,
+      adjustmentMode: PricingAdjustmentMode.FIXED_PAISE,
+      dayType: DayType.ALL,
+      startTime: '06:00',
+      endTime: '23:00',
+      pricePaise: 120000, // ₹1,200/hr
+      priority: 1,
+      active: true,
+    };
+
+    const mergedPayloads = buildManualOverrideRulePayloads(
+      {
+        name: '3h Merged Morning Session',
+        timeWindows: [{ startTime: '06:00', endTime: '09:00' }],
+        overrideMode: OverrideDurationMode.TEMPORARY,
+        specificDates: ['2026-12-09'],
+        adjustmentMode: PricingAdjustmentMode.FIXED_PAISE,
+        pricePaise: 300000, // ₹3,000 total for all 3 hours combined
+        lockPrice: true,
+        mergeSlots: true,
+        priority: 210,
+      },
+      timezone,
+      'OWNER',
+      'owner-1',
+      { minSlotPricePaise: 10000, maxSlotPricePaise: 5000000 },
+    );
+
+    const rules = [baseRule, { _id: 'ov-merged-1', ...mergedPayloads[0] }];
+    const details = PricingHelper.resolveBatchDetailedPrices(slotTimes, rules, timezone, [0, 6]);
+
+    // 06:00, 07:00, 08:00 form 1 merged 180m block totaling ₹3,000 (₹1,000 + ₹1,000 + ₹1,000),
+    // while 09:00 remains standalone at ₹1,200!
+    expect(details[0]?.mergedBlock?.durationMinutes).toBe(180);
+    expect(details[0]?.mergedBlock?.slotCount).toBe(3);
+    expect(details[0]?.mergedBlock?.totalPricePaise).toBe(300000);
+    expect(details[0]?.mergedBlock?.baseTotalPricePaise).toBe(360000);
+    expect(details[0]?.mergedBlock?.isHead).toBe(true);
+    expect(details[1]?.mergedBlock?.isHead).toBe(false);
+    expect(details[2]?.mergedBlock?.isHead).toBe(false);
+    expect(
+      details[0]!.finalPricePaise + details[1]!.finalPricePaise + details[2]!.finalPricePaise,
+    ).toBe(300000);
+    expect(details[3]?.mergedBlock).toBeUndefined();
+    expect(details[3]?.finalPricePaise).toBe(120000);
+
+    // Non-divisible total (₹1,000 = 100000 paise across 3 slots) distributes remainder cleanly
+    const unevenRule = { ...rules[1], _id: 'ov-merged-2', pricePaise: 100000 };
+    const uneven = PricingHelper.resolveBatchDetailedPrices(
+      slotTimes.slice(0, 3),
+      [baseRule, unevenRule],
+      timezone,
+      [0, 6],
+    );
+    expect(uneven.map(d => d.finalPricePaise)).toEqual([33334, 33333, 33333]);
+    expect(uneven.reduce((sum, d) => sum + d.finalPricePaise, 0)).toBe(100000);
+  });
 });

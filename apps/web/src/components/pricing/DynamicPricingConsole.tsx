@@ -1240,6 +1240,10 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
           onChangeSessionDuration={setSimSessionDuration}
           onApplyBatchOverride={handleSaveManualOverride}
           onSaveCustomDuration={handleQuickSaveCustomDuration}
+          onDeleteMergedRule={async ruleId => {
+            const found = rules.find(r => (r._id || r.id) === ruleId);
+            if (found) await handleDeleteRule(found);
+          }}
         />
       )}
 

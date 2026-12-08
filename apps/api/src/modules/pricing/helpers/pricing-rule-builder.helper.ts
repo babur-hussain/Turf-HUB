@@ -41,6 +41,7 @@ export interface NormalizedPricingRuleInput {
   overrideMode?: OverrideDurationMode;
   overrideDays?: number;
   lockPrice?: boolean;
+  mergeSlots?: boolean;
   reason?: string;
   validFrom?: Date;
   validTo?: Date;
@@ -63,6 +64,7 @@ export interface ManualOverrideBuilderInput {
   adjustmentPaise?: number;
   priority?: number;
   lockPrice?: boolean;
+  mergeSlots?: boolean;
   reason?: string;
 }
 
@@ -229,6 +231,7 @@ export function buildManualOverrideRulePayloads(
     overrideMode: dto.overrideMode,
     overrideDays,
     lockPrice: dto.lockPrice !== undefined ? dto.lockPrice : true,
+    mergeSlots: Boolean(dto.mergeSlots),
     reason: dto.reason,
     validFrom,
     validTo,
@@ -278,6 +281,9 @@ export function buildPricingSimulationGrid(params: {
       hasManualOverride: boolean;
       isLockedOverride: boolean;
       overrideName?: string;
+      mergedBlock?: ReturnType<
+        typeof PricingHelper.resolveBatchDetailedPrices
+      >[number]['mergedBlock'];
       appliedRules: ReturnType<typeof PricingHelper.resolveSlotPriceDetailed>['appliedRules'];
       sessionPreview?: ReturnType<typeof PricingHelper.resolveSessionPackageSummary>;
     }>;
@@ -308,6 +314,7 @@ export function buildPricingSimulationGrid(params: {
       startTime: string;
       endTime: string;
       utcStart: Date;
+      utcEnd: Date;
     }> = [];
 
     for (const w of windows) {
@@ -328,33 +335,33 @@ export function buildPricingSimulationGrid(params: {
         const eTime = `${String(eH).padStart(2, '0')}:${String(eM).padStart(2, '0')}`;
         const slotDateStr = cur >= 1440 ? nextDateStr : dateStr;
         const utcStart = fromZonedTime(`${slotDateStr} ${sTime}:00`, timezone);
+        const utcEnd = new Date(utcStart.getTime() + dur * 60000);
 
-        rawSlotInputs.push({ startTime: sTime, endTime: eTime, utcStart });
+        rawSlotInputs.push({ startTime: sTime, endTime: eTime, utcStart, utcEnd });
         cur += dur;
       }
     }
 
-    const daySlotDetails = rawSlotInputs.map(item => {
-      try {
-        return PricingHelper.resolveSlotPriceDetailed(
-          item.utcStart,
-          sortedRules,
-          timezone,
-          weekendDays,
-          context,
-        );
-      } catch {
-        return {
-          basePricePaise: 0,
-          finalPricePaise: 0,
-          isDynamic: false,
-          dynamicDeltaPaise: 0,
-          hasManualOverride: false,
-          isLockedOverride: false,
-          appliedRules: [],
-        };
-      }
-    });
+    let daySlotDetails: ReturnType<typeof PricingHelper.resolveBatchDetailedPrices>;
+    try {
+      daySlotDetails = PricingHelper.resolveBatchDetailedPrices(
+        rawSlotInputs.map(item => ({ startTime: item.utcStart, endTime: item.utcEnd })),
+        sortedRules,
+        timezone,
+        weekendDays,
+        context,
+      );
+    } catch {
+      daySlotDetails = rawSlotInputs.map(() => ({
+        basePricePaise: 0,
+        finalPricePaise: 0,
+        isDynamic: false,
+        dynamicDeltaPaise: 0,
+        hasManualOverride: false,
+        isLockedOverride: false,
+        appliedRules: [],
+      }));
+    }
 
     const slotsPerSession =
       sessionDurationMinutes && sessionDurationMinutes >= dur && sessionDurationMinutes % dur === 0
@@ -386,6 +393,7 @@ export function buildPricingSimulationGrid(params: {
         hasManualOverride: d.hasManualOverride,
         isLockedOverride: d.isLockedOverride,
         overrideName: d.overrideName,
+        ...(d.mergedBlock ? { mergedBlock: d.mergedBlock } : {}),
         appliedRules: d.appliedRules,
         ...(sessionPreview ? { sessionPreview } : {}),
       };

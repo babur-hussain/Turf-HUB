@@ -319,14 +319,103 @@ export class BookingQuoteService {
       }
     }
 
-    // 9. Validate Min / Max Slots (honoring custom allowedSessionDurations if configured)
+    // 9. Load active pricing rules & validate merged-block completeness + min/max slot limits
+    const pricingRules = await this.pricingRuleModel
+      .find(
+        {
+          groundId: ground._id,
+          active: true,
+        },
+        null,
+        { bypassTenantGuard: true },
+      )
+      .exec();
+
+    const policy = this.adminSettingsService
+      ? await this.adminSettingsService.getPricingPolicy().catch(() => undefined)
+      : undefined;
+
+    const weekendDays: number[] = (venue as any).weekendDays || [0, 6];
+    let mergedMaxSlots = 0;
+
+    if (pricingRules.some(r => Boolean((r as any).mergeSlots))) {
+      const windowFrom = new Date(firstSlot.startTime.getTime() - 12 * 3600000);
+      const windowTo = new Date(lastSlot.endTime.getTime() + 12 * 3600000);
+      const nearbySlots = await this.slotModel
+        .find(
+          {
+            groundId: ground._id,
+            startTime: { $gte: windowFrom, $lte: windowTo },
+          },
+          null,
+          { bypassTenantGuard: true },
+        )
+        .sort({ startTime: 1 })
+        .exec();
+
+      const nearbyDetails = PricingHelper.resolveBatchDetailedPrices(
+        nearbySlots,
+        pricingRules,
+        timezone,
+        weekendDays,
+        {
+          now,
+          dynamicPricingEnabled: policy?.dynamicPricingEnabled,
+          minPricePaise: policy?.minSlotPricePaise,
+          maxPricePaise: policy?.maxSlotPricePaise,
+          maxSurgeBps: policy?.maxSurgeBps,
+          maxDiscountBps: policy?.maxDiscountBps,
+        },
+      );
+
+      const requestedIdSet = new Set(requestedSlots.map(s => s._id.toString()));
+      const groupMembersMap = new Map<
+        string,
+        {
+          ids: string[];
+          label: string;
+          startTime: string;
+          endTime: string;
+          durationMinutes: number;
+        }
+      >();
+
+      nearbySlots.forEach((s, idx) => {
+        const mb = nearbyDetails[idx]?.mergedBlock;
+        if (!mb) return;
+        const existing = groupMembersMap.get(mb.groupKey) || {
+          ids: [],
+          label: mb.name,
+          startTime: mb.startTime,
+          endTime: mb.endTime,
+          durationMinutes: mb.durationMinutes,
+        };
+        existing.ids.push(s._id.toString());
+        groupMembersMap.set(mb.groupKey, existing);
+      });
+
+      for (const group of groupMembersMap.values()) {
+        const touchesGroup = group.ids.some(id => requestedIdSet.has(id));
+        if (!touchesGroup) continue;
+        mergedMaxSlots = Math.max(mergedMaxSlots, group.ids.length);
+        const missingIds = group.ids.filter(id => !requestedIdSet.has(id));
+        if (missingIds.length > 0) {
+          throw new BookingQuoteException(
+            'SLOT_UNAVAILABLE',
+            `Time window ${group.startTime}–${group.endTime} is a merged ${group.durationMinutes}-minute session (${group.label}) and must be booked together.`,
+            missingIds,
+          );
+        }
+      }
+    }
+
     const minSlots = ground.minBookingSlots ?? 1;
     const baseDuration = ground.slotDurationMinutes || 60;
     const maxSessionSlots = (ground.allowedSessionDurations || []).reduce(
       (maxS, d) => Math.max(maxS, Math.ceil(d / baseDuration)),
       1,
     );
-    const maxSlots = Math.max(ground.maxBookingSlots ?? 4, maxSessionSlots);
+    const maxSlots = Math.max(ground.maxBookingSlots ?? 4, maxSessionSlots, mergedMaxSlots);
     if (requestedSlots.length < minSlots) {
       throw new BookingQuoteException(
         'BELOW_MIN_SLOTS',
@@ -343,20 +432,6 @@ export class BookingQuoteService {
     }
 
     // 10. Batch Price Resolution + Occupancy + Session Package Pricing
-    const pricingRules = await this.pricingRuleModel
-      .find(
-        {
-          groundId: ground._id,
-          active: true,
-        },
-        null,
-        { bypassTenantGuard: true },
-      )
-      .exec();
-
-    const policy = this.adminSettingsService
-      ? await this.adminSettingsService.getPricingPolicy().catch(() => undefined)
-      : undefined;
 
     const occupancyPctByDate = new Map<string, number>();
     const hasOccupancyRules = pricingRules.some(
@@ -394,7 +469,6 @@ export class BookingQuoteService {
       }
     }
 
-    const weekendDays: number[] = (venue as any).weekendDays || [0, 6];
     const pricingContext: PricingResolutionContext = {
       now,
       occupancyPctByDate,

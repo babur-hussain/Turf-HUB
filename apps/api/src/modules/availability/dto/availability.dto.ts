@@ -77,11 +77,36 @@ export class SlotItemDto {
   @ApiProperty({ example: 'slot_1' })
   slotId!: string;
 
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['slot_1', 'slot_2', 'slot_3'],
+    description: 'Underlying atomic slot IDs (contains multiple IDs for merged sessions)',
+  })
+  slotIds?: string[];
+
   @ApiProperty({ example: '2026-12-01T12:30:00.000Z' })
   startTime!: Date;
 
   @ApiProperty({ example: '2026-12-01T13:30:00.000Z' })
   endTime!: Date;
+
+  @ApiPropertyOptional({
+    example: 180,
+    description: 'Total duration of this slot or merged session in minutes',
+  })
+  durationMinutes?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'True when the owner merged multiple contiguous base slots into one session',
+  })
+  isMergedSession?: boolean;
+
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'Number of underlying atomic slots combined into this merged session',
+  })
+  mergedSlotCount?: number;
 
   @ApiProperty({
     enum: ['AVAILABLE', 'BOOKED', 'HELD', 'UNAVAILABLE', 'PAST', 'TOO_SOON', 'HELD_BY_YOU'],

@@ -209,6 +209,7 @@ export class OwnerPricingService {
       overrideMode: dto.overrideMode,
       overrideDays: dto.overrideDays,
       lockPrice: dto.lockPrice ?? true,
+      mergeSlots: Boolean(dto.mergeSlots),
       reason: dto.reason,
       managedByRole: 'OWNER',
       createdBy: Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : undefined,

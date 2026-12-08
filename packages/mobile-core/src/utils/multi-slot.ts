@@ -3,14 +3,26 @@ export const MAX_CONSECUTIVE_SLOTS = 6;
 export interface SlotLike {
   id?: string;
   slotId?: string;
+  slotIds?: string[];
   startTime: string | Date;
   endTime: string | Date;
+  durationMinutes?: number;
+  isMergedSession?: boolean;
+  mergedSlotCount?: number;
   state?: string;
   pricePaise?: number;
   basePricePaise?: number;
   isDynamic?: boolean;
   hasManualOverride?: boolean;
   priceTag?: string;
+}
+
+export function getAtomicSlotIds(slot: SlotLike): string[] {
+  if (Array.isArray(slot.slotIds) && slot.slotIds.length > 0) {
+    return slot.slotIds.map(String);
+  }
+  const id = getSlotIdentifier(slot);
+  return id ? [id] : [];
 }
 
 export interface SessionPackageRuleLike {
@@ -183,6 +195,9 @@ export function selectConsecutiveDurationWindow(
       1,
       Math.round((new Date(curr.endTime).getTime() - new Date(curr.startTime).getTime()) / 60000),
     );
+    if (accumulatedMinutes + slotDur > targetDurationMinutes && curr.isMergedSession) {
+      return { nextSelectedIds: [], notice: 'INSUFFICIENT_CONTIGUOUS_SLOTS' };
+    }
     accumulatedMinutes += slotDur;
 
     if (collected.length > maxSlots) {
@@ -199,6 +214,7 @@ export function selectConsecutiveDurationWindow(
 
 export interface SlotSelectionSummary<T extends SlotLike = SlotLike> {
   selectedSlots: T[];
+  selectedCardIds: string[];
   selectedSlotIds: string[];
   count: number;
   durationMinutes: number;
@@ -220,6 +236,9 @@ export function summarizeSelectedSlots<T extends SlotLike>(
   const selectedSlots = getSortedSlots(slots).filter(s => selectedSet.has(getSlotIdentifier(s)));
   if (selectedSlots.length === 0) return null;
 
+  const selectedCardIds = selectedSlots.map(getSlotIdentifier);
+  const expandedSlotIds = selectedSlots.flatMap(getAtomicSlotIds);
+
   const rawSlotSubtotalPaise = selectedSlots.reduce(
     (sum, s) => sum + Math.max(0, Math.round(Number(s.pricePaise || 0))),
     0,
@@ -235,20 +254,22 @@ export function summarizeSelectedSlots<T extends SlotLike>(
   let totalPaise = rawSlotSubtotalPaise;
   let packageLabel: string | undefined;
 
-  const hasLockedOverride = selectedSlots.some(s => Boolean(s.hasManualOverride));
+  const hasLockedOverride = selectedSlots.some(
+    s => Boolean(s.hasManualOverride) || Boolean(s.isMergedSession),
+  );
   const pkg = (packageDiscounts || []).find(
     p => p.active !== false && p.durationMinutes === durationMinutes,
   );
   if (pkg && !hasLockedOverride && rawSlotSubtotalPaise > 0) {
     if (pkg.fixedTotalPaise && pkg.fixedTotalPaise > 0) {
-      const clampedFixed = Math.max(100 * selectedSlots.length, Math.round(pkg.fixedTotalPaise));
+      const clampedFixed = Math.max(100 * expandedSlotIds.length, Math.round(pkg.fixedTotalPaise));
       packageDiscountPaise = Math.max(0, rawSlotSubtotalPaise - clampedFixed);
       totalPaise = clampedFixed;
       packageLabel = pkg.label;
     } else if (pkg.discountBps && pkg.discountBps > 0) {
       packageDiscountPaise = Math.round((rawSlotSubtotalPaise * pkg.discountBps) / 10000);
       totalPaise = Math.max(
-        100 * selectedSlots.length,
+        100 * expandedSlotIds.length,
         rawSlotSubtotalPaise - packageDiscountPaise,
       );
       packageLabel = pkg.label;
@@ -257,8 +278,9 @@ export function summarizeSelectedSlots<T extends SlotLike>(
 
   return {
     selectedSlots,
-    selectedSlotIds: selectedSlots.map(getSlotIdentifier),
-    count: selectedSlots.length,
+    selectedCardIds,
+    selectedSlotIds: expandedSlotIds,
+    count: expandedSlotIds.length,
     durationMinutes,
     rawSlotSubtotalPaise,
     packageDiscountPaise,

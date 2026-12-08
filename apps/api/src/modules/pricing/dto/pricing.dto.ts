@@ -144,6 +144,15 @@ export class CreatePricingRuleDto {
   @IsOptional()
   lockPrice?: boolean;
 
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Merge all slots in [startTime, endTime] into a single bookable multi-slot session block',
+  })
+  @IsBoolean()
+  @IsOptional()
+  mergeSlots?: boolean;
+
   @ApiPropertyOptional({ example: 'Tournament Night Rate' })
   @IsString()
   @IsOptional()
@@ -279,6 +288,11 @@ export class UpdatePricingRuleDto {
   lockPrice?: boolean;
 
   @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  mergeSlots?: boolean;
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   reason?: string;
@@ -410,6 +424,15 @@ export class CreateManualOverrideDto {
   @IsBoolean()
   @IsOptional()
   lockPrice?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Merge contiguous slots within each timeWindow into a single combined session block with combined pricing',
+  })
+  @IsBoolean()
+  @IsOptional()
+  mergeSlots?: boolean;
 
   @ApiPropertyOptional({ example: 'Tournament Night Rate' })
   @IsString()

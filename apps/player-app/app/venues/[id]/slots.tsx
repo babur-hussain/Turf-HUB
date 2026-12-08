@@ -196,7 +196,7 @@ export default function VenueSlotSelectionScreen() {
   );
 
   const selectedSlotSet = useMemo(
-    () => new Set(selectionSummary?.selectedSlotIds || []),
+    () => new Set(selectionSummary?.selectedCardIds || []),
     [selectionSummary],
   );
 
@@ -628,22 +628,56 @@ export default function VenueSlotSelectionScreen() {
                             ? '#EF444415'
                             : isHeld
                               ? '#F59E0B15'
-                              : isAvailable
-                                ? colors.card
-                                : colors.muted,
+                              : slot.isMergedSession && isAvailable
+                                ? '#10B98114'
+                                : isAvailable
+                                  ? colors.card
+                                  : colors.muted,
                         borderColor: isSelected
                           ? colors.primary
                           : isBooked
                             ? '#EF444460'
                             : isHeld
                               ? '#F59E0B60'
-                              : isAvailable
-                                ? colors.border
-                                : 'transparent',
+                              : slot.isMergedSession && isAvailable
+                                ? '#10B98180'
+                                : isAvailable
+                                  ? colors.border
+                                  : 'transparent',
                         opacity: isAvailable || isBooked || isHeld ? 1 : 0.45,
                       },
                     ]}
                   >
+                    {slot.isMergedSession && (
+                      <View
+                        style={{
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 6,
+                          marginBottom: 4,
+                          backgroundColor: isSelected ? 'rgba(255,255,255,0.2)' : '#10B98124',
+                        }}
+                      >
+                        <Text
+                          variant="caption"
+                          color={isSelected ? colors.primaryForeground : '#10B981'}
+                          style={{ fontSize: 9, fontWeight: '800' }}
+                        >
+                          {formatSlotDurationLabel(
+                            slot.durationMinutes ||
+                              Math.max(
+                                60,
+                                Math.round(
+                                  (new Date(slot.endTime).getTime() -
+                                    new Date(slot.startTime).getTime()) /
+                                    60000,
+                                ),
+                              ),
+                          )}{' '}
+                          · Merged
+                        </Text>
+                      </View>
+                    )}
                     <Text
                       variant="caption"
                       numberOfLines={1}

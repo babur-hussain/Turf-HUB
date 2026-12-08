@@ -113,6 +113,13 @@ export class PricingRule {
   @Prop({ type: Boolean, default: true })
   lockPrice?: boolean;
 
+  /**
+   * When true, merges all slots inside [startTime, endTime] into a single combined session block
+   * whose total session price is defined by this rule (rather than per-slot).
+   */
+  @Prop({ type: Boolean, default: false })
+  mergeSlots?: boolean;
+
   @Prop({ type: String, enum: ['ADMIN', 'OWNER'], default: 'OWNER' })
   managedByRole?: 'ADMIN' | 'OWNER';
 

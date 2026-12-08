@@ -64,10 +64,14 @@ export interface SlotItem {
   _id?: string;
   id?: string;
   slotId?: string;
+  slotIds?: string[];
   groundId?: string | { _id?: string };
   ground?: string;
   startTime: string;
   endTime: string;
+  durationMinutes?: number;
+  isMergedSession?: boolean;
+  mergedSlotCount?: number;
   pricePaise: number;
   basePricePaise?: number;
   isDynamic?: boolean;
@@ -77,6 +81,19 @@ export interface SlotItem {
     'AVAILABLE' | 'HOLD' | 'HELD' | 'BOOKED' | 'MAINTENANCE' | 'PAST' | 'TOO_SOON' | 'UNAVAILABLE';
   state?: string;
   reason?: string;
+}
+
+function getCardAtomicIds(slot: SlotItem): string[] {
+  if (Array.isArray(slot.slotIds) && slot.slotIds.length > 0) {
+    return slot.slotIds.map(String);
+  }
+  const id = slot.slotId || slot._id || slot.id || '';
+  return id ? [String(id)] : [];
+}
+
+function isCardSelected(slot: SlotItem, selectedIds: string[]): boolean {
+  const ids = getCardAtomicIds(slot);
+  return ids.length > 0 && ids.every(id => selectedIds.includes(id));
 }
 
 function formatMatchDuration(minutes: number): string {
@@ -426,9 +443,13 @@ export function AvailabilitySelector({
         _id: sId,
         id: sId,
         slotId: sId,
+        slotIds: Array.isArray(s.slotIds) ? s.slotIds.map(String) : undefined,
         groundId: activeGroundId,
         startTime: s.startTime,
         endTime: s.endTime,
+        durationMinutes: s.durationMinutes,
+        isMergedSession: s.isMergedSession,
+        mergedSlotCount: s.mergedSlotCount,
         pricePaise: s.pricePaise || 120000,
         basePricePaise: s.basePricePaise,
         isDynamic: s.isDynamic,
@@ -464,10 +485,13 @@ export function AvailabilitySelector({
   // Filter out any selected slots that became unavailable
   useEffect(() => {
     if (selectedSlotIds.length === 0 || groundSlots.length === 0) return;
-    const unavailableSelected = selectedSlotIds.filter(id => {
-      const found = groundSlots.find(s => (s.slotId || s.id) === id);
-      return !found || (found.status !== 'AVAILABLE' && found.state !== 'AVAILABLE');
-    });
+    const availableIdSet = new Set<string>();
+    for (const s of groundSlots) {
+      if (s.status === 'AVAILABLE' || s.state === 'AVAILABLE') {
+        for (const id of getCardAtomicIds(s)) availableIdSet.add(id);
+      }
+    }
+    const unavailableSelected = selectedSlotIds.filter(id => !availableIdSet.has(id));
 
     if (unavailableSelected.length > 0) {
       setSelectedSlotIds(prev => prev.filter(id => !unavailableSelected.includes(id)));
@@ -500,11 +524,12 @@ export function AvailabilitySelector({
     return buckets;
   }, [groundSlots]);
 
-  // Slot click handler with contiguity + custom session duration enforcement
+  // Slot click handler with contiguity + custom session duration + merged block support
   const handleSlotToggle = (slot: SlotItem) => {
     const slotId = slot.slotId || slot.id || '';
+    const cardAtomicIds = getCardAtomicIds(slot);
     const isAvail = slot.status === 'AVAILABLE' || slot.state === 'AVAILABLE';
-    if (!isAvail) return;
+    if (!isAvail || cardAtomicIds.length === 0) return;
 
     if (selectedSessionDuration !== null) {
       const sorted = [...groundSlots].sort(
@@ -523,11 +548,18 @@ export function AvailabilitySelector({
           const prev = sorted[i - 1]!;
           if (new Date(prev.endTime).getTime() !== new Date(cur.startTime).getTime()) break;
         }
-        collectedIds.push(cur.slotId || cur.id || '');
-        accumMinutes += Math.max(
+        const curDur = Math.max(
           1,
           Math.round((new Date(cur.endTime).getTime() - new Date(cur.startTime).getTime()) / 60000),
         );
+        if (accumMinutes + curDur > selectedSessionDuration && cur.isMergedSession) {
+          toast.error(
+            `This is a merged ${formatMatchDuration(curDur)} session block. Switch to "Tap Slots" or pick a longer duration.`,
+          );
+          return;
+        }
+        collectedIds.push(...getCardAtomicIds(cur));
+        accumMinutes += curDur;
         if (accumMinutes >= selectedSessionDuration) break;
       }
 
@@ -542,28 +574,30 @@ export function AvailabilitySelector({
       return;
     }
 
-    if (selectedSlotIds.includes(slotId)) {
-      setSelectedSlotIds(prev => prev.filter(id => id !== slotId));
+    if (isCardSelected(slot, selectedSlotIds)) {
+      const removeSet = new Set(cardAtomicIds);
+      setSelectedSlotIds(prev => prev.filter(id => !removeSet.has(id)));
       return;
     }
 
-    if (selectedSlotIds.length >= groundMaxSlots) {
-      toast.error(`Maximum ${groundMaxSlots} slots can be booked in a single reservation.`);
+    const nextTotalIds = Array.from(new Set([...selectedSlotIds, ...cardAtomicIds]));
+    const effectiveMax = Math.max(groundMaxSlots, cardAtomicIds.length);
+    if (nextTotalIds.length > effectiveMax) {
+      toast.error(`Maximum ${effectiveMax} slots can be booked in a single reservation.`);
       return;
     }
 
-    // Contiguity check: slot must be contiguous with existing selection
+    // Contiguity check: selected cards must be contiguous with existing selection
     if (selectedSlotIds.length > 0) {
-      const allSelectedSlots = groundSlots
-        .filter(
-          s => selectedSlotIds.includes(s.slotId || s.id || '') || (s.slotId || s.id) === slotId,
-        )
+      const nextIdSet = new Set(nextTotalIds);
+      const allSelectedCards = groundSlots
+        .filter(s => getCardAtomicIds(s).some(id => nextIdSet.has(id)))
         .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 
       let isContiguous = true;
-      for (let i = 0; i < allSelectedSlots.length - 1; i++) {
-        const cur = allSelectedSlots[i];
-        const next = allSelectedSlots[i + 1];
+      for (let i = 0; i < allSelectedCards.length - 1; i++) {
+        const cur = allSelectedCards[i];
+        const next = allSelectedCards[i + 1];
         if (!cur || !next) continue;
         const curEnd = new Date(cur.endTime).getTime();
         const nextStart = new Date(next.startTime).getTime();
@@ -577,18 +611,18 @@ export function AvailabilitySelector({
         toast.info(
           'Selected slots must be contiguous without gaps. Selection updated to this slot.',
         );
-        setSelectedSlotIds([slotId]);
+        setSelectedSlotIds(cardAtomicIds);
         return;
       }
     }
 
-    setSelectedSlotIds(prev => [...prev, slotId]);
+    setSelectedSlotIds(nextTotalIds);
   };
 
-  // Selected slots objects sorted by start time
+  // Selected slot cards sorted by start time
   const selectedSlotsList = useMemo(() => {
     return groundSlots
-      .filter(s => selectedSlotIds.includes(s.slotId || s.id || ''))
+      .filter(s => isCardSelected(s, selectedSlotIds))
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
   }, [groundSlots, selectedSlotIds]);
 
@@ -1474,8 +1508,14 @@ function SlotBucketRow({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
         {slots.map(s => {
           const slotId = s.slotId || s._id || s.id || '';
-          const isSelected = selectedSlotIds.includes(slotId);
+          const isSelected = isCardSelected(s, selectedSlotIds);
           const isAvailable = s.status === 'AVAILABLE' || s.state === 'AVAILABLE';
+          const mergedDur =
+            s.durationMinutes ||
+            Math.max(
+              30,
+              Math.round((new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 60000),
+            );
 
           const startStr = new Date(s.startTime).toLocaleTimeString('en-US', {
             hour: 'numeric',
@@ -1499,11 +1539,24 @@ function SlotBucketRow({
               className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
                 isSelected
                   ? 'bg-primary border-primary text-primary-foreground font-bold shadow-sm cursor-pointer'
-                  : isAvailable
-                    ? 'bg-card border-border hover:border-primary/60 text-foreground cursor-pointer hover:shadow-xs'
-                    : 'bg-muted/40 border-transparent text-muted-foreground/40 cursor-not-allowed'
+                  : s.isMergedSession && isAvailable
+                    ? 'bg-emerald-500/10 border-emerald-500/50 hover:border-emerald-500 text-foreground cursor-pointer hover:shadow-xs'
+                    : isAvailable
+                      ? 'bg-card border-border hover:border-primary/60 text-foreground cursor-pointer hover:shadow-xs'
+                      : 'bg-muted/40 border-transparent text-muted-foreground/40 cursor-not-allowed'
               }`}
             >
+              {s.isMergedSession && (
+                <span
+                  className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded mb-1 ${
+                    isSelected
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {formatMatchDuration(mergedDur)} Merged
+                </span>
+              )}
               <span className="text-xs font-bold leading-tight">{startStr}</span>
               <span className="text-[10px] opacity-80 mt-0.5">{endStr}</span>
               <span className="text-[11px] font-semibold mt-1 flex items-center gap-1">
