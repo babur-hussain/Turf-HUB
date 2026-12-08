@@ -101,6 +101,31 @@ export class OwnerBookingResponseDto {
   @ApiPropertyOptional({ example: 'Regular customer' })
   notes?: string;
 
+  @ApiPropertyOptional({ example: 'FIRST50' })
+  couponCode?: string;
+
+  @ApiPropertyOptional({ example: 'Turf Kings XI' })
+  teamName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Equipment / add-on items included in this booking',
+  })
+  addOns?: Array<{
+    id?: string;
+    name: string;
+    pricePaise: number;
+    quantity: number;
+  }>;
+
+  @ApiPropertyOptional({
+    description: 'Player squad roster attached to this booking',
+  })
+  players?: Array<{
+    name: string;
+    phone?: string;
+    role?: string;
+  }>;
+
   @ApiProperty()
   createdAt!: Date;
 }

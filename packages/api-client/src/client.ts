@@ -344,10 +344,20 @@ export class ApiClient {
             params: { date: params.date },
           })
         : this.get('/owner/calendar', { params }),
+    getBookingsSummary: (venueId?: string) =>
+      this.get('/owner/bookings/summary', { params: venueId ? { venueId } : undefined }),
     getBookings: (params?: Record<string, any>) => this.get('/owner/bookings', { params }),
     getBookingById: (id: string) => this.get(`/owner/bookings/${id}`),
     createWalkIn: (payload: any, options?: RequestOptions) =>
       this.post('/owner/bookings/walk-in', payload, options),
+    checkInBooking: (id: string, payload: { qrToken?: string; bookingCode?: string }) =>
+      this.post(`/owner/bookings/${id}/check-in`, payload),
+    markBookingNoShow: (id: string, payload?: { reason?: string }) =>
+      this.post(`/owner/bookings/${id}/no-show`, payload || {}),
+    cancelBooking: (id: string, payload: { reason: string }) =>
+      this.post(`/owner/bookings/${id}/cancel`, payload),
+    updateBookingNotes: (id: string, notes: string) =>
+      this.patch(`/owner/bookings/${id}/notes`, { notes }),
     getPricing: (params?: Record<string, any>) => this.get('/owner/pricing', { params }),
     getPayoutsStatement: (params?: Record<string, any>) =>
       this.get('/owner/payouts/statement', { params }),

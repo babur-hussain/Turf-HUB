@@ -195,6 +195,10 @@ export class OwnerBookingController {
           }
         : undefined,
       notes: booking.notes,
+      couponCode: booking.couponCode,
+      teamName: booking.teamName,
+      addOns: Array.isArray(booking.addOns) ? booking.addOns : undefined,
+      players: Array.isArray(booking.players) ? booking.players : undefined,
       createdAt: booking.createdAt,
     };
   }
