@@ -40,9 +40,13 @@ import {
 import { cn } from '@/lib/utils';
 import { PricingRuleFormModal, ManualSlotOverrideModal } from './PricingRuleFormModal';
 import { PricingRulesKanbanBoard } from './PricingRulesKanbanBoard';
-import { SlotPricingGridEditor } from './SlotPricingGridEditor';
+import {
+  SlotPricingGridEditor,
+  type CustomDurationQuickSavePayload,
+} from './SlotPricingGridEditor';
 
 const BASE_GRID_OPTIONS = [
+  { value: 15, label: '15 min (Enables 45m, 75m, 90m, 105m, 120m, 180m)' },
   { value: 30, label: '30 min (Best for mixing 1h, 1.5h, 2h, 3h)' },
   { value: 45, label: '45 min' },
   { value: 60, label: '60 min (Standard 1 hr)' },
@@ -490,6 +494,63 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
       await loadSimulation();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to update ground durations'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleQuickSaveCustomDuration = async (patch: CustomDurationQuickSavePayload) => {
+    if (!selectedGroundId) return;
+    setSubmitting(true);
+    try {
+      const nextBase = patch.baseSlotDurationMinutes ?? baseSlotDuration;
+      const nextSessions =
+        patch.addSessionDurationMinutes !== undefined
+          ? Array.from(new Set([...allowedSessions, patch.addSessionDurationMinutes])).sort(
+              (a, b) => a - b,
+            )
+          : patch.baseSlotDurationMinutes !== undefined
+            ? allowedSessions.filter(d => d % nextBase === 0).length > 0
+              ? allowedSessions.filter(d => d % nextBase === 0)
+              : [nextBase]
+            : allowedSessions;
+
+      const nextPackages = [...packageDiscounts];
+      if (
+        patch.addSessionDurationMinutes &&
+        (patch.packageDiscountBps || patch.packageFixedTotalPaise)
+      ) {
+        const idx = nextPackages.findIndex(
+          p => p.durationMinutes === patch.addSessionDurationMinutes,
+        );
+        const entry = {
+          durationMinutes: patch.addSessionDurationMinutes,
+          discountBps: patch.packageDiscountBps,
+          fixedTotalPaise: patch.packageFixedTotalPaise,
+          label: patch.packageLabel,
+          active: true,
+        };
+        if (idx >= 0) nextPackages[idx] = entry;
+        else nextPackages.push(entry);
+      }
+
+      const payload = {
+        slotDurationMinutes: nextBase,
+        autoAlignBaseGrid: patch.autoAlignBaseGrid,
+        allowedSessionDurations: nextSessions,
+        sessionPackageDiscounts: nextPackages,
+      };
+      if (mode === 'admin') {
+        await pricingApi.adminUpdateGroundDurations(selectedGroundId, payload);
+      } else {
+        await pricingApi.ownerUpdateGround(selectedGroundId, payload);
+      }
+      toast.success('Custom slot grid & session duration updated');
+      await loadVenuesAndGrounds(selectedGroundId);
+      await loadGroundWorkspace(selectedGroundId);
+      await loadSimulation();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to update slot duration'));
     } finally {
       setSubmitting(false);
     }
@@ -1171,12 +1232,14 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
           toDate={simTo}
           occupancyPct={simOccupancy}
           sessionDurationMinutes={simSessionDuration}
+          baseSlotDurationMinutes={baseSlotDuration}
           allowedSessions={allowedSessions}
           isSubmitting={submitting}
           onShiftWeek={handleShiftWeek}
           onChangeOccupancy={setSimOccupancy}
           onChangeSessionDuration={setSimSessionDuration}
           onApplyBatchOverride={handleSaveManualOverride}
+          onSaveCustomDuration={handleQuickSaveCustomDuration}
         />
       )}
 

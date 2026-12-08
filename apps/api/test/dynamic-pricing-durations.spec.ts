@@ -8,7 +8,11 @@ import {
 } from '@turfhub/shared';
 import { PricingHelper } from '../src/modules/pricing/helpers/pricing.helper';
 import { buildManualOverrideRulePayloads } from '../src/modules/pricing/helpers/pricing-rule-builder.helper';
-import { validateSessionDurations } from '../src/modules/venues/services/owner-ground.service';
+import {
+  resolveAlignedBaseDuration,
+  validateOperatingHours,
+  validateSessionDurations,
+} from '../src/modules/venues/services/owner-ground.service';
 
 describe('Dynamic Pricing Engine, N-Day Manual Overrides & Custom Durations', () => {
   const timezone = 'Asia/Kolkata';
@@ -228,5 +232,17 @@ describe('Dynamic Pricing Engine, N-Day Manual Overrides & Custom Durations', ()
     expect(pkg.packageDiscountPaise).toBe(36000);
     expect(pkg.finalSubtotalPaise).toBe(324000);
     expect(pkg.packageLabel).toBe('3 Hr Tournament Pack');
+
+    // Auto-aligning base grid via GCD supports custom sessions (60+90 -> 30, 60+75 -> 15)
+    expect(resolveAlignedBaseDuration(60, [60, 90, 180], true)).toBe(30);
+    expect(resolveAlignedBaseDuration(60, [60, 75], true)).toBe(15);
+
+    // Admin allowTrailingRemainder permits custom slot durations (e.g. 75m/90m/120m on 06:00-23:00)
+    expect(() =>
+      validateOperatingHours([{ dayOfWeek: 1, open: '06:00', close: '23:00' }], 120, true),
+    ).not.toThrow();
+    expect(() =>
+      validateOperatingHours([{ dayOfWeek: 1, open: '06:00', close: '23:00' }], 120, false),
+    ).toThrow(/not divisible/);
   });
 });

@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { OwnerKanbanBoard, type KanbanColId } from './OwnerKanbanBoard';
-import { OwnerSlotGridEditor } from './OwnerSlotGridEditor';
+import { OwnerSlotGridEditor, type CustomDurationQuickSavePayload } from './OwnerSlotGridEditor';
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) return err.message;
@@ -52,6 +52,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 const BASE_GRID_OPTIONS = [
+  { value: 15, label: '15 min (Enables 45m, 75m, 90m, 105m, 120m, 180m)' },
   { value: 30, label: '30 min (Enables mixing 1h, 1.5h, 2h, 3h)' },
   { value: 45, label: '45 min' },
   { value: 60, label: '60 min (Standard 1 hr)' },
@@ -555,6 +556,57 @@ export function OwnerPricingStudio() {
     }
   };
 
+  const handleQuickSaveCustomDuration = async (patch: CustomDurationQuickSavePayload) => {
+    if (!selectedGroundId) return;
+    setSubmitting(true);
+    try {
+      const nextBase = patch.baseSlotDurationMinutes ?? baseGridMins;
+      const nextSessions =
+        patch.addSessionDurationMinutes !== undefined
+          ? Array.from(new Set([...allowedSessions, patch.addSessionDurationMinutes])).sort(
+              (a, b) => a - b,
+            )
+          : patch.baseSlotDurationMinutes !== undefined
+            ? allowedSessions.filter(d => d % nextBase === 0).length > 0
+              ? allowedSessions.filter(d => d % nextBase === 0)
+              : [nextBase]
+            : allowedSessions;
+
+      const nextPackages = [...packages];
+      if (
+        patch.addSessionDurationMinutes &&
+        (patch.packageDiscountBps || patch.packageFixedTotalPaise)
+      ) {
+        const idx = nextPackages.findIndex(
+          p => p.durationMinutes === patch.addSessionDurationMinutes,
+        );
+        const entry = {
+          durationMinutes: patch.addSessionDurationMinutes,
+          discountBps: patch.packageDiscountBps,
+          fixedTotalPaise: patch.packageFixedTotalPaise,
+          label: patch.packageLabel,
+          active: true,
+        };
+        if (idx >= 0) nextPackages[idx] = entry;
+        else nextPackages.push(entry);
+      }
+
+      await pricingApi.ownerUpdateGround(selectedGroundId, {
+        slotDurationMinutes: nextBase,
+        autoAlignBaseGrid: patch.autoAlignBaseGrid,
+        allowedSessionDurations: nextSessions,
+        sessionPackageDiscounts: nextPackages,
+      });
+      toast.success('Custom grid slot & session durations updated');
+      await loadVenues(selectedGroundId);
+      await loadPreview();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to update slot duration'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const shiftWeek = (daysDelta: number) => {
     const f = new Date(`${fromDate}T00:00:00Z`);
     const t = new Date(`${toDate}T00:00:00Z`);
@@ -777,12 +829,14 @@ export function OwnerPricingStudio() {
           toDate={toDate}
           occupancyPct={occupancyPct}
           sessionDurationMinutes={sessionViewMins}
+          baseSlotDurationMinutes={baseGridMins}
           allowedSessions={allowedSessions}
           isSubmitting={submitting}
           onShiftWeek={shiftWeek}
           onChangeOccupancy={setOccupancyPct}
           onChangeSessionDuration={setSessionViewMins}
           onApplyBatchOverride={handleApplyManualOverride}
+          onSaveCustomDuration={handleQuickSaveCustomDuration}
         />
       )}
 

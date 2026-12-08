@@ -19,7 +19,10 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckSquare,
+  Clock,
+  GripHorizontal,
   Info,
+  Layers,
   Lock,
   Sparkles,
   TrendingDown,
@@ -30,6 +33,7 @@ import { cn } from '@/lib/utils';
 
 interface GridCellCoord {
   date: string;
+  rowIndex: number;
   startTime: string;
   endTime: string;
 }
@@ -50,6 +54,20 @@ function formatDurationLabel(mins: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+export interface CustomDurationQuickSavePayload {
+  baseSlotDurationMinutes?: number;
+  addSessionDurationMinutes?: number;
+  packageDiscountBps?: number;
+  packageFixedTotalPaise?: number;
+  packageLabel?: string;
+  autoAlignBaseGrid?: boolean;
+}
+
 export interface SlotPricingGridEditorProps {
   previewData: PricingPreviewResponseDto | null;
   loading?: boolean;
@@ -57,12 +75,14 @@ export interface SlotPricingGridEditorProps {
   toDate: string;
   occupancyPct: number;
   sessionDurationMinutes: number;
+  baseSlotDurationMinutes?: number;
   allowedSessions: number[];
   isSubmitting?: boolean;
   onShiftWeek: (daysDelta: number) => void;
   onChangeOccupancy: (pct: number) => void;
   onChangeSessionDuration: (mins: number) => void;
   onApplyBatchOverride: (payload: ManualOverridePayload) => Promise<void>;
+  onSaveCustomDuration?: (payload: CustomDurationQuickSavePayload) => Promise<void>;
 }
 
 export function SlotPricingGridEditor({
@@ -72,16 +92,26 @@ export function SlotPricingGridEditor({
   toDate,
   occupancyPct,
   sessionDurationMinutes,
+  baseSlotDurationMinutes = 60,
   allowedSessions,
   isSubmitting = false,
   onShiftWeek,
   onChangeOccupancy,
   onChangeSessionDuration,
   onApplyBatchOverride,
+  onSaveCustomDuration,
 }: SlotPricingGridEditorProps) {
   const [selectedCells, setSelectedCells] = useState<Map<string, GridCellCoord>>(new Map());
   const [isDragging, setIsDragging] = useState(false);
   const [dragSelectMode, setDragSelectMode] = useState<'add' | 'remove'>('add');
+
+  // Cursor vertical slot-extending state
+  const [extendingAnchor, setExtendingAnchor] = useState<{
+    date: string;
+    startRowIndex: number;
+  } | null>(null);
+  const [extendingEndRow, setExtendingEndRow] = useState<number | null>(null);
+
   const [inspectedCell, setInspectedCell] = useState<{
     date: string;
     slot: PricingPreviewSlotDto;
@@ -99,11 +129,14 @@ export function SlotPricingGridEditor({
   const [batchLockPrice, setBatchLockPrice] = useState(true);
   const [batchName, setBatchName] = useState('');
 
+  // Custom Duration toolbar & bundle inputs
+  const [customBaseInput, setCustomBaseInput] = useState(String(baseSlotDurationMinutes || 60));
+  const [customSessionInput, setCustomSessionInput] = useState('');
+  const [bundleDiscountPct, setBundleDiscountPct] = useState('');
+
   useEffect(() => {
-    const onMouseUp = () => setIsDragging(false);
-    window.addEventListener('mouseup', onMouseUp);
-    return () => window.removeEventListener('mouseup', onMouseUp);
-  }, []);
+    setCustomBaseInput(String(baseSlotDurationMinutes || 60));
+  }, [baseSlotDurationMinutes]);
 
   // Build unique sorted time rows & date map
   const { days, timeRows, slotLookup } = useMemo(() => {
@@ -126,6 +159,35 @@ export function SlotPricingGridEditor({
     return { days: grid, timeRows: sortedTimes, slotLookup: lookup };
   }, [previewData]);
 
+  useEffect(() => {
+    const onMouseUp = () => {
+      if (extendingAnchor && extendingEndRow !== null) {
+        const minR = Math.min(extendingAnchor.startRowIndex, extendingEndRow);
+        const maxR = Math.max(extendingAnchor.startRowIndex, extendingEndRow);
+        const next = new Map<string, GridCellCoord>();
+        for (let rIdx = minR; rIdx <= maxR; rIdx++) {
+          const row = timeRows[rIdx];
+          if (!row) continue;
+          if (!slotLookup.has(cellKey(extendingAnchor.date, row.startTime))) continue;
+          next.set(cellKey(extendingAnchor.date, row.startTime), {
+            date: extendingAnchor.date,
+            rowIndex: rIdx,
+            startTime: row.startTime,
+            endTime: row.endTime,
+          });
+        }
+        if (next.size > 0) {
+          setSelectedCells(next);
+        }
+      }
+      setIsDragging(false);
+      setExtendingAnchor(null);
+      setExtendingEndRow(null);
+    };
+    window.addEventListener('mouseup', onMouseUp);
+    return () => window.removeEventListener('mouseup', onMouseUp);
+  }, [extendingAnchor, extendingEndRow, timeRows, slotLookup]);
+
   const toggleCell = (coord: GridCellCoord, modeOverride?: 'add' | 'remove') => {
     const k = cellKey(coord.date, coord.startTime);
     setSelectedCells(prev => {
@@ -137,11 +199,16 @@ export function SlotPricingGridEditor({
     });
   };
 
-  const selectRow = (row: { startTime: string; endTime: string }) => {
+  const selectRow = (rowIndex: number, row: { startTime: string; endTime: string }) => {
     const rowCoords: GridCellCoord[] = [];
     for (const d of days) {
       if (slotLookup.has(cellKey(d.date, row.startTime))) {
-        rowCoords.push({ date: d.date, startTime: row.startTime, endTime: row.endTime });
+        rowCoords.push({
+          date: d.date,
+          rowIndex,
+          startTime: row.startTime,
+          endTime: row.endTime,
+        });
       }
     }
     const allSelected = rowCoords.every(c => selectedCells.has(cellKey(c.date, c.startTime)));
@@ -158,11 +225,11 @@ export function SlotPricingGridEditor({
 
   const selectColumn = (date: string) => {
     const colCoords: GridCellCoord[] = [];
-    for (const row of timeRows) {
+    timeRows.forEach((row, rowIndex) => {
       if (slotLookup.has(cellKey(date, row.startTime))) {
-        colCoords.push({ date, startTime: row.startTime, endTime: row.endTime });
+        colCoords.push({ date, rowIndex, startTime: row.startTime, endTime: row.endTime });
       }
-    }
+    });
     const allSelected = colCoords.every(c => selectedCells.has(cellKey(c.date, c.startTime)));
     setSelectedCells(prev => {
       const next = new Map(prev);
@@ -181,24 +248,23 @@ export function SlotPricingGridEditor({
       const isWknd = d.dayName === 'Sat' || d.dayName === 'Sun';
       if (preset === 'WEEKENDS' && !isWknd) continue;
 
-      for (const row of timeRows) {
-        if (!slotLookup.has(cellKey(d.date, row.startTime))) continue;
-        if (preset === 'EVENINGS' && (row.startTime < '18:00' || row.startTime >= '22:00'))
-          continue;
-        if (preset === 'MORNINGS' && (row.startTime < '06:00' || row.startTime >= '11:00'))
-          continue;
+      timeRows.forEach((row, rowIndex) => {
+        if (!slotLookup.has(cellKey(d.date, row.startTime))) return;
+        if (preset === 'EVENINGS' && (row.startTime < '18:00' || row.startTime >= '22:00')) return;
+        if (preset === 'MORNINGS' && (row.startTime < '06:00' || row.startTime >= '11:00')) return;
         next.set(cellKey(d.date, row.startTime), {
           date: d.date,
+          rowIndex,
           startTime: row.startTime,
           endTime: row.endTime,
         });
-      }
+      });
     }
     setSelectedCells(next);
   };
 
   const selectionSummary = useMemo(() => {
-    const list = Array.from(selectedCells.values());
+    const list = Array.from(selectedCells.values()).sort((a, b) => a.rowIndex - b.rowIndex);
     const uniqueDates = Array.from(new Set(list.map(c => c.date))).sort();
     const uniqueWindowsMap = new Map<string, { startTime: string; endTime: string }>();
     for (const c of list) {
@@ -210,12 +276,82 @@ export function SlotPricingGridEditor({
     const uniqueWindows = Array.from(uniqueWindowsMap.values()).sort((a, b) =>
       a.startTime.localeCompare(b.startTime),
     );
-    return { count: list.length, uniqueDates, uniqueWindows };
-  }, [selectedCells]);
+
+    let extendedSpan: {
+      startTime: string;
+      endTime: string;
+      durationMinutes: number;
+      totalPaise: number;
+    } | null = null;
+    if (uniqueDates.length === 1 && list.length >= 1) {
+      let contiguous = true;
+      let totalPaise = 0;
+      for (let i = 0; i < list.length; i++) {
+        const cur = list[i]!;
+        totalPaise += slotLookup.get(cellKey(cur.date, cur.startTime))?.pricePaise || 0;
+        if (i > 0 && list[i - 1]!.endTime !== cur.startTime) {
+          contiguous = false;
+        }
+      }
+      if (contiguous) {
+        const first = list[0]!;
+        const last = list[list.length - 1]!;
+        let durMin = toMinutes(last.endTime) - toMinutes(first.startTime);
+        if (durMin <= 0) durMin += 1440;
+        extendedSpan = {
+          startTime: first.startTime,
+          endTime: last.endTime,
+          durationMinutes: durMin,
+          totalPaise,
+        };
+      }
+    }
+
+    return { count: list.length, uniqueDates, uniqueWindows, extendedSpan };
+  }, [selectedCells, slotLookup]);
+
+  const liveExtendPreview = useMemo(() => {
+    if (!extendingAnchor || extendingEndRow === null) return null;
+    const minR = Math.min(extendingAnchor.startRowIndex, extendingEndRow);
+    const maxR = Math.max(extendingAnchor.startRowIndex, extendingEndRow);
+    const first = timeRows[minR];
+    const last = timeRows[maxR];
+    if (!first || !last) return null;
+
+    let durMin = toMinutes(last.endTime) - toMinutes(first.startTime);
+    if (durMin <= 0) durMin += 1440;
+    let totalPaise = 0;
+    for (let rIdx = minR; rIdx <= maxR; rIdx++) {
+      const r = timeRows[rIdx];
+      if (!r) continue;
+      totalPaise += slotLookup.get(cellKey(extendingAnchor.date, r.startTime))?.pricePaise || 0;
+    }
+
+    return {
+      date: extendingAnchor.date,
+      minR,
+      maxR,
+      startTime: first.startTime,
+      endTime: last.endTime,
+      durationMinutes: durMin,
+      totalPaise,
+    };
+  }, [extendingAnchor, extendingEndRow, timeRows, slotLookup]);
 
   const handleApplyBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectionSummary.count === 0) return;
+
+    const targetWindows =
+      selectionSummary.extendedSpan &&
+      selectionSummary.extendedSpan.durationMinutes > baseSlotDurationMinutes
+        ? [
+            {
+              startTime: selectionSummary.extendedSpan.startTime,
+              endTime: selectionSummary.extendedSpan.endTime,
+            },
+          ]
+        : selectionSummary.uniqueWindows;
 
     const overrideMode: OverrideDurationModeType =
       batchScope === 'PERMANENT' ? 'PERMANENT' : 'TEMPORARY';
@@ -227,8 +363,10 @@ export function SlotPricingGridEditor({
           ? 'Grid Permanent Slot Rate'
           : batchScope === 'TEMPORARY_N'
             ? `${batchDaysCount}D Grid Slot Override`
-            : `Grid Override (${selectionSummary.uniqueDates.length}d)`),
-      timeWindows: selectionSummary.uniqueWindows,
+            : selectionSummary.extendedSpan
+              ? `${formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} Extended Slot Rate`
+              : `Grid Override (${selectionSummary.uniqueDates.length}d)`),
+      timeWindows: targetWindows,
       overrideMode,
       ...(batchScope === 'SELECTED_DATES'
         ? { specificDates: selectionSummary.uniqueDates }
@@ -256,113 +394,199 @@ export function SlotPricingGridEditor({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Control Toolbar */}
+    <div className={cn('space-y-4', extendingAnchor && 'cursor-ns-resize')}>
+      {/* Control Toolbar + Custom Duration Quick Bar */}
       <Card>
-        <CardContent className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          {/* Date Week Navigation + Presets */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2"
-                onClick={() => {
-                  setSelectedCells(new Map());
-                  onShiftWeek(-7);
-                }}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="px-2.5 text-xs font-semibold whitespace-nowrap">
-                {fromDate} → {toDate}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2"
-                onClick={() => {
-                  setSelectedCells(new Map());
-                  onShiftWeek(7);
-                }}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2"
+                  onClick={() => {
+                    setSelectedCells(new Map());
+                    onShiftWeek(-7);
+                  }}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="px-2.5 text-xs font-semibold whitespace-nowrap">
+                  {fromDate} → {toDate}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2"
+                  onClick={() => {
+                    setSelectedCells(new Map());
+                    onShiftWeek(7);
+                  }}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => quickSelectPreset('EVENINGS')}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
-              >
-                Evenings (18–22)
-              </button>
-              <button
-                type="button"
-                onClick={() => quickSelectPreset('MORNINGS')}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
-              >
-                Mornings (6–11)
-              </button>
-              <button
-                type="button"
-                onClick={() => quickSelectPreset('WEEKENDS')}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
-              >
-                Weekends
-              </button>
-              {selectedCells.size > 0 && (
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedCells(new Map())}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors"
+                  onClick={() => quickSelectPreset('EVENINGS')}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
                 >
-                  Clear ({selectedCells.size})
+                  Evenings (18–22)
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => quickSelectPreset('MORNINGS')}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
+                >
+                  Mornings (6–11)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => quickSelectPreset('WEEKENDS')}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 transition-colors"
+                >
+                  Weekends
+                </button>
+                {selectedCells.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCells(new Map())}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors"
+                  >
+                    Clear ({selectedCells.size})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2 min-w-[190px]">
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  Occupancy: <strong className="text-foreground">{occupancyPct}%</strong>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={occupancyPct}
+                  onChange={e => onChangeOccupancy(Number(e.target.value))}
+                  className="w-24 accent-primary"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">View:</span>
+                <select
+                  value={sessionDurationMinutes}
+                  onChange={e => onChangeSessionDuration(Number(e.target.value))}
+                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold"
+                >
+                  <option value={0}>Single Slot</option>
+                  {allowedSessions.map(d => (
+                    <option key={d} value={d}>
+                      {formatDurationLabel(d)} Session
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
-          {/* Occupancy & Session Bundle Controls */}
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 min-w-[190px]">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                Occupancy: <strong className="text-foreground">{occupancyPct}%</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={occupancyPct}
-                onChange={e => onChangeOccupancy(Number(e.target.value))}
-                className="w-24 accent-primary"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">View:</span>
-              <select
-                value={sessionDurationMinutes}
-                onChange={e => onChangeSessionDuration(Number(e.target.value))}
-                className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold"
-              >
-                <option value={0}>Single Slot</option>
-                {allowedSessions.map(d => (
-                  <option key={d} value={d}>
-                    {formatDurationLabel(d)} Session
-                  </option>
+          {onSaveCustomDuration && (
+            <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-muted-foreground flex items-center gap-1 mr-1">
+                  <Clock className="h-3.5 w-3.5 text-primary" />
+                  Grid Slot Size:
+                </span>
+                {[15, 30, 45, 60, 90, 120, 180].map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => onSaveCustomDuration({ baseSlotDurationMinutes: m })}
+                    className={cn(
+                      'px-2 py-1 rounded-md border font-semibold transition-colors',
+                      baseSlotDurationMinutes === m
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background border-border text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {formatDurationLabel(m)}
+                  </button>
                 ))}
-              </select>
+                <div className="flex items-center gap-1 ml-1">
+                  <Input
+                    type="number"
+                    min={15}
+                    max={480}
+                    step={5}
+                    value={customBaseInput}
+                    onChange={e => setCustomBaseInput(e.target.value)}
+                    placeholder="Min"
+                    className="h-7 w-16 text-xs font-bold"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      const mins = Number(customBaseInput);
+                      if (mins >= 15 && mins <= 480) {
+                        onSaveCustomDuration({ baseSlotDurationMinutes: mins });
+                      }
+                    }}
+                  >
+                    Set Custom Base
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="number"
+                  min={15}
+                  max={720}
+                  step={5}
+                  value={customSessionInput}
+                  onChange={e => setCustomSessionInput(e.target.value)}
+                  placeholder="Add custom session (e.g. 90, 135, 180m)"
+                  className="h-7 w-52 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={isSubmitting || !customSessionInput}
+                  onClick={async () => {
+                    const mins = Number(customSessionInput);
+                    if (mins >= 15 && mins <= 720) {
+                      await onSaveCustomDuration({
+                        addSessionDurationMinutes: mins,
+                        autoAlignBaseGrid: true,
+                      });
+                      setCustomSessionInput('');
+                    }
+                  }}
+                >
+                  + Add Session
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Matrix Legend */}
+      {/* Matrix Legend + Extend Tip */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -379,15 +603,24 @@ export function SlotPricingGridEditor({
           </span>
           <span className="flex items-center gap-1.5 text-amber-500 font-medium">
             <span className="w-2.5 h-2.5 rounded-sm bg-amber-500/20 border border-amber-500/50 inline-block" />{' '}
-            Locked / Manual Override
-          </span>
-          <span className="flex items-center gap-1.5 text-primary font-semibold">
-            <span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" /> Selected for Edit
+            Locked Override
           </span>
         </div>
-        <span className="text-muted-foreground">
-          Tip: Click, drag across cells, or tap any Row / Column header to multi-select
-        </span>
+
+        <div className="flex items-center gap-2">
+          {liveExtendPreview ? (
+            <Badge className="bg-emerald-600 text-white font-bold">
+              Extending {liveExtendPreview.date}: {liveExtendPreview.startTime} →{' '}
+              {liveExtendPreview.endTime} ({formatDurationLabel(liveExtendPreview.durationMinutes)}{' '}
+              · {formatPaiseShort(liveExtendPreview.totalPaise)})
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground flex items-center gap-1">
+              <GripHorizontal className="h-3.5 w-3.5 text-primary" />
+              Drag any cell&apos;s bottom handle down with cursor to extend slot duration
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Spreadsheet Slot Matrix Grid */}
@@ -434,10 +667,10 @@ export function SlotPricingGridEditor({
                 </tr>
               </thead>
               <tbody>
-                {timeRows.map(row => (
+                {timeRows.map((row, rowIndex) => (
                   <tr key={row.startTime} className="border-b last:border-b-0 border-border/60">
                     <th
-                      onClick={() => selectRow(row)}
+                      onClick={() => selectRow(rowIndex, row)}
                       className="sticky left-0 z-10 bg-card/95 backdrop-blur px-3 py-2 text-left border-r border-border cursor-pointer hover:bg-primary/10 transition-colors"
                       title="Click row header to select this time across all visible days"
                     >
@@ -459,6 +692,13 @@ export function SlotPricingGridEditor({
 
                       const k = cellKey(d.date, row.startTime);
                       const isSelected = selectedCells.has(k);
+                      const isInLiveExtend =
+                        liveExtendPreview !== null &&
+                        liveExtendPreview.date === d.date &&
+                        rowIndex >= liveExtendPreview.minR &&
+                        rowIndex <= liveExtendPreview.maxR;
+                      const isExtendBottom = isInLiveExtend && rowIndex === liveExtendPreview?.maxR;
+
                       const shownPaise = slot.sessionPreview?.finalSubtotalPaise ?? slot.pricePaise;
                       const isSurge = !slot.hasManualOverride && slot.dynamicDeltaPaise > 0;
                       const isDeal = !slot.hasManualOverride && slot.dynamicDeltaPaise < 0;
@@ -467,13 +707,14 @@ export function SlotPricingGridEditor({
                         <td
                           key={d.date}
                           onMouseDown={e => {
-                            if (e.button !== 0) return;
+                            if (e.button !== 0 || extendingAnchor) return;
                             const nextMode = isSelected ? 'remove' : 'add';
                             setDragSelectMode(nextMode);
                             setIsDragging(true);
                             toggleCell(
                               {
                                 date: d.date,
+                                rowIndex,
                                 startTime: row.startTime,
                                 endTime: row.endTime,
                               },
@@ -481,30 +722,38 @@ export function SlotPricingGridEditor({
                             );
                           }}
                           onMouseEnter={() => {
-                            if (!isDragging) return;
-                            toggleCell(
-                              {
-                                date: d.date,
-                                startTime: row.startTime,
-                                endTime: row.endTime,
-                              },
-                              dragSelectMode,
-                            );
+                            if (extendingAnchor && extendingAnchor.date === d.date) {
+                              setExtendingEndRow(rowIndex);
+                              return;
+                            }
+                            if (isDragging) {
+                              toggleCell(
+                                {
+                                  date: d.date,
+                                  rowIndex,
+                                  startTime: row.startTime,
+                                  endTime: row.endTime,
+                                },
+                                dragSelectMode,
+                              );
+                            }
                           }}
                           className="p-1 border-r last:border-r-0 border-border/50 align-middle"
                         >
                           <div
                             className={cn(
-                              'group relative rounded-xl p-2 border text-center transition-all cursor-pointer min-h-[56px] flex flex-col items-center justify-center',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-md ring-2 ring-primary/40'
-                                : slot.hasManualOverride
-                                  ? 'bg-amber-500/10 border-amber-500/45 hover:border-amber-500'
-                                  : isSurge
-                                    ? 'bg-rose-500/10 border-rose-500/35 hover:border-rose-500'
-                                    : isDeal
-                                      ? 'bg-emerald-500/10 border-emerald-500/35 hover:border-emerald-500'
-                                      : 'bg-background/60 border-border/70 hover:border-primary/50 hover:bg-muted/40',
+                              'group relative rounded-xl p-2 pb-3 border text-center transition-all cursor-pointer min-h-[60px] flex flex-col items-center justify-center',
+                              isInLiveExtend
+                                ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40 text-foreground'
+                                : isSelected
+                                  ? 'bg-primary text-primary-foreground border-primary shadow-md ring-2 ring-primary/40'
+                                  : slot.hasManualOverride
+                                    ? 'bg-amber-500/10 border-amber-500/45 hover:border-amber-500'
+                                    : isSurge
+                                      ? 'bg-rose-500/10 border-rose-500/35 hover:border-rose-500'
+                                      : isDeal
+                                        ? 'bg-emerald-500/10 border-emerald-500/35 hover:border-emerald-500'
+                                        : 'bg-background/60 border-border/70 hover:border-primary/50 hover:bg-muted/40',
                             )}
                           >
                             <div className="flex items-center gap-1 font-extrabold text-xs">
@@ -555,6 +804,13 @@ export function SlotPricingGridEditor({
                               </span>
                             ) : null}
 
+                            {isExtendBottom && liveExtendPreview && (
+                              <div className="mt-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold">
+                                {formatDurationLabel(liveExtendPreview.durationMinutes)} ·{' '}
+                                {formatPaiseShort(liveExtendPreview.totalPaise)}
+                              </div>
+                            )}
+
                             <button
                               type="button"
                               onMouseDown={e => e.stopPropagation()}
@@ -572,6 +828,34 @@ export function SlotPricingGridEditor({
                             >
                               <Info className="h-3 w-3" />
                             </button>
+
+                            {/* Cursor Vertical Extend Handle */}
+                            <div
+                              onMouseDown={e => {
+                                e.stopPropagation();
+                                if (e.button !== 0) return;
+                                setExtendingAnchor({ date: d.date, startRowIndex: rowIndex });
+                                setExtendingEndRow(rowIndex);
+                              }}
+                              title="Drag down with cursor to extend slot duration"
+                              className={cn(
+                                'absolute bottom-0.5 left-3 right-3 h-2 flex items-center justify-center rounded-full cursor-ns-resize transition-opacity',
+                                isSelected || isInLiveExtend
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover:opacity-100',
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'w-8 h-1 rounded-full',
+                                  isInLiveExtend
+                                    ? 'bg-emerald-500'
+                                    : isSelected
+                                      ? 'bg-primary-foreground/80'
+                                      : 'bg-primary/70',
+                                )}
+                              />
+                            </div>
                           </div>
                         </td>
                       );
@@ -620,7 +904,7 @@ export function SlotPricingGridEditor({
         </Card>
       )}
 
-      {/* Floating Batch Slot Editor Dock (Visible when cells are selected) */}
+      {/* Floating Batch Slot Editor Dock */}
       {selectionSummary.count > 0 && (
         <Card className="border-amber-500/50 bg-card shadow-xl sticky bottom-4 z-30">
           <CardContent className="p-4 space-y-4">
@@ -630,10 +914,21 @@ export function SlotPricingGridEditor({
                   <CheckSquare className="h-3.5 w-3.5" />
                   {selectionSummary.count} slot cell{selectionSummary.count > 1 ? 's' : ''} selected
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {selectionSummary.uniqueWindows.length} time window(s) across{' '}
-                  {selectionSummary.uniqueDates.length} day(s)
-                </span>
+                {selectionSummary.extendedSpan && selectionSummary.count > 1 ? (
+                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1">
+                    <Clock className="h-3 w-3" />
+                    Extended: {selectionSummary.extendedSpan.startTime}–
+                    {selectionSummary.extendedSpan.endTime} (
+                    {formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)} /{' '}
+                    {selectionSummary.extendedSpan.durationMinutes}m ·{' '}
+                    {formatPaiseShort(selectionSummary.extendedSpan.totalPaise)})
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    {selectionSummary.uniqueWindows.length} time window(s) across{' '}
+                    {selectionSummary.uniqueDates.length} day(s)
+                  </span>
+                )}
               </div>
               <Button
                 type="button"
@@ -645,6 +940,57 @@ export function SlotPricingGridEditor({
                 Cancel Selection
               </Button>
             </div>
+
+            {onSaveCustomDuration &&
+              selectionSummary.extendedSpan &&
+              selectionSummary.extendedSpan.durationMinutes > baseSlotDurationMinutes && (
+                <div className="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5" />
+                      Save Extended Span as Custom Player Session (
+                      {selectionSummary.extendedSpan.durationMinutes} min)
+                    </div>
+                    <p className="text-muted-foreground">
+                      Publishes {formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)}{' '}
+                      to bookable durations with an optional bundle % discount.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={70}
+                      value={bundleDiscountPct}
+                      onChange={e => setBundleDiscountPct(e.target.value)}
+                      placeholder="Pack % off"
+                      className="h-8 w-24 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSubmitting}
+                      onClick={async () => {
+                        const dur = selectionSummary.extendedSpan!.durationMinutes;
+                        await onSaveCustomDuration({
+                          addSessionDurationMinutes: dur,
+                          autoAlignBaseGrid: true,
+                          ...(bundleDiscountPct && Number(bundleDiscountPct) > 0
+                            ? {
+                                packageDiscountBps: Math.round(Number(bundleDiscountPct) * 100),
+                                packageLabel: `${formatDurationLabel(dur)} Extended Pack`,
+                              }
+                            : {}),
+                        });
+                        setBundleDiscountPct('');
+                      }}
+                    >
+                      Save {formatDurationLabel(selectionSummary.extendedSpan.durationMinutes)}{' '}
+                      Session
+                    </Button>
+                  </div>
+                </div>
+              )}
 
             <form
               onSubmit={handleApplyBatch}
@@ -778,7 +1124,9 @@ export function SlotPricingGridEditor({
                   <CalendarClock className="h-4 w-4" />
                   {isSubmitting
                     ? 'Applying to Grid...'
-                    : `Apply Price Override to ${selectionSummary.uniqueWindows.length} Slot Window(s)`}
+                    : selectionSummary.extendedSpan && selectionSummary.count > 1
+                      ? `Apply Override to Extended ${selectionSummary.extendedSpan.startTime}–${selectionSummary.extendedSpan.endTime}`
+                      : `Apply Price Override to ${selectionSummary.uniqueWindows.length} Slot Window(s)`}
                 </Button>
               </div>
             </form>
