@@ -8,6 +8,7 @@ import {
   summarizeMatchRules,
   type JsonConfigSchema,
 } from '@/components/scoring/SchemaConfigForm';
+import { normalizeCatalogueSportItem } from '@/lib/scoring/hooks';
 
 describe('Group 1: SchemaConfigForm & Pack Rules Summary', () => {
   it('renders fields dynamically for every registered sport pack config schema', () => {
@@ -68,5 +69,37 @@ describe('Group 1: SchemaConfigForm & Pack Rules Summary', () => {
     expect(hasPermission(TenantRole.STAFF, TenantPermission.MATCH_CREATE)).toBe(true);
     expect(hasPermission(TenantRole.STAFF, TenantPermission.MATCH_CORRECT)).toBe(false);
     expect(hasPermission(TenantRole.STAFF, TenantPermission.MATCH_DELETE)).toBe(false);
+  });
+
+  it('normalizes /meta/sports entries missing explicit label field to name/labels.en', () => {
+    const normalizedFootball = normalizeCatalogueSportItem({
+      key: 'FOOTBALL',
+      name: 'Football',
+      packId: 'FOOTBALL',
+      enabled: true,
+      labels: { en: 'Football', hi: 'फ़ुटबॉल' },
+      allowedTeamSizes: { min: 3, max: 11, recommended: [5, 7, 11] },
+      variants: [
+        {
+          variantId: '5-a-side',
+          labelKey: 'sports.football.variants.fiveASide',
+          defaultTeamSize: 5,
+          configDefaults: {},
+        },
+      ],
+    });
+    expect(normalizedFootball.label).toBe('Football');
+    expect(normalizedFootball.supportedTeamSizes).toEqual({
+      min: 3,
+      max: 11,
+      recommended: [5, 7, 11],
+    });
+
+    const normalizedFallback = normalizeCatalogueSportItem({
+      key: 'TABLE_TENNIS',
+      packId: 'TABLE_TENNIS',
+      enabled: true,
+    });
+    expect(normalizedFallback.label).toBe('Table Tennis');
   });
 });

@@ -16,12 +16,21 @@ export interface CatalogueVariant {
 export interface CatalogueSportItem {
   key: string;
   label: string;
+  name?: string;
+  labels?: {
+    en?: string;
+    hi?: string;
+  };
   packId: string;
   packVersion: string;
   family: string;
   category: string;
   iconKey: string;
   enabled: boolean;
+  scorable?: boolean;
+  defaultVariant?: string;
+  defaultTeamSize?: number;
+  typicalDurationMinutes?: number;
   defaultDepth: 'QUICK' | 'STANDARD' | 'DETAILED';
   supportedDepths: Array<'QUICK' | 'STANDARD' | 'DETAILED'>;
   supportedTeamSizes: { min: number; max: number; recommended: number[] };
@@ -32,6 +41,70 @@ export interface CatalogueSportItem {
     required?: string[];
   };
   defaultConfig: Record<string, unknown>;
+  warning?: string;
+}
+
+function formatCatalogueSportKey(rawKey?: string): string {
+  const key = String(rawKey || '').trim();
+  if (!key) return 'Sport';
+  return key
+    .split('_')
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
+export interface RawCatalogueSportInput extends Omit<Partial<CatalogueSportItem>, 'variants'> {
+  sportId?: string;
+  allowedTeamSizes?: CatalogueSportItem['supportedTeamSizes'];
+  variants?: ReadonlyArray<CatalogueVariant | Record<string, unknown>>;
+}
+
+export function normalizeCatalogueSportItem(raw: RawCatalogueSportInput): CatalogueSportItem {
+  const key = String(raw?.key || raw?.sportId || raw?.packId || 'CUSTOM_POINTS').toUpperCase();
+  const packId = String(raw?.packId || raw?.sportId || key).toUpperCase();
+  const displayLabel =
+    String(raw?.label || '').trim() ||
+    String(raw?.name || '').trim() ||
+    String(raw?.labels?.en || '').trim() ||
+    formatCatalogueSportKey(key);
+
+  const teamSizes = raw?.supportedTeamSizes ||
+    raw?.allowedTeamSizes || {
+      min: 1,
+      max: 15,
+      recommended: [5],
+    };
+
+  return {
+    ...raw,
+    key,
+    packId,
+    label: displayLabel,
+    name: String(raw?.name || displayLabel),
+    labels: raw?.labels || { en: displayLabel },
+    packVersion: String(raw?.packVersion || '1.0.0'),
+    family: String(raw?.family || 'custom'),
+    category: String(raw?.category || 'CUSTOM'),
+    iconKey: String(raw?.iconKey || key.toLowerCase()),
+    enabled: Boolean(raw?.enabled ?? true),
+    defaultDepth: (raw?.defaultDepth || 'QUICK') as 'QUICK' | 'STANDARD' | 'DETAILED',
+    supportedDepths: Array.isArray(raw?.supportedDepths)
+      ? raw.supportedDepths
+      : ['QUICK', 'STANDARD', 'DETAILED'],
+    supportedTeamSizes: {
+      min: Number(teamSizes.min ?? 1),
+      max: Number(teamSizes.max ?? 15),
+      recommended: Array.isArray(teamSizes.recommended) ? teamSizes.recommended : [5],
+    },
+    variants: Array.isArray(raw?.variants) ? (raw.variants as CatalogueVariant[]) : [],
+    configSchema:
+      raw?.configSchema && typeof raw.configSchema === 'object'
+        ? raw.configSchema
+        : { type: 'object', properties: {} },
+    defaultConfig:
+      raw?.defaultConfig && typeof raw.defaultConfig === 'object' ? raw.defaultConfig : {},
+  };
 }
 
 export interface OwnerVenueOption {
@@ -125,7 +198,9 @@ export function useSportsCatalogue() {
     queryKey: ['meta', 'sports'],
     queryFn: async () => {
       const api = getScoringApi();
-      return (await api.getSportsCatalogue()) as CatalogueSportItem[];
+      const raw = await api.getSportsCatalogue();
+      if (!Array.isArray(raw)) return [];
+      return raw.map(normalizeCatalogueSportItem);
     },
     staleTime: 5 * 60_000,
   });

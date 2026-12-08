@@ -385,7 +385,7 @@ export default function OwnerMatchesListPage() {
             aria-label="Filter by date"
             value={dateFilter}
             onChange={e => setDateFilter(e.target.value)}
-            className="w-auto min-h-[42px] h-[42px] bg-card text-xs sm:text-sm"
+            className="w-auto min-h-[42px] h-[42px] bg-card text-foreground text-xs sm:text-sm dark:[color-scheme:dark]"
           />
 
           {hasFiltersActive && (

@@ -7,16 +7,21 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUp,
+  CalendarClock,
   Check,
   Eye,
   Play,
   Plus,
+  RotateCcw,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   Trash2,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { defaultPackRegistry } from '@turfhub/scoring-engine';
 import type { MatchVisibility, ScoringDepth } from '@turfhub/api-client';
@@ -36,7 +41,7 @@ import { getTeamContrastToken } from '@/components/scoring/team-contrast';
 import { getScoringApi, isHttpStatusError, useScoringPermissions } from '@/lib/scoring/api';
 import {
   type CatalogueSportItem,
-  type CatalogueVariant,
+  normalizeCatalogueSportItem,
   useMatchSuggestions,
   useOwnerVenues,
   useRecentParticipants,
@@ -45,7 +50,7 @@ import {
 } from '@/lib/scoring/hooks';
 import { toast } from 'sonner';
 
-const DRAFT_STORAGE_KEY = 'turfhub_match_wizard_draft_v1';
+const DRAFT_STORAGE_KEY = 'turfhub_match_wizard_draft_v2';
 
 interface DraftParticipant {
   participantId: string;
@@ -153,33 +158,160 @@ function getRoleOptionsForPack(packId: string): string[] {
   return ['STARTER', 'CAPTAIN', 'KEEPER', 'SUB'];
 }
 
-function defaultLocalDatetime(): string {
-  const d = new Date(Date.now() + 10 * 60_000);
+function formatLocalDatetimeInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
 }
 
-function createInitialDraft(bookingId?: string): WizardDraft {
-  const defaultPack = defaultPackRegistry.get('CRICKET');
-  const firstVar = defaultPack.variants[0]!;
+function defaultLocalDatetime(): string {
+  return formatLocalDatetimeInput(new Date(Date.now() + 10 * 60_000));
+}
+
+function isoToLocalDatetimeInput(iso?: string | null): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return formatLocalDatetimeInput(parsed);
+}
+
+const VARIANT_ACRONYMS: Record<string, string> = {
+  odi: 'ODI',
+  t10: 'T10',
+  t20: 'T20',
+  fiba: 'FIBA',
+  nba: 'NBA',
+  bo3: 'BO3',
+  bo5: 'BO5',
+  mlp: 'MLP',
+  itf: 'ITF',
+  utr: 'UTR',
+  badmin: 'BWF',
+};
+
+function formatVariantLabel(variantId: string): string {
+  return variantId
+    .split('_')
+    .map(token =>
+      token
+        .split('-')
+        .map(part => {
+          const lower = part.toLowerCase();
+          if (VARIANT_ACRONYMS[lower]) return VARIANT_ACRONYMS[lower];
+          if (/^\d+(v\d+|s)$/i.test(part)) return part;
+          return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        })
+        .join('-'),
+    )
+    .join(' ');
+}
+
+function getDefaultTeamsForSport(packId: string, variantId?: string): WizardDraft['teams'] {
+  const upper = packId.toUpperCase();
+  const varLower = (variantId || '').toLowerCase();
+  const racketSports = new Set(['BADMINTON', 'TENNIS', 'PADEL', 'TABLE_TENNIS', 'PICKLEBALL']);
+
+  if (upper === 'CRICKET') {
+    return [
+      { teamId: 'HOME', name: 'Home XI', shortName: 'HOM', colour: '#15803D' },
+      { teamId: 'AWAY', name: 'Challengers', shortName: 'AWY', colour: '#1D4ED8' },
+    ];
+  }
+  if (upper === 'FOOTBALL') {
+    return [
+      { teamId: 'HOME', name: 'Home FC', shortName: 'HOM', colour: '#15803D' },
+      { teamId: 'AWAY', name: 'Challengers', shortName: 'AWY', colour: '#1D4ED8' },
+    ];
+  }
+  if (racketSports.has(upper)) {
+    if (varLower.includes('doubles') || varLower.includes('mixed')) {
+      return [
+        { teamId: 'HOME', name: 'Home Pair', shortName: 'HOM', colour: '#15803D' },
+        { teamId: 'AWAY', name: 'Away Pair', shortName: 'AWY', colour: '#1D4ED8' },
+      ];
+    }
+    return [
+      { teamId: 'HOME', name: 'Player 1', shortName: 'P1', colour: '#15803D' },
+      { teamId: 'AWAY', name: 'Player 2', shortName: 'P2', colour: '#1D4ED8' },
+    ];
+  }
+
+  return [
+    { teamId: 'HOME', name: 'Home Side', shortName: 'HOM', colour: '#15803D' },
+    { teamId: 'AWAY', name: 'Challengers', shortName: 'AWY', colour: '#1D4ED8' },
+  ];
+}
+
+const GENERIC_TEAM_NAMES = new Set([
+  'Home XI',
+  'Home FC',
+  'Home Side',
+  'Home Pair',
+  'Away Pair',
+  'Player 1',
+  'Player 2',
+  'Challengers',
+  'Home',
+]);
+
+function isGenericOrInitialTeams(teams: WizardDraft['teams']): boolean {
+  return (
+    GENERIC_TEAM_NAMES.has(teams[0]?.name || '') && GENERIC_TEAM_NAMES.has(teams[1]?.name || '')
+  );
+}
+
+function resolveSportAndPack(
+  rawSport: string | undefined,
+  catalogue: CatalogueSportItem[],
+): { sportKey: string; packId: string } {
+  const upper = String(rawSport || 'CRICKET')
+    .trim()
+    .toUpperCase();
+  const matched = catalogue.find(
+    s => s.key.toUpperCase() === upper || s.packId.toUpperCase() === upper,
+  );
+  if (matched) {
+    return { sportKey: matched.key, packId: matched.packId };
+  }
+  try {
+    defaultPackRegistry.get(upper);
+    return { sportKey: upper, packId: upper };
+  } catch {
+    return { sportKey: 'CRICKET', packId: 'CRICKET' };
+  }
+}
+
+function createInitialDraft(
+  bookingId?: string,
+  venueId = '',
+  groundId = '',
+  sportKey = 'CRICKET',
+): WizardDraft {
+  const upper = sportKey.toUpperCase();
+  let pack = defaultPackRegistry.get('CRICKET');
+  let resolvedPackId = 'CRICKET';
+  try {
+    pack = defaultPackRegistry.get(upper);
+    resolvedPackId = pack.sportId;
+  } catch {
+    pack = defaultPackRegistry.get('CRICKET');
+    resolvedPackId = 'CRICKET';
+  }
+  const firstVar = pack.variants[0]!;
   return {
     step: 1,
     bookingId,
-    venueId: '',
-    groundId: '',
-    sport: 'CRICKET',
-    packId: 'CRICKET',
+    venueId,
+    groundId,
+    sport: upper,
+    packId: resolvedPackId,
     variant: firstVar.variantId,
-    depth: 'QUICK',
-    config: defaultPack.configSchema.parse(firstVar.configDefaults || {}),
+    depth: pack.defaultDepth || 'QUICK',
+    config: pack.configSchema.parse(firstVar.configDefaults || {}),
     title: '',
     scheduledAtLocal: defaultLocalDatetime(),
-    teams: [
-      { teamId: 'HOME', name: 'Home XI', shortName: 'HOM', colour: '#15803D' },
-      { teamId: 'AWAY', name: 'Challengers', shortName: 'AWY', colour: '#1D4ED8' },
-    ],
+    teams: getDefaultTeamsForSport(resolvedPackId, firstVar.variantId),
     participants: [],
     visibility: 'LINK',
   };
@@ -191,6 +323,10 @@ export default function NewMatchWizardPage() {
   const perms = useScoringPermissions();
 
   const [bookingIdParam, setBookingIdParam] = useState<string | undefined>(undefined);
+  const [urlVenueParam, setUrlVenueParam] = useState<string | undefined>(undefined);
+  const [urlGroundParam, setUrlGroundParam] = useState<string | undefined>(undefined);
+  const [urlSportParam, setUrlSportParam] = useState<string | undefined>(undefined);
+  const [manualSportOverride, setManualSportOverride] = useState(false);
   const [draft, setDraft] = useState<WizardDraft>(() => createInitialDraft());
   const [draftHydrated, setDraftHydrated] = useState(false);
 
@@ -202,28 +338,41 @@ export default function NewMatchWizardPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Read bookingId query param & restore sessionStorage-only draft cleanly
+  // Read bookingId, venueId, groundId, sport query params & restore sessionStorage-only draft cleanly
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const bId = params.get('bookingId') || undefined;
+    const vId = params.get('venueId') || undefined;
+    const gId = params.get('groundId') || undefined;
+    const sp = params.get('sport') || undefined;
     setBookingIdParam(bId);
+    setUrlVenueParam(vId);
+    setUrlGroundParam(gId);
+    setUrlSportParam(sp);
 
     try {
       const saved = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as WizardDraft;
-        if (parsed && typeof parsed === 'object' && (!bId || parsed.bookingId === bId)) {
-          setDraft(parsed);
-        } else if (bId) {
-          setDraft(createInitialDraft(bId));
+        const matchesBooking = !bId || parsed?.bookingId === bId;
+        const matchesGround = !gId || parsed?.groundId === gId;
+        if (parsed && typeof parsed === 'object' && matchesBooking && matchesGround) {
+          setDraft({
+            ...parsed,
+            venueId: parsed.venueId || vId || '',
+            groundId: parsed.groundId || gId || '',
+          });
+          setDraftHydrated(true);
+          return;
         }
-      } else if (bId) {
-        setDraft(createInitialDraft(bId));
       }
     } catch {
       // ignore corrupted session draft
     }
+
+    setDraft(createInitialDraft(bId, vId || '', gId || '', sp || 'CRICKET'));
+    if (sp) setManualSportOverride(true);
     setDraftHydrated(true);
   }, []);
 
@@ -242,15 +391,40 @@ export default function NewMatchWizardPage() {
     draft.groundId || undefined,
   );
 
+  const enabledSports: CatalogueSportItem[] = useMemo(() => {
+    const remote = (sportsQuery.data || []).filter(s => s.enabled).map(normalizeCatalogueSportItem);
+    if (remote.length > 0) return remote;
+    // Fallback strictly for offline UI render from pack registry
+    return defaultPackRegistry.list().map(meta =>
+      normalizeCatalogueSportItem({
+        key: meta.sportId,
+        packId: meta.sportId,
+        packVersion: meta.packVersion,
+        family: meta.family,
+        category: meta.category,
+        iconKey: meta.iconKey,
+        enabled: true,
+        defaultDepth: meta.defaultDepth || 'QUICK',
+        supportedDepths: [...meta.supportedDepths],
+        supportedTeamSizes: meta.supportedTeamSizes,
+        variants: meta.variants,
+        configSchema: meta.configSchema,
+        defaultConfig: meta.defaultConfig,
+      }),
+    );
+  }, [sportsQuery.data]);
+
   // Auto-select first venue/ground when loaded
   useEffect(() => {
     if (!draftHydrated) return;
     const venues = venuesQuery.data || [];
     if (!draft.venueId && venues.length > 0) {
-      const firstId = venues[0]!._id || venues[0]!.id || '';
+      const targetVenue =
+        (urlVenueParam && venues.find(v => (v._id || v.id) === urlVenueParam)) || venues[0];
+      const firstId = targetVenue?._id || targetVenue?.id || '';
       if (firstId) setDraft(prev => ({ ...prev, venueId: firstId }));
     }
-  }, [venuesQuery.data, draft.venueId, draftHydrated]);
+  }, [venuesQuery.data, draft.venueId, draftHydrated, urlVenueParam]);
 
   useEffect(() => {
     if (!draftHydrated) return;
@@ -260,21 +434,29 @@ export default function NewMatchWizardPage() {
       grounds.length > 0 &&
       !grounds.some(g => (g._id || g.id) === draft.groundId)
     ) {
-      const firstGround = grounds[0]!._id || grounds[0]!.id || '';
+      const targetGround =
+        (urlGroundParam && grounds.find(g => (g._id || g.id) === urlGroundParam)) || grounds[0];
+      const firstGround = targetGround?._id || targetGround?.id || '';
       if (firstGround) setDraft(prev => ({ ...prev, groundId: firstGround }));
     }
-  }, [groundsQuery.data, draft.venueId, draft.groundId, draftHydrated]);
+  }, [groundsQuery.data, draft.venueId, draft.groundId, draftHydrated, urlGroundParam]);
 
-  // Apply smart suggestions from bookingId when fetched
+  // Apply smart suggestions from bookingId or ground change cleanly
   const [appliedSuggestionKey, setAppliedSuggestionKey] = useState<string>('');
-  useEffect(() => {
-    const sug = suggestionsQuery.data;
-    const key = bookingIdParam ? `b:${bookingIdParam}` : '';
-    if (!sug || !key || appliedSuggestionKey === key) return;
-    setAppliedSuggestionKey(key);
 
+  const applySuggestionData = (
+    sug: NonNullable<typeof suggestionsQuery.data>,
+    forceAll = false,
+  ) => {
     setDraft(prev => {
-      const packId = sug.suggestedPack?.packId || prev.packId;
+      const resolved = resolveSportAndPack(
+        sug.suggestedPack?.packId || sug.groundSport || prev.sport,
+        enabledSports,
+      );
+      const packId = resolved.packId;
+      const sportKey = sug.groundSport
+        ? resolveSportAndPack(sug.groundSport, enabledSports).sportKey
+        : resolved.sportKey;
       let parsedConfig = prev.config;
       let variant = sug.suggestedPack?.variant || prev.variant;
       try {
@@ -287,70 +469,80 @@ export default function NewMatchWizardPage() {
       }
 
       const nextParticipants: DraftParticipant[] =
-        prev.participants.length > 0
+        prev.participants.length > 0 && !forceAll
           ? prev.participants
           : (sug.suggestedParticipants || []).map(p => ({
               participantId: p.participantId,
-              displayName: String(p.displayName || '').split(/\s+/)[0] || 'Host',
+              displayName: String(p.displayName || '').trim() || 'Host',
               teamId: p.teamId || 'HOME',
               role: p.role,
               isGuest: true,
               isMinor: false,
             }));
 
+      const nextScheduled = isoToLocalDatetimeInput(sug.suggestedScheduledAt);
+      const sportDefaults = getDefaultTeamsForSport(packId, variant);
+      const nextTeams: WizardDraft['teams'] =
+        sug.suggestedTeams && sug.suggestedTeams.length >= 2
+          ? [
+              {
+                teamId: 'HOME',
+                name:
+                  packId !== 'CRICKET' && sug.suggestedTeams[0]!.name.endsWith(' XI')
+                    ? `${sug.suggestedTeams[0]!.name.replace(/ XI$/, '')}'s Team`
+                    : sug.suggestedTeams[0]!.name,
+                shortName: sug.suggestedTeams[0]!.shortName,
+                colour: prev.teams[0].colour,
+              },
+              {
+                teamId: 'AWAY',
+                name: sug.suggestedTeams[1]!.name,
+                shortName: sug.suggestedTeams[1]!.shortName,
+                colour: prev.teams[1].colour,
+              },
+            ]
+          : isGenericOrInitialTeams(prev.teams)
+            ? sportDefaults
+            : prev.teams;
+
       return {
         ...prev,
-        bookingId: bookingIdParam,
+        bookingId: bookingIdParam || sug.bookingId || prev.bookingId,
         venueId: sug.venueId || prev.venueId,
         groundId: sug.groundId || prev.groundId,
-        sport: sug.groundSport || packId,
+        sport: sportKey,
         packId,
         variant,
+        depth: sug.suggestedPack?.recommendedDepth || prev.depth,
         config: parsedConfig,
         title: sug.suggestedTitle || prev.title,
-        teams:
-          sug.suggestedTeams && sug.suggestedTeams.length >= 2
-            ? [
-                {
-                  teamId: 'HOME',
-                  name: sug.suggestedTeams[0]!.name,
-                  shortName: sug.suggestedTeams[0]!.shortName,
-                  colour: prev.teams[0].colour,
-                },
-                {
-                  teamId: 'AWAY',
-                  name: sug.suggestedTeams[1]!.name,
-                  shortName: sug.suggestedTeams[1]!.shortName,
-                  colour: prev.teams[1].colour,
-                },
-              ]
-            : prev.teams,
+        scheduledAtLocal: nextScheduled || prev.scheduledAtLocal,
+        teams: nextTeams,
         participants: nextParticipants,
       };
     });
-  }, [suggestionsQuery.data, bookingIdParam, appliedSuggestionKey]);
+  };
 
-  const enabledSports: CatalogueSportItem[] = useMemo(() => {
-    const remote = (sportsQuery.data || []).filter(s => s.enabled);
-    if (remote.length > 0) return remote;
-    // Fallback strictly for offline UI render from pack registry
-    return defaultPackRegistry.list().map(meta => ({
-      key: meta.sportId,
-      label: meta.sportId.replace(/_/g, ' '),
-      packId: meta.sportId,
-      packVersion: meta.packVersion,
-      family: meta.family,
-      category: meta.category,
-      iconKey: meta.iconKey,
-      enabled: true,
-      defaultDepth: 'QUICK' as ScoringDepth,
-      supportedDepths: [...meta.supportedDepths],
-      supportedTeamSizes: meta.supportedTeamSizes,
-      variants: meta.variants as unknown as CatalogueVariant[],
-      configSchema: meta.configSchema as unknown as CatalogueSportItem['configSchema'],
-      defaultConfig: meta.defaultConfig,
-    }));
-  }, [sportsQuery.data]);
+  useEffect(() => {
+    if (!draftHydrated) return;
+    const sug = suggestionsQuery.data;
+    const key = bookingIdParam
+      ? `b:${bookingIdParam}`
+      : draft.groundId && !manualSportOverride
+        ? `g:${draft.groundId}`
+        : '';
+    if (!sug || !key || appliedSuggestionKey === key) return;
+    setAppliedSuggestionKey(key);
+    applySuggestionData(sug, Boolean(bookingIdParam));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    suggestionsQuery.data,
+    bookingIdParam,
+    draft.groundId,
+    draftHydrated,
+    appliedSuggestionKey,
+    manualSportOverride,
+  ]);
 
   const selectedCatalogueItem = useMemo(() => {
     return (
@@ -379,20 +571,71 @@ export default function NewMatchWizardPage() {
     return { valid: false, errors: errs };
   }, [activePack, draft.config]);
 
-  const selectSportAndVariant = (sportKey: string, variantId?: string) => {
+  const selectSportAndVariant = (sportKey: string, variantId?: string, fromUser = true) => {
     const item = enabledSports.find(s => s.key === sportKey) || selectedCatalogueItem;
     if (!item) return;
+    if (fromUser) setManualSportOverride(true);
     const pack = defaultPackRegistry.get(item.packId);
     const chosenVar = pack.variants.find(v => v.variantId === variantId) || pack.variants[0];
     const parsedConfig = pack.configSchema.parse(chosenVar?.configDefaults || {});
+    const resolvedVarId = chosenVar?.variantId || item.variants[0]?.variantId || 'default';
     setDraft(prev => ({
       ...prev,
       sport: item.key,
       packId: item.packId,
-      variant: chosenVar?.variantId || item.variants[0]?.variantId || 'default',
+      variant: resolvedVarId,
       config: parsedConfig,
+      teams: isGenericOrInitialTeams(prev.teams)
+        ? getDefaultTeamsForSport(item.packId, resolvedVarId)
+        : prev.teams,
     }));
     setNewPlayerRole(getRoleOptionsForPack(item.packId)[0] || 'STARTER');
+  };
+
+  const quickFillSquadSlots = () => {
+    const activeVariant =
+      activePack.variants.find(v => v.variantId === draft.variant) || activePack.variants[0];
+    const targetPerSide = Math.max(
+      1,
+      Math.min(
+        activePack.supportedTeamSizes.max || 11,
+        activeVariant?.defaultTeamSize || activePack.supportedTeamSizes.min || 5,
+      ),
+    );
+    const defaultRole = getRoleOptionsForPack(draft.packId)[0] || 'STARTER';
+    const nextParticipants = [...draft.participants];
+
+    for (const [sideIdx, teamId] of (['HOME', 'AWAY'] as const).entries()) {
+      const existingCount = nextParticipants.filter(p => p.teamId === teamId).length;
+      const prefix = draft.teams[sideIdx]?.shortName || (teamId === 'HOME' ? 'HOM' : 'AWY');
+      for (let i = existingCount + 1; i <= targetPerSide; i++) {
+        nextParticipants.push({
+          participantId: `p_${teamId.toLowerCase()}_${Date.now()}_${i}`,
+          displayName: `${prefix} Player ${i}`,
+          teamId,
+          role: defaultRole,
+          isGuest: true,
+          isMinor: false,
+        });
+      }
+    }
+
+    setDraft(prev => ({ ...prev, participants: nextParticipants }));
+    toast.success(`Filled ${targetPerSide} players per side (${targetPerSide}v${targetPerSide}).`);
+  };
+
+  const swapTeams = () => {
+    setDraft(prev => ({
+      ...prev,
+      teams: [
+        { ...prev.teams[1], teamId: 'HOME' },
+        { ...prev.teams[0], teamId: 'AWAY' },
+      ],
+      participants: prev.participants.map(p => ({
+        ...p,
+        teamId: p.teamId === 'HOME' ? 'AWAY' : 'HOME',
+      })),
+    }));
   };
 
   const resetRulesToVariantDefault = () => {
@@ -536,6 +779,16 @@ export default function NewMatchWizardPage() {
   const roleOptions = getRoleOptionsForPack(draft.packId);
   const selectedVenueObj = (venuesQuery.data || []).find(v => (v._id || v.id) === draft.venueId);
   const selectedGroundObj = (groundsQuery.data || []).find(g => (g._id || g.id) === draft.groundId);
+  const groundRecommendedSportKey = (
+    suggestionsQuery.data?.groundSport ||
+    selectedGroundObj?.sport ||
+    selectedGroundObj?.sports?.[0] ||
+    ''
+  ).toUpperCase();
+  const activeSportLabel =
+    selectedCatalogueItem?.label || selectedCatalogueItem?.name || draft.sport.replace(/_/g, ' ');
+  const activeVariantMeta =
+    activePack.variants.find(v => v.variantId === draft.variant) || activePack.variants[0];
 
   return (
     <div
@@ -557,7 +810,9 @@ export default function NewMatchWizardPage() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">New match setup</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              New match setup
+            </h1>
             <p className="text-sm text-muted-foreground mt-1">
               {draft.bookingId
                 ? 'Prefilled from confirmed booking. Adjust sport rules, teams, and squad before scoring.'
@@ -571,13 +826,66 @@ export default function NewMatchWizardPage() {
               if (typeof window !== 'undefined') {
                 window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
               }
-              setDraft(createInitialDraft(bookingIdParam));
+              setManualSportOverride(Boolean(urlSportParam));
+              setAppliedSuggestionKey('');
+              setDraft(
+                createInitialDraft(
+                  bookingIdParam,
+                  urlVenueParam || '',
+                  urlGroundParam || '',
+                  urlSportParam || 'CRICKET',
+                ),
+              );
+              toast.success('Draft reset to smart defaults.');
             }}
-            className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold"
+            className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold gap-1.5"
           >
-            Reset draft
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Reset draft</span>
           </Button>
         </div>
+
+        {(draft.bookingId || bookingIdParam) && (
+          <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm min-w-0">
+              <CalendarClock className="h-4 w-4 text-primary shrink-0 mt-0.5 sm:mt-0" />
+              <div className="min-w-0 text-foreground">
+                <span className="font-extrabold">Linked Booking</span>
+                {suggestionsQuery.isFetching && !suggestionsQuery.data ? (
+                  <span className="ml-2 text-muted-foreground">
+                    Loading booking sport, schedule &amp; host details…
+                  </span>
+                ) : suggestionsQuery.data ? (
+                  <span className="ml-2 text-muted-foreground">
+                    {selectedVenueObj?.name || 'Venue'} · {selectedGroundObj?.name || 'Pitch'}
+                    {groundRecommendedSportKey ? ` (${groundRecommendedSportKey})` : ''} ·{' '}
+                    {suggestionsQuery.data.suggestedParticipants?.[0]?.displayName || 'Customer'}
+                  </span>
+                ) : (
+                  <span className="ml-2 text-muted-foreground">
+                    Booking #{(draft.bookingId || bookingIdParam || '').slice(-6)}
+                  </span>
+                )}
+              </div>
+            </div>
+            {suggestionsQuery.data && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setManualSportOverride(false);
+                  applySuggestionData(suggestionsQuery.data!, true);
+                  toast.success('Booking sport, time, teams, and rules synced.');
+                }}
+                className="min-h-[36px] px-3 rounded-xl text-xs font-bold gap-1.5 shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                <span>Sync booking defaults</span>
+              </Button>
+            )}
+          </div>
+        )}
 
         <nav aria-label="Setup wizard steps" className="flex flex-wrap items-center gap-1.5 pt-1">
           {STEPS.map(s => {
@@ -616,16 +924,18 @@ export default function NewMatchWizardPage() {
         <section className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor="wizard-venue" className="block text-sm font-bold">
+              <label htmlFor="wizard-venue" className="block text-sm font-bold text-foreground">
                 Venue
               </label>
               <select
                 id="wizard-venue"
                 value={draft.venueId}
-                onChange={e =>
-                  setDraft(prev => ({ ...prev, venueId: e.target.value, groundId: '' }))
-                }
-                className="w-full min-h-[44px] rounded-xl border border-border bg-card px-3 text-sm font-semibold"
+                onChange={e => {
+                  setManualSportOverride(false);
+                  setAppliedSuggestionKey('');
+                  setDraft(prev => ({ ...prev, venueId: e.target.value, groundId: '' }));
+                }}
+                className="w-full min-h-[44px] rounded-xl border border-border bg-card text-foreground px-3 text-sm font-semibold [&>option]:bg-card [&>option]:text-foreground"
               >
                 <option value="">Select venue…</option>
                 {(venuesQuery.data || []).map(v => {
@@ -640,21 +950,28 @@ export default function NewMatchWizardPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="wizard-ground" className="block text-sm font-bold">
+              <label htmlFor="wizard-ground" className="block text-sm font-bold text-foreground">
                 Pitch / Court
               </label>
               <select
                 id="wizard-ground"
                 value={draft.groundId}
-                onChange={e => setDraft(prev => ({ ...prev, groundId: e.target.value }))}
-                className="w-full min-h-[44px] rounded-xl border border-border bg-card px-3 text-sm font-semibold"
+                onChange={e => {
+                  const nextGroundId = e.target.value;
+                  setManualSportOverride(false);
+                  setAppliedSuggestionKey('');
+                  setDraft(prev => ({ ...prev, groundId: nextGroundId }));
+                }}
+                className="w-full min-h-[44px] rounded-xl border border-border bg-card text-foreground px-3 text-sm font-semibold [&>option]:bg-card [&>option]:text-foreground"
               >
                 <option value="">Select ground…</option>
                 {(groundsQuery.data || []).map(g => {
                   const id = g._id || g.id || '';
+                  const gSport = g.sport || g.sports?.[0];
                   return (
                     <option key={id} value={id}>
                       {g.name}
+                      {gSport ? ` (${gSport})` : ''}
                     </option>
                   );
                 })}
@@ -662,7 +979,7 @@ export default function NewMatchWizardPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="wizard-start" className="block text-sm font-bold">
+              <label htmlFor="wizard-start" className="block text-sm font-bold text-foreground">
                 Start time
               </label>
               <Input
@@ -670,12 +987,12 @@ export default function NewMatchWizardPage() {
                 type="datetime-local"
                 value={draft.scheduledAtLocal}
                 onChange={e => setDraft(prev => ({ ...prev, scheduledAtLocal: e.target.value }))}
-                className="min-h-[44px]"
+                className="min-h-[44px] bg-card text-foreground dark:[color-scheme:dark]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="wizard-title" className="block text-sm font-bold">
+              <label htmlFor="wizard-title" className="block text-sm font-bold text-foreground">
                 Match title (optional)
               </label>
               <Input
@@ -683,39 +1000,81 @@ export default function NewMatchWizardPage() {
                 placeholder="e.g. Friday Night Box League"
                 value={draft.title}
                 onChange={e => setDraft(prev => ({ ...prev, title: e.target.value }))}
-                className="min-h-[44px]"
+                className="min-h-[44px] bg-card text-foreground"
               />
             </div>
           </div>
 
           {/* Enabled Sport Tiles */}
           <div className="space-y-3">
-            <h2 className="text-base sm:text-lg font-extrabold">Choose sport</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-foreground">
+                  Choose sport
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {groundRecommendedSportKey
+                    ? `Selected pitch is configured for ${groundRecommendedSportKey.replace(/_/g, ' ')}. Pick any sport pack below to override.`
+                    : 'Select the sport rules engine pack and format preset for this match.'}
+                </p>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-lg border border-border bg-card text-muted-foreground">
+                {enabledSports.length} sport{enabledSports.length === 1 ? '' : 's'} ready
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               {enabledSports.map(s => {
                 const selected = draft.sport === s.key || draft.packId === s.packId;
+                const isPitchRecommended =
+                  Boolean(groundRecommendedSportKey) &&
+                  (s.key.toUpperCase() === groundRecommendedSportKey ||
+                    s.packId.toUpperCase() === groundRecommendedSportKey);
+                const sportDisplayName =
+                  s.label || s.name || s.labels?.en || s.key.replace(/_/g, ' ');
+                const teamMin = s.supportedTeamSizes?.min;
+                const teamMax = s.supportedTeamSizes?.max;
+                const sideSummary =
+                  typeof teamMin === 'number' && typeof teamMax === 'number'
+                    ? teamMin === teamMax
+                      ? `${teamMin}/side`
+                      : `${teamMin}–${teamMax}/side`
+                    : null;
+
                 return (
                   <button
                     key={s.key}
                     type="button"
                     onClick={() => selectSportAndVariant(s.key)}
-                    className={`min-h-[72px] rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all ${
+                    aria-pressed={selected}
+                    className={`min-h-[76px] rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all ${
                       selected
-                        ? 'border-2 border-primary bg-primary/10'
-                        : 'border-border bg-card hover:bg-muted'
+                        ? 'border-2 border-primary bg-primary/10 shadow-sm'
+                        : 'border-border bg-card hover:bg-muted/80'
                     }`}
                   >
                     <div
-                      className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${
                         selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
                       }`}
                     >
                       <SportIcon sport={s.key} className="h-5 w-5" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-sm truncate">{s.label}</div>
-                      <div className="text-xs text-muted-foreground">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-extrabold text-sm text-foreground truncate">
+                          {sportDisplayName}
+                        </span>
+                        {isPitchRecommended && (
+                          <span className="shrink-0 rounded-md bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-bold text-emerald-500">
+                            Pitch
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground truncate mt-0.5">
                         {s.variants.length} format{s.variants.length === 1 ? '' : 's'}
+                        {sideSummary ? ` · ${sideSummary}` : ''}
+                        {s.typicalDurationMinutes ? ` · ${s.typicalDurationMinutes}m` : ''}
                       </div>
                     </div>
                   </button>
@@ -726,8 +1085,16 @@ export default function NewMatchWizardPage() {
 
           {/* Variant Selection */}
           {activePack.variants.length > 0 && (
-            <div className="space-y-2.5">
-              <h2 className="text-base font-extrabold">Format / preset</h2>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold text-foreground">
+                  Format / preset · {activeSportLabel}
+                </h2>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Recommended depth:{' '}
+                  {selectedCatalogueItem?.defaultDepth || activePack.defaultDepth}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-2.5">
                 {activePack.variants.map(v => {
                   const active = draft.variant === v.variantId;
@@ -736,17 +1103,34 @@ export default function NewMatchWizardPage() {
                       key={v.variantId}
                       type="button"
                       onClick={() => selectSportAndVariant(draft.sport, v.variantId)}
+                      aria-pressed={active}
                       className={`min-h-[48px] px-4 rounded-xl border text-sm font-bold transition-colors ${
                         active
                           ? 'border-2 border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-card hover:bg-muted'
+                          : 'border-border bg-card text-foreground hover:bg-muted'
                       }`}
                     >
-                      {v.variantId.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} ·{' '}
-                      {v.defaultTeamSize}/side
+                      {formatVariantLabel(v.variantId)} · {v.defaultTeamSize}/side
+                      {v.typicalDurationMinutes ? ` · ${v.typicalDurationMinutes}m` : ''}
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="rounded-xl border border-border bg-card/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div className="text-foreground">
+                  <span className="font-extrabold text-primary mr-1.5">Active rules:</span>
+                  <span className="text-muted-foreground font-medium">
+                    {summarizeMatchRules(draft.config, draft.packId)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDraft(prev => ({ ...prev, step: 2 }))}
+                  className="text-xs font-bold text-primary hover:underline shrink-0"
+                >
+                  Customize rules &amp; depth →
+                </button>
               </div>
             </div>
           )}
@@ -822,12 +1206,25 @@ export default function NewMatchWizardPage() {
       {/* Step 3: Teams & Contrasting Colours */}
       {draft.step === 3 && (
         <section className="space-y-5">
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold">Teams &amp; colours</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              Team badges are checked against WCAG 2.1 AA contrast across Light, Dark, and Sunlight
-              modes.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-foreground">
+                Teams &amp; colours
+              </h2>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Team badges are checked against WCAG 2.1 AA contrast across Light, Dark, and
+                Sunlight modes.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={swapTeams}
+              className="min-h-[40px] px-3 rounded-xl text-xs font-bold gap-1.5"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <span>Swap Home / Away</span>
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1071,19 +1468,47 @@ export default function NewMatchWizardPage() {
           </div>
 
           {/* Squad Team Counts & Ordered Roster */}
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-            <span className="px-3 py-1.5 rounded-lg border border-border bg-card">
-              {draft.teams[0].shortName}: {homeCount} player{homeCount === 1 ? '' : 's'}
-            </span>
-            <span className="px-3 py-1.5 rounded-lg border border-border bg-card">
-              {draft.teams[1].shortName}: {awayCount} player{awayCount === 1 ? '' : 's'}
-            </span>
-            {draft.depth !== 'QUICK' && (homeCount < teamSizeMin || awayCount < teamSizeMin) && (
-              <span className="text-amber-600 dark:text-amber-400">
-                Add at least {teamSizeMin} players per side or switch to Quick depth if teams are
-                not finalized yet.
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="px-3 py-1.5 rounded-lg border border-border bg-card text-foreground">
+                {draft.teams[0].shortName}: {homeCount} player{homeCount === 1 ? '' : 's'}
               </span>
-            )}
+              <span className="px-3 py-1.5 rounded-lg border border-border bg-card text-foreground">
+                {draft.teams[1].shortName}: {awayCount} player{awayCount === 1 ? '' : 's'}
+              </span>
+              {draft.depth !== 'QUICK' && (homeCount < teamSizeMin || awayCount < teamSizeMin) && (
+                <span className="text-amber-600 dark:text-amber-400">
+                  Add at least {teamSizeMin} players per side or switch to Quick depth if teams are
+                  not finalized yet.
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={quickFillSquadSlots}
+                className="min-h-[36px] px-3 rounded-xl text-xs font-bold gap-1.5"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>
+                  Fill {activeVariantMeta?.defaultTeamSize || teamSizeMin}v
+                  {activeVariantMeta?.defaultTeamSize || teamSizeMin} placeholders
+                </span>
+              </Button>
+              {draft.participants.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDraft(prev => ({ ...prev, participants: [] }))}
+                  className="min-h-[36px] px-3 rounded-xl text-xs font-bold text-destructive hover:bg-destructive/10"
+                >
+                  Clear squad
+                </Button>
+              )}
+            </div>
           </div>
 
           {draft.participants.length > 0 && (
@@ -1210,32 +1635,51 @@ export default function NewMatchWizardPage() {
       {/* Step 6: Review & Create */}
       {draft.step === 6 && (
         <section className="space-y-4">
-          <h2 className="text-base sm:text-lg font-extrabold">Review &amp; open scoring pad</h2>
+          <h2 className="text-base sm:text-lg font-extrabold text-foreground">
+            Review &amp; open scoring pad
+          </h2>
 
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <div className="text-xs font-bold text-muted-foreground">Sport &amp; format</div>
-                <div className="font-extrabold mt-0.5">
-                  {draft.sport} ({draft.variant}) · Depth: {draft.depth}
+                <div className="font-extrabold mt-0.5 text-foreground">
+                  {activeSportLabel} · {formatVariantLabel(draft.variant)} · Depth: {draft.depth}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-bold text-muted-foreground">Venue &amp; ground</div>
-                <div className="font-extrabold mt-0.5">
+                <div className="text-xs font-bold text-muted-foreground">Venue &amp; pitch</div>
+                <div className="font-extrabold mt-0.5 text-foreground">
                   {selectedVenueObj?.name || 'Venue selected'} ·{' '}
                   {selectedGroundObj?.name || 'Ground selected'}
                 </div>
               </div>
+              <div>
+                <div className="text-xs font-bold text-muted-foreground">Match title</div>
+                <div className="font-bold mt-0.5 text-foreground">
+                  {draft.title.trim() || `${draft.teams[0].name} vs ${draft.teams[1].name}`}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs font-bold text-muted-foreground">Start time</div>
+                <div className="font-bold mt-0.5 text-foreground">
+                  {draft.scheduledAtLocal
+                    ? new Date(draft.scheduledAtLocal).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })
+                    : 'Starts immediately'}
+                </div>
+              </div>
               <div className="sm:col-span-2">
                 <div className="text-xs font-bold text-muted-foreground">House rules</div>
-                <div className="font-semibold mt-0.5">
+                <div className="font-semibold mt-0.5 text-foreground">
                   {summarizeMatchRules(draft.config, draft.packId)}
                 </div>
               </div>
               <div>
                 <div className="text-xs font-bold text-muted-foreground">Teams</div>
-                <div className="font-bold mt-0.5">
+                <div className="font-bold mt-0.5 text-foreground">
                   {draft.teams[0].name} ({draft.teams[0].shortName}) vs {draft.teams[1].name} (
                   {draft.teams[1].shortName})
                 </div>
@@ -1244,10 +1688,11 @@ export default function NewMatchWizardPage() {
                 <div className="text-xs font-bold text-muted-foreground">
                   Squad &amp; visibility
                 </div>
-                <div className="font-bold mt-0.5 inline-flex items-center gap-1.5">
+                <div className="font-bold mt-0.5 inline-flex items-center gap-1.5 text-foreground">
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   <span>
-                    {draft.participants.length} players listed · Visibility: {draft.visibility}
+                    {homeCount} + {awayCount} ({draft.participants.length} players) ·{' '}
+                    {draft.visibility}
                   </span>
                 </div>
               </div>
@@ -1257,7 +1702,7 @@ export default function NewMatchWizardPage() {
       )}
 
       {/* Wizard Footer Controls */}
-      <div className="flex items-center justify-between gap-3 pt-4 border-t border-border">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
         {draft.step > 1 ? (
           <Button
             type="button"
@@ -1271,34 +1716,49 @@ export default function NewMatchWizardPage() {
         ) : (
           <Link
             href={`/owner/matches${querySuffix}`}
-            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl border border-border bg-card hover:bg-muted text-sm font-bold"
+            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-sm font-bold"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Matches</span>
           </Link>
         )}
 
-        {draft.step < 6 ? (
-          <Button
-            type="button"
-            disabled={draft.step === 2 && !configValidation.valid}
-            onClick={() => setDraft(prev => ({ ...prev, step: prev.step + 1 }))}
-            className="min-h-[48px] px-5 rounded-xl font-bold gap-2"
-          >
-            <span>Continue</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            disabled={submitting}
-            onClick={handleSubmitCreate}
-            className="min-h-[52px] px-6 rounded-xl font-extrabold gap-2 text-base"
-          >
-            <Play className="h-4 w-4" />
-            <span>{submitting ? 'Creating match…' : 'Create & open scoring pad'}</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+          {draft.step === 1 && draft.venueId && draft.groundId && configValidation.valid && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={handleSubmitCreate}
+              className="min-h-[48px] px-4 rounded-xl font-bold gap-2 border-primary/40 text-primary hover:bg-primary/10"
+            >
+              <Play className="h-4 w-4" />
+              <span>{submitting ? 'Creating…' : 'Quick start scoring'}</span>
+            </Button>
+          )}
+
+          {draft.step < 6 ? (
+            <Button
+              type="button"
+              disabled={draft.step === 2 && !configValidation.valid}
+              onClick={() => setDraft(prev => ({ ...prev, step: prev.step + 1 }))}
+              className="min-h-[48px] px-5 rounded-xl font-bold gap-2"
+            >
+              <span>Continue</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={submitting}
+              onClick={handleSubmitCreate}
+              className="min-h-[52px] px-6 rounded-xl font-extrabold gap-2 text-base"
+            >
+              <Play className="h-4 w-4" />
+              <span>{submitting ? 'Creating match…' : 'Create & open scoring pad'}</span>
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
