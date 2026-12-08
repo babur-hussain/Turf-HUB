@@ -52,6 +52,7 @@ export interface OwnerAuthContextValue {
   user: User | null;
   profile: OwnerProfile | null;
   isLoading: boolean;
+  sessionError: string | null;
   activeTenantId: string | null;
   activeVenueId: string | null;
   setActiveTenantId: (tenantId: string | null) => void;
@@ -84,6 +85,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
   const [activeTenantId, setActiveTenantIdState] = React.useState<string | null>(null);
   const [activeVenueId, setActiveVenueIdState] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [sessionError, setSessionError] = React.useState<string | null>(null);
 
   // Initialize from session storage on mount
   React.useEffect(() => {
@@ -139,9 +141,12 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
   // Sync session with TurfHub backend when Firebase auth changes
   const syncBackendSession = React.useCallback(
     async (currentUser: User) => {
+      setSessionError(null);
       try {
         const idToken = await currentUser.getIdToken();
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';
+        const apiUrl = (
+          process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
+        ).replace(/\/+$/, '');
 
         // 1. Initialize or get session from backend
         const sessionRes = await fetch(`${apiUrl}/auth/session`, {
@@ -154,7 +159,9 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!sessionRes.ok) {
           console.warn('Backend /auth/session response not OK:', sessionRes.status);
-          setIsLoading(false);
+          setSessionError(
+            `Unable to verify your owner session with the API server (HTTP ${sessionRes.status}).`,
+          );
           return;
         }
 
@@ -237,26 +244,35 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
                 'X-Tenant-Id': tenantId,
               },
             });
-            if (tRes.ok) {
-              const tData = await tRes.json();
-              tenantName = tData.businessName || tData.name || tenantName;
-              tenantStatus = (tData.status as any) || 'PENDING';
-              kycStatus = tData.kycStatus || 'NOT_STARTED';
-              tenantDetails = {
-                id: tData.id || tenantId,
-                businessName: tData.businessName,
-                businessType: tData.businessType,
-                slug: tData.slug,
-                contactPhone: tData.contactPhone,
-                contactEmail: tData.contactEmail,
-                address: tData.address,
-                status: tData.status,
-                kycStatus: tData.kycStatus,
-                createdAt: tData.createdAt,
-              };
+            if (!tRes.ok) {
+              console.warn('Failed to fetch tenant profile:', tRes.status);
+              setSessionError(
+                `Unable to load your facility verification status (HTTP ${tRes.status}).`,
+              );
+              return;
             }
+            const tData = await tRes.json();
+            tenantName = tData.businessName || tData.name || tenantName;
+            tenantStatus = (tData.status as any) || 'PENDING';
+            kycStatus = tData.kycStatus || 'NOT_STARTED';
+            tenantDetails = {
+              id: tData.id || tenantId,
+              businessName: tData.businessName,
+              businessType: tData.businessType,
+              slug: tData.slug,
+              contactPhone: tData.contactPhone,
+              contactEmail: tData.contactEmail,
+              address: tData.address,
+              status: tData.status,
+              kycStatus: tData.kycStatus,
+              createdAt: tData.createdAt,
+            };
           } catch (tErr) {
             console.error('Error fetching tenant profile:', tErr);
+            setSessionError(
+              'Unable to reach the TurfHub API server to verify your facility status.',
+            );
+            return;
           }
         }
 
@@ -274,6 +290,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
           tenantDetails,
         };
 
+        setSessionError(null);
         setProfile(newProfile);
         if (tenantId) {
           setActiveTenantId(tenantId);
@@ -284,6 +301,9 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         console.error('Error syncing backend session:', err);
+        setSessionError(
+          'Unable to connect to the TurfHub API server. Please check your connection or domain CORS settings.',
+        );
       } finally {
         setIsLoading(false);
       }
@@ -299,6 +319,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
         await syncBackendSession(currentUser);
       } else {
         setProfile(null);
+        setSessionError(null);
         setActiveTenantIdState(null);
         setActiveVenueIdState(null);
         if (typeof window !== 'undefined') {
@@ -378,6 +399,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     setProfile(null);
+    setSessionError(null);
     setActiveTenantIdState(null);
     setActiveVenueIdState(null);
     if (typeof window !== 'undefined') {
@@ -394,6 +416,7 @@ export function OwnerAuthProvider({ children }: { children: React.ReactNode }) {
         user,
         profile,
         isLoading,
+        sessionError,
         activeTenantId,
         activeVenueId,
         setActiveTenantId,

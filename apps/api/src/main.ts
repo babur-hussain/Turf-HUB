@@ -9,6 +9,7 @@ import { Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AppValidationPipe } from './common/pipes/validation.pipe';
+import { isAllowedCorsOrigin, parseCorsAllowedOrigins } from './config/cors';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -58,45 +59,13 @@ async function bootstrap() {
 
   // CORS configuration
   const rawOrigins = configService.get<string>('CORS_ALLOWED_ORIGINS') || '';
-  const allowedOrigins = rawOrigins
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
+  const allowedOrigins = parseCorsAllowedOrigins(rawOrigins);
 
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow non-browser requests (no origin header, e.g. mobile apps, curl, server-to-server)
-      if (!origin) {
+      const isProd = process.env.NODE_ENV === 'production';
+      if (isAllowedCorsOrigin(origin, allowedOrigins, isProd)) {
         return callback(null, true);
-      }
-
-      // Check configured exact origins
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      try {
-        const parsed = new URL(origin);
-        const host = parsed.hostname;
-        const isProd = process.env.NODE_ENV === 'production';
-
-        // Local development & loopbacks ONLY outside production
-        if (
-          !isProd &&
-          (host === 'localhost' ||
-            host === '127.0.0.1' ||
-            host === '0.0.0.0' ||
-            host.endsWith('.local'))
-        ) {
-          return callback(null, true);
-        }
-
-        // Official platform domains only (no wildcard vercel.app)
-        if (host === 'turfhost.lfvs.in' || host === 'lfvs.in' || host.endsWith('.lfvs.in')) {
-          return callback(null, true);
-        }
-      } catch {
-        // invalid URL
       }
 
       callback(new Error(`Origin "${origin}" not allowed by CORS policy`));

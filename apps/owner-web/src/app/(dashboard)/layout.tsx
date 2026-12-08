@@ -22,6 +22,8 @@ import {
   Trophy,
   Landmark,
   User,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -46,13 +48,63 @@ const NAV_ITEMS = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, profile, activeTenantId, signOut } = useOwnerAuth();
+  const { user, profile, isLoading, sessionError, activeTenantId, signOut, refreshTenantSession } =
+    useOwnerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [isRetryingSession, setIsRetryingSession] = React.useState(false);
   const { theme, setTheme } = useTheme();
 
   // Strictly enforce tenant activation gate:
   // Do NOT unlock the portal unless and until the tenant account is ACTIVE/approved by admin
   const isTenantActive = profile?.tenantStatus === 'ACTIVE';
+
+  if (!isTenantActive && !isLoading && (sessionError || !profile)) {
+    return (
+      <RequireOwnerAuth>
+        <div className="min-h-screen bg-muted/20 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-lg space-y-5 text-center">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center border border-destructive/20">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-xl font-black text-foreground tracking-tight">
+                Unable to Verify Owner Session
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {sessionError ||
+                  'Could not load your linked facility profile from the TurfHub API server.'}
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <Button
+                className="flex-1 gap-2 font-bold text-xs h-10"
+                disabled={isRetryingSession}
+                onClick={async () => {
+                  try {
+                    setIsRetryingSession(true);
+                    await refreshTenantSession();
+                  } finally {
+                    setIsRetryingSession(false);
+                  }
+                }}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRetryingSession ? 'animate-spin' : ''}`} />
+                <span>{isRetryingSession ? 'Retrying...' : 'Retry Connection'}</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2 font-semibold text-xs h-10"
+                onClick={() => signOut()}
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </RequireOwnerAuth>
+    );
+  }
 
   if (!isTenantActive) {
     // If the owner is on the onboarding page, allow access to complete / update legal profile and KYC documents
