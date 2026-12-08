@@ -197,8 +197,26 @@ export function SlotPricingGridEditor({
       setExtendingAnchor(null);
       setExtendingEndRow(null);
     };
+    const cancelDrag = () => {
+      setIsDragging(false);
+      setExtendingAnchor(null);
+      setExtendingEndRow(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelDrag();
+    };
     window.addEventListener('mouseup', onMouseUp);
-    return () => window.removeEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointercancel', cancelDrag);
+    window.addEventListener('blur', cancelDrag);
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mouseleave', cancelDrag);
+    return () => {
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('pointercancel', cancelDrag);
+      window.removeEventListener('blur', cancelDrag);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mouseleave', cancelDrag);
+    };
   }, [extendingAnchor, extendingEndRow, timeRows, slotLookup]);
 
   const selectRow = (rowIndex: number, row: { startTime: string; endTime: string }) => {

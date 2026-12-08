@@ -25,7 +25,7 @@ import {
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonVariants } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
@@ -52,7 +52,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     useOwnerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [isRetryingSession, setIsRetryingSession] = React.useState(false);
+  const navFallbackTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const { theme, setTheme } = useTheme();
+
+  React.useEffect(() => {
+    setMobileMenuOpen(false);
+    if (navFallbackTimerRef.current) {
+      clearTimeout(navFallbackTimerRef.current);
+      navFallbackTimerRef.current = null;
+    }
+  }, [pathname]);
+
+  React.useEffect(() => {
+    return () => {
+      if (navFallbackTimerRef.current) {
+        clearTimeout(navFallbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleNavigationFallback = React.useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, targetHref: string) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (pathname === targetHref) return;
+      if (navFallbackTimerRef.current) {
+        clearTimeout(navFallbackTimerRef.current);
+      }
+      navFallbackTimerRef.current = setTimeout(() => {
+        if (typeof window !== 'undefined' && window.location.pathname !== targetHref) {
+          window.location.assign(targetHref);
+        }
+      }, 1500);
+    },
+    [pathname],
+  );
 
   // Strictly enforce tenant activation gate:
   // Do NOT unlock the portal unless and until the tenant account is ACTIVE/approved by admin
@@ -128,10 +161,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               </Link>
               <div className="flex items-center gap-3">
-                <Link href="/">
-                  <Button variant="outline" size="sm" className="text-xs font-semibold gap-1.5 h-9">
-                    <span>Back to Account Status</span>
-                  </Button>
+                <Link
+                  href="/"
+                  onClick={e => scheduleNavigationFallback(e, '/')}
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'text-xs font-semibold gap-1.5 h-9',
+                  )}
+                >
+                  <span>Back to Account Status</span>
                 </Link>
                 <Button
                   variant="ghost"
@@ -190,11 +228,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           {/* Prominent Action Button: Register New Turf */}
           <div className="p-4 border-b border-border/60 bg-muted/20">
-            <Link href="/venues/new">
-              <Button className="w-full gap-2 font-bold shadow-sm bg-primary text-primary-foreground hover:bg-primary/90 h-11 text-xs">
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Register New Turf</span>
-              </Button>
+            <Link
+              href="/venues/new"
+              onClick={e => scheduleNavigationFallback(e, '/venues/new')}
+              className={cn(
+                buttonVariants({ variant: 'default' }),
+                'w-full gap-2 font-bold shadow-sm bg-primary text-primary-foreground hover:bg-primary/90 h-11 text-xs',
+              )}
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Register New Turf</span>
             </Link>
           </div>
 
@@ -214,6 +257,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={e => scheduleNavigationFallback(e, item.href)}
                   className={cn(
                     'flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all min-h-[40px]',
                     isActive
@@ -312,14 +356,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="text-[10px] text-muted-foreground">Verified Account</span>
               </div>
 
-              <Link href="/venues/new">
-                <Button
-                  size="sm"
-                  className="gap-2 font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-9 text-xs"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Register New Turf</span>
-                </Button>
+              <Link
+                href="/venues/new"
+                onClick={e => scheduleNavigationFallback(e, '/venues/new')}
+                className={cn(
+                  buttonVariants({ size: 'sm' }),
+                  'gap-2 font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-9 text-xs',
+                )}
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>Register New Turf</span>
               </Link>
 
               <button
@@ -351,11 +397,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
 
                 <div className="my-4">
-                  <Link href="/venues/new" onClick={() => setMobileMenuOpen(false)}>
-                    <Button className="w-full gap-2 font-bold bg-primary text-primary-foreground h-11 text-xs">
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                      <span>Register New Turf</span>
-                    </Button>
+                  <Link
+                    href="/venues/new"
+                    onClick={e => {
+                      setMobileMenuOpen(false);
+                      scheduleNavigationFallback(e, '/venues/new');
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: 'default' }),
+                      'w-full gap-2 font-bold bg-primary text-primary-foreground h-11 text-xs',
+                    )}
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Register New Turf</span>
                   </Link>
                 </div>
 
@@ -370,7 +424,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Link
                         key={item.href}
                         href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={e => {
+                          setMobileMenuOpen(false);
+                          scheduleNavigationFallback(e, item.href);
+                        }}
                         className={cn(
                           'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold',
                           isActive

@@ -188,8 +188,26 @@ export function OwnerSlotGridEditor({
       setExtendingAnchor(null);
       setExtendingEndRow(null);
     };
+    const cancelDrag = () => {
+      setDragging(false);
+      setExtendingAnchor(null);
+      setExtendingEndRow(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelDrag();
+    };
     window.addEventListener('mouseup', stop);
-    return () => window.removeEventListener('mouseup', stop);
+    window.addEventListener('pointercancel', cancelDrag);
+    window.addEventListener('blur', cancelDrag);
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mouseleave', cancelDrag);
+    return () => {
+      window.removeEventListener('mouseup', stop);
+      window.removeEventListener('pointercancel', cancelDrag);
+      window.removeEventListener('blur', cancelDrag);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mouseleave', cancelDrag);
+    };
   }, [extendingAnchor, extendingEndRow, rows, lookup]);
 
   const toggleRow = (rowIndex: number, row: { startTime: string; endTime: string }) => {
