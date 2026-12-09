@@ -75,7 +75,7 @@ export default function LoginScreen() {
     '40851658661-14bsgn4eadtnrc7vbg0reofdrt342vgk.apps.googleusercontent.com';
   const iosClientId =
     process.env.EXPO_PUBLIC_FIREBASE_IOS_CLIENT_ID ||
-    '40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe.apps.googleusercontent.com';
+    '40851658661-vnsnq2mk38q1n8t1dd5l8rvgjegeb90k.apps.googleusercontent.com';
 
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: webClientId,

@@ -7,7 +7,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   const name = 'Turf Host';
   const slug = 'turfhub-player';
-  const iosBundleId = 'com.turfhub.app';
+  const iosBundleId = 'com.turfhost.app';
   const androidPackage = 'com.turfhost.app';
 
   const apiUrl = isProd

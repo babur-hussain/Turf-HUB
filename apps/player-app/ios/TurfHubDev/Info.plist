@@ -28,7 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>turfhub-player</string>
-          <string>com.turfhub.app</string>
+          <string>com.turfhost.app</string>
         </array>
       </dict>
       <dict>
@@ -36,12 +36,12 @@
         <string>Editor</string>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe</string>
+          <string>com.googleusercontent.apps.40851658661-vnsnq2mk38q1n8t1dd5l8rvgjegeb90k</string>
         </array>
       </dict>
     </array>
     <key>GIDClientID</key>
-    <string>40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe.apps.googleusercontent.com</string>
+    <string>40851658661-vnsnq2mk38q1n8t1dd5l8rvgjegeb90k.apps.googleusercontent.com</string>
     <key>CFBundleVersion</key>
     <string>6</string>
     <key>LSMinimumSystemVersion</key>

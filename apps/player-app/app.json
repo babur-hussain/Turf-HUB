@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.turfhub.app",
+      "bundleIdentifier": "com.turfhost.app",
       "associatedDomains": ["applinks:turfhost.lfvs.in"],
       "googleServicesFile": "./ios/TurfHubDev/GoogleService-Info.plist",
       "infoPlist": {
@@ -24,8 +24,8 @@
           {
             "CFBundleURLSchemes": [
               "turfhub-player",
-              "com.turfhub.app",
-              "com.googleusercontent.apps.40851658661-uf0ro9s7vf1psnjnsufb7ip2r9uc7dbe"
+              "com.turfhost.app",
+              "com.googleusercontent.apps.40851658661-vnsnq2mk38q1n8t1dd5l8rvgjegeb90k"
             ]
           }
         ]
