@@ -81,22 +81,27 @@ export function PublicFooter() {
             <ul className="space-y-2 text-xs text-muted-foreground">
               <li>
                 <Link href="/terms" className="hover:text-foreground transition-colors">
-                  Terms of Service
+                  Terms and Conditions
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-foreground transition-colors">
-                  Privacy Policy (DPDP)
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/shipping-policy" className="hover:text-foreground transition-colors">
+                  Shipping Policy
                 </Link>
               </li>
               <li>
                 <Link href="/refund-policy" className="hover:text-foreground transition-colors">
-                  Cancellation & Refund Policy
+                  Cancellation and Refunds
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-foreground transition-colors">
-                  Contact & Grievance Officer
+                  Contact Us
                 </Link>
               </li>
             </ul>

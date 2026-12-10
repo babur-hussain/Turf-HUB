@@ -1,32 +1,23 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
 
 export const metadata = {
-  title: 'Refund & Cancellation Policy | Turf Host',
-  robots: { index: false, follow: false }, // Prompt requirement: draft legal pages are noindex
+  title: 'Cancellation and Refund Policy | Turf Host',
+  description:
+    'Transparent cancellation tiers, automated refund timelines, and weather force majeure policy on Turf Host.',
+  robots: { index: true, follow: true },
 };
 
 export default function RefundPolicyPage() {
   return (
     <div className="container mx-auto px-4 sm:px-6 py-12 max-w-4xl space-y-6">
-      {/* Draft Warning Banner */}
-      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-300">
-        <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
-        <div>
-          <strong className="block font-bold">DRAFT FOR LEGAL REVIEW</strong>
-          <span>
-            This refund policy document outlines the automated cancellation and refund mechanisms on
-            Turf Host.
-          </span>
-        </div>
-      </div>
-
       <h1 className="text-2xl sm:text-4xl font-black text-foreground">
-        Refund & Cancellation Policy
+        Cancellation and Refund Policy
       </h1>
-      <p className="text-xs text-muted-foreground">Last updated: November 2026</p>
+      <p className="text-xs text-muted-foreground">
+        Last updated: December 2026 · Turf Host Technologies Pvt. Ltd.
+      </p>
 
-      <div className="space-y-6 text-xs text-muted-foreground leading-relaxed">
+      <div className="space-y-6 text-xs sm:text-sm text-muted-foreground leading-relaxed">
         <section className="space-y-2">
           <h2 className="text-base font-bold text-foreground">1. Transparent Cancellation Tiers</h2>
           <p>

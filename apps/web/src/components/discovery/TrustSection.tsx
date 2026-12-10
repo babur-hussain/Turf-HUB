@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { ShieldCheck, Clock, RefreshCw, Award } from 'lucide-react';
 
 export function TrustSection() {
@@ -42,6 +43,27 @@ export function TrustSection() {
             </div>
           );
         })}
+      </div>
+
+      <div className="mt-8 rounded-2xl border border-border bg-card/60 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <h4 className="font-bold text-sm text-foreground">
+            Transparent Account &amp; Data Usage
+          </h4>
+          <p className="text-xs text-muted-foreground leading-relaxed max-w-3xl">
+            Turf Host uses your basic Google profile (name and email) or phone number solely to sign
+            you in, issue slot reservations and QR entry passes, and send booking confirmations. We
+            never sell user data or access unrelated Google services.
+          </p>
+        </div>
+        <div className="flex items-center gap-4 shrink-0 text-xs font-semibold">
+          <Link href="/privacy" className="text-primary hover:underline">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="text-primary hover:underline">
+            Terms &amp; Conditions
+          </Link>
+        </div>
       </div>
     </section>
   );

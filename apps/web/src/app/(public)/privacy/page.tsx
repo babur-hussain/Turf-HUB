@@ -33,11 +33,16 @@ export default function PrivacyPage() {
         </p>
         <p className="text-xs text-muted-foreground leading-relaxed">
           This Privacy Policy applies to the <strong>Turf Host</strong> platform, including our
-          website (
+          websites (
+          <Link href="https://www.turfhost.tech" className="text-primary hover:underline">
+            https://www.turfhost.tech
+          </Link>{' '}
+          and{' '}
           <Link href="https://turfhost.lfvs.in" className="text-primary hover:underline">
             https://turfhost.lfvs.in
           </Link>
-          ), web portal, and our Android mobile application (<code>com.turfhost.app</code>).
+          ), web portal, and our iOS and Android mobile applications (<code>com.turfhost.app</code>
+          ).
         </p>
       </div>
 
