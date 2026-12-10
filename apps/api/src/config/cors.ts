@@ -1,6 +1,8 @@
 const OFFICIAL_PLATFORM_HOSTS = new Set([
   'turfhost.lfvs.in',
   'lfvs.in',
+  'turfhost.tech',
+  'www.turfhost.tech',
   'turf-hub-nine.vercel.app',
   'turf-hub-k6zf.vercel.app',
 ]);

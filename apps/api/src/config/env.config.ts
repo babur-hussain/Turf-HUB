@@ -160,7 +160,7 @@ export const envSchema = z.object({
   CORS_ALLOWED_ORIGINS: z
     .string()
     .default(
-      'http://localhost:3000,http://localhost:3001,http://localhost:4000,http://localhost:8081,https://server.turfhub.lfvs.in,https://turfhost.lfvs.in,https://turf-hub-nine.vercel.app,https://turf-hub-k6zf.vercel.app',
+      'http://localhost:3000,http://localhost:3001,http://localhost:4000,http://localhost:8081,https://server.turfhub.lfvs.in,https://turfhost.lfvs.in,https://turfhost.tech,https://www.turfhost.tech,https://turf-hub-nine.vercel.app,https://turf-hub-k6zf.vercel.app',
     ),
 
   // Admin Security

@@ -14,6 +14,8 @@ describe('CORS origin allowlist', () => {
       true,
     );
     expect(isAllowedCorsOrigin('https://turfhost.lfvs.in', allowedFromEnv, true)).toBe(true);
+    expect(isAllowedCorsOrigin('https://turfhost.tech', allowedFromEnv, true)).toBe(true);
+    expect(isAllowedCorsOrigin('https://www.turfhost.tech', allowedFromEnv, true)).toBe(true);
     expect(isAllowedCorsOrigin('https://owner.turfhost.lfvs.in', allowedFromEnv, true)).toBe(true);
     expect(isAllowedCorsOrigin('https://server.turfhub.lfvs.in', allowedFromEnv, true)).toBe(true);
   });
@@ -34,6 +36,8 @@ describe('CORS origin allowlist', () => {
 
     expect(defaults).toContain('https://turf-hub-k6zf.vercel.app');
     expect(defaults).toContain('https://turfhost.lfvs.in');
+    expect(defaults).toContain('https://turfhost.tech');
+    expect(defaults).toContain('https://www.turfhost.tech');
     expect(isAllowedCorsOrigin('http://localhost:3001', [], false)).toBe(true);
   });
 });
