@@ -152,6 +152,12 @@ android {
         }
     }
     packagingOptions {
+        resources {
+            excludes += [
+                'assets/dexopt/baseline.prof',
+                'assets/dexopt/baseline.profm'
+            ]
+        }
         jniLibs {
             def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
             useLegacyPackaging enableLegacyPackaging.toBoolean()

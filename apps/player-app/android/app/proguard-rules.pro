@@ -48,3 +48,11 @@
 -keep class com.turfhost.app.TurfHubPushEventEmitter { *; }
 -keep class com.turfhost.app.TurfHubPushChannelManager { *; }
 -keep class com.turfhost.app.TurfHubFirebaseMessagingService { *; }
+
+# Native In-App Firebase reCAPTCHA Bridge
+-keep class com.turfhost.app.TurfHubRecaptchaModule { *; }
+-keep class com.turfhost.app.TurfHubRecaptchaPackage { *; }
+-keepclassmembers class com.turfhost.app.TurfHubRecaptchaModule$** {
+  @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface

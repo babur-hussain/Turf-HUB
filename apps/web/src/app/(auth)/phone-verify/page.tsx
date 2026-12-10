@@ -48,6 +48,8 @@ function PhoneVerifyInner() {
   const searchParams = useSearchParams();
   const phone = normalizeE164Phone(searchParams.get('phone'));
   const redirectUrl = sanitizeMobileRedirectUrl(searchParams.get('redirectUrl'));
+  const isEmbed = searchParams.get('embed') === '1';
+  const tokenOnly = searchParams.get('tokenOnly') === '1';
 
   const [status, setStatus] = React.useState(
     'Complete the security check below to receive your SMS OTP.',
@@ -55,42 +57,104 @@ function PhoneVerifyInner() {
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const verifierRef = React.useRef<RecaptchaVerifier | null>(null);
 
+  const postToNative = React.useCallback((payload: Record<string, unknown>) => {
+    const bridge = (
+      window as unknown as { ReactNativeWebView?: { postMessage?: (d: string) => void } }
+    ).ReactNativeWebView;
+    if (bridge && typeof bridge.postMessage === 'function') {
+      bridge.postMessage(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  }, []);
+
   const startVerification = React.useCallback(async () => {
-    if (!phone || !redirectUrl) {
+    if (!phone || (!isEmbed && !redirectUrl)) {
       setErrorMsg('Invalid verification request parameters.');
       return;
     }
 
     setErrorMsg(null);
-    setStatus('Complete the security check below to receive your SMS OTP.');
+    setStatus(
+      isEmbed
+        ? 'Completing security verification...'
+        : 'Complete the security check below to receive your SMS OTP.',
+    );
 
+    let challengeInterval: ReturnType<typeof setInterval> | null = null;
     try {
       if (verifierRef.current) {
         verifierRef.current.clear();
         verifierRef.current = null;
       }
 
+      if (isEmbed) {
+        let notifiedChallenge = false;
+        challengeInterval = setInterval(() => {
+          if (notifiedChallenge) return;
+          const frames = document.querySelectorAll('iframe[src*="recaptcha"][src*="bframe"]');
+          for (const frame of Array.from(frames)) {
+            const rect = frame.getBoundingClientRect();
+            const style = window.getComputedStyle(frame);
+            const parentStyle = frame.parentElement
+              ? window.getComputedStyle(frame.parentElement)
+              : null;
+            if (
+              rect.width > 120 &&
+              rect.height > 120 &&
+              style.visibility !== 'hidden' &&
+              style.display !== 'none' &&
+              (!parentStyle || (parentStyle.visibility !== 'hidden' && parentStyle.opacity !== '0'))
+            ) {
+              notifiedChallenge = true;
+              postToNative({ type: 'recaptcha_challenge_visible' });
+              break;
+            }
+          }
+        }, 250);
+      }
+
       const verifier = new RecaptchaVerifier(auth, 'mobile-recaptcha-container', {
-        size: 'normal',
+        size: isEmbed ? 'invisible' : 'normal',
         callback: () => {
           setStatus('Sending verification code via SMS...');
         },
         'expired-callback': () => {
-          setErrorMsg('Security check expired. Please try again.');
+          const msg = 'Security check expired. Please try again.';
+          setErrorMsg(msg);
+          if (isEmbed) postToNative({ type: 'verification_error', message: msg });
         },
       });
       verifierRef.current = verifier;
 
       await verifier.render();
+      if (isEmbed && tokenOnly) {
+        const token = await verifier.verify();
+        setStatus('Verified!');
+        if (postToNative({ type: 'recaptcha_token', token })) {
+          return;
+        }
+      }
+
       const provider = new PhoneAuthProvider(auth);
       const verificationId = await provider.verifyPhoneNumber(phone, verifier);
       setStatus('Code sent! Returning to app...');
-      window.location.replace(appendQuery(redirectUrl, { verificationId, status: 'sent' }));
+      if (isEmbed && postToNative({ type: 'verification_id', verificationId })) {
+        return;
+      }
+      if (redirectUrl) {
+        window.location.replace(appendQuery(redirectUrl, { verificationId, status: 'sent' }));
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to send SMS verification code.';
       setErrorMsg(msg);
+      if (isEmbed) {
+        postToNative({ type: 'verification_error', message: msg });
+      }
+    } finally {
+      if (challengeInterval) clearInterval(challengeInterval);
     }
-  }, [phone, redirectUrl]);
+  }, [phone, redirectUrl, isEmbed, tokenOnly, postToNative]);
 
   React.useEffect(() => {
     void startVerification();

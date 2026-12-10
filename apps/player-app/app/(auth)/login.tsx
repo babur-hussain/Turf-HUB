@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   NativeModules,
@@ -10,10 +10,13 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
-import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
+import {
+  InAppRecaptchaModal,
+  InAppRecaptchaVerifierHandle,
+  hasNativeInAppRecaptcha,
+} from '../../components/InAppRecaptchaModal';
 import {
   Screen,
   Header,
@@ -66,6 +69,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+  const inAppRecaptchaRef = useRef<InAppRecaptchaVerifierHandle>(null);
 
   const webClientId =
     process.env.EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID ||
@@ -163,8 +167,19 @@ export default function LoginScreen() {
     setError('');
     setLoading(true);
     try {
-      const redirectUrl = Linking.createURL('auth-callback');
-      const result = await signInWithPhone(cleanNumber, { redirectUrl });
+      const e164Phone = `+91${cleanNumber}`;
+      const appVerifier = hasNativeInAppRecaptcha()
+        ? undefined
+        : {
+            type: 'recaptcha',
+            verify: () => {
+              if (!inAppRecaptchaRef.current) {
+                return Promise.reject(new Error('In-app verification is not ready yet.'));
+              }
+              return inAppRecaptchaRef.current.verifyPhone(e164Phone);
+            },
+          };
+      const result = await signInWithPhone(cleanNumber, appVerifier ? { appVerifier } : undefined);
       setVerificationId(result.verificationId);
       setOtp('');
       setStep('otp');
@@ -691,6 +706,7 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <InAppRecaptchaModal ref={inAppRecaptchaRef} />
     </Screen>
   );
 }

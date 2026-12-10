@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { NativeModules } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { tokenStorage, StoredSession } from './auth-tokens';
 import { extractPhoneCallbackVerificationId, normalizeMobilePhone } from './phone-otp-helpers';
 import { haptic } from '../utils/haptics';
-import { getFirebaseAuth } from './firebase';
+import { firebaseConfig, getFirebaseAuth } from './firebase';
+import { tryVerifyPhoneInApp } from './in-app-recaptcha';
 import { notificationService } from '../notifications/notification-service';
 import {
   signInWithEmailAndPassword,
@@ -220,10 +222,18 @@ export function AuthProvider({
         throw new Error('Please enter a valid 10-digit Indian mobile number.');
       }
 
-      if (options?.appVerifier) {
-        const provider = new PhoneAuthProvider(getFirebaseAuth());
-        const verificationId = await provider.verifyPhoneNumber(e164Phone, options.appVerifier);
-        return { verificationId };
+      const inAppResult = await tryVerifyPhoneInApp({
+        e164Phone,
+        firebaseConfig,
+        appVerifier: options?.appVerifier,
+        nativeRecaptcha: NativeModules?.TurfHubRecaptcha,
+        verifyPhoneNumber: (phoneNumber, verifier) => {
+          const provider = new PhoneAuthProvider(getFirebaseAuth());
+          return provider.verifyPhoneNumber(phoneNumber, verifier);
+        },
+      });
+      if (inAppResult) {
+        return inAppResult;
       }
 
       const cleanApiUrl = apiUrl.replace(/\/+$/, '');
