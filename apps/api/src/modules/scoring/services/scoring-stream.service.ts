@@ -83,6 +83,8 @@ export class ScoringStreamService implements OnModuleDestroy {
     if (this.redisChannelSubs.has(matchId)) return;
     const channel = this.getChannelName(matchId);
     const sub = this.redisService.createSubscriber();
+    // Register synchronously before awaiting subscribe so concurrent SSE viewers share 1 Redis sub
+    this.redisChannelSubs.set(matchId, sub);
 
     try {
       await sub.subscribe(channel, raw => {
@@ -104,8 +106,10 @@ export class ScoringStreamService implements OnModuleDestroy {
           // Ignore malformed message
         }
       });
-      this.redisChannelSubs.set(matchId, sub);
     } catch (err) {
+      if (this.redisChannelSubs.get(matchId) === sub) {
+        this.redisChannelSubs.delete(matchId);
+      }
       await sub.disconnect().catch(() => {});
       throw err;
     }
@@ -235,7 +239,11 @@ export class ScoringStreamService implements OnModuleDestroy {
       };
 
       listenerSet.add(listener);
-      void this.ensureChannelSubscribed(params.matchId);
+      this.ensureChannelSubscribed(params.matchId).catch(err => {
+        this.logger.warn(
+          `Failed to subscribe scoring stream channel for match ${params.matchId}: ${(err as Error)?.message}`,
+        );
+      });
 
       // 4. Periodic heartbeat
       const heartbeatInterval = setInterval(() => {
