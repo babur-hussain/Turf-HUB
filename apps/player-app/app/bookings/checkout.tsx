@@ -575,7 +575,8 @@ export default function BookingCheckoutScreen() {
   // 7. Calculations (All Integer Paise)
   const couponDiscountPaise = appliedCoupon ? appliedCoupon.discountPaise : 0;
   const subtotalPaise = slotPricePaise + addOnsTotalPaise;
-  const totalPayablePaise = Math.max(0, subtotalPaise - couponDiscountPaise);
+  const totalPayablePaise =
+    subtotalPaise > 0 ? Math.max(100, subtotalPaise - couponDiscountPaise) : 0;
 
   // 8. Booking Execution
   const [submitting, setSubmitting] = useState(false);
@@ -1444,27 +1445,35 @@ export default function BookingCheckoutScreen() {
               {
                 id: 'wallet' as const,
                 label: 'Wallet',
-                desc: 'Pay using Turf Host Wallet balance',
+                desc: 'Pay using Turf Host Wallet balance (not yet active)',
                 icon: Wallet,
                 badge: 'SOON',
                 badgeColor: '#F59E0B',
                 badgeBg: '#F59E0B22',
+                disabled: true,
               },
               {
                 id: 'cash' as const,
                 label: 'Cash at Turf',
-                desc: 'Pay cash directly at the turf reception desk',
+                desc: 'Pay cash at turf reception (requires online slot hold)',
                 icon: Banknote,
+                badge: 'SOON',
+                badgeColor: '#94A3B8',
+                badgeBg: '#94A3B822',
+                disabled: true,
               },
             ].map((opt, idx, arr) => {
               const isSelected = paymentMethod === opt.id;
+              const isDisabled = Boolean((opt as { disabled?: boolean }).disabled);
               const IconComp = opt.icon;
               const isLast = idx === arr.length - 1;
               return (
                 <TouchableOpacity
                   key={opt.id}
-                  activeOpacity={0.85}
+                  disabled={isDisabled}
+                  activeOpacity={isDisabled ? 1 : 0.85}
                   onPress={() => {
+                    if (isDisabled) return;
                     haptic.selection();
                     setPaymentMethod(opt.id);
                   }}
@@ -1473,6 +1482,7 @@ export default function BookingCheckoutScreen() {
                     {
                       borderColor: isSelected ? colors.primary : colors.border,
                       backgroundColor: isSelected ? `${colors.primary}0D` : colors.card,
+                      opacity: isDisabled ? 0.55 : 1,
                       borderRadius: radii.sm,
                       marginBottom: isLast ? 0 : 10,
                     },
@@ -1634,7 +1644,8 @@ export default function BookingCheckoutScreen() {
                 color={colors.mutedForeground}
                 style={{ marginLeft: 6, flex: 1 }}
               >
-                Free cancellation up to 6 hours before slot start time. 100% instant refund.
+                Refund eligibility depends on the venue&apos;s cancellation cutoff window. Check your
+                Booking Pass for exact refund details.
               </Text>
             </View>
           </Card>

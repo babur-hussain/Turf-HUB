@@ -19,6 +19,7 @@ export interface VerifiedFirebaseUser {
   name?: string;
   picture?: string;
   email_verified?: boolean;
+  sign_in_second_factor?: string;
 }
 
 @Injectable()
@@ -194,6 +195,7 @@ export class FirebaseAdminService implements OnModuleInit {
       name: decoded.name,
       picture: decoded.picture,
       email_verified: decoded.email_verified,
+      sign_in_second_factor: (decoded as any)?.firebase?.sign_in_second_factor,
     };
   }
 

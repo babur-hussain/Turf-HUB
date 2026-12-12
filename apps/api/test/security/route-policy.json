@@ -1822,5 +1822,29 @@
     "controller": "modules/scoring/controllers/tv-display.controller.ts",
     "handler": "deleteDisplay",
     "path": "/owner/tv/displays/:id"
+  },
+  "SSE /venues/:venueId/availability/stream": {
+    "policy": "PUBLIC",
+    "controller": "modules/availability/controllers/public-availability.controller.ts",
+    "handler": "streamAvailability",
+    "path": "/venues/:venueId/availability/stream"
+  },
+  "SSE /matches/:idOrShareToken/stream": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/public-match.controller.ts",
+    "handler": "streamMatch",
+    "path": "/matches/:idOrShareToken/stream"
+  },
+  "SSE /tv/display/stream": {
+    "policy": "PUBLIC",
+    "controller": "modules/scoring/controllers/tv-display.controller.ts",
+    "handler": "streamDisplay",
+    "path": "/tv/display/stream"
+  },
+  "SSE /admin/sse/stream": {
+    "policy": "ADMIN",
+    "controller": "modules/admin/controllers/admin-sse.controller.ts",
+    "handler": "streamAdminEvents",
+    "path": "/admin/sse/stream"
   }
 }

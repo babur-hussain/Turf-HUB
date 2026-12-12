@@ -83,27 +83,32 @@ export class ScoringStreamService implements OnModuleDestroy {
     if (this.redisChannelSubs.has(matchId)) return;
     const channel = this.getChannelName(matchId);
     const sub = this.redisService.createSubscriber();
-    this.redisChannelSubs.set(matchId, sub);
 
-    await sub.subscribe(channel, raw => {
-      try {
-        const parsed = JSON.parse(raw) as ScoringStreamPayload;
-        const listeners = this.localChannelSubscribers.get(matchId);
-        if (!listeners || listeners.size === 0) return;
+    try {
+      await sub.subscribe(channel, raw => {
+        try {
+          const parsed = JSON.parse(raw) as ScoringStreamPayload;
+          const listeners = this.localChannelSubscribers.get(matchId);
+          if (!listeners || listeners.size === 0) return;
 
-        // Observe append -> relay lag
-        if (parsed.recordedAt && this.metricsService) {
-          const lagSec = Math.max(0, (Date.now() - Date.parse(parsed.recordedAt)) / 1000);
-          this.metricsService.scoringEventDeliveryLagSeconds.observe(lagSec);
+          // Observe append -> relay lag
+          if (parsed.recordedAt && this.metricsService) {
+            const lagSec = Math.max(0, (Date.now() - Date.parse(parsed.recordedAt)) / 1000);
+            this.metricsService.scoringEventDeliveryLagSeconds.observe(lagSec);
+          }
+
+          for (const fn of listeners) {
+            fn(parsed);
+          }
+        } catch {
+          // Ignore malformed message
         }
-
-        for (const fn of listeners) {
-          fn(parsed);
-        }
-      } catch {
-        // Ignore malformed message
-      }
-    });
+      });
+      this.redisChannelSubs.set(matchId, sub);
+    } catch (err) {
+      await sub.disconnect().catch(() => {});
+      throw err;
+    }
   }
 
   private async maybeTeardownChannelSubscription(matchId: string): Promise<void> {

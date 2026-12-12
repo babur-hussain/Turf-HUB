@@ -131,7 +131,7 @@ export class FirebaseAuthGuard implements CanActivate {
       if (!dbUser && decoded.email) {
         const existingByEmail = await this.userRepo.findByEmail(decoded.email);
         if (existingByEmail) {
-          if (decoded.email_verified !== true) {
+          if (decoded.email_verified !== true || existingByEmail.emailVerified === false) {
             throw new ForbiddenException({
               code: 'EMAIL_VERIFICATION_REQUIRED',
               message: 'Please verify your email address before linking this account.',
@@ -150,6 +150,7 @@ export class FirebaseAuthGuard implements CanActivate {
             firebaseUid: decoded.uid,
             phone: decoded.phone_number,
             email: decoded.email_verified === true ? decoded.email : undefined,
+            emailVerified: decoded.email_verified === true,
             name: decoded.name || 'TurfHub Player',
             avatarUrl: decoded.picture,
           });

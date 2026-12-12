@@ -102,6 +102,20 @@ export class VenuePhotoService {
       });
     }
 
+    if (metadata.sizeBytes !== undefined && metadata.sizeBytes > this.maxSizeBytes) {
+      throw new BadRequestException({
+        code: 'FILE_TOO_LARGE',
+        message: `Uploaded photo exceeds the ${Math.round(this.maxSizeBytes / (1024 * 1024))}MB limit.`,
+      });
+    }
+
+    if (metadata.contentType && !this.allowedMimes.includes(metadata.contentType)) {
+      throw new BadRequestException({
+        code: 'INVALID_FILE_TYPE',
+        message: 'Uploaded object MIME type is not a supported image format.',
+      });
+    }
+
     // Public URL for the image
     const photoUrl = this.storageService.getPublicUrl(bucket, dto.key);
 

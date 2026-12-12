@@ -39,7 +39,9 @@ export interface AppendEventInput {
   eventId: string;
   type: string;
   payload?: Record<string, unknown>;
+  clientAt?: string;
   recordedAt?: string;
+  replacesSeq?: number;
 }
 
 export interface AppendEventsPayload extends AppendEventInput {
@@ -51,13 +53,23 @@ export interface AppendEventsBatchPayload {
   events: AppendEventInput[];
 }
 
+function normalizeAppendEvent(input: AppendEventInput & { expectedSeq?: number }) {
+  const { recordedAt, clientAt, ...rest } = input;
+  return {
+    ...rest,
+    ...(clientAt || recordedAt ? { clientAt: clientAt || recordedAt } : {}),
+  };
+}
+
 export function createScoringApi(client: ApiClient) {
   return {
     // Public Catalogue & Live Discovery
     getSportsCatalogue: (options?: RequestOptions) =>
       client.request<any[]>('/meta/sports', 'GET', undefined, { ...options, skipAuth: true }),
-    listLiveMatches: (params?: { sport?: string; limit?: number }, options?: RequestOptions) =>
-      client.request<any[]>('/live', 'GET', undefined, { ...options, params, skipAuth: true }),
+    listLiveMatches: (
+      params?: { sport?: string; city?: string; venueId?: string; limit?: number },
+      options?: RequestOptions,
+    ) => client.request<any[]>('/live', 'GET', undefined, { ...options, params, skipAuth: true }),
     listVenueMatches: (
       venueId: string,
       params?: { status?: string; sport?: string; limit?: number },
@@ -90,9 +102,17 @@ export function createScoringApi(client: ApiClient) {
     // Player Claim / Decline / Privacy Opt-out
     claimMatch: (
       matchId: string,
-      payload: { participantId: string; code: string },
+      payload: { code: string; isMinor?: boolean; participantId?: string },
       options?: RequestOptions,
-    ) => client.request<any>(`/matches/${matchId}/claim`, 'POST', payload, options),
+    ) => {
+      const { code, isMinor } = payload;
+      return client.request<any>(
+        `/matches/${matchId}/claim`,
+        'POST',
+        { code, ...(isMinor !== undefined ? { isMinor } : {}) },
+        options,
+      );
+    },
     declineMatchClaim: (matchId: string, options?: RequestOptions) =>
       client.request<any>(`/matches/${matchId}/decline`, 'POST', {}, options),
     removeMeFromMatch: (matchId: string, options?: RequestOptions) =>
@@ -150,12 +170,23 @@ export function createScoringApi(client: ApiClient) {
     ) => client.request<any>(`/owner/matches/${matchId}`, 'PATCH', payload, options),
 
     appendEvent: (matchId: string, payload: AppendEventsPayload, options?: RequestOptions) =>
-      client.request<any>(`/owner/matches/${matchId}/events`, 'POST', payload, options),
+      client.request<any>(
+        `/owner/matches/${matchId}/events`,
+        'POST',
+        normalizeAppendEvent(payload),
+        options,
+      ),
     appendEventsBatch: (
       matchId: string,
       payload: AppendEventsBatchPayload,
       options?: RequestOptions,
-    ) => client.request<any>(`/owner/matches/${matchId}/events/batch`, 'POST', payload, options),
+    ) =>
+      client.request<any>(
+        `/owner/matches/${matchId}/events/batch`,
+        'POST',
+        { events: payload.events.map(normalizeAppendEvent) },
+        options,
+      ),
     undoMatch: (
       matchId: string,
       payload: { targetSeq?: number; count?: number; reason?: string; expectedSeq?: number },
@@ -197,9 +228,17 @@ export function createScoringApi(client: ApiClient) {
       client.request<any>(`/owner/matches/${matchId}/end`, 'POST', payload, options),
     abandonMatch: (
       matchId: string,
-      payload: { reason: string; winnerTeamId?: string },
+      payload: { reason: string; expectedSeq?: number; winnerTeamId?: string },
       options?: RequestOptions,
-    ) => client.request<any>(`/owner/matches/${matchId}/abandon`, 'POST', payload, options),
+    ) => {
+      const { reason, expectedSeq } = payload;
+      return client.request<any>(
+        `/owner/matches/${matchId}/abandon`,
+        'POST',
+        { reason, ...(expectedSeq !== undefined ? { expectedSeq } : {}) },
+        options,
+      );
+    },
     cancelMatch: (matchId: string, payload: { reason?: string } = {}, options?: RequestOptions) =>
       client.request<any>(`/owner/matches/${matchId}/cancel`, 'POST', payload, options),
 

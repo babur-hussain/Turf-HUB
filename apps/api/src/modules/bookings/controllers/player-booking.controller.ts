@@ -25,7 +25,20 @@ import { IdempotencyInterceptor } from '../../idempotency/interceptors/idempoten
 import { Idempotent } from '../../idempotency/decorators/idempotent.decorator';
 import { IDEMPOTENCY_HEADER } from '@turfhub/shared';
 
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { SyncPaymentDto } from '../dto/sync-payment.dto';
+
+export class CancelPendingBookingDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  checkoutToken?: string;
+}
 
 @ApiTags('Player Bookings')
 @ApiBearerAuth()
@@ -79,6 +92,7 @@ export class PlayerBookingController {
   }
 
   @Post(':id/cancel')
+  @Idempotent({ required: false })
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Cancel booking by player with expected refund verification' })
   async cancelBooking(
@@ -100,6 +114,7 @@ export class PlayerBookingController {
   }
 
   @Post(':id/payment/sync')
+  @Idempotent({ required: false })
   @Throttle({ default: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Sync booking payment status with gateway after client checkout' })
   async syncPayment(@Req() req: any, @Param('id') id: string, @Body() dto: SyncPaymentDto) {
@@ -122,13 +137,18 @@ export class PlayerBookingController {
   }
 
   @Post(':id/cancel-pending')
+  @Idempotent({ required: false })
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({
     summary: 'Cancel an unpaid PENDING_PAYMENT booking after verifying no gateway capture exists',
   })
-  async cancelPending(@Req() req: any, @Param('id') id: string, @Body('reason') reason?: string) {
+  async cancelPending(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto?: CancelPendingBookingDto,
+  ) {
     const userId = req.user.userId;
-    return this.bookingService.cancelPendingBooking(userId, id, reason);
+    return this.bookingService.cancelPendingBooking(userId, id, dto?.reason);
   }
 
   @Public()
@@ -171,7 +191,7 @@ export class PlayerBookingController {
   })
   async cancelPublicPending(
     @Param('id') id: string,
-    @Body() body: { checkoutToken?: string; reason?: string },
+    @Body() body: CancelPendingBookingDto,
   ) {
     return this.bookingService.cancelPublicPendingBooking(id, body?.checkoutToken, body?.reason);
   }
@@ -211,6 +231,11 @@ export class PlayerBookingController {
       slotIds: (booking.slotIds || []).map((s: any) => s.toString()),
       customer: booking.customer,
       totalPaise: booking.pricing?.totalPaise || 0,
+      pricing: {
+        subtotalPaise: booking.pricing?.subtotalPaise ?? booking.pricing?.totalPaise ?? 0,
+        discountPaise: booking.pricing?.discountPaise ?? 0,
+        totalPaise: booking.pricing?.totalPaise ?? 0,
+      },
       payment: booking.payment,
       paymentMethod:
         booking.paymentMethod ||

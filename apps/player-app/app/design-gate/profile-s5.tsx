@@ -20,6 +20,10 @@ import {
 type GateScreenKey = 'profile' | 'history' | 'detail' | 'claim' | 'share' | 'privacy';
 
 export default function ProfileDesignGateScreen() {
+  if (!__DEV__) {
+    return null;
+  }
+
   const params = useLocalSearchParams<{
     screen?: string;
     sport?: string;

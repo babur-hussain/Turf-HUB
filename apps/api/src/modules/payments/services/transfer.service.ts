@@ -40,12 +40,14 @@ export class TransferService {
     payment: any,
     tenant: any,
   ): Promise<TransferDocument | null> {
-    // 1. Check idempotency
-    const existing = await this.transferModel.findOne({ bookingId: booking._id }, null, {
-      bypassTenantGuard: true,
-    } as any);
+    // 1. Check idempotency (allow creating a replacement transfer if prior transfer was REVERSED)
+    const existing = await this.transferModel.findOne(
+      { bookingId: booking._id, status: { $ne: TransferStatus.REVERSED } },
+      null,
+      { bypassTenantGuard: true } as any,
+    );
     if (existing) {
-      this.logger.debug(`Transfer already exists for booking ${booking._id}`);
+      this.logger.debug(`Active transfer already exists for booking ${booking._id}`);
       return existing as unknown as TransferDocument;
     }
 

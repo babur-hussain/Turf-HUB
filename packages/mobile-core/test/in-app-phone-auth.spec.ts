@@ -15,10 +15,15 @@ describe('In-app Phone OTP Verification (No External Browser)', () => {
       verify: vi.fn().mockResolvedValue('explicit-recaptcha-token'),
     };
     const verifyPhoneNumber = vi.fn().mockImplementation(async (phone, verifier) => {
-      const token = await verifier.verify();
-      expect(token).toBe('explicit-recaptcha-token');
-      expect(verifier.type).toBe('recaptcha');
-      return `vid_${phone}`;
+      try {
+        const token = await verifier.verify();
+        expect(token).toBe('explicit-recaptcha-token');
+        expect(verifier.type).toBe('recaptcha');
+        return `vid_${phone}`;
+      } finally {
+        // Mirror Firebase RN Auth SDK `_verifyPhoneNumber` finally hook
+        (verifier as { _reset?: () => void })._reset!();
+      }
     });
 
     const result = await tryVerifyPhoneInApp({
@@ -37,10 +42,15 @@ describe('In-app Phone OTP Verification (No External Browser)', () => {
   it('uses Android native TurfHubRecaptcha bridge seamlessly when available', async () => {
     const nativeVerify = vi.fn().mockResolvedValue('native-webview-recaptcha-token');
     const verifyPhoneNumber = vi.fn().mockImplementation(async (_phone, verifier) => {
-      const token = await verifier.verify();
-      expect(token).toBe('native-webview-recaptcha-token');
-      expect(verifier.type).toBe('recaptcha');
-      return 'AM5PThInAppSessionToken';
+      try {
+        const token = await verifier.verify();
+        expect(token).toBe('native-webview-recaptcha-token');
+        expect(verifier.type).toBe('recaptcha');
+        return 'AM5PThInAppSessionToken';
+      } finally {
+        // Mirror Firebase RN Auth SDK `_verifyPhoneNumber` finally hook
+        (verifier as { _reset?: () => void })._reset!();
+      }
     });
 
     const result = await tryVerifyPhoneInApp({

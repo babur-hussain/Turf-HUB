@@ -17,7 +17,6 @@ import { AdminSseController } from './controllers/admin-sse.controller';
 import { AdminNavController } from './controllers/admin-nav.controller';
 import { AdminAuditController } from './controllers/admin-audit.controller';
 import { AdminReviewsController } from './controllers/admin-reviews.controller';
-import { RedisService } from '../../database/redis.service';
 import { UsersModule } from '../users/users.module';
 import { TenantsModule } from '../tenants/tenants.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -68,7 +67,6 @@ import { Booking, BookingSchema } from '../bookings/schemas/booking.schema';
     AdminSettingsService,
     PiiRevealService,
     AdminSseService,
-    RedisService,
   ],
   exports: [
     AuditLogService,

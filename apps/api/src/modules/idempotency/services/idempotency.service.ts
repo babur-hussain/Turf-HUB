@@ -18,6 +18,19 @@ export class IdempotencyService {
     private readonly idempotencyKeyModel: Model<IdempotencyKeyDocument>,
   ) {}
 
+  private canonicalStringify(value: unknown): string {
+    if (value === null || typeof value !== 'object') {
+      return JSON.stringify(value);
+    }
+    if (Array.isArray(value)) {
+      return `[${value.map(item => this.canonicalStringify(item)).join(',')}]`;
+    }
+    const entries = Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map(key => `${JSON.stringify(key)}:${this.canonicalStringify((value as Record<string, unknown>)[key])}`);
+    return `{${entries.join(',')}}`;
+  }
+
   /**
    * Generates a deterministic SHA-256 hash of the request body.
    */
@@ -28,7 +41,7 @@ export class IdempotencyService {
         .update(String(body || ''))
         .digest('hex');
     }
-    const sortedString = JSON.stringify(body, Object.keys(body).sort());
+    const sortedString = this.canonicalStringify(body);
     return crypto.createHash('sha256').update(sortedString).digest('hex');
   }
 

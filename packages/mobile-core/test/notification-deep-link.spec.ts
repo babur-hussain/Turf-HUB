@@ -65,4 +65,21 @@ describe('resolveNotificationRoute', () => {
       pathname: '/(tabs)/inbox',
     });
   });
+
+  it('parses turfhub-player://, https://turfhost.lfvs.in/, and /m/:id short match links', () => {
+    expect(resolveNotificationRoute({ deepLink: 'turfhub-player://bookings/bk123' })).toEqual({
+      pathname: '/bookings/bk123',
+    });
+    expect(
+      resolveNotificationRoute({
+        deepLink: 'https://turfhost.lfvs.in/venues/v42/slots?date=2026-12-30',
+      }),
+    ).toEqual({
+      pathname: '/venues/v42/slots',
+      params: { venueId: 'v42', date: '2026-12-30' },
+    });
+    expect(resolveNotificationRoute({ deepLink: 'https://turfhost.lfvs.in/m/match99' })).toEqual({
+      pathname: '/matches/match99',
+    });
+  });
 });

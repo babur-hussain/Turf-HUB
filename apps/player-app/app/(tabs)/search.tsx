@@ -93,7 +93,7 @@ export default function SearchScreen() {
     setSearchMode(mode);
   };
 
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const { data, isLoading, isError, isRefetching, refetch } = useQuery({
     queryKey: [
       'search-venues',
       query,
@@ -239,24 +239,18 @@ export default function SearchScreen() {
               </View>
             </View>
 
-            {/* Amenities Chips */}
-            <View style={styles.amenityRow}>
-              <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                <Text variant="caption" color={colors.mutedForeground} style={styles.amenityText}>
-                  💡 Floodlights
-                </Text>
+            {/* Amenities Chips (from venue metadata when present) */}
+            {Array.isArray(venue.amenities) && venue.amenities.length > 0 && (
+              <View style={styles.amenityRow}>
+                {venue.amenities.slice(0, 3).map((amenity: string) => (
+                  <View key={amenity} style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
+                    <Text variant="caption" color={colors.mutedForeground} style={styles.amenityText}>
+                      {amenity}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                <Text variant="caption" color={colors.mutedForeground} style={styles.amenityText}>
-                  🅿️ Parking
-                </Text>
-              </View>
-              <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                <Text variant="caption" color={colors.mutedForeground} style={styles.amenityText}>
-                  🚿 Changing Room
-                </Text>
-              </View>
-            </View>
+            )}
 
             {/* Card Footer: Starting Price + Book Slot CTA */}
             <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
@@ -265,14 +259,23 @@ export default function SearchScreen() {
                   {locale === 'hi' ? 'शुरुआती कीमत' : 'Starting from'}
                 </Text>
                 <View style={styles.priceValueRow}>
-                  <MoneyText
-                    paise={venue.minPricePaise || venue.availableFromPaise || 80000}
-                    variant="title2"
-                    color={colors.primary}
-                  />
-                  <Text variant="caption" color={colors.mutedForeground} style={styles.perHour}>
-                    / hour
-                  </Text>
+                  {typeof (venue.minPricePaise ?? venue.availableFromPaise) === 'number' &&
+                  (venue.minPricePaise ?? venue.availableFromPaise) > 0 ? (
+                    <>
+                      <MoneyText
+                        paise={venue.minPricePaise ?? venue.availableFromPaise}
+                        variant="title2"
+                        color={colors.primary}
+                      />
+                      <Text variant="caption" color={colors.mutedForeground} style={styles.perHour}>
+                        / hour
+                      </Text>
+                    </>
+                  ) : (
+                    <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '700' }}>
+                      {locale === 'hi' ? 'स्लॉट देखें' : 'View slots'}
+                    </Text>
+                  )}
                 </View>
               </View>
 
@@ -521,6 +524,32 @@ export default function SearchScreen() {
               >
                 <Text variant="subheadline" style={{ color: '#FFFFFF', fontWeight: '700' }}>
                   Sign In
+                </Text>
+              </TactilePressable>
+            </Card>
+          ) : searchMode !== 'saved' && isError ? (
+            <Card style={styles.emptyCard}>
+              <Calendar
+                size={36}
+                color={colors.mutedForeground}
+                style={{ alignSelf: 'center', marginBottom: 10 }}
+              />
+              <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                Could not load venues
+              </Text>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ textAlign: 'center', marginTop: 4, marginBottom: 14 }}
+              >
+                Check your internet connection and try again.
+              </Text>
+              <TactilePressable
+                onPress={() => refetch()}
+                style={[styles.signInSavedBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text variant="subheadline" style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                  Retry
                 </Text>
               </TactilePressable>
             </Card>

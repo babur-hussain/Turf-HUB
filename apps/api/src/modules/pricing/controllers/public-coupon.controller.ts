@@ -27,22 +27,33 @@ export class PublicCouponController {
   async validateCoupon(@Body() dto: ValidateCouponDto) {
     let tenantId: Types.ObjectId | null = null;
     if (dto.groundId) {
+      if (!Types.ObjectId.isValid(dto.groundId)) {
+        throw new BadRequestException({ code: 'INVALID_GROUND_ID', message: 'Invalid ground ID' });
+      }
       const ground = await this.groundModel.findById(dto.groundId, null, {
         bypassTenantGuard: true,
       });
       if (ground) tenantId = ground.tenantId;
     } else if (dto.venueId) {
+      if (!Types.ObjectId.isValid(dto.venueId)) {
+        throw new BadRequestException({ code: 'INVALID_VENUE_ID', message: 'Invalid venue ID' });
+      }
       const venue = await this.venueModel.findById(dto.venueId, null, { bypassTenantGuard: true });
       if (venue) tenantId = venue.tenantId;
+    }
+
+    if (!tenantId) {
+      throw new NotFoundException({
+        code: 'COUPON_SCOPE_NOT_FOUND',
+        message: 'A valid venue or ground is required to validate this coupon.',
+      });
     }
 
     const query: any = {
       code: dto.code.trim().toUpperCase(),
       active: true,
+      tenantId,
     };
-    if (tenantId) {
-      query.tenantId = tenantId;
-    }
 
     const coupon = await this.couponModel.findOne(query, null, { bypassTenantGuard: true });
     if (!coupon) {

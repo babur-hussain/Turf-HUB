@@ -24,7 +24,6 @@ import { PublicMatchController } from './controllers/public-match.controller';
 import { AdminMatchController } from './controllers/admin-match.controller';
 import { TvDisplayController } from './controllers/tv-display.controller';
 import { PlayerMatchFollowController } from './controllers/player-match-follow.controller';
-import { RedisService } from '../../database/redis.service';
 import { VenuesModule } from '../venues/venues.module';
 import { BookingsModule } from '../bookings/bookings.module';
 import { TenantsModule } from '../tenants/tenants.module';
@@ -55,7 +54,6 @@ import { AdminModule } from '../admin/admin.module';
     PlayerMatchFollowController,
   ],
   providers: [
-    RedisService,
     MatchRepository,
     MatchEventRepository,
     TvDisplayRepository,

@@ -77,23 +77,45 @@ export class MetaController {
     const maintenanceMode = this.adminSettings
       ? await this.adminSettings.isMaintenanceMode()
       : false;
+    const playerIosId = process.env.APP_STORE_PLAYER_ID || '0000000000';
+    const ownerIosId = process.env.APP_STORE_OWNER_ID || '0000000000';
+    const playerIosUrl = `https://apps.apple.com/app/turf-host/id${playerIosId}`;
+    const playerAndroidUrl = 'https://play.google.com/store/apps/details?id=com.turfhost.app';
+    const ownerIosUrl = `https://apps.apple.com/app/turfhub-partner/id${ownerIosId}`;
+    const ownerAndroidUrl = 'https://play.google.com/store/apps/details?id=com.turfhub.owner';
+
+    const minIos = process.env.PLAYER_MIN_IOS_VERSION || '1.0.0';
+    const minAndroid = process.env.PLAYER_MIN_ANDROID_VERSION || '1.0.0';
+    const latestIos = process.env.PLAYER_LATEST_IOS_VERSION || '1.0.5';
+    const latestAndroid = process.env.PLAYER_LATEST_ANDROID_VERSION || '1.0.5';
+
     return {
       minVersion: {
-        player: { ios: '1.0.0', android: '1.0.0' },
+        player: { ios: minIos, android: minAndroid },
         owner: { ios: '1.0.0', android: '1.0.0' },
       },
       recommendedVersion: {
-        player: { ios: '1.0.0', android: '1.0.0' },
+        player: { ios: latestIos, android: latestAndroid },
         owner: { ios: '1.0.0', android: '1.0.0' },
       },
+      minSupportedVersion: {
+        ios: minIos,
+        android: minAndroid,
+      },
+      latestVersion: {
+        ios: latestIos,
+        android: latestAndroid,
+      },
       storeUrls: {
+        appStore: playerIosUrl,
+        playStore: playerAndroidUrl,
         player: {
-          ios: 'https://apps.apple.com/app/turfhub-sports/id0000000000',
-          android: 'https://play.google.com/store/apps/details?id=com.turfhub.player',
+          ios: playerIosUrl,
+          android: playerAndroidUrl,
         },
         owner: {
-          ios: 'https://apps.apple.com/app/turfhub-partner/id0000000000',
-          android: 'https://play.google.com/store/apps/details?id=com.turfhub.owner',
+          ios: ownerIosUrl,
+          android: ownerAndroidUrl,
         },
       },
       maintenanceMode,

@@ -784,7 +784,10 @@ export class RazorpayService {
   private async fetchWithRetry(url: string, options: RequestInit, retries = 2): Promise<Response> {
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
-        const res = await fetch(url, options);
+        const res = await fetch(url, {
+          ...options,
+          signal: options.signal || AbortSignal.timeout(15000),
+        });
         if (res.status >= 500 && attempt < retries) {
           await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 500));
           continue;

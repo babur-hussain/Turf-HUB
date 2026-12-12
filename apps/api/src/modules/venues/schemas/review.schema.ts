@@ -30,6 +30,18 @@ export class Review {
   @Prop({ type: String, trim: true })
   reply?: string;
 
+  @Prop({ type: String, enum: ['PUBLISHED', 'HIDDEN'], default: 'PUBLISHED', index: true })
+  status!: 'PUBLISHED' | 'HIDDEN';
+
+  @Prop({ type: String, trim: true })
+  flagReason?: string;
+
+  @Prop({ type: Types.ObjectId })
+  moderatedBy?: Types.ObjectId;
+
+  @Prop({ type: Date })
+  moderatedAt?: Date;
+
   createdAt!: Date;
   updatedAt!: Date;
 }

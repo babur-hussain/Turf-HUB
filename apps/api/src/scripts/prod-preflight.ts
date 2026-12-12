@@ -51,15 +51,39 @@ async function runPreflight() {
   });
 
   // 2. Production Environment Variables Matrix
-  const requiredEnvVars = ['MONGO_URI', 'REDIS_URL', 'CHECKIN_SECRET'];
+  const requiredEnvVars = [
+    'MONGO_URI',
+    'REDIS_URL',
+    'CHECKIN_SECRET',
+    'FIREBASE_PROJECT_ID',
+    'RAZORPAY_KEY_ID',
+    'RAZORPAY_KEY_SECRET',
+    'RAZORPAY_WEBHOOK_SECRET',
+    'ADMIN_EMAILS',
+  ];
   const missingEnvs = requiredEnvVars.filter(v => !process.env[v]);
+  const hasFirebaseCreds = Boolean(
+    process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 ||
+      process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
+      (process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY),
+  );
+  if (!hasFirebaseCreds) {
+    missingEnvs.push('FIREBASE_SERVICE_ACCOUNT_(BASE64|PATH) or FIREBASE_CLIENT_EMAIL+PRIVATE_KEY');
+  }
+  const hasPlaceholderRazorpay =
+    (process.env.RAZORPAY_KEY_ID || '').includes('placeholder') ||
+    (process.env.RAZORPAY_KEY_SECRET || '').includes('placeholder') ||
+    (process.env.RAZORPAY_WEBHOOK_SECRET || '').includes('placeholder');
+  if (hasPlaceholderRazorpay) {
+    missingEnvs.push('Non-placeholder RAZORPAY_* secrets');
+  }
   const envPass = missingEnvs.length === 0;
   checks.push({
     id: 2,
     category: 'Configuration',
     name: 'Production Environment Variables Matrix',
     passed: envPass,
-    message: envPass ? 'All required environment variables defined' : `Missing: ${missingEnvs.join(', ')}`,
+    message: envPass ? 'All required environment variables defined' : `Missing/invalid: ${missingEnvs.join(', ')}`,
   });
 
   // 3. Security Secrets & Token Entropy

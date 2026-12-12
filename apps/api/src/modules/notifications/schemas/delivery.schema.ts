@@ -74,4 +74,6 @@ export const DeliverySchema = SchemaFactory.createForClass(Delivery);
 // Enforce that replayed events never send twice: dedupeKey + channel + recipient must be strictly unique
 DeliverySchema.index({ dedupeKey: 1, channel: 1, recipient: 1 }, { unique: true });
 DeliverySchema.index({ status: 1, createdAt: -1 });
+DeliverySchema.index({ status: 1, attempts: 1, createdAt: 1 });
 DeliverySchema.index({ userId: 1, createdAt: -1 });
+DeliverySchema.index({ userId: 1, channel: 1, createdAt: -1 });

@@ -484,7 +484,7 @@ export class ApiClient {
   readonly auth = {
     createSession: (idToken: string) =>
       this.post('/auth/session', {}, { headers: { Authorization: `Bearer ${idToken}` } }),
-    getMe: () => this.get('/auth/me'),
+    getMe: () => this.get('/me'),
   };
 
   readonly meta = {

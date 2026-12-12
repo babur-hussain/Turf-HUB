@@ -43,7 +43,8 @@ export class AuthService {
     const { user, isNew } = await this.userRepo.upsertFirebaseUser({
       firebaseUid: firebaseUser.uid,
       phone: firebaseUser.phone_number,
-      email: firebaseUser.email,
+      email: firebaseUser.email_verified === true ? firebaseUser.email : undefined,
+      emailVerified: Boolean(firebaseUser.email_verified),
       name: firebaseUser.name,
       avatarUrl: firebaseUser.picture,
     });

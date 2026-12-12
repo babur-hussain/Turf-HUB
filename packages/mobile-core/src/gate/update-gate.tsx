@@ -9,17 +9,27 @@ import { useTranslation } from '../i18n';
 import { mobileApi } from '../api/api-client';
 
 export interface MetaConfigResponse {
-  minSupportedVersion: {
+  minSupportedVersion?: {
     ios: string;
     android: string;
   };
-  latestVersion: {
+  minVersion?: {
+    player?: { ios?: string; android?: string };
+    owner?: { ios?: string; android?: string };
+  };
+  latestVersion?: {
     ios: string;
     android: string;
   };
-  storeUrls: {
-    appStore: string;
-    playStore: string;
+  recommendedVersion?: {
+    player?: { ios?: string; android?: string };
+    owner?: { ios?: string; android?: string };
+  };
+  storeUrls?: {
+    appStore?: string;
+    playStore?: string;
+    player?: { ios?: string; android?: string };
+    owner?: { ios?: string; android?: string };
   };
   maintenanceMode: boolean;
   maintenanceMessage?: string;
@@ -64,12 +74,16 @@ export function UpdateGateProvider({ children }: { children: React.ReactNode }) 
 
       const currentVer = getAppVersion();
       const minRequired =
-        Platform.OS === 'ios' ? config.minSupportedVersion.ios : config.minSupportedVersion.android;
+        Platform.OS === 'ios'
+          ? config.minSupportedVersion?.ios || config.minVersion?.player?.ios
+          : config.minSupportedVersion?.android || config.minVersion?.player?.android;
       const targetStoreUrl =
-        Platform.OS === 'ios' ? config.storeUrls.appStore : config.storeUrls.playStore;
+        Platform.OS === 'ios'
+          ? config.storeUrls?.appStore || config.storeUrls?.player?.ios || ''
+          : config.storeUrls?.playStore || config.storeUrls?.player?.android || '';
       setStoreUrl(targetStoreUrl);
 
-      if (compareSemver(currentVer, minRequired) < 0) {
+      if (minRequired && compareSemver(currentVer, minRequired) < 0) {
         setIsUpdateRequired(true);
       } else {
         setIsUpdateRequired(false);

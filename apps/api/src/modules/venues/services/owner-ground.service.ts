@@ -477,15 +477,18 @@ export class OwnerGroundService {
     const toDate = new Date(dto.to);
 
     return withTransaction(this.connection, async (session: ClientSession) => {
-      const block = await this.venueBlockRepo.create({
-        tenantId,
-        venueId: ground.venueId,
-        groundId: ground._id,
-        from: fromDate,
-        to: toDate,
-        reason: dto.reason,
-        recurrence: dto.recurrence || { type: BlockRecurrenceType.NONE },
-      } as any);
+      const block = await this.venueBlockRepo.create(
+        {
+          tenantId,
+          venueId: ground.venueId,
+          groundId: ground._id,
+          from: fromDate,
+          to: toDate,
+          reason: dto.reason,
+          recurrence: dto.recurrence || { type: BlockRecurrenceType.NONE },
+        } as any,
+        { session },
+      );
 
       // Block initial instance
       await this.slotRepo.blockSlots(groundId, fromDate, toDate, block._id, dto.reason, session);
@@ -540,7 +543,7 @@ export class OwnerGroundService {
 
     return withTransaction(this.connection, async (session: ClientSession) => {
       await this.slotRepo.unblockSlots(groundId, blockId, session);
-      await this.venueBlockRepo.deleteById(blockId);
+      await this.venueBlockRepo.deleteById(blockId, { session });
 
       await this.auditLog.record({
         actorId: userId,

@@ -60,7 +60,7 @@ export class OwnerCalendarService {
       startTime: { $gte: fromUtc, $lt: bufferToUtc },
     } as any);
 
-    const bookingMap = await this.getBookingMap(slots);
+    const bookingMap = await this.getBookingMap(slots, venue.tenantId);
 
     const groundsCalendar = grounds.map(ground => {
       const gSlots = slots
@@ -132,7 +132,7 @@ export class OwnerCalendarService {
       startTime: { $gte: fromUtc, $lt: toUtc },
     } as any);
 
-    const bookingMap = await this.getBookingMap(slots);
+    const bookingMap = await this.getBookingMap(slots, venue.tenantId);
 
     // Group by Date in venue's timezone
     const daysMap = new Map<string, OwnerSlotDetailDto[]>();
@@ -285,15 +285,21 @@ export class OwnerCalendarService {
     };
   }
 
-  private async getBookingMap(slots: any[]): Promise<Map<string, any>> {
+  private async getBookingMap(slots: any[], tenantId?: Types.ObjectId | string): Promise<Map<string, any>> {
     if (!this.bookingModel) return new Map();
     const bookingIds = slots.filter(s => s.bookingId).map(s => s.bookingId);
     if (!bookingIds.length) return new Map();
 
+    const filter: Record<string, any> = { _id: { $in: bookingIds } };
+    if (tenantId) {
+      filter.tenantId = tenantId;
+    }
+
     const bookings = await this.bookingModel
       .find(
-        { _id: { $in: bookingIds } },
+        filter,
         { _id: 1, bookingCode: 1, customer: 1, 'pricing.totalPaise': 1, status: 1, source: 1 },
+        tenantId ? undefined : ({ bypassTenantGuard: true } as any),
       )
       .lean()
       .exec();

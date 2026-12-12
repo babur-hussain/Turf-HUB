@@ -13,7 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const apiUrl = isProd
     ? process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
     : isPreview
-      ? process.env.EXPO_PUBLIC_API_URL || 'https://api.staging.turfhub.in'
+      ? process.env.EXPO_PUBLIC_API_URL || 'https://api.staging.turfhub.in/v1'
       : process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
 
   return {
@@ -68,21 +68,31 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               host: 'turfhost.lfvs.in',
               pathPrefix: '/bookings',
             },
+            {
+              scheme: 'https',
+              host: 'turfhost.lfvs.in',
+              pathPrefix: '/m',
+            },
+            {
+              scheme: 'https',
+              host: 'turfhost.lfvs.in',
+              pathPrefix: '/matches',
+            },
           ],
           category: ['BROWSABLE', 'DEFAULT'],
         },
       ],
     },
-    plugins: ['expo-router'],
+    plugins: ['expo-router', './plugins/withUpiQueries'],
     experiments: {
       typedRoutes: true,
     },
     extra: {
       apiUrl,
       appEnv: env,
-      eas: {
-        projectId: process.env.EAS_PROJECT_ID || 'turfhub-player-project-id',
-      },
+      ...(process.env.EAS_PROJECT_ID
+        ? { eas: { projectId: process.env.EAS_PROJECT_ID } }
+        : {}),
     },
   };
 };

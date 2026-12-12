@@ -32,7 +32,9 @@ export class ScoringArchiveService {
     this.bucket =
       this.configService.get<string>('S3_BUCKET_DOCUMENTS') ||
       this.configService.get<string>('S3_BUCKET_MEDIA') ||
-      'turfhub-media';
+      this.configService.get<string>('S3_BUCKET_KYC') ||
+      this.configService.get<string>('S3_BUCKET_PUBLIC') ||
+      'turfhub';
   }
 
   async archiveMatch(

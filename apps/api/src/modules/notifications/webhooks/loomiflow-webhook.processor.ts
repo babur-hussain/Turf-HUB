@@ -283,7 +283,11 @@ export class LoomiFlowWebhookProcessor {
       bookingQuery.venueId = venue._id || venue.id;
     }
 
-    const booking = await this.bookingModel.findOne(bookingQuery).sort({ startTime: 1 }).exec();
+    const bookingQueryBuilder = this.bookingModel.findOne(bookingQuery);
+    if (typeof (bookingQueryBuilder as any)?.setOptions === 'function') {
+      (bookingQueryBuilder as any).setOptions({ bypassTenantGuard: true });
+    }
+    const booking = await bookingQueryBuilder.sort({ startTime: 1 }).exec();
 
     if (booking) {
       const bookingAny = booking as any;

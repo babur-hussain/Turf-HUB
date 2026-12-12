@@ -60,7 +60,10 @@ export class AdminSecurityGuard implements CanActivate {
     const requireMfa = this.config.get<boolean>('ADMIN_REQUIRE_MFA');
     if (requireMfa) {
       const user = req.user;
+      const firebaseUser = req.firebaseUser;
       const hasMfa =
+        firebaseUser?.sign_in_second_factor ||
+        firebaseUser?.firebase?.sign_in_second_factor ||
         user?.firebaseUser?.sign_in_second_factor ||
         user?.claims?.sign_in_second_factor ||
         user?.firebaseUser?.firebase?.sign_in_second_factor ||

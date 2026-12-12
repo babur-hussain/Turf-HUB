@@ -226,8 +226,23 @@ export class AdminFinanceController {
       totalRefundsPaise += r.amountPaise;
     }
 
-    const totalPlatformFeeGrossPaise = Math.round(totalGrossVolumePaise * 0.025);
-    const totalPlatformFeeGstPaise = Math.round(totalPlatformFeeGrossPaise * 0.18);
+    const bookingIds = payments.map(p => p.bookingId).filter(Boolean);
+    const bookings = bookingIds.length
+      ? await this.bookingModel
+          .find(
+            { _id: { $in: bookingIds } },
+            { 'pricing.platformFeePaise': 1 },
+            { bypassTenantGuard: true } as any,
+          )
+          .lean()
+      : [];
+
+    let totalPlatformFeeGrossPaise = 0;
+    for (const b of bookings as any[]) {
+      totalPlatformFeeGrossPaise += b.pricing?.platformFeePaise || 0;
+    }
+    // Integer GST extraction (18% inclusive: fee * 1800 / 11800)
+    const totalPlatformFeeGstPaise = Math.round((totalPlatformFeeGrossPaise * 1800) / 11800);
     const totalNetPlatformRevenuePaise = Math.max(0, totalPlatformFeeGrossPaise - totalPgFeesPaise);
 
     return {

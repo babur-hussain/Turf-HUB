@@ -1,4 +1,4 @@
-import { Injectable, Logger, MessageEvent } from '@nestjs/common';
+import { Injectable, Logger, MessageEvent, ServiceUnavailableException } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Observable } from 'rxjs';
 import { RedisService } from '../../../database/redis.service';
@@ -14,6 +14,8 @@ export class AdminSseService {
   private readonly logger = new Logger(AdminSseService.name);
   private readonly CHANNEL = 'admin:events';
   private readonly HEARTBEAT_INTERVAL_MS = 20000; // 20s
+  private readonly MAX_SSE_CLIENTS = 200;
+  private activeClients = 0;
 
   constructor(private readonly redisService: RedisService) {}
 
@@ -173,22 +175,31 @@ export class AdminSseService {
    * Creates an SSE stream subscribing to admin events.
    */
   createStream(clientIp = 'unknown'): Observable<MessageEvent> {
+    if (this.activeClients >= this.MAX_SSE_CLIENTS) {
+      throw new ServiceUnavailableException('Admin live event stream client limit reached.');
+    }
+
     return new Observable<MessageEvent>(subscriber => {
-      this.logger.debug(`Admin SSE client connected from ${clientIp}`);
+      this.activeClients += 1;
+      this.logger.debug(`Admin SSE client connected from ${clientIp} (${this.activeClients} active)`);
 
       const redisSub = this.redisService.createSubscriber();
 
-      redisSub.subscribe(this.CHANNEL, message => {
-        try {
-          const parsed = JSON.parse(message);
-          subscriber.next({
-            type: parsed.type || 'message',
-            data: parsed,
-          });
-        } catch {
-          // ignore invalid json
-        }
-      });
+      redisSub
+        .subscribe(this.CHANNEL, message => {
+          try {
+            const parsed = JSON.parse(message);
+            subscriber.next({
+              type: parsed.type || 'message',
+              data: parsed,
+            });
+          } catch {
+            // ignore invalid json
+          }
+        })
+        .catch(err => {
+          this.logger.warn(`Admin SSE subscribe failed: ${(err as Error).message}`);
+        });
 
       // Send initial connection ACK
       subscriber.next({
@@ -206,6 +217,7 @@ export class AdminSseService {
 
       return () => {
         clearInterval(heartbeatTimer);
+        this.activeClients = Math.max(0, this.activeClients - 1);
         redisSub.unsubscribe(this.CHANNEL).catch(() => {});
         redisSub.disconnect().catch(() => {});
         this.logger.debug(`Admin SSE client disconnected from ${clientIp}`);

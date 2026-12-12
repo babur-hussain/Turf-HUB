@@ -46,12 +46,13 @@ export interface PushNotificationChannels {
 interface NativePushBridge {
   setupChannels?: () => Promise<boolean>;
   hasPermission?: () => Promise<boolean>;
+  requestPermission?: () => Promise<boolean>;
   getFcmToken?: () => Promise<string | null>;
   getInitialNotification?: () => Promise<PushNotificationPayload | null>;
 }
 
 function getNativePushBridge(): NativePushBridge | null {
-  if (Platform.OS !== 'android') return null;
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
   return (NativeModules?.TurfHubPush as NativePushBridge | undefined) || null;
 }
 
@@ -69,18 +70,25 @@ export const notificationService: PushNotificationChannels = {
   },
 
   async hasPushPermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return false;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return false;
     try {
-      const apiLevel = Number(Platform.Version || 0);
-      if (apiLevel >= 33) {
-        const res = await PermissionsAndroid.check('android.permission.POST_NOTIFICATIONS' as any);
-        if (res) return true;
+      if (Platform.OS === 'android') {
+        const apiLevel = Number(Platform.Version || 0);
+        if (apiLevel >= 33) {
+          const res = await PermissionsAndroid.check('android.permission.POST_NOTIFICATIONS' as any);
+          if (res) return true;
+        }
+        const bridge = getNativePushBridge();
+        if (bridge?.hasPermission) {
+          return await bridge.hasPermission();
+        }
+        return apiLevel < 33;
       }
       const bridge = getNativePushBridge();
       if (bridge?.hasPermission) {
         return await bridge.hasPermission();
       }
-      return apiLevel < 33;
+      return false;
     } catch {
       return false;
     }
@@ -100,28 +108,38 @@ export const notificationService: PushNotificationChannels = {
   },
 
   async requestPushPermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return false;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return false;
     try {
-      const apiLevel = Number(Platform.Version || 0);
-      if (apiLevel >= 33) {
-        const result = await PermissionsAndroid.request(
-          'android.permission.POST_NOTIFICATIONS' as any,
-        );
-        return result === PermissionsAndroid.RESULTS.GRANTED;
+      if (Platform.OS === 'android') {
+        const apiLevel = Number(Platform.Version || 0);
+        if (apiLevel >= 33) {
+          const result = await PermissionsAndroid.request(
+            'android.permission.POST_NOTIFICATIONS' as any,
+          );
+          return result === PermissionsAndroid.RESULTS.GRANTED;
+        }
+        const bridge = getNativePushBridge();
+        if (bridge?.hasPermission) {
+          return await bridge.hasPermission();
+        }
+        return true;
       }
       const bridge = getNativePushBridge();
+      if (bridge?.requestPermission) {
+        return await bridge.requestPermission();
+      }
       if (bridge?.hasPermission) {
         return await bridge.hasPermission();
       }
-      return true;
+      return false;
     } catch (err) {
-      console.warn('Failed checking/requesting Android notification permission:', err);
+      console.warn('Failed checking/requesting notification permission:', err);
       return false;
     }
   },
 
   async getDevicePushToken(): Promise<string | null> {
-    if (Platform.OS !== 'android') return null;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
     try {
       const bridge = getNativePushBridge();
       if (!bridge?.getFcmToken) return null;
@@ -185,7 +203,7 @@ export const notificationService: PushNotificationChannels = {
     promptPermission?: boolean;
     force?: boolean;
   }): Promise<string | null> {
-    if (Platform.OS !== 'android' || !params.userId) return null;
+    if ((Platform.OS !== 'android' && Platform.OS !== 'ios') || !params.userId) return null;
 
     await this.setupChannels();
 
@@ -237,7 +255,7 @@ export const notificationService: PushNotificationChannels = {
   },
 
   async getInitialNotification(): Promise<PushNotificationPayload | null> {
-    if (Platform.OS !== 'android') return null;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
     try {
       const bridge = getNativePushBridge();
       if (!bridge?.getInitialNotification) return null;
@@ -249,7 +267,11 @@ export const notificationService: PushNotificationChannels = {
 
   subscribeNotificationEvents(handlers: NotificationSubscriptionHandlers): () => void {
     const bridge = getNativePushBridge();
-    if (Platform.OS !== 'android' || !bridge || typeof NativeEventEmitter !== 'function') {
+    if (
+      (Platform.OS !== 'android' && Platform.OS !== 'ios') ||
+      !bridge ||
+      typeof NativeEventEmitter !== 'function'
+    ) {
       return () => {};
     }
 

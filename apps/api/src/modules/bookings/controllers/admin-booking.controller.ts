@@ -7,16 +7,29 @@ import {
   Query,
   Req,
   NotFoundException,
+  BadRequestException,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { InjectModel } from '@nestjs/mongoose';
+import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Model, Types } from 'mongoose';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { UserRole } from '@turfhub/shared';
 import { Booking, BookingDocument } from '../schemas/booking.schema';
 import { AuditLogService } from '../../admin/services/audit-log.service';
+
+export class RecordDisputeDto {
+  @IsIn(['WON', 'LOST'])
+  outcome!: 'WON' | 'LOST';
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  notes!: string;
+}
 
 @ApiTags('Admin Bookings')
 @ApiBearerAuth('firebase-auth')
@@ -76,20 +89,20 @@ export class AdminBookingController {
     }
 
     if (flag) {
-      if (flag === 'PAYMENT_MISMATCH') filter['flags.paymentMismatch'] = true;
-      else if (flag === 'DISPUTED') filter['flags.disputed'] = true;
-      else if (flag === 'TRANSFER_REVIEW') filter['flags.transferReview'] = true;
+      if (flag === 'PAYMENT_MISMATCH') filter.paymentMismatch = true;
+      else if (flag === 'DISPUTED') filter.disputed = true;
+      else if (flag === 'TRANSFER_REVIEW') filter.transferReview = true;
     }
 
     if (q && q.trim()) {
-      const trimmed = q.trim();
+      const trimmed = escapeRegex(q.trim().slice(0, 100));
       const orClauses: any[] = [
         { bookingCode: { $regex: trimmed, $options: 'i' } },
         { 'customer.phone': { $regex: trimmed, $options: 'i' } },
         { 'customer.name': { $regex: trimmed, $options: 'i' } },
       ];
-      if (Types.ObjectId.isValid(trimmed)) {
-        orClauses.push({ _id: new Types.ObjectId(trimmed) });
+      if (Types.ObjectId.isValid(q.trim())) {
+        orClauses.push({ _id: new Types.ObjectId(q.trim()) });
       }
       filter.$or = orClauses;
     }
@@ -125,9 +138,9 @@ export class AdminBookingController {
         tenantId: b.tenantId?.toString(),
         venueId: b.venueId?.toString(),
         groundId: b.groundId?.toString(),
-        venueName: b.venueSnapshot?.name || 'Turf Arena',
-        groundName: b.groundSnapshot?.name || 'Main Court',
-        sport: b.groundSnapshot?.sport || 'FOOTBALL',
+        venueName: b.venueName || b.venueSnapshot?.name || 'Turf Arena',
+        groundName: b.groundName || b.groundSnapshot?.name || 'Main Court',
+        sport: b.sport || b.groundSnapshot?.sport || 'FOOTBALL',
         customer: {
           name: b.customer?.name || 'Guest Player',
           phone: maskedPhone,
@@ -136,9 +149,13 @@ export class AdminBookingController {
         },
         startTime: b.startTime,
         endTime: b.endTime,
-        totalPaise: b.totalPaise,
+        totalPaise: b.pricing?.totalPaise ?? b.totalPaise ?? 0,
         status: b.status,
-        flags: b.flags || {},
+        flags: {
+          paymentMismatch: Boolean(b.paymentMismatch),
+          disputed: Boolean(b.disputed),
+          transferReview: Boolean(b.transferReview),
+        },
         createdAt: b.createdAt,
       };
     });
@@ -259,10 +276,14 @@ export class AdminBookingController {
         startTime: booking.startTime,
         endTime: booking.endTime,
         slotIds: booking.slotIds,
-        totalPaise: booking.totalPaise,
+        totalPaise: booking.pricing?.totalPaise ?? booking.totalPaise ?? 0,
         holdExpiresAt: booking.holdExpiresAt,
         cancellation: booking.cancellation,
-        flags: booking.flags || {},
+        flags: {
+          paymentMismatch: Boolean(booking.paymentMismatch),
+          disputed: Boolean(booking.disputed),
+          transferReview: Boolean(booking.transferReview),
+        },
         createdAt: booking.createdAt,
         updatedAt: booking.updatedAt,
       },
@@ -280,26 +301,25 @@ export class AdminBookingController {
         commissionBps: tenant.commissionBps,
       } : {
         id: booking.tenantId?.toString(),
-        businessName: booking.venueSnapshot?.name || 'Turf Owner',
+        businessName: booking.venueName || booking.venueSnapshot?.name || 'Turf Owner',
       },
       venue: {
         id: booking.venueId?.toString(),
-        name: booking.venueSnapshot?.name || venue?.name || 'Turf Arena',
+        name: booking.venueName || booking.venueSnapshot?.name || venue?.name || 'Turf Arena',
         city: venue?.city || 'Bengaluru',
         locality: venue?.locality || 'Indiranagar',
       },
       ground: {
         id: booking.groundId?.toString(),
-        name: booking.groundSnapshot?.name || 'Pitch 1',
-        sport: booking.groundSnapshot?.sport || 'FOOTBALL',
+        name: booking.groundName || booking.groundSnapshot?.name || 'Pitch 1',
+        sport: booking.sport || booking.groundSnapshot?.sport || 'FOOTBALL',
       },
-      pricingSnapshot: booking.pricingSnapshot || {
-        baseHourlyPaise: booking.totalPaise,
-        subtotalPaise: booking.totalPaise,
+      pricingSnapshot: booking.pricing || {
+        subtotalPaise: booking.pricing?.totalPaise ?? 0,
         discountPaise: 0,
-        platformFeePaise: Math.round((booking.totalPaise * (tenant?.commissionBps || 250)) / 10000),
+        platformFeePaise: 0,
       },
-      coupon: booking.couponSnapshot || null,
+      coupon: booking.couponCode ? { code: booking.couponCode } : null,
       cancellationPolicy: booking.cancellationPolicySnapshot || {
         tiers: [
           { hoursBeforeBooking: 24, refundPercentage: 100 },
@@ -373,20 +393,21 @@ export class AdminBookingController {
   @ApiOperation({ summary: 'Record payment dispute outcome and update booking ledger' })
   async recordDisputeOutcome(
     @Param('id') id: string,
-    @Body() dto: { outcome: 'WON' | 'LOST'; notes: string },
+    @Body() dto: RecordDisputeDto,
     @Req() req: any,
   ) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException({ code: 'INVALID_BOOKING_ID', message: 'Invalid booking ID' });
+    }
     const adminId = req.user?.userId || req.user?.uid || 'admin';
-    const rawBooking = await this.bookingModel.findById(id, null, { bypassTenantGuard: true } as any);
-    if (!rawBooking) {
+    const booking = await this.bookingModel.findById(id, null, { bypassTenantGuard: true } as any);
+    if (!booking) {
       throw new NotFoundException('Booking not found');
     }
 
-    const booking = rawBooking as any;
-    if (!booking.flags) booking.flags = {};
-    booking.flags.disputed = true;
-    booking.flags.disputeOutcome = dto.outcome;
-    booking.flags.disputeNotes = dto.notes;
+    booking.disputed = true;
+    const disputeNote = `[DISPUTE ${dto.outcome}] ${dto.notes.trim()}`;
+    booking.notes = booking.notes ? `${booking.notes}\n${disputeNote}` : disputeNote;
     await booking.save();
 
     await this.auditLogService.record({

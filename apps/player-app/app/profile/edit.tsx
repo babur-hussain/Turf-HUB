@@ -245,15 +245,6 @@ export default function EditProfileScreen() {
         : 'Enter a valid http:// or https:// image URL, or pick an avatar above.';
     }
 
-    if (!isPhoneLocked && phoneInput.trim()) {
-      const normalized = normalizePhoneInput(phoneInput);
-      if (!/^\+91[6-9]\d{9}$/.test(normalized)) {
-        nextErrors.phone = isHi
-          ? 'कृपया सही 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें।'
-          : 'Enter a valid 10-digit Indian mobile number (e.g. 9876543210).';
-      }
-    }
-
     if (!isEmailLocked && emailInput.trim()) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.trim())) {
         nextErrors.email = isHi ? 'कृपया सही ईमेल पता दर्ज करें।' : 'Enter a valid email address.';
@@ -330,9 +321,6 @@ export default function EditProfileScreen() {
         locale: preferredLocale,
       };
 
-      if (!isPhoneLocked && phoneInput.trim()) {
-        payload.phone = normalizePhoneInput(phoneInput);
-      }
       if (!isEmailLocked && emailInput.trim()) {
         payload.email = emailInput.trim().toLowerCase();
       }
@@ -680,19 +668,26 @@ export default function EditProfileScreen() {
                     </View>
                   </View>
                 ) : (
-                  <Input
-                    label={isHi ? 'मोबाइल नंबर (+91)' : 'Mobile Number (+91)'}
-                    placeholder="9876543210"
-                    value={phoneInput}
-                    onChangeText={v => {
-                      setPhoneInput(v);
-                      if (errors.phone) setErrors(prev => ({ ...prev, phone: undefined }));
-                    }}
-                    keyboardType="phone-pad"
-                    maxLength={14}
-                    leftIcon={<Phone size={16} color={colors.mutedForeground} />}
-                    error={errors.phone}
-                  />
+                  <View
+                    style={[
+                      styles.lockedFieldBox,
+                      { backgroundColor: colors.muted, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.lockedFieldLeft}>
+                      <Phone size={16} color={colors.mutedForeground} />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="caption" color={colors.mutedForeground}>
+                          {isHi ? 'मोबाइल नंबर सत्यापन' : 'Mobile Number Verification'}
+                        </Text>
+                        <Text variant="caption" color={colors.foreground} style={{ marginTop: 2 }}>
+                          {isHi
+                            ? 'नंबर जोड़ने के लिए फ़ोन OTP से साइन इन करें।'
+                            : 'Sign in with Phone OTP to link a verified mobile number.'}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
                 )}
 
                 {isEmailLocked ? (

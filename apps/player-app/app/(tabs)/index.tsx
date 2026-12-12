@@ -95,6 +95,7 @@ export default function PlayerHomeScreen() {
   const {
     data: venuesData,
     isLoading: venuesLoading,
+    isError: venuesError,
     isRefetching: venuesRefetching,
     refetch: refetchVenues,
   } = useQuery({
@@ -700,6 +701,32 @@ export default function PlayerHomeScreen() {
               Finding live venues in {selectedCity}...
             </Text>
           </View>
+        ) : venuesError ? (
+          <Card style={styles.emptyCard}>
+            <Calendar
+              size={38}
+              color="#EF4444"
+              style={{ alignSelf: 'center', marginBottom: 10 }}
+            />
+            <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+              Could not load venues
+            </Text>
+            <Text
+              variant="caption"
+              color={colors.mutedForeground}
+              style={{ textAlign: 'center', marginTop: 4 }}
+            >
+              Please check your internet connection and try again.
+            </Text>
+            <TouchableOpacity
+              style={[styles.switchCityCta, { backgroundColor: `${colors.primary}15` }]}
+              onPress={() => void refetchVenues()}
+            >
+              <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                Retry
+              </Text>
+            </TouchableOpacity>
+          </Card>
         ) : venues.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Calendar
@@ -822,70 +849,82 @@ export default function PlayerHomeScreen() {
                       </View>
                     </View>
 
-                    {/* Curated Amenities Chips */}
-                    <View style={styles.amenityRow}>
-                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                        <Text
-                          variant="caption"
-                          color={colors.mutedForeground}
-                          style={styles.amenityText}
-                        >
-                          💡 Floodlights
-                        </Text>
+                    {/* Live Amenities Chips from Venue */}
+                    {Array.isArray(turf.amenities) && turf.amenities.length > 0 && (
+                      <View style={styles.amenityRow}>
+                        {turf.amenities.slice(0, 3).map((amenity: string) => (
+                          <View
+                            key={amenity}
+                            style={[styles.amenityChip, { backgroundColor: colors.muted }]}
+                          >
+                            <Text
+                              variant="caption"
+                              color={colors.mutedForeground}
+                              style={styles.amenityText}
+                            >
+                              {String(amenity)
+                                .split('_')
+                                .map(w => w.charAt(0) + w.slice(1).toLowerCase())
+                                .join(' ')}
+                            </Text>
+                          </View>
+                        ))}
                       </View>
-                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                        <Text
-                          variant="caption"
-                          color={colors.mutedForeground}
-                          style={styles.amenityText}
-                        >
-                          🅿️ Parking
-                        </Text>
-                      </View>
-                      <View style={[styles.amenityChip, { backgroundColor: colors.muted }]}>
-                        <Text
-                          variant="caption"
-                          color={colors.mutedForeground}
-                          style={styles.amenityText}
-                        >
-                          🚿 Changing Room
-                        </Text>
-                      </View>
-                    </View>
+                    )}
 
                     {/* Card Footer: Starting Price + Book Slot CTA */}
-                    <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-                      <View style={styles.priceContainer}>
-                        <Text
-                          variant="caption"
-                          color={colors.mutedForeground}
-                          style={styles.priceSub}
-                        >
-                          {locale === 'hi' ? 'शुरुआती कीमत' : 'Starting from'}
-                        </Text>
-                        <View style={styles.priceValueRow}>
-                          <MoneyText
-                            paise={turf.minPricePaise || turf.availableFromPaise || 80000}
-                            variant="title2"
-                            color={colors.primary}
-                          />
-                          <Text
-                            variant="caption"
-                            color={colors.mutedForeground}
-                            style={styles.perHour}
-                          >
-                            / hour
-                          </Text>
-                        </View>
-                      </View>
+                    {(() => {
+                      const startingPricePaise: number | undefined =
+                        turf.minPricePaise ??
+                        turf.availableFromPaise ??
+                        turf.pricing?.fromPricePaise ??
+                        turf.pricing?.priceRange?.minPaise ??
+                        turf.startingPricePaise;
+                      return (
+                        <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+                          <View style={styles.priceContainer}>
+                            <Text
+                              variant="caption"
+                              color={colors.mutedForeground}
+                              style={styles.priceSub}
+                            >
+                              {startingPricePaise
+                                ? locale === 'hi'
+                                  ? 'शुरुआती कीमत'
+                                  : 'Starting from'
+                                : 'Live Pricing'}
+                            </Text>
+                            {startingPricePaise ? (
+                              <View style={styles.priceValueRow}>
+                                <MoneyText
+                                  paise={startingPricePaise}
+                                  variant="title2"
+                                  color={colors.primary}
+                                />
+                                <Text
+                                  variant="caption"
+                                  color={colors.mutedForeground}
+                                  style={styles.perHour}
+                                >
+                                  / hour
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text variant="subheadline" color={colors.primary} style={{ fontWeight: '700' }}>
+                                View Live Slots
+                              </Text>
+                            )}
+                          </View>
 
-                      <View style={[styles.bookBtn, { backgroundColor: colors.primary }]}>
-                        <Text variant="subheadline" style={styles.bookBtnText}>
-                          Book Slot
-                        </Text>
-                        <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
-                      </View>
-                    </View>
+                          <View style={[styles.bookBtn, { backgroundColor: colors.primary }]}>
+                            <Text variant="subheadline" style={styles.bookBtnText}>
+                              Book Slot
+                            </Text>
+                            <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
+                          </View>
+                        </View>
+                      );
+                    })()}
                   </View>
                 </TouchableOpacity>
               );

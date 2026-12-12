@@ -16,12 +16,23 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AdminUsersService } from './services/admin-users.service';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { BlockUserDto } from './dto/block-user.dto';
 import { UserRole } from '@turfhub/shared';
+
+export class UpdateUserRoleDto {
+  @IsEnum(UserRole)
+  role!: UserRole;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
 
 @ApiTags('admin')
 @ApiBearerAuth('firebase-auth')
@@ -86,7 +97,7 @@ export class AdminUsersController {
   async updateRole(
     @CurrentUser('userId') adminId: string,
     @Param('id') targetUserId: string,
-    @Body() body: { role: UserRole; reason?: string },
+    @Body() body: UpdateUserRoleDto,
     @Ip() ip: string,
     @Headers('user-agent') userAgent: string,
   ) {

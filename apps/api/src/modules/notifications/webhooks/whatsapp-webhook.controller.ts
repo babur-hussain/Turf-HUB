@@ -112,7 +112,7 @@ export class WhatsAppWebhookController {
 
     const expectedHash = crypto.createHmac('sha256', secret).update(bodyBuffer).digest('hex');
 
-    if (signature.length !== expectedHash.length) {
+    if (signature.length !== expectedHash.length || !/^[a-f0-9]+$/i.test(signature)) {
       return false;
     }
 

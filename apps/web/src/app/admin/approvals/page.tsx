@@ -138,7 +138,7 @@ export default function ApprovalsQueuePage() {
         status: item.status,
         requestedBy: {
           id: reqId,
-          email: reqUser?.email || 'baburhussin660@gmail.com',
+          email: reqUser?.email || '',
           displayName:
             reqUser?.displayName || reqUser?.name || item.requestedByName || 'Supervisor Admin',
         },

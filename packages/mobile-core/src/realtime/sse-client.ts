@@ -32,7 +32,8 @@ export class MobileSseClient {
   private readonly HEARTBEAT_TIMEOUT_MS = 35000;
 
   constructor(config: SseClientConfig) {
-    this.baseUrl = config.baseUrl || process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:3000';
+    this.baseUrl =
+      config.baseUrl || process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
     this.queryClient = config.queryClient;
     this.onEvent = config.onEvent;
 

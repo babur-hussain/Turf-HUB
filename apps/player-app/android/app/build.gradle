@@ -133,7 +133,7 @@ android {
                 keyAlias System.getenv("TURFHUB_UPLOAD_KEY_ALIAS")
                 keyPassword System.getenv("TURFHUB_UPLOAD_KEY_PASSWORD")
             } else {
-                signingConfig signingConfigs.debug
+                // Intentionally left unconfigured so release builds fail fast without keystore.properties or TURFHUB_UPLOAD_STORE_FILE
             }
         }
     }

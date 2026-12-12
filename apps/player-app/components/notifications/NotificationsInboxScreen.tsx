@@ -74,8 +74,16 @@ export function NotificationsInboxScreen() {
   const [markingAll, setMarkingAll] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const { data, isLoading, isRefetching, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
-    useInfiniteQuery({
+  const {
+    data,
+    isLoading,
+    isError,
+    isRefetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
       queryKey: ['notifications', user?.uid, filter],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
@@ -487,6 +495,30 @@ export function NotificationsInboxScreen() {
                   {t('inbox.loading')}
                 </Text>
               </View>
+            ) : isError ? (
+              <Card style={styles.emptyCard}>
+                <BellOff
+                  size={38}
+                  color="#EF4444"
+                  style={{ alignSelf: 'center', marginBottom: 10 }}
+                />
+                <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                  Could not load notifications
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ textAlign: 'center', marginTop: 4 }}
+                >
+                  Please check your connection and try again.
+                </Text>
+                <Button
+                  title="Retry"
+                  variant="outline"
+                  style={{ marginTop: 14 }}
+                  onPress={() => void refetch()}
+                />
+              </Card>
             ) : (
               <Card style={styles.emptyCard}>
                 <BellOff

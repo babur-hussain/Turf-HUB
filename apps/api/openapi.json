@@ -344,6 +344,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDisputeDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -1836,6 +1846,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideReviewDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -1865,6 +1885,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishReviewDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -2603,6 +2633,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRoleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Role modified"
@@ -3111,6 +3151,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPendingBookingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -3222,6 +3272,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPendingBookingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -9626,6 +9686,18 @@
           "reason"
         ]
       },
+      "UpdateUserRoleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "HideReviewDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "PublishReviewDto": {
+        "type": "object",
+        "properties": {}
+      },
       "ScoringSettingsPatchDto": {
         "type": "object",
         "properties": {
@@ -10490,6 +10562,10 @@
           }
         }
       },
+      "RecordDisputeDto": {
+        "type": "object",
+        "properties": {}
+      },
       "CustomerInfoDto": {
         "type": "object",
         "properties": {
@@ -10573,12 +10649,12 @@
           "qrToken": {
             "type": "string",
             "example": "{\"bookingId\":\"...\",\"sig\":\"...\"}",
-            "description": "Signed HMAC QR check-in string or raw token"
+            "description": "Signed HMAC QR check-in string or raw token (required if bookingCode omitted)"
           },
           "bookingCode": {
             "type": "string",
             "example": "TH-92K4MP",
-            "description": "Human-readable booking code for manual check-in"
+            "description": "Human-readable booking code for manual check-in (required if qrToken omitted)"
           }
         }
       },
@@ -10769,6 +10845,10 @@
             "description": "Short-lived HMAC checkout session token"
           }
         }
+      },
+      "CancelPendingBookingDto": {
+        "type": "object",
+        "properties": {}
       },
       "UpdatePlayersDto": {
         "type": "object",

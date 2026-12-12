@@ -15,7 +15,8 @@ import { User, UserDocument } from '../../users/schemas/user.schema';
 import { Delivery, DeliveryDocument } from '../schemas/delivery.schema';
 import { NotificationService } from './notification.service';
 import { NotificationConsumerService } from '../queues/notification-consumer.service';
-import { isRedisAvailable } from '../../../common/utils/redis-check';
+import { fromZonedTime } from 'date-fns-tz';
+import { buildBullMqRedisConnection, isRedisAvailable } from '../../../common/utils/redis-check';
 
 @Injectable()
 export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
@@ -53,13 +54,7 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const url = new URL(redisUrl);
-      const connection = {
-        host: url.hostname,
-        port: parseInt(url.port, 10) || 6379,
-        password: url.password || undefined,
-        maxRetriesPerRequest: null,
-      };
+      const connection = buildBullMqRedisConnection(redisUrl);
 
       this.queue = new Queue('notification-jobs', { connection });
       this.worker = new Worker(
@@ -180,9 +175,9 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
     let tenantsNotified = 0;
 
     for (const tenant of tenants) {
-      // Find today's bookings
-      const startOfDay = new Date(`${todayStr}T00:00:00.000Z`);
-      const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
+      // Find today's bookings in Asia/Kolkata IST day bounds
+      const startOfDay = fromZonedTime(`${todayStr} 00:00:00`, 'Asia/Kolkata');
+      const endOfDay = fromZonedTime(`${todayStr} 23:59:59.999`, 'Asia/Kolkata');
 
       const bookings = await this.bookingModel
         .find({
@@ -235,7 +230,7 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
    * Housekeeping: token pruning (90 days) & stuck delivery sweeper (>15 mins).
    */
   async runHousekeepingJob(): Promise<{ tokensPruned: number; stuckDeliveriesRetried: number }> {
-    // 1. Prune FCM tokens unused for 90 days
+    // 1. Prune FCM tokens unused for 90 days (and sync legacy fcmTokens string array)
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 3600 * 1000);
     const pruneRes = await this.userModel.updateMany(
       {},
@@ -245,6 +240,26 @@ export class NotificationJobsService implements OnModuleInit, OnModuleDestroy {
         },
       },
     );
+    if (pruneRes?.modifiedCount > 0) {
+      await this.userModel
+        .updateMany(
+          { fcmTokenDetails: { $exists: true } },
+          [
+            {
+              $set: {
+                fcmTokens: {
+                  $map: {
+                    input: '$fcmTokenDetails',
+                    as: 'item',
+                    in: '$$item.token',
+                  },
+                },
+              },
+            },
+          ],
+        )
+        .catch(() => {});
+    }
 
     // 2. Retry stuck deliveries (>15 mins in QUEUED or SENDING with attempts < 3)
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);

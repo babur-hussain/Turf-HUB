@@ -28,7 +28,12 @@ export class AdminAuditLogInterceptor implements NestInterceptor {
       tap({
         next: () => {
           try {
-            const actorId = req.user?.id || req.user?.uid || 'system';
+            const actorId =
+              req.user?.userId ||
+              req.user?.id ||
+              req.user?.firebaseUid ||
+              req.user?.uid ||
+              'system';
             const tenantId = req.params?.tenantId || req.body?.tenantId || req.query?.tenantId;
             const entityId = req.params?.id || req.params?.userId || req.params?.tenantId || 'root';
 

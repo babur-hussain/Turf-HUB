@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+import * as Crypto from 'expo-crypto';
 import * as Google from 'expo-auth-session/providers/google';
 import {
   InAppRecaptchaModal,
@@ -47,6 +49,7 @@ export default function LoginScreen() {
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
+    signInWithApple,
   } = useAuth();
 
   // Mode: phone or email
@@ -68,6 +71,7 @@ export default function LoginScreen() {
   // General Loading & Error State
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [error, setError] = useState('');
   const inAppRecaptchaRef = useRef<InAppRecaptchaVerifierHandle>(null);
 
@@ -170,15 +174,16 @@ export default function LoginScreen() {
       const e164Phone = `+91${cleanNumber}`;
       const appVerifier = hasNativeInAppRecaptcha()
         ? undefined
-        : {
+        : ({
             type: 'recaptcha',
+            _reset: () => {},
             verify: () => {
               if (!inAppRecaptchaRef.current) {
                 return Promise.reject(new Error('In-app verification is not ready yet.'));
               }
               return inAppRecaptchaRef.current.verifyPhone(e164Phone);
             },
-          };
+          } as any);
       const result = await signInWithPhone(cleanNumber, appVerifier ? { appVerifier } : undefined);
       setVerificationId(result.verificationId);
       setOtp('');
@@ -393,6 +398,96 @@ export default function LoginScreen() {
     haptic.warning();
   };
 
+  const handleAppleSignIn = async () => {
+    setError('');
+    setAppleLoading(true);
+    haptic.selection();
+    try {
+      const nonceBytes = Crypto.getRandomBytes(16);
+      const rawNonce = Array.from(nonceBytes, b => b.toString(16).padStart(2, '0')).join('');
+      const hashedNonce = await Crypto.digestStringAsync(
+        Crypto.CryptoDigestAlgorithm.SHA256,
+        rawNonce,
+      );
+
+      // 1. Prefer native Sign in with Apple module when linked in standalone iOS binary
+      let nativeIdentityToken: string | null = null;
+      try {
+        const modName = 'expo-apple-authentication';
+        // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+        const AppleAuth = require(modName) as any;
+        if (AppleAuth && typeof AppleAuth.isAvailableAsync === 'function') {
+          const available = await AppleAuth.isAvailableAsync();
+          if (available) {
+            const cred = await AppleAuth.signInAsync({
+              requestedScopes: [0, 1],
+              nonce: hashedNonce,
+            });
+            nativeIdentityToken = cred?.identityToken || null;
+          }
+        }
+      } catch (nativeErr: any) {
+        if (nativeErr?.code === 'ERR_REQUEST_CANCELED' || nativeErr?.code === 'ERR_CANCELED') {
+          return;
+        }
+        // Optional native package not installed in JS bundle — fall back to OAuth session if configured
+      }
+
+      if (nativeIdentityToken) {
+        const success = await signInWithApple(nativeIdentityToken, rawNonce);
+        if (success) {
+          haptic.success();
+          router.back();
+          return;
+        }
+      }
+
+      // 2. Web ASWebAuthenticationSession fallback using configured Apple Services ID
+      const appleClientId = process.env.EXPO_PUBLIC_APPLE_CLIENT_ID;
+      if (appleClientId) {
+        const redirectUri = AuthSession.makeRedirectUri({ scheme: 'turfhub-player' });
+        const authUrl =
+          `https://appleid.apple.com/auth/authorize?` +
+          `client_id=${encodeURIComponent(appleClientId)}` +
+          `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+          `&response_type=${encodeURIComponent('code id_token')}` +
+          `&response_mode=fragment` +
+          `&nonce=${encodeURIComponent(hashedNonce)}`;
+
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+        if (result.type === 'cancel' || result.type === 'dismiss') {
+          return;
+        }
+        if (result.type === 'success' && result.url) {
+          const fragment = result.url.split('#')[1] || '';
+          const params = new URLSearchParams(fragment);
+          const idToken = params.get('id_token');
+          if (idToken) {
+            const success = await signInWithApple(idToken, rawNonce);
+            if (success) {
+              haptic.success();
+              router.back();
+              return;
+            }
+          }
+        }
+        throw new Error('Apple sign-in could not be completed.');
+      }
+
+      setError(
+        locale === 'hi'
+          ? 'Apple साइन-इन अभी कॉन्फ़िगर नहीं है। कृपया मोबाइल OTP या Google से लॉगिन करें।'
+          : 'Sign in with Apple requires native Apple Auth or EXPO_PUBLIC_APPLE_CLIENT_ID.',
+      );
+      haptic.warning();
+    } catch (err: any) {
+      setError(err?.message || 'Apple sign-in failed. Please try again.');
+      haptic.error();
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
   const { isTablet } = useResponsiveLayout();
   const isModalIosTablet = isTablet && Platform.OS === 'ios';
 
@@ -558,6 +653,16 @@ export default function LoginScreen() {
                   onPress={handleGoogleSignIn}
                   style={styles.socialButton}
                 />
+
+                {Platform.OS === 'ios' && (
+                  <Button
+                    title="Continue with Apple"
+                    variant="outline"
+                    loading={appleLoading}
+                    onPress={handleAppleSignIn}
+                    style={[styles.socialButton, { marginTop: 10 }]}
+                  />
+                )}
               </View>
             ) : (
               <View style={styles.formSection}>
@@ -696,12 +801,48 @@ export default function LoginScreen() {
                 onPress={handleGoogleSignIn}
                 style={styles.socialButton}
               />
+
+              {Platform.OS === 'ios' && (
+                <Button
+                  title="Continue with Apple"
+                  variant="outline"
+                  loading={appleLoading}
+                  onPress={handleAppleSignIn}
+                  style={[styles.socialButton, { marginTop: 10 }]}
+                />
+              )}
             </View>
           )}
 
           <View style={styles.footerSection}>
             <Text variant="caption" color={colors.mutedForeground} align="center">
-              {t('auth.termsNotice')}
+              {locale === 'hi' ? 'जारी रखकर, आप हमारी ' : 'By continuing, you agree to our '}
+              <Text
+                variant="caption"
+                color={colors.primary}
+                style={{ textDecorationLine: 'underline', fontWeight: '600' }}
+                onPress={() =>
+                  WebBrowser.openBrowserAsync(
+                    process.env.EXPO_PUBLIC_TERMS_URL || 'https://turfhost.lfvs.in/terms',
+                  ).catch(() => {})
+                }
+              >
+                {locale === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}
+              </Text>
+              {locale === 'hi' ? ' और ' : ' & '}
+              <Text
+                variant="caption"
+                color={colors.primary}
+                style={{ textDecorationLine: 'underline', fontWeight: '600' }}
+                onPress={() =>
+                  WebBrowser.openBrowserAsync(
+                    process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://turfhost.lfvs.in/privacy',
+                  ).catch(() => {})
+                }
+              >
+                {locale === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
+              </Text>
+              {locale === 'hi' ? ' से सहमत होते हैं।' : '.'}
             </Text>
           </View>
         </ScrollView>

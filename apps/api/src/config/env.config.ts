@@ -54,6 +54,8 @@ export const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().optional().default('minioadmin'),
   S3_BUCKET_KYC: z.string().default('turfhub'),
   S3_BUCKET_PUBLIC: z.string().default('turfhub'),
+  S3_BUCKET_DOCUMENTS: z.string().optional(),
+  S3_BUCKET_MEDIA: z.string().optional(),
   S3_ENDPOINT: z.string().optional(),
 
   // Razorpay Route
@@ -121,7 +123,11 @@ export const envSchema = z.object({
   THUMBNAIL_WIDTH_LG: z.coerce.number().default(1200),
 
   CHECKIN_SECRET: z.string().default('turfhub_dev_secret_at_least_32_characters_long_1234567890'),
+  CHECKOUT_TOKEN_SECRET: z.string().optional(),
   ACCOUNT_DELETION_RETENTION_DAYS: z.coerce.number().default(30),
+  SLOT_GENERATION_DAYS: z.coerce.number().default(30),
+  API_BASE_URL: z.string().optional(),
+  FRONTEND_URL: z.string().optional(),
 
   // Scoring Engine
   SCORING_ENABLED: z
@@ -196,14 +202,19 @@ export const envSchema = z.object({
   NOTIFICATIONS_MODE_SMS: z.enum(['live', 'mock']).optional(),
   NOTIFICATIONS_MODE_EMAIL: z.enum(['live', 'mock']).optional(),
 
-  // Meta WhatsApp Cloud API
-  WA_PHONE_NUMBER_ID: z.string().optional().default('mock_wa_phone_id'),
-  WA_BUSINESS_ACCOUNT_ID: z.string().optional().default('mock_waba_id'),
-  WA_ACCESS_TOKEN: z.string().optional().default('mock_wa_access_token'),
-  WA_APP_SECRET: z.string().optional().default('mock_wa_app_secret'),
-  WA_VERIFY_TOKEN: z.string().optional().default('turfhub_wa_verify_token'),
+  // Meta WhatsApp Cloud API & LoomiFlow
+  WA_PROVIDER: z.enum(['meta', 'loomiflow', 'mock']).optional(),
+  WA_PHONE_NUMBER_ID: z.string().optional(),
+  WA_BUSINESS_ACCOUNT_ID: z.string().optional(),
+  WA_ACCESS_TOKEN: z.string().optional(),
+  WA_APP_SECRET: z.string().optional(),
+  WA_VERIFY_TOKEN: z.string().optional(),
   WA_API_VERSION: z.string().default('v21.0'),
   WA_FALLBACK_MINUTES: z.coerce.number().default(10),
+  LOOMIFLOW_API_URL: z.string().optional(),
+  LOOMIFLOW_API_KEY: z.string().optional(),
+  LOOMIFLOW_API_SECRET: z.string().optional(),
+  LOOMIFLOW_WEBHOOK_SECRET: z.string().optional(),
 
   // SMS
   SMS_ENABLED: z
@@ -234,13 +245,15 @@ export const envSchema = z.object({
 
   // Email (SES)
   SES_REGION: z.string().default('ap-south-1'),
+  SES_SNS_TOPIC_ARN: z.string().optional(),
   EMAIL_FROM: z.string().default('notifications@turfhub.in'),
   EMAIL_FROM_NAME: z.string().default('TurfHub'),
 
   // Admin Access & Alerts
-  ADMIN_EMAILS: z.string().default('baburhussin660@gmail.com'),
-  ADMIN_ALERT_EMAILS: z.string().default('baburhussin660@gmail.com'),
+  ADMIN_EMAILS: z.string().default(''),
+  ADMIN_ALERT_EMAILS: z.string().default(''),
   ADMIN_ALERT_SLACK_WEBHOOK: z.string().optional(),
+  METRICS_SCRAPE_TOKEN: z.string().optional(),
 
   // Channel Rate Limits (per second) & Hourly Abuse Caps per user
   NOTIF_RATE_LIMIT_PUSH: z.coerce.number().default(100),

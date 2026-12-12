@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { UserRole } from '@turfhub/shared';
 import { AuditLog, AuditLogDocument } from '../schemas/audit-log.schema';
 
@@ -30,11 +31,12 @@ export class AdminAuditController {
       filter.entity = entity;
     }
 
-    if (search) {
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       filter.$or = [
-        { action: { $regex: search, $options: 'i' } },
-        { entityId: { $regex: search, $options: 'i' } },
-        { ip: { $regex: search, $options: 'i' } },
+        { action: { $regex: safeSearch, $options: 'i' } },
+        { entityId: { $regex: safeSearch, $options: 'i' } },
+        { ip: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 

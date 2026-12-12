@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { NotificationChannel } from '@turfhub/shared';
 import { ChannelJobPayload } from './notification-queue.types';
-import { isRedisAvailable } from '../../../common/utils/redis-check';
+import { buildBullMqRedisConnection, isRedisAvailable } from '../../../common/utils/redis-check';
 
 @Injectable()
 export class NotificationQueueService implements OnModuleInit, OnModuleDestroy {
@@ -21,13 +21,7 @@ export class NotificationQueueService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const url = new URL(redisUrl);
-      const connection = {
-        host: url.hostname,
-        port: parseInt(url.port, 10) || 6379,
-        password: url.password || undefined,
-        maxRetriesPerRequest: null,
-      };
+      const connection = buildBullMqRedisConnection(redisUrl);
 
       const channels = [
         NotificationChannel.PUSH,

@@ -24,25 +24,27 @@ export class MetricsController {
     @Res() res: Response,
     @Headers('authorization') authHeader?: string,
   ): Promise<void> {
+    const metricsEnabled = this.config?.get<boolean>('PROMETHEUS_METRICS_ENABLED');
+    if (metricsEnabled === false) {
+      throw new ForbiddenException('Prometheus metrics endpoint is disabled');
+    }
+
     const isProd =
       this.config?.get('NODE_ENV') === 'production' || process.env.NODE_ENV === 'production';
 
     if (isProd) {
       const expectedToken = this.config?.get<string>('METRICS_SCRAPE_TOKEN');
       const clientIp = req.ip || req.socket?.remoteAddress || '';
-      const isInternalIp =
-        clientIp === '127.0.0.1' ||
-        clientIp === '::1' ||
-        clientIp === '::ffff:127.0.0.1' ||
-        clientIp.startsWith('10.') ||
-        clientIp.startsWith('::ffff:10.') ||
-        clientIp.startsWith('192.168.') ||
-        /^::ffff:172\.(1[6-9]|2\d|3[01])\./.test(clientIp) ||
-        /^172\.(1[6-9]|2\d|3[01])\./.test(clientIp);
-
+      const isLoopback =
+        clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === '::ffff:127.0.0.1';
       const hasValidToken = Boolean(expectedToken && authHeader === `Bearer ${expectedToken}`);
-      if (!isInternalIp && !hasValidToken) {
-        throw new ForbiddenException('Metrics endpoint restricted to internal scrapers');
+
+      if (expectedToken) {
+        if (!hasValidToken) {
+          throw new ForbiddenException('Valid metrics scrape token required');
+        }
+      } else if (!isLoopback) {
+        throw new ForbiddenException('Metrics endpoint restricted to loopback or token auth');
       }
     }
 

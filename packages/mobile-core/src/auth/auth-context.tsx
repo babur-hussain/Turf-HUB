@@ -13,6 +13,7 @@ import {
   updateProfile,
   signInWithCredential,
   GoogleAuthProvider,
+  OAuthProvider,
   PhoneAuthProvider,
   ApplicationVerifier,
   signOut as fbSignOut,
@@ -40,7 +41,7 @@ export interface AuthContextValue extends AuthState {
   signInWithEmail: (email: string, password: string) => Promise<boolean>;
   signUpWithEmail: (email: string, password: string, name?: string) => Promise<boolean>;
   signInWithGoogle: (idToken?: string) => Promise<boolean>;
-  signInWithApple: (identityToken: string) => Promise<boolean>;
+  signInWithApple: (identityToken: string, rawNonce?: string) => Promise<boolean>;
   setActiveTenantId: (tenantId: string | null) => Promise<void>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -347,12 +348,24 @@ export function AuthProvider({
   );
 
   const signInWithApple = useCallback(
-    async (identityToken: string): Promise<boolean> => {
+    async (identityToken: string, rawNonce?: string): Promise<boolean> => {
       try {
-        return await establishSession(identityToken);
-      } catch {
+        if (!identityToken) {
+          throw new Error('No Apple identity token provided.');
+        }
+        const a = getFirebaseAuth();
+        const provider = new OAuthProvider('apple.com');
+        const cred = provider.credential({
+          idToken: identityToken,
+          ...(rawNonce ? { rawNonce } : {}),
+        });
+        const userCred = await signInWithCredential(a, cred);
+        const freshToken = await userCred.user.getIdToken(true);
+        return await establishSession(freshToken);
+      } catch (err: any) {
+        console.error('Firebase signInWithApple error:', err?.code, err?.message);
         haptic.error();
-        return false;
+        throw err;
       }
     },
     [establishSession],

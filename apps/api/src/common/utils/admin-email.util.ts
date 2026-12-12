@@ -1,7 +1,6 @@
-export const DEFAULT_ADMIN_EMAIL = 'baburhussin660@gmail.com';
-
 /**
  * Checks whether a verified user email belongs to the configured platform administrator list.
+ * Returns false if ADMIN_EMAILS is unset or empty (no hardcoded personal defaults).
  */
 export function isConfiguredAdminEmail(
   configuredAdminEmails: string | undefined | null,
@@ -12,12 +11,11 @@ export function isConfiguredAdminEmail(
     return false;
   }
 
-  const raw =
-    configuredAdminEmails === undefined || configuredAdminEmails === null
-      ? DEFAULT_ADMIN_EMAIL
-      : configuredAdminEmails;
+  if (!configuredAdminEmails || !configuredAdminEmails.trim()) {
+    return false;
+  }
 
-  const adminEmails = String(raw)
+  const adminEmails = String(configuredAdminEmails)
     .toLowerCase()
     .split(',')
     .map(entry => entry.trim())

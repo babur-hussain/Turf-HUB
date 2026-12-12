@@ -99,7 +99,20 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
     const phoneId = this.config.get<string>('WA_PHONE_NUMBER_ID');
     const token = this.config.get<string>('WA_ACCESS_TOKEN');
 
-    if (!phoneId || !token || phoneId === 'mock_wa_phone_id') {
+    if (!phoneId || !token || phoneId === 'mock_wa_phone_id' || token === 'mock_wa_access_token') {
+      const isProd =
+        this.config.get<string>('NODE_ENV') === 'production' ||
+        process.env.NODE_ENV === 'production';
+      if (isProd) {
+        return {
+          success: false,
+          error: {
+            code: 'WHATSAPP_NOT_CONFIGURED',
+            message: 'Meta WhatsApp credentials are missing or mock in production.',
+            isPermanent: false,
+          },
+        };
+      }
       this.logger.warn(`WhatsApp credentials missing or mock. Simulating live dispatch for ${to}`);
       return {
         success: true,
@@ -131,6 +144,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(10000),
         });
 
         const body: any = await response.json();

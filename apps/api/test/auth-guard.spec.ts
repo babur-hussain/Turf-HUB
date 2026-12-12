@@ -29,6 +29,7 @@ describe('FirebaseAuthGuard', () => {
       get: vi.fn((key: string) => {
         if (key === 'FIREBASE_CHECK_REVOKED') return false;
         if (key === 'APP_CHECK_ENFORCE') return false;
+        if (key === 'ADMIN_EMAILS') return 'admin@turfhub.in';
         return null;
       }),
     };
@@ -187,14 +188,14 @@ describe('FirebaseAuthGuard', () => {
     vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
     mockFirebaseAdmin.verifyIdToken.mockResolvedValue({
       uid: 'admin_google_uid',
-      email: 'baburhussin660@gmail.com',
+      email: 'admin@turfhub.in',
       email_verified: true,
     });
     mockUserCache.get.mockResolvedValue({
       userId: 'u_admin',
       firebaseUid: 'admin_google_uid',
-      email: 'baburhussin660@gmail.com',
-      name: 'Babur',
+      email: 'admin@turfhub.in',
+      name: 'Platform Admin',
       roles: [UserRole.PLAYER],
       memberships: [],
       status: UserStatus.ACTIVE,
@@ -214,6 +215,38 @@ describe('FirebaseAuthGuard', () => {
     ]);
   });
 
+  it('does not promote any hardcoded default email to ADMIN when ADMIN_EMAILS is unset', async () => {
+    mockConfig.get.mockImplementation((key: string) => {
+      if (key === 'FIREBASE_CHECK_REVOKED') return false;
+      if (key === 'APP_CHECK_ENFORCE') return false;
+      return undefined;
+    });
+    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
+    mockFirebaseAdmin.verifyIdToken.mockResolvedValue({
+      uid: 'random_uid',
+      email: 'baburhussin660@gmail.com',
+      email_verified: true,
+    });
+    mockUserCache.get.mockResolvedValue({
+      userId: 'u_nonadmin',
+      firebaseUid: 'random_uid',
+      email: 'baburhussin660@gmail.com',
+      roles: [UserRole.PLAYER],
+      memberships: [],
+      status: UserStatus.ACTIVE,
+      deletedAt: null,
+    });
+    mockUserRepo.updateRoles = vi.fn().mockResolvedValue(undefined);
+
+    const ctx = createMockContext({ authorization: 'Bearer valid_token' });
+    const result = await guard.canActivate(ctx);
+
+    expect(result).toBe(true);
+    const req = ctx.switchToHttp().getRequest();
+    expect(req.user.roles).not.toContain(UserRole.ADMIN);
+    expect(mockUserRepo.updateRoles).not.toHaveBeenCalled();
+  });
+
   it('does not grant ADMIN role in production when email_verified is false', async () => {
     const prevNodeEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
@@ -221,13 +254,13 @@ describe('FirebaseAuthGuard', () => {
       vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
       mockFirebaseAdmin.verifyIdToken.mockResolvedValue({
         uid: 'spoofed_uid',
-        email: 'baburhussin660@gmail.com',
+        email: 'admin@turfhub.in',
         email_verified: false,
       });
       mockUserCache.get.mockResolvedValue({
         userId: 'u_unverified',
         firebaseUid: 'spoofed_uid',
-        email: 'baburhussin660@gmail.com',
+        email: 'admin@turfhub.in',
         roles: [UserRole.PLAYER],
         memberships: [],
         status: UserStatus.ACTIVE,

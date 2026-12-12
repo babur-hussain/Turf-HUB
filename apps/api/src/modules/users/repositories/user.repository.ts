@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../schemas/user.schema';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { UserRole, UserStatus } from '@turfhub/shared';
 
 export interface UpsertFirebaseUserData {
   firebaseUid: string;
   phone?: string;
   email?: string;
+  emailVerified?: boolean;
   name?: string;
   avatarUrl?: string;
 }
@@ -59,10 +61,12 @@ export class UserRepository {
     const cleanPhone = data.phone?.trim() || undefined;
     const cleanEmail = data.email?.trim().toLowerCase() || undefined;
 
-    // 1. Look for existing user by firebaseUid, phone, or email to support account linking
+    // 1. Look for existing user by firebaseUid, phone, or verified email to support safe account linking
     const orLookup: any[] = [{ firebaseUid: data.firebaseUid }];
     if (cleanPhone) orLookup.push({ phone: cleanPhone });
-    if (cleanEmail) orLookup.push({ email: cleanEmail });
+    if (cleanEmail && data.emailVerified === true) {
+      orLookup.push({ email: cleanEmail, emailVerified: { $ne: false } });
+    }
 
     const existing = await this.userModel.findOne({ $or: orLookup }).exec();
     if (existing) {
@@ -73,10 +77,16 @@ export class UserRepository {
         const phoneOwner = await this.userModel.findOne({ phone: cleanPhone }).exec();
         if (!phoneOwner) {
           existing.phone = cleanPhone;
+          existing.phoneVerified = true;
         }
+      } else if (cleanPhone && existing.phone === cleanPhone) {
+        existing.phoneVerified = true;
       }
-      if (cleanEmail && !existing.email) {
+      if (cleanEmail && !existing.email && data.emailVerified === true) {
         existing.email = cleanEmail;
+        existing.emailVerified = true;
+      } else if (cleanEmail && existing.email === cleanEmail && data.emailVerified === true) {
+        existing.emailVerified = true;
       }
       if (
         data.name &&
@@ -96,7 +106,9 @@ export class UserRepository {
       const created = await this.userModel.create({
         firebaseUid: data.firebaseUid,
         phone: cleanPhone,
-        email: cleanEmail,
+        phoneVerified: Boolean(cleanPhone),
+        email: data.emailVerified === true ? cleanEmail : undefined,
+        emailVerified: Boolean(cleanEmail && data.emailVerified === true),
         name: data.name || (cleanPhone ? `Player ${cleanPhone.slice(-4)}` : 'Player'),
         avatarUrl: data.avatarUrl || undefined,
         roles: [UserRole.PLAYER],
@@ -408,11 +420,12 @@ export class UserRepository {
 
     if (role) filter.roles = role;
     if (status) filter.status = status;
-    if (search) {
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { phone: { $regex: safeSearch, $options: 'i' } },
+        { email: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 

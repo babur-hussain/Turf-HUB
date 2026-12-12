@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import Redis from 'ioredis';
@@ -36,7 +36,7 @@ export interface DeepHealthResponse extends HealthResponse {
 }
 
 @Injectable()
-export class HealthService {
+export class HealthService implements OnModuleDestroy {
   private readonly logger = new Logger(HealthService.name);
   private redisClient: Redis | null = null;
 
@@ -55,6 +55,15 @@ export class HealthService {
       });
     } catch (err) {
       this.logger.error('Failed to create Redis client for health checks', err);
+    }
+  }
+
+  async onModuleDestroy() {
+    if (this.redisClient) {
+      await this.redisClient.quit().catch(() => {
+        this.redisClient?.disconnect();
+      });
+      this.redisClient = null;
     }
   }
 

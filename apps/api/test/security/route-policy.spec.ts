@@ -33,7 +33,7 @@ describe('Security: Automated Route Authorization Policy & Dev Endpoint Guard', 
       const basePath = ctrlMatch ? ctrlMatch[1] : '';
 
       const methodMatches = Array.from(
-        content.matchAll(/@(Get|Post|Put|Patch|Delete)\(['"]?(.*?)['"]?\)\s*(?:@.*?\s*)*(?:async\s+)?(\w+)\s*\(/g),
+        content.matchAll(/@(Get|Post|Put|Patch|Delete|Sse)\(['"]?(.*?)['"]?\)\s*(?:@.*?\s*)*(?:async\s+)?(\w+)\s*\(/g),
       );
 
       for (const match of methodMatches) {

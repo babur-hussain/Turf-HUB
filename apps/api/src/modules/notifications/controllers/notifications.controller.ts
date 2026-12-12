@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -83,6 +84,9 @@ export class NotificationsController {
   @Post(':id/read')
   @ApiOperation({ summary: 'Mark a single notification as read' })
   async markAsRead(@Req() req: any, @Param('id') id: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid notification ID');
+    }
     const userId = req.user.userId;
     const notif = await this.notificationModel.findOneAndUpdate(
       { _id: new Types.ObjectId(id), userId: new Types.ObjectId(userId) },
@@ -114,6 +118,9 @@ export class NotificationsController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete an inbox notification' })
   async deleteNotification(@Req() req: any, @Param('id') id: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid notification ID');
+    }
     const userId = req.user.userId;
     const res = await this.notificationModel.findOneAndDelete({
       _id: new Types.ObjectId(id),
@@ -149,12 +156,21 @@ export class NotificationsController {
     const channel = `notifications:unread:${userId}`;
 
     await subscriber.subscribe(channel, (message: string) => {
-      res.write(`data: ${message}\n\n`);
+      if (!res.writableEnded) {
+        res.write(`data: ${message}\n\n`);
+      }
     });
 
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(': keep-alive\n\n');
+      }
+    }, 25000);
+
     req.on('close', async () => {
-      await subscriber.unsubscribe(channel);
-      await subscriber.disconnect();
+      clearInterval(heartbeat);
+      await subscriber.unsubscribe(channel).catch(() => {});
+      await subscriber.disconnect().catch(() => {});
     });
   }
 

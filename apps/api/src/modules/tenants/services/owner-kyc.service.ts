@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import * as crypto from 'crypto';
@@ -167,7 +173,21 @@ export class OwnerKycService {
         existingLinkedAccountId: tenant.razorpay?.linkedAccountId,
       });
     } catch (rzpErr: any) {
-      this.logger.warn(`Razorpay linked account creation fallback: ${rzpErr.message}`);
+      const isProd =
+        this.config.get<string>('NODE_ENV') === 'production' ||
+        process.env.NODE_ENV === 'production';
+      const isLiveGateway = this.razorpayService.getMode() === 'live';
+
+      if (isProd || isLiveGateway) {
+        this.logger.error(`Razorpay linked account creation failed: ${rzpErr.message}`);
+        throw new BadGatewayException({
+          code: 'KYC_GATEWAY_SUBMISSION_FAILED',
+          message:
+            'Could not submit KYC details to payment gateway. Please verify your PAN, GSTIN, and bank details and try again.',
+        });
+      }
+
+      this.logger.warn(`Razorpay linked account creation mock fallback: ${rzpErr.message}`);
       const mockId = `acc_rzp_${Date.now().toString(36)}`;
       rzpResult = {
         linkedAccountId: mockId,

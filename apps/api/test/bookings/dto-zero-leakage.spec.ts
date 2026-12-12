@@ -60,7 +60,15 @@ describe('Player vs Owner DTO Zero-Leakage Privacy Tests', () => {
     expect((playerResponse as any).ownerAmountPaise).toBeUndefined();
     expect((playerResponse as any).commissionBpsApplied).toBeUndefined();
     expect((playerResponse as any).gatewayFeePaise).toBeUndefined();
-    expect((playerResponse as any).pricing).toBeUndefined();
+    expect(playerResponse.pricing).toEqual({
+      subtotalPaise: 200000,
+      discountPaise: 0,
+      totalPaise: 200000,
+    });
+    expect((playerResponse as any).pricing?.platformFeePaise).toBeUndefined();
+    expect((playerResponse as any).pricing?.ownerAmountPaise).toBeUndefined();
+    expect((playerResponse as any).pricing?.commissionBpsApplied).toBeUndefined();
+    expect((playerResponse as any).pricing?.gatewayFeePaise).toBeUndefined();
 
     // Owner response MUST contain full financial breakdown
     await runInTenantContext({ tenantId: tenantId.toString() }, async () => {

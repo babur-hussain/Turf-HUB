@@ -226,7 +226,15 @@ export default function VenueDetailsScreen() {
   const ratingScore = rawAvg ? Number(rawAvg).toFixed(1) : 'New';
   const isVenueSaved = isFavorite(resolvedVenueObjectId || venueId);
   const startingPricePaise: number | undefined =
-    venue.startingPricePaise ?? venue.minPricePaise ?? venue.basePricePaise;
+    venue.pricing?.fromPricePaise ??
+    venue.pricing?.priceRange?.minPaise ??
+    venue.startingPricePaise ??
+    venue.minPricePaise ??
+    venue.basePricePaise;
+  const cancellationPolicyText: string | undefined =
+    typeof venue.cancellationPolicy === 'string' && venue.cancellationPolicy.trim().length > 0
+      ? venue.cancellationPolicy.trim()
+      : venue.cancellationPolicy?.summary;
   const amenities: string[] = Array.isArray(venue.amenities) ? venue.amenities : [];
   const rules: string[] = Array.isArray(venue.rules) ? venue.rules : [];
 
@@ -455,6 +463,21 @@ export default function VenueDetailsScreen() {
             </View>
           </Card>
         )}
+
+        {/* Cancellation Policy Card (if provided by venue) */}
+        {cancellationPolicyText ? (
+          <Card style={styles.card}>
+            <View style={styles.sectionHeaderRow}>
+              <ShieldCheck size={18} color={colors.primary} />
+              <Text variant="title3" style={styles.sectionHeader}>
+                Cancellation Policy
+              </Text>
+            </View>
+            <Text variant="subheadline" color={colors.mutedForeground} style={{ lineHeight: 20 }}>
+              {cancellationPolicyText}
+            </Text>
+          </Card>
+        ) : null}
 
         {/* 5. Live Matches at Venue */}
         {venueLiveMatches.length > 0 && (

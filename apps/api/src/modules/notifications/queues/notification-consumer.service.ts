@@ -26,7 +26,7 @@ import { LoomiFlowWhatsAppProvider } from '../providers/loomiflow-whatsapp.provi
 import { SesEmailProvider, MockEmailProvider, EmailProvider } from '../providers/email.provider';
 import { Msg91SmsProvider, MockSmsProvider, SmsProvider } from '../providers/sms.provider';
 import { RedisService } from '../../../database/redis.service';
-import { isRedisAvailable } from '../../../common/utils/redis-check';
+import { buildBullMqRedisConnection, isRedisAvailable } from '../../../common/utils/redis-check';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import {
   NotificationPreference,
@@ -133,13 +133,7 @@ export class NotificationConsumerService implements OnModuleInit, OnModuleDestro
     }
 
     try {
-      const url = new URL(redisUrl);
-      const connection = {
-        host: url.hostname,
-        port: parseInt(url.port, 10) || 6379,
-        password: url.password || undefined,
-        maxRetriesPerRequest: null,
-      };
+      const connection = buildBullMqRedisConnection(redisUrl);
 
       const channels = [
         NotificationChannel.PUSH,

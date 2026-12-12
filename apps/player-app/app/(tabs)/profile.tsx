@@ -125,9 +125,17 @@ export default function ProfileScreen() {
 
   const handleOpenSupportWhatsApp = () => {
     haptic.selection();
+    const supportPhone = (process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+    if (!supportPhone) {
+      Linking.openURL('https://turfhost.lfvs.in/contact').catch(() => {
+        Alert.alert('Support', 'Contact us at support@turfhub.in');
+      });
+      return;
+    }
+
     const text = encodeURIComponent('Hi TurfHub Team! I need help with my account/booking.');
-    const waUrl = `whatsapp://send?phone=919876543210&text=${text}`;
-    const webUrl = `https://api.whatsapp.com/send?phone=919876543210&text=${text}`;
+    const waUrl = `whatsapp://send?phone=${supportPhone}&text=${text}`;
+    const webUrl = `https://api.whatsapp.com/send?phone=${supportPhone}&text=${text}`;
 
     Linking.canOpenURL(waUrl)
       .then(supported => {
@@ -138,6 +146,51 @@ export default function ProfileScreen() {
         }
       })
       .catch(() => Linking.openURL(webUrl));
+  };
+
+  const handleOpenLegalUrl = (url: string) => {
+    haptic.selection();
+    Linking.openURL(url).catch(() => {
+      Alert.alert('Unable to Open Link', url);
+    });
+  };
+
+  const handleDeleteAccount = () => {
+    haptic.warning();
+    Alert.alert(
+      locale === 'hi' ? 'खाता हटाएं?' : 'Delete Account?',
+      locale === 'hi'
+        ? 'यह आपका खाता स्थायी रूप से हटा देगा और व्यक्तिगत डेटा अनाम कर देगा। आगामी बुकिंग रद्द या पूरी होनी चाहिए।'
+        : 'This will permanently deactivate your account and anonymize your personal data. Active upcoming bookings must be completed or cancelled first.',
+      [
+        { text: locale === 'hi' ? 'रद्द करें' : 'Cancel', style: 'cancel' },
+        {
+          text: locale === 'hi' ? 'स्थायी रूप से हटाएं' : 'Delete Permanently',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await mobileApi.delete('/me');
+              await signOut();
+              haptic.success();
+              Alert.alert(
+                locale === 'hi' ? 'खाता हटाया गया' : 'Account Deleted',
+                locale === 'hi'
+                  ? 'आपका खाता सफलतापूर्वक हटा दिया गया है।'
+                  : 'Your account has been permanently deleted.',
+              );
+            } catch (err: any) {
+              haptic.error();
+              const msg =
+                err?.message ||
+                (locale === 'hi'
+                  ? 'खाता अभी हटाया नहीं जा सका। कृपया सक्रिय बुकिंग जांचें।'
+                  : 'Could not delete your account right now. Please cancel any upcoming bookings first.');
+              Alert.alert(locale === 'hi' ? 'अनुरोध असफल' : 'Cannot Delete Account', msg);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const displayName = profile?.name || user?.name || profile?.phone || user?.phone || 'Player';
@@ -558,9 +611,63 @@ export default function ProfileScreen() {
                 <MessageCircle size={18} color="#25D366" />
               </View>
               <View style={styles.rowTextWrap}>
-                <Text variant="bodyBold">TurfHub Support on WhatsApp</Text>
+                <Text variant="bodyBold">TurfHub Support</Text>
                 <Text variant="caption" color={colors.mutedForeground}>
-                  Chat directly with our support team
+                  Contact our player support team
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rowRight}>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </View>
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() =>
+              handleOpenLegalUrl(
+                process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://turfhost.lfvs.in/privacy',
+              )
+            }
+            activeOpacity={0.7}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                <ShieldCheck size={18} color={colors.primary} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text variant="bodyBold">Privacy Policy</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  How Turf Host handles your data
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rowRight}>
+              <ChevronRight size={16} color={colors.mutedForeground} />
+            </View>
+          </TouchableOpacity>
+
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() =>
+              handleOpenLegalUrl(
+                process.env.EXPO_PUBLIC_TERMS_URL || 'https://turfhost.lfvs.in/terms',
+              )
+            }
+            activeOpacity={0.7}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.settingIconBg, { backgroundColor: `${colors.primary}15` }]}>
+                <ShieldCheck size={18} color={colors.primary} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text variant="bodyBold">Terms of Service</Text>
+                <Text variant="caption" color={colors.mutedForeground}>
+                  Platform booking & cancellation terms
                 </Text>
               </View>
             </View>
@@ -624,19 +731,34 @@ export default function ProfileScreen() {
         )}
 
         {isAuthenticated && (
-          <TouchableOpacity
-            style={[styles.signOutBtn, { borderColor: '#EF444460', backgroundColor: '#EF444410' }]}
-            onPress={async () => {
-              haptic.warning();
-              await signOut();
-            }}
-            activeOpacity={0.8}
-          >
-            <LogOut size={16} color="#EF4444" />
-            <Text variant="bodyBold" color="#EF4444">
-              Sign Out
-            </Text>
-          </TouchableOpacity>
+          <View style={{ gap: 10 }}>
+            <TouchableOpacity
+              style={[styles.signOutBtn, { borderColor: '#EF444460', backgroundColor: '#EF444410' }]}
+              onPress={async () => {
+                haptic.warning();
+                await signOut();
+              }}
+              activeOpacity={0.8}
+            >
+              <LogOut size={16} color="#EF4444" />
+              <Text variant="bodyBold" color="#EF4444">
+                Sign Out
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.signOutBtn,
+                { borderColor: colors.border, backgroundColor: colors.card, marginTop: 0 },
+              ]}
+              onPress={handleDeleteAccount}
+              activeOpacity={0.8}
+            >
+              <Text variant="caption" color="#DC2626" style={{ fontWeight: '700' }}>
+                {locale === 'hi' ? 'मेरा खाता स्थायी रूप से हटाएं' : 'Delete My Account'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         )}
       </ScrollView>
     </Screen>

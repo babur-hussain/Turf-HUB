@@ -176,7 +176,7 @@ export class LoomiFlowWebhookController {
     // Handle signatures with or without 'sha256=' prefix
     const cleanSignature = signatureHeader.replace(/^sha256=/, '');
 
-    if (cleanSignature.length !== expectedHash.length) {
+    if (cleanSignature.length !== expectedHash.length || !/^[a-f0-9]+$/i.test(cleanSignature)) {
       return false;
     }
 

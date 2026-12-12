@@ -46,6 +46,15 @@ export class Msg91SmsProvider implements SmsProvider {
     const senderId = this.config.get<string>('SMS_SENDER_ID') || 'TRFHUB';
 
     if (!authKey) {
+      const isProd =
+        this.config.get<string>('NODE_ENV') === 'production' ||
+        process.env.NODE_ENV === 'production';
+      if (isProd) {
+        return {
+          success: false,
+          error: { code: 'SMS_NOT_CONFIGURED', message: 'MSG91_AUTH_KEY is missing in production.' },
+        };
+      }
       this.logger.warn(`MSG91_AUTH_KEY not set. Simulating SMS dispatch to ${normalized}`);
       return { success: true, messageId: `msg91_mock_${Date.now()}` };
     }
@@ -71,6 +80,7 @@ export class Msg91SmsProvider implements SmsProvider {
             },
           ],
         }),
+        signal: AbortSignal.timeout(10000),
       });
 
       const body: any = await response.json();

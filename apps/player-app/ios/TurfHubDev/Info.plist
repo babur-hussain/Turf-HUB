@@ -28,6 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>turfhub-player</string>
+          <string>turfhub</string>
           <string>com.turfhost.app</string>
         </array>
       </dict>
@@ -56,6 +57,7 @@
       <string>bhim</string>
       <string>credpay</string>
       <string>amazonpay</string>
+      <string>whatsapp</string>
     </array>
     <key>LSRequiresIPhoneOS</key>
     <true/>
@@ -68,12 +70,6 @@
       <key>NSAllowsLocalNetworking</key>
       <true/>
     </dict>
-    <key>NSFaceIDUsageDescription</key>
-    <string>Turf Host uses Face ID to quickly unlock your saved player account and booking passes.</string>
-    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
-    <key>NSLocationAlwaysUsageDescription</key>
-    <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
     <key>NSLocationTemporaryUsageDescriptionDictionary</key>
     <dict>
       <key>ExpoLocationFullAccuracy</key>
@@ -81,8 +77,6 @@
     </dict>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
-    <key>NSMotionUsageDescription</key>
-    <string>Turf Host uses device motion to enhance interactive animations and feedback.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

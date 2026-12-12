@@ -149,6 +149,7 @@ export default function VenueSlotSelectionScreen() {
   const {
     data: availability,
     isLoading: slotsLoading,
+    isError: slotsError,
     refetch: refetchSlots,
   } = useQuery({
     queryKey: ['venue-availability', resolvedVenueId, selectedDate],
@@ -469,6 +470,34 @@ export default function VenueSlotSelectionScreen() {
               <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 8 }}>
                 Checking live availability for {selectedDate}...
               </Text>
+            </View>
+          ) : slotsError ? (
+            <View style={{ padding: 20, alignItems: 'center' }}>
+              <Calendar size={32} color="#EF4444" style={{ marginBottom: 6 }} />
+              <Text variant="subheadline" style={{ fontWeight: '700' }}>
+                Could not load live slots
+              </Text>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ marginTop: 2, textAlign: 'center' }}
+              >
+                Check your connection and retry.
+              </Text>
+              <TouchableOpacity
+                onPress={() => void refetchSlots()}
+                style={{
+                  marginTop: 12,
+                  paddingHorizontal: 16,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  backgroundColor: `${colors.primary}18`,
+                }}
+              >
+                <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>
+                  Retry
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : currentSlots.length === 0 ? (
             <View style={{ padding: 20, alignItems: 'center' }}>

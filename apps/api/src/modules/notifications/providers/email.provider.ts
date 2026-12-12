@@ -46,8 +46,11 @@ export class SesEmailProvider implements EmailProvider {
     const region = this.config.get<string>('SES_REGION') || 'ap-south-1';
     const accessKeyId = this.config.get<string>('AWS_ACCESS_KEY_ID');
     const secretAccessKey = this.config.get<string>('AWS_SECRET_ACCESS_KEY');
+    const isProd =
+      this.config.get<string>('NODE_ENV') === 'production' ||
+      process.env.NODE_ENV === 'production';
 
-    if (accessKeyId && secretAccessKey) {
+    if (accessKeyId && secretAccessKey && accessKeyId !== 'minioadmin') {
       this.sesClient = new SESClient({
         region,
         credentials: {
@@ -55,6 +58,9 @@ export class SesEmailProvider implements EmailProvider {
           secretAccessKey,
         },
       });
+    } else if (isProd) {
+      // Allow AWS IAM instance profile / ECS task role in production
+      this.sesClient = new SESClient({ region });
     }
   }
 
@@ -79,6 +85,18 @@ export class SesEmailProvider implements EmailProvider {
     const source = `"${fromName}" <${fromEmail}>`;
 
     if (!this.sesClient || this.config.get<string>('NOTIFICATIONS_MODE') === 'mock') {
+      const isProd =
+        this.config.get<string>('NODE_ENV') === 'production' ||
+        process.env.NODE_ENV === 'production';
+      if (isProd) {
+        return {
+          success: false,
+          error: {
+            code: 'SES_NOT_CONFIGURED',
+            message: 'Amazon SES client is not configured for production email delivery.',
+          },
+        };
+      }
       this.logger.log(`[SES Simulation] To: ${cleanEmail}, Subject: ${content.subject}`);
       return {
         success: true,

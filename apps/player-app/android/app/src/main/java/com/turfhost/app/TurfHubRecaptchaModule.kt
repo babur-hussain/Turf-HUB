@@ -355,7 +355,7 @@ class TurfHubRecaptchaModule(
           view: WebView?,
           request: WebResourceRequest?
         ): Boolean {
-          val host = request.url?.host?.lowercase() ?: ""
+          val host = request?.url?.host?.lowercase() ?: ""
           val allowedHost = host == safeDomain.lowercase() ||
             host == "www.google.com" ||
             host == "recaptcha.google.com" ||

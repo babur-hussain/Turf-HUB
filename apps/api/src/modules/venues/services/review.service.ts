@@ -11,6 +11,7 @@ import { VenueRepository } from '../repositories/venue.repository';
 import { Booking, BookingDocument } from '../../bookings/schemas/booking.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
 import { CreateReviewDto, UpdateReviewDto } from '../dto/create-review.dto';
+import { BookingStatus } from '@turfhub/shared';
 
 @Injectable()
 export class ReviewService {
@@ -25,20 +26,26 @@ export class ReviewService {
    * Public list of reviews with rating breakdown and masked reviewer names
    */
   async getVenueReviews(venueId: string, page = 1, limit = 10) {
+    if (!Types.ObjectId.isValid(venueId)) {
+      throw new BadRequestException({ code: 'INVALID_VENUE_ID', message: 'Invalid venue ID' });
+    }
     const venueOid = new Types.ObjectId(venueId);
-    const skip = (Math.max(1, page) - 1) * limit;
+    const safePage = Math.max(1, Number.isFinite(page) ? Math.floor(page) : 1);
+    const safeLimit = Math.min(50, Math.max(1, Number.isFinite(limit) ? Math.floor(limit) : 10));
+    const skip = (safePage - 1) * safeLimit;
+    const publicFilter = { venueId: venueOid, status: { $ne: 'HIDDEN' } };
 
     const [reviews, total, distribution] = await Promise.all([
       this.reviewModel
-        .find({ venueId: venueOid }, null, { bypassTenantGuard: true })
+        .find(publicFilter, null, { bypassTenantGuard: true })
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limit)
+        .limit(safeLimit)
         .lean()
         .exec(),
-      this.reviewModel.countDocuments({ venueId: venueOid }, { bypassTenantGuard: true } as any),
+      this.reviewModel.countDocuments(publicFilter, { bypassTenantGuard: true } as any),
       this.reviewModel.aggregate([
-        { $match: { venueId: venueOid } },
+        { $match: publicFilter },
         { $group: { _id: '$rating', count: { $sum: 1 } } },
       ]),
     ]);
@@ -80,8 +87,8 @@ export class ReviewService {
       data: formattedReviews,
       meta: {
         total,
-        page,
-        limit,
+        page: safePage,
+        limit: safeLimit,
         averageRating,
         ratingDistribution,
       },
@@ -89,9 +96,12 @@ export class ReviewService {
   }
 
   /**
-   * Player submits review for a completed/confirmed booking
+   * Player submits review for a completed/checked-in/ended booking
    */
   async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {
+    if (!Types.ObjectId.isValid(bookingId)) {
+      throw new BadRequestException({ code: 'INVALID_BOOKING_ID', message: 'Invalid booking ID' });
+    }
     const bookingOid = new Types.ObjectId(bookingId);
     const userOid = new Types.ObjectId(userId);
 
@@ -106,6 +116,19 @@ export class ReviewService {
       throw new ForbiddenException({
         code: 'ACCESS_DENIED',
         message: 'Cannot review another user booking',
+      });
+    }
+
+    const bookingEnded = booking.endTime ? new Date(booking.endTime).getTime() <= Date.now() : false;
+    const isEligible =
+      booking.status === BookingStatus.COMPLETED ||
+      Boolean(booking.checkedInAt) ||
+      (booking.status === BookingStatus.CONFIRMED && bookingEnded);
+
+    if (!isEligible) {
+      throw new BadRequestException({
+        code: 'BOOKING_NOT_ELIGIBLE_FOR_REVIEW',
+        message: 'Reviews can only be submitted after checking in or completing a match.',
       });
     }
 
@@ -127,13 +150,14 @@ export class ReviewService {
       rating: dto.rating,
       comment: dto.comment?.trim(),
       photos: dto.photos || [],
+      status: 'PUBLISHED',
     });
 
     await review.save();
 
-    // Recompute venue average rating & review count
+    // Recompute venue average rating & review count (published reviews only)
     const stats = await this.reviewModel.aggregate([
-      { $match: { venueId: booking.venueId } },
+      { $match: { venueId: booking.venueId, status: { $ne: 'HIDDEN' } } },
       { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },
     ]);
 
@@ -158,6 +182,9 @@ export class ReviewService {
    * Player updates review within 24 hours
    */
   async updateReview(userId: string, bookingId: string, dto: UpdateReviewDto) {
+    if (!Types.ObjectId.isValid(bookingId)) {
+      throw new BadRequestException({ code: 'INVALID_BOOKING_ID', message: 'Invalid booking ID' });
+    }
     const bookingOid = new Types.ObjectId(bookingId);
     const review = await this.reviewModel.findOne({ bookingId: bookingOid }, null, {
       bypassTenantGuard: true,
@@ -190,7 +217,7 @@ export class ReviewService {
 
     if (dto.rating !== undefined) {
       const stats = await this.reviewModel.aggregate([
-        { $match: { venueId: review.venueId } },
+        { $match: { venueId: review.venueId, status: { $ne: 'HIDDEN' } } },
         { $group: { _id: null, avgRating: { $avg: '$rating' }, count: { $sum: 1 } } },
       ]);
       if (stats.length > 0) {

@@ -70,8 +70,14 @@ export class Transfer {
 
 export const TransferSchema = SchemaFactory.createForClass(Transfer);
 
-// Indexes
-TransferSchema.index({ bookingId: 1, paymentId: 1 }, { unique: true });
+// Indexes (allow replacement transfer after a full reversal of an on-hold transfer)
+TransferSchema.index(
+  { bookingId: 1, paymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $ne: TransferStatus.REVERSED } },
+  },
+);
 TransferSchema.index({ tenantId: 1, status: 1 });
 TransferSchema.index({ onHold: 1, holdUntil: 1 });
 

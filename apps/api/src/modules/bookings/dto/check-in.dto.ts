@@ -1,21 +1,23 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CheckInDto {
   @ApiPropertyOptional({
     example: '{"bookingId":"...","sig":"..."}',
-    description: 'Signed HMAC QR check-in string or raw token',
+    description: 'Signed HMAC QR check-in string or raw token (required if bookingCode omitted)',
   })
-  @IsOptional()
+  @ValidateIf(o => !o.bookingCode || String(o.bookingCode).trim().length === 0)
   @IsString()
+  @IsNotEmpty({ message: 'Either qrToken or bookingCode must be provided for check-in.' })
   qrToken?: string;
 
   @ApiPropertyOptional({
     example: 'TH-92K4MP',
-    description: 'Human-readable booking code for manual check-in',
+    description: 'Human-readable booking code for manual check-in (required if qrToken omitted)',
   })
-  @IsOptional()
+  @ValidateIf(o => !o.qrToken || String(o.qrToken).trim().length === 0)
   @IsString()
+  @IsNotEmpty({ message: 'Either qrToken or bookingCode must be provided for check-in.' })
   bookingCode?: string;
 }
 

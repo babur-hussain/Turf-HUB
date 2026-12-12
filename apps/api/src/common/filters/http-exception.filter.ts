@@ -68,7 +68,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         details = resObj.details || (Array.isArray(resObj.message) ? resObj.message : undefined);
       }
     } else if (exception instanceof Error) {
-      message = exception.message;
+      const isProd = process.env.NODE_ENV === 'production';
+      if (!isProd) {
+        message = exception.message;
+      }
       this.logger.error(`Unhandled error [${requestId}]: ${exception.message}`, exception.stack);
     }
 

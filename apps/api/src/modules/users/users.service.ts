@@ -58,8 +58,10 @@ export class UsersService {
         role: m.role,
       })),
       status: user.status,
-      phoneVerified: Boolean(user.phone),
-      emailVerified: Boolean(user.email),
+      phoneVerified:
+        user.phoneVerified !== undefined ? Boolean(user.phoneVerified) : Boolean(user.phone),
+      emailVerified:
+        user.emailVerified !== undefined ? Boolean(user.emailVerified) : Boolean(user.email),
       preferredSports: user.preferredSports || [],
       preferredCity: user.preferredCity,
       area: user.area,
@@ -117,18 +119,10 @@ export class UsersService {
 
     if (dto.phone) {
       const currentUser = await this.userRepo.findById(userId);
-      if (currentUser?.phone && currentUser.phone !== dto.phone.trim()) {
+      if (currentUser?.phone !== dto.phone.trim()) {
         throw new ForbiddenException({
           code: 'PHONE_CHANGE_REQUIRES_OTP',
-          message: 'Existing verified phone number cannot be overwritten without OTP verification.',
-        });
-      }
-      const cleanPhone = dto.phone.trim();
-      const existing = await this.userRepo.findByPhone(cleanPhone);
-      if (existing && existing.id.toString() !== userId) {
-        throw new ConflictException({
-          code: 'PHONE_ALREADY_EXISTS',
-          message: 'This mobile number is already linked to another account',
+          message: 'Phone numbers must be verified via OTP before linking to an account.',
         });
       }
     }
@@ -151,11 +145,13 @@ export class UsersService {
       }
     }
 
-    const sanitizedDto: UpdateProfileDto = {
+    const sanitizedDto: UpdateProfileDto & { emailVerified?: boolean } = {
       ...dto,
       ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
       ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
-      ...(dto.email !== undefined ? { email: dto.email.trim().toLowerCase() } : {}),
+      ...(dto.email !== undefined
+        ? { email: dto.email.trim().toLowerCase(), emailVerified: false }
+        : {}),
       ...(dto.preferredSports !== undefined
         ? {
             preferredSports: Array.from(
@@ -220,10 +216,14 @@ export class UsersService {
 
     // 1. Refuse if user owns an ACTIVE tenant
     const activeTenant = await this.tenantModel
-      .findOne({
-        ownerUserId: user.id,
-        status: TenantStatus.ACTIVE,
-      })
+      .findOne(
+        {
+          ownerUserId: user.id,
+          status: TenantStatus.ACTIVE,
+        },
+        null,
+        { bypassTenantGuard: true } as any,
+      )
       .exec();
 
     if (activeTenant) {
@@ -236,11 +236,15 @@ export class UsersService {
 
     // 2. Refuse if user has upcoming confirmed bookings
     const upcomingBooking = await this.bookingModel
-      .findOne({
-        userId: user.id,
-        status: BookingStatus.CONFIRMED,
-        startTime: { $gt: new Date() },
-      })
+      .findOne(
+        {
+          userId: user.id,
+          status: BookingStatus.CONFIRMED,
+          startTime: { $gt: new Date() },
+        },
+        null,
+        { bypassTenantGuard: true } as any,
+      )
       .exec();
 
     if (upcomingBooking) {

@@ -8,10 +8,11 @@ services:
     network_mode: host
     environment:
       - NODE_ENV=production
-      - ALLOW_MOCKS_IN_PROD=true
       - PORT=4000
     env_file:
       - .env
+    volumes:
+      - ./turfhub-28d92-firebase-adminsdk-fbsvc-6a3cb79c9d.json:/app/apps/api/turfhub-28d92-firebase-adminsdk-fbsvc-6a3cb79c9d.json:ro
     logging:
       driver: "json-file"
       options:

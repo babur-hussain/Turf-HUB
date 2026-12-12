@@ -32,12 +32,15 @@ export class PiiRevealService {
     ip?: string,
     userAgent?: string,
   ): Promise<{ value: string; field: string; expiresAt: Date }> {
-    // 1. Rate Limiting: 30 reveals per hour per admin
+    // 1. Atomic Rate Limiting: 30 reveals per hour per admin
     const rateKey = `admin:pii-reveal:${adminId}`;
-    const rawCount = await this.redisService.get(rateKey);
-    const count = rawCount ? parseInt(rawCount, 10) : 0;
+    const newCount = await this.redisService.incr(rateKey);
+    const client = this.redisService.getClient();
+    if (newCount === 1 && client) {
+      await client.expire(rateKey, 3600).catch(() => {});
+    }
 
-    if (count >= 30) {
+    if (newCount > 30) {
       throw new HttpException(
         {
           code: 'PII_REVEAL_RATE_LIMIT_EXCEEDED',
@@ -46,9 +49,6 @@ export class PiiRevealService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-
-    // Increment count with 1 hour TTL
-    await this.redisService.set(rateKey, String(count + 1), 3600);
 
     // 2. Fetch Entity Unmasked Value
     let unmaskedValue: string | undefined;
@@ -76,8 +76,8 @@ export class PiiRevealService {
       }
       if (dto.field === 'phone') unmaskedValue = tenant.contactPhone;
       else if (dto.field === 'email') unmaskedValue = tenant.contactEmail;
-      else if (dto.field === 'pan') unmaskedValue = tenant.kyc?.pan || tenant.kyc?.panNumber || `ABCDE${tenant.kyc?.panLast4 || '1234'}F`;
-      else if (dto.field === 'bankAccount') unmaskedValue = tenant.kyc?.bankAccount || `9876543210${tenant.kyc?.bankAccountLast4 || '4321'}`;
+      else if (dto.field === 'pan') unmaskedValue = tenant.kyc?.pan || tenant.kyc?.panNumber;
+      else if (dto.field === 'bankAccount') unmaskedValue = tenant.kyc?.bankAccount;
     }
 
     if (!unmaskedValue) {

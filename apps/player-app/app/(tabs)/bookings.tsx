@@ -64,7 +64,7 @@ export default function BookingsScreen() {
   const [segmentWidth, setSegmentWidth] = useState(0);
   const pillTranslateX = useSharedValue(0);
 
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const { data, isLoading, isError, isRefetching, refetch } = useQuery({
     queryKey: ['player-bookings', user?.uid],
     queryFn: async () => {
       return mobileApi.get<{ data: any[]; meta?: any }>('/bookings?limit=50');
@@ -183,7 +183,7 @@ export default function BookingsScreen() {
         </View>
       </TactilePressable>
     ),
-    [colors, dateLocale, router, t],
+    [bookingCardWidth, colors, dateLocale, router, t],
   );
 
   return (
@@ -322,6 +322,25 @@ export default function BookingsScreen() {
                   {t('bookings.loading')}
                 </Text>
               </View>
+            ) : isError ? (
+              <Card style={styles.emptyCard}>
+                <Calendar
+                  size={38}
+                  color={colors.mutedForeground}
+                  style={{ alignSelf: 'center', marginBottom: 10 }}
+                />
+                <Text variant="subheadline" style={{ textAlign: 'center', fontWeight: '700' }}>
+                  Could not load bookings
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.mutedForeground}
+                  style={{ textAlign: 'center', marginTop: 4, marginBottom: 16 }}
+                >
+                  Check your internet connection and try again.
+                </Text>
+                <Button title="Retry" variant="primary" onPress={() => refetch()} />
+              </Card>
             ) : (
               <Card style={styles.emptyCard}>
                 <Calendar

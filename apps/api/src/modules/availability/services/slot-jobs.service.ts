@@ -7,7 +7,7 @@ import { addDays, subDays } from 'date-fns';
 import { VenueStatus, GroundStatus } from '@turfhub/shared';
 import { runInTenantContext } from '../../../common/tenant/tenant-context';
 import { SlotRepository } from '../repositories/slot.repository';
-import { isRedisAvailable } from '../../../common/utils/redis-check';
+import { buildBullMqRedisConnection, isRedisAvailable } from '../../../common/utils/redis-check';
 import { Venue, VenueDocument } from '../../venues/schemas/venue.schema';
 import { Ground, GroundDocument } from '../../venues/schemas/ground.schema';
 
@@ -43,13 +43,7 @@ export class SlotJobsService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const url = new URL(redisUrl);
-      const connection = {
-        host: url.hostname,
-        port: parseInt(url.port, 10) || 6379,
-        password: url.password || undefined,
-        maxRetriesPerRequest: null,
-      };
+      const connection = buildBullMqRedisConnection(redisUrl);
 
       this.queue = new Queue('slots', { connection });
       this.worker = new Worker(

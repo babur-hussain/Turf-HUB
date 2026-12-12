@@ -289,20 +289,35 @@ export class PreferencesController {
   @ApiOperation({ summary: 'Update turf owner alert routing settings and extra recipients' })
   async updateOwnerSettings(@Req() req: any, @Body() dto: UpdateOwnerNotificationSettingsDto) {
     const userId = req.user.userId;
-    // Derive tenantId from authenticated user's active membership or context
+    const requestedTenantId =
+      (req.headers['x-tenant-id'] as string | undefined)?.trim() || undefined;
     const user = await this.userModel.findById(userId);
-    const ownerMembership = user?.memberships?.find(
+    const ownerMemberships = (user?.memberships || []).filter(
       m => m.role === 'OWNER' || m.role === 'MANAGER',
     );
 
-    if (!ownerMembership) {
+    if (ownerMemberships.length === 0) {
       throw new BadRequestException({
         code: 'TENANT_OWNER_REQUIRED',
         message: 'Caller is not an owner or manager of any turf tenant',
       });
     }
 
-    const tenantId = ownerMembership.tenantId;
+    let ownerMembership = ownerMemberships[0];
+    if (requestedTenantId) {
+      const matched = ownerMemberships.find(
+        m => m.tenantId?.toString() === requestedTenantId,
+      );
+      if (!matched) {
+        throw new BadRequestException({
+          code: 'TENANT_ACCESS_DENIED',
+          message: 'Caller is not an owner or manager of the specified tenant',
+        });
+      }
+      ownerMembership = matched;
+    }
+
+    const tenantId = ownerMembership!.tenantId;
 
     const updated = await this.ownerSettingsModel.findOneAndUpdate(
       { tenantId: new Types.ObjectId(tenantId) },

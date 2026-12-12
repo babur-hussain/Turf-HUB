@@ -29,7 +29,6 @@ import { AdminModule } from '../admin/admin.module';
 import { StorageModule } from '../storage/storage.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { UsersModule } from '../users/users.module';
-import { RedisService } from '../../database/redis.service';
 
 @Module({
   imports: [
@@ -68,7 +67,6 @@ import { RedisService } from '../../database/redis.service';
     AdminVenueService,
     PublicVenueService,
     ReviewService,
-    RedisService,
   ],
   exports: [
     VenueRepository,

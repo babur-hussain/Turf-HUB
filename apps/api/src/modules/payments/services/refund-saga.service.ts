@@ -159,6 +159,9 @@ export class RefundSagaService {
           transfer.reversedAmountPaise = isFullRefund
             ? transfer.amountPaise
             : revResult.amountPaise || transfer.amountPaise;
+          if (transfer.reversedAmountPaise >= transfer.amountPaise) {
+            transfer.status = TransferStatus.REVERSED;
+          }
           await transfer.save();
 
           refundDoc.reversalId = revResult.reversalId;
@@ -219,6 +222,9 @@ export class RefundSagaService {
           transfer.reversedAmountPaise = isFullRefund
             ? transfer.amountPaise
             : revResult.amountPaise || transfer.amountPaise;
+          if (transfer.reversedAmountPaise >= transfer.amountPaise) {
+            transfer.status = TransferStatus.REVERSED;
+          }
           await transfer.save();
 
           refundDoc.reversalId = revResult.reversalId;

@@ -89,6 +89,7 @@ export class OwnerBookingController {
   }
 
   @Post(':id/cancel')
+  @Idempotent({ required: false })
   @ApiOperation({ summary: 'Owner-initiated cancellation (100% refund, 0 fee)' })
   async cancelBooking(
     @Req() req: any,

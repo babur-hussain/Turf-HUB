@@ -37,7 +37,10 @@ export function resolveNotificationRoute(input: {
   const rawLink = typeof input.deepLink === 'string' ? input.deepLink.trim() : '';
   if (!rawLink) return null;
 
-  const cleaned = rawLink.replace(/^turfhub:\/\//, '').replace(/^\/+/, '');
+  const cleaned = rawLink
+    .replace(/^(turfhub-player|turfhub):\/\//, '')
+    .replace(/^https?:\/\/turfhost\.lfvs\.in/, '')
+    .replace(/^\/+/, '');
   const [pathPart, queryPart] = cleaned.split('?');
   if (!pathPart) return null;
 
@@ -59,6 +62,10 @@ export function resolveNotificationRoute(input: {
       }
     }
     return { pathname: `/venues/${venueSlotsMatch[1]}/slots`, params };
+  }
+
+  if (pathPart.startsWith('m/')) {
+    return { pathname: `/matches/${pathPart.slice(2)}` };
   }
 
   if (

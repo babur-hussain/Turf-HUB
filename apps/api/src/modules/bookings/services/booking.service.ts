@@ -1026,20 +1026,21 @@ export class BookingService {
         throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
       }
 
-      // 1. Transition booking state (idempotent across transaction retries)
-      if (currentBooking.status !== BookingStatus.CANCELLED) {
-        this.stateMachine.transition(
-          currentBooking,
-          BookingStatus.CANCELLED,
-          { userId, role: 'PLAYER' },
-          dto.reason || 'Cancelled by player',
-        );
+      // 1. Transition booking state (idempotent across concurrent calls / retries)
+      if (currentBooking.status === BookingStatus.CANCELLED) {
+        return currentBooking;
       }
+      this.stateMachine.transition(
+        currentBooking,
+        BookingStatus.CANCELLED,
+        { userId, role: 'PLAYER' },
+        dto.reason || 'Cancelled by player',
+      );
 
       // 2. Recalculate platform fee on retained amount only
       // Refunded amount carries zero platform fee
       const retainedPaise = calculation.retainedPaise;
-      const commissionBps = currentBooking.pricing.commissionBpsApplied || 250;
+      const commissionBps = currentBooking.pricing.commissionBpsApplied ?? 250;
       const newPlatformFeePaise =
         retainedPaise > 0 ? calcPlatformFee(retainedPaise, commissionBps) : 0;
       const newOwnerAmountPaise = retainedPaise - newPlatformFeePaise;
@@ -1335,14 +1336,15 @@ export class BookingService {
         throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
       }
 
-      if (currentBooking.status !== BookingStatus.CANCELLED) {
-        this.stateMachine.transition(
-          currentBooking,
-          BookingStatus.CANCELLED,
-          actor as any,
-          dto.reason,
-        );
+      if (currentBooking.status === BookingStatus.CANCELLED) {
+        return currentBooking;
       }
+      this.stateMachine.transition(
+        currentBooking,
+        BookingStatus.CANCELLED,
+        actor as any,
+        dto.reason,
+      );
 
       const refundPaise =
         currentBooking.source === BookingSource.ONLINE ? currentBooking.pricing.totalPaise : 0;
@@ -2393,16 +2395,19 @@ export class BookingService {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      timeZone: 'Asia/Kolkata',
     });
     const startTimeFormatted = new Date(booking.startTime).toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
+      timeZone: 'Asia/Kolkata',
     });
     const endTimeFormatted = new Date(booking.endTime).toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
+      timeZone: 'Asia/Kolkata',
     });
     const slotTimeStr = `${startTimeFormatted} - ${endTimeFormatted}`;
 

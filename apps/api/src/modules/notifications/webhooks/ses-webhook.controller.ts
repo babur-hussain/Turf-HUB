@@ -51,8 +51,17 @@ export class SesWebhookController {
       });
     }
 
-    // Optional TopicArn allowlist check
+    // TopicArn allowlist check (mandatory in production)
     const allowedTopicArn = this.config?.get<string>('SES_SNS_TOPIC_ARN');
+    const isProd =
+      this.config?.get<string>('NODE_ENV') === 'production' ||
+      process.env.NODE_ENV === 'production';
+    if (isProd && !allowedTopicArn) {
+      throw new ForbiddenException({
+        code: 'SES_SNS_TOPIC_NOT_CONFIGURED',
+        message: 'SES_SNS_TOPIC_ARN must be configured in production',
+      });
+    }
     if (allowedTopicArn && payload.TopicArn !== allowedTopicArn) {
       throw new ForbiddenException({
         code: 'INVALID_SNS_TOPIC',

@@ -364,6 +364,19 @@ export class LoomiFlowWhatsAppProvider implements WhatsAppProvider {
     const { apiUrl, apiKey, apiSecret } = this.resolveConfig(credentials);
 
     if (!apiKey || apiKey === 'mock_loomiflow_key') {
+      const isProd =
+        this.config.get<string>('NODE_ENV') === 'production' ||
+        process.env.NODE_ENV === 'production';
+      if (isProd) {
+        return {
+          success: false,
+          error: {
+            code: 'LOOMIFLOW_NOT_CONFIGURED',
+            message: 'LoomiFlow API key is missing or mock in production.',
+            isPermanent: false,
+          },
+        };
+      }
       this.logger.warn(
         `LoomiFlow API key missing or mock. Simulating approved template dispatch (${content.templateName}) for ${to}`,
       );

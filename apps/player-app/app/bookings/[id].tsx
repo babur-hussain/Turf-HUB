@@ -412,7 +412,11 @@ export default function BookingPassScreen() {
   }, [booking]);
 
   // 3. Fetch refund preview if eligible for cancellation
-  const { data: refundPreview } = useQuery({
+  const {
+    data: refundPreview,
+    isError: refundPreviewError,
+    refetch: refetchRefundPreview,
+  } = useQuery({
     queryKey: ['booking-refund-preview', id],
     queryFn: async () => {
       return mobileApi.get<{
@@ -693,7 +697,8 @@ export default function BookingPassScreen() {
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
           {/* QR Check-in Box */}
-          <View style={styles.qrContainer}>
+          {isPassAvailable ? (
+            <View style={styles.qrContainer}>
             <View
               style={[
                 styles.qrPlaceholder,
@@ -785,6 +790,29 @@ export default function BookingPassScreen() {
               )}
             </View>
           </View>
+          ) : (
+            <View
+              style={[
+                styles.qrPlaceholder,
+                { backgroundColor: colors.muted, borderColor: colors.border, marginTop: 12 },
+              ]}
+            >
+              <Text variant="bodyBold" color={colors.foreground} style={{ textAlign: 'center' }}>
+                {isPendingPayment
+                  ? 'Complete payment to unlock your QR entry pass'
+                  : 'Entry pass is no longer active'}
+              </Text>
+              <Text
+                variant="caption"
+                color={colors.mutedForeground}
+                style={{ marginTop: 4, textAlign: 'center' }}
+              >
+                {isPendingPayment
+                  ? 'Your slot is temporarily held while awaiting payment confirmation.'
+                  : `Booking #${booking.bookingCode} is ${String(booking.status || '').toLowerCase()}.`}
+              </Text>
+            </View>
+          )}
 
           {/* Linked Live Match Watch CTA */}
           {booking.linkedMatch?.matchId && (
@@ -1420,6 +1448,18 @@ export default function BookingPassScreen() {
                     onPress={handleCancelBooking}
                   />
                 )}
+              </View>
+            ) : refundPreviewError ? (
+              <View style={styles.policyStrip}>
+                <Text variant="caption" color="#DC2626">
+                  Could not load refund eligibility right now.
+                </Text>
+                <Button
+                  title="Retry Refund Check"
+                  variant="outline"
+                  style={{ marginTop: 10 }}
+                  onPress={() => void refetchRefundPreview()}
+                />
               </View>
             ) : (
               <Text variant="caption" color={colors.mutedForeground}>
