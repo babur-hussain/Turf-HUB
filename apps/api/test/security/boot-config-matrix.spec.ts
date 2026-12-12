@@ -92,4 +92,23 @@ describe('Security: Boot-Time Environment Validation Matrix', () => {
     expect(config.NODE_ENV).toBe('production');
     expect(config.PAYMENTS_MODE).toBe('razorpay');
   });
+
+  it('7. Fails boot in production if RAZORPAY_MODE=test or rzp_test_ key is provided', () => {
+    const testKeyProdEnv = {
+      ...baseValidDevEnv,
+      NODE_ENV: 'production',
+      PAYMENTS_MODE: 'razorpay',
+      RAZORPAY_MODE: 'test',
+      RAZORPAY_KEY_ID: 'rzp_test_1234567890',
+      RAZORPAY_KEY_SECRET: 'test_secret_123456',
+      RAZORPAY_WEBHOOK_SECRET: 'test_webhook_123456',
+      NOTIFICATIONS_MODE: 'live',
+      CHECKIN_SECRET: 'production_secure_secret_with_more_than_32_characters_12345',
+      CORS_ALLOWED_ORIGINS: 'https://turfhub.in',
+    };
+
+    expect(() => validateEnv(testKeyProdEnv)).toThrow(
+      /Only live Razorpay payments are permitted in production|Valid live RAZORPAY_KEY_ID/i,
+    );
+  });
 });

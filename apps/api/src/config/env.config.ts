@@ -325,17 +325,24 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
       errors.push('CORS_ALLOWED_ORIGINS cannot contain wildcard "*" in production.');
     }
 
-    // 4. Live Razorpay credentials check if not in mock
-    if (data.PAYMENTS_MODE === 'razorpay' || data.RAZORPAY_MODE === 'live') {
-      if (!data.RAZORPAY_KEY_ID || data.RAZORPAY_KEY_ID.includes('placeholder')) {
-        errors.push('Valid RAZORPAY_KEY_ID is required for production payments.');
-      }
-      if (!data.RAZORPAY_KEY_SECRET || data.RAZORPAY_KEY_SECRET.includes('placeholder')) {
-        errors.push('Valid RAZORPAY_KEY_SECRET is required for production payments.');
-      }
-      if (!data.RAZORPAY_WEBHOOK_SECRET || data.RAZORPAY_WEBHOOK_SECRET.includes('placeholder')) {
-        errors.push('Valid RAZORPAY_WEBHOOK_SECRET is required for production payments.');
-      }
+    // 4. Live Razorpay enforcement (live mode + live keys required in production)
+    if (data.PAYMENTS_MODE !== 'razorpay' || data.RAZORPAY_MODE !== 'live') {
+      errors.push(
+        `Only live Razorpay payments are permitted in production (PAYMENTS_MODE=${data.PAYMENTS_MODE}, RAZORPAY_MODE=${data.RAZORPAY_MODE}).`,
+      );
+    }
+    if (
+      !data.RAZORPAY_KEY_ID ||
+      data.RAZORPAY_KEY_ID.includes('placeholder') ||
+      data.RAZORPAY_KEY_ID.startsWith('rzp_test_')
+    ) {
+      errors.push('Valid live RAZORPAY_KEY_ID (rzp_live_*) is required for production payments.');
+    }
+    if (!data.RAZORPAY_KEY_SECRET || data.RAZORPAY_KEY_SECRET.includes('placeholder')) {
+      errors.push('Valid RAZORPAY_KEY_SECRET is required for production payments.');
+    }
+    if (!data.RAZORPAY_WEBHOOK_SECRET || data.RAZORPAY_WEBHOOK_SECRET.includes('placeholder')) {
+      errors.push('Valid RAZORPAY_WEBHOOK_SECRET is required for production payments.');
     }
 
     if (errors.length > 0) {

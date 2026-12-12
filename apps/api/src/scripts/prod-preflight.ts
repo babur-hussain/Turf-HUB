@@ -70,12 +70,15 @@ async function runPreflight() {
   if (!hasFirebaseCreds) {
     missingEnvs.push('FIREBASE_SERVICE_ACCOUNT_(BASE64|PATH) or FIREBASE_CLIENT_EMAIL+PRIVATE_KEY');
   }
-  const hasPlaceholderRazorpay =
+  const hasInvalidRazorpay =
     (process.env.RAZORPAY_KEY_ID || '').includes('placeholder') ||
+    (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_') ||
     (process.env.RAZORPAY_KEY_SECRET || '').includes('placeholder') ||
-    (process.env.RAZORPAY_WEBHOOK_SECRET || '').includes('placeholder');
-  if (hasPlaceholderRazorpay) {
-    missingEnvs.push('Non-placeholder RAZORPAY_* secrets');
+    (process.env.RAZORPAY_WEBHOOK_SECRET || '').includes('placeholder') ||
+    process.env.RAZORPAY_MODE !== 'live' ||
+    process.env.PAYMENTS_MODE !== 'razorpay';
+  if (hasInvalidRazorpay) {
+    missingEnvs.push('Live Razorpay config (PAYMENTS_MODE=razorpay, RAZORPAY_MODE=live, rzp_live_*)');
   }
   const envPass = missingEnvs.length === 0;
   checks.push({
