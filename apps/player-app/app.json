@@ -2,7 +2,7 @@
   "expo": {
     "name": "Turf Host",
     "slug": "turfhub-player",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "turfhub-player",
