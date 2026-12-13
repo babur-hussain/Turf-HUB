@@ -46,6 +46,13 @@ if [ ! -f "$PEM_KEY" ]; then
   exit 1
 fi
 
+if [ ! -r "$PEM_KEY" ]; then
+  echo -e "${RED}❌ Error: Cannot read identity key at $PEM_KEY (permission denied for user $(id -un)).${NC}"
+  echo -e "${YELLOW}Fix ownership so only you can read it (OpenSSH requires 0400 owned by $(id -un)):${NC}"
+  echo -e "  sudo chown $(id -un) \"$PEM_KEY\" && chmod 400 \"$PEM_KEY\""
+  exit 1
+fi
+
 ORIG_PEM_KEY="$PEM_KEY"
 TMP_PEM=""
 TMP_ARCHIVE=""
@@ -112,7 +119,7 @@ echo -e "${GREEN}✓ Archive created ($ARCHIVE_SIZE): $TMP_ARCHIVE${NC}"
 
 # 4. Transfer to EC2
 echo -e "${YELLOW}📤 [3/5] Uploading deployment bundle to EC2 ($EC2_HOST)...${NC}"
-scp -q -o StrictHostKeyChecking=no -i "$PEM_KEY" "$TMP_ARCHIVE" "$EC2_USER@$EC2_HOST:/home/$EC2_USER/turfhub-docker-bundle.tar.gz"
+scp -o StrictHostKeyChecking=no -o BatchMode=yes -i "$PEM_KEY" "$TMP_ARCHIVE" "$EC2_USER@$EC2_HOST:/home/$EC2_USER/turfhub-docker-bundle.tar.gz"
 rm -f "$TMP_ARCHIVE"
 echo -e "${GREEN}✓ Upload completed successfully.${NC}"
 
