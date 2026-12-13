@@ -2932,7 +2932,15 @@
             }
           },
           {
-            "name": "redirectUrl",
+            "name": "embed",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tokenOnly",
             "required": true,
             "in": "query",
             "schema": {

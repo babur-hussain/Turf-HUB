@@ -35,6 +35,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ITSAppUsesNonExemptEncryption: false,
         NSLocationWhenInUseUsageDescription:
           'Turf Host uses your location to discover sports turfs near you and automatically select your city.',
+        NSMotionUsageDescription:
+          'Turf Host uses device motion data to support smooth interactive animations and motion-responsive visual effects while browsing venues.',
         UIBackgroundModes: ['remote-notification'],
       },
     },
@@ -90,9 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       apiUrl,
       appEnv: env,
-      ...(process.env.EAS_PROJECT_ID
-        ? { eas: { projectId: process.env.EAS_PROJECT_ID } }
-        : {}),
+      ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
     },
   };
 };

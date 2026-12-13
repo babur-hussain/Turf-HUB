@@ -7,7 +7,11 @@ import {
   PricingStackMode,
 } from '@turfhub/shared';
 import { PricingHelper } from '../src/modules/pricing/helpers/pricing.helper';
-import { buildManualOverrideRulePayloads } from '../src/modules/pricing/helpers/pricing-rule-builder.helper';
+import {
+  buildManualOverrideRulePayloads,
+  validateRuleFieldsAgainstBounds,
+} from '../src/modules/pricing/helpers/pricing-rule-builder.helper';
+import { createDefaultGlobalPricingPolicy } from '../src/modules/admin/schemas/admin-settings.schema';
 import {
   resolveAlignedBaseDuration,
   validateOperatingHours,
@@ -315,5 +319,30 @@ describe('Dynamic Pricing Engine, N-Day Manual Overrides & Custom Durations', ()
     );
     expect(uneven.map(d => d.finalPricePaise)).toEqual([33334, 33333, 33333]);
     expect(uneven.reduce((sum, d) => sum + d.finalPricePaise, 0)).toBe(100000);
+  });
+
+  it('allows ₹1 (100 paise) minimum slot price under default platform pricing policy', () => {
+    const policy = createDefaultGlobalPricingPolicy();
+    expect(policy.minSlotPricePaise).toBe(100);
+
+    expect(() =>
+      validateRuleFieldsAgainstBounds(
+        {
+          adjustmentMode: PricingAdjustmentMode.FIXED_PAISE,
+          pricePaise: 100, // ₹1
+        },
+        policy,
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      validateRuleFieldsAgainstBounds(
+        {
+          adjustmentMode: PricingAdjustmentMode.FIXED_PAISE,
+          pricePaise: 99, // below ₹1
+        },
+        policy,
+      ),
+    ).toThrow();
   });
 });

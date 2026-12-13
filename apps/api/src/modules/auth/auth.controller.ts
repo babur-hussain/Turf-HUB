@@ -98,11 +98,19 @@ export class AuthController {
   })
   getPhoneVerifyPage(
     @Query('phone') rawPhone: string,
-    @Query('redirectUrl') rawRedirectUrl: string,
+    @Query('redirectUrl') rawRedirectUrl: string | undefined,
     @Res() res: Response,
+    @Query('embed') embed?: string,
+    @Query('tokenOnly') tokenOnly?: string,
   ) {
+    const isEmbed = embed === '1';
+    const isTokenOnly = tokenOnly === '1';
     const e164Phone = this.normalizePhone(rawPhone);
-    const safeRedirectUrl = this.sanitizeRedirectUrl(rawRedirectUrl);
+    const safeRedirectUrl = isEmbed
+      ? rawRedirectUrl
+        ? this.sanitizeRedirectUrl(rawRedirectUrl)
+        : ''
+      : this.sanitizeRedirectUrl(rawRedirectUrl);
 
     const apiKey =
       this.config?.get<string>('FIREBASE_WEB_API_KEY') ||
@@ -134,6 +142,8 @@ export class AuthController {
     const cfgJson = JSON.stringify({
       phone: e164Phone,
       redirectUrl: safeRedirectUrl,
+      embed: isEmbed,
+      tokenOnly: isTokenOnly,
       firebaseConfig: {
         apiKey,
         authDomain,
@@ -243,20 +253,62 @@ export class AuthController {
       return CFG.redirectUrl + sep + parts.join('&');
     }
 
+    function postToNative(payload) {
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
     function cancelAndReturn() {
-      window.location.replace(buildCallback({ cancelled: '1' }));
+      if (CFG.embed && postToNative({ type: 'verification_cancelled' })) {
+        return;
+      }
+      if (CFG.redirectUrl) {
+        window.location.replace(buildCallback({ cancelled: '1' }));
+      }
     }
 
     function setError(msg) {
       statusBox.className = 'status error';
       statusBox.textContent = msg;
       retryBtn.style.display = 'block';
+      if (CFG.embed) {
+        postToNative({ type: 'verification_error', message: msg });
+      }
+    }
+
+    var challengeInterval = null;
+    function startChallengeWatcher() {
+      if (!CFG.embed) return;
+      if (challengeInterval) clearInterval(challengeInterval);
+      var notified = false;
+      challengeInterval = setInterval(function() {
+        if (notified) return;
+        var frames = document.querySelectorAll('iframe[src*="recaptcha"][src*="bframe"]');
+        for (var i = 0; i < frames.length; i++) {
+          var el = frames[i];
+          var rect = el.getBoundingClientRect();
+          var st = window.getComputedStyle(el);
+          if (rect.width > 120 && rect.height > 120 && st.visibility !== 'hidden' && st.display !== 'none') {
+            notified = true;
+            clearInterval(challengeInterval);
+            postToNative({ type: 'recaptcha_challenge_visible' });
+            return;
+          }
+        }
+      }, 250);
     }
 
     function startVerification() {
       retryBtn.style.display = 'none';
       statusBox.className = 'status';
-      statusBox.textContent = 'Complete the security check below to receive your SMS OTP.';
+      statusBox.textContent = CFG.embed
+        ? 'Completing security verification...'
+        : 'Complete the security check below to receive your SMS OTP.';
       try {
         if (!firebase.apps.length) {
           firebase.initializeApp(CFG.firebaseConfig);
@@ -265,22 +317,37 @@ export class AuthController {
           try { verifier.clear(); } catch (_) {}
           document.getElementById('recaptcha-container').innerHTML = '';
         }
+        startChallengeWatcher();
         verifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
-          size: 'normal',
-          callback: function() {
+          size: CFG.embed ? 'invisible' : 'normal',
+          callback: function(token) {
             statusBox.className = 'status';
             statusBox.textContent = 'Sending verification code via SMS...';
+            if (CFG.embed && CFG.tokenOnly && token) {
+              postToNative({ type: 'recaptcha_token', token: token });
+            }
           },
           'expired-callback': function() {
             setError('Security check expired. Please try again.');
           }
         });
         verifier.render().then(function() {
+          if (CFG.embed && CFG.tokenOnly) {
+            return verifier.verify().then(function(token) {
+              if (postToNative({ type: 'recaptcha_token', token: token })) {
+                return;
+              }
+              throw new Error('In-app verification bridge unavailable.');
+            });
+          }
           var provider = new firebase.auth.PhoneAuthProvider();
-          return provider.verifyPhoneNumber(CFG.phone, verifier);
-        }).then(function(verificationId) {
-          statusBox.textContent = 'Code sent! Returning to app...';
-          window.location.replace(buildCallback({ verificationId: verificationId, status: 'sent' }));
+          return provider.verifyPhoneNumber(CFG.phone, verifier).then(function(verificationId) {
+            statusBox.textContent = 'Code sent! Returning to app...';
+            if (CFG.embed && postToNative({ type: 'verification_id', verificationId: verificationId })) {
+              return;
+            }
+            window.location.replace(buildCallback({ verificationId: verificationId, status: 'sent' }));
+          });
         }).catch(function(err) {
           setError((err && err.message) ? err.message : 'Unable to send SMS code.');
         });

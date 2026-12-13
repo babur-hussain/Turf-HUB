@@ -1098,7 +1098,7 @@ export function OwnerSlotGridEditor({
               {adjMode === 'FIXED_PAISE' ? (
                 <Input
                   type="number"
-                  min={100}
+                  min={1}
                   value={rupees}
                   onChange={e => setRupees(e.target.value)}
                   className="h-9 text-xs"

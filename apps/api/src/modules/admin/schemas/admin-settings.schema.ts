@@ -73,7 +73,7 @@ export class GlobalPricingPolicy {
   @Prop({ type: Boolean, default: true })
   dynamicPricingEnabled!: boolean;
 
-  @Prop({ type: Number, default: 10000, min: 100 }) // ₹100 min default
+  @Prop({ type: Number, default: 100, min: 100 }) // ₹1 min default
   minSlotPricePaise!: number;
 
   @Prop({ type: Number, default: 5000000, min: 1000 }) // ₹50,000 max default
@@ -100,7 +100,7 @@ export const GlobalPricingPolicySchema = SchemaFactory.createForClass(GlobalPric
 export function createDefaultGlobalPricingPolicy(): GlobalPricingPolicy {
   return {
     dynamicPricingEnabled: true,
-    minSlotPricePaise: 10000,
+    minSlotPricePaise: 100,
     maxSlotPricePaise: 5000000,
     maxSurgeBps: 10000,
     maxDiscountBps: 7000,

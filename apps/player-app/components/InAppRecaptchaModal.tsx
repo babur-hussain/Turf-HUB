@@ -105,8 +105,11 @@ export const InAppRecaptchaModal = React.forwardRef<InAppRecaptchaVerifierHandle
 
     if (!pending) return null;
 
+    const apiBase = (
+      process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
+    ).replace(/\/+$/, '');
     const verifyBase = (
-      process.env.EXPO_PUBLIC_PHONE_VERIFY_URL || 'https://turfhost.lfvs.in/phone-verify'
+      process.env.EXPO_PUBLIC_PHONE_VERIFY_URL || `${apiBase}/auth/phone-verify`
     ).trim();
     const sep = verifyBase.includes('?') ? '&' : '?';
     const uri = `${verifyBase}${sep}phone=${encodeURIComponent(pending.phone)}&embed=1&tokenOnly=1`;
@@ -176,7 +179,7 @@ export const InAppRecaptchaModal = React.forwardRef<InAppRecaptchaVerifierHandle
 
 export function hasNativeInAppRecaptcha(): boolean {
   return Boolean(
-    Platform.OS === 'android' &&
+    (Platform.OS === 'android' || Platform.OS === 'ios') &&
     NativeModules?.TurfHubRecaptcha &&
     typeof NativeModules.TurfHubRecaptcha.verify === 'function',
   );

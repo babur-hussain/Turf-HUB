@@ -295,8 +295,8 @@ export default function NewTurfRegistrationPage() {
           toast.error(`Please name Court #${idx + 1}.`);
           return false;
         }
-        if (!c.hourlyPriceRupees || c.hourlyPriceRupees < 100) {
-          toast.error(`Court #${idx + 1} hourly price must be at least ₹100.`);
+        if (!c.hourlyPriceRupees || c.hourlyPriceRupees < 1) {
+          toast.error(`Court #${idx + 1} hourly price must be at least ₹1.`);
           return false;
         }
       }
@@ -974,7 +974,8 @@ export default function NewTurfRegistrationPage() {
                       </span>
                       <Input
                         type="number"
-                        step="50"
+                        min={1}
+                        step="1"
                         placeholder="1200"
                         value={court.hourlyPriceRupees}
                         onChange={e =>

@@ -273,6 +273,13 @@ export default function LoginScreen() {
       if (success) {
         haptic.success();
         router.back();
+      } else {
+        setError(
+          locale === 'hi'
+            ? 'ईमेल साइन-इन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।'
+            : 'Email sign-in could not be completed with the server. Please try again.',
+        );
+        haptic.error();
       }
     } catch (err: any) {
       setError(err?.message || 'Authentication failed. Please check credentials.');
@@ -308,13 +315,19 @@ export default function LoginScreen() {
             iosClientId,
             offlineAccess: false,
           });
-          await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+          if (Platform.OS === 'android') {
+            await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+          }
           const signInResult = await GoogleSignin.signIn();
           if (signInResult?.type === 'cancelled') {
             setGoogleLoading(false);
             return;
           }
-          const idToken = signInResult.data?.idToken || (signInResult as any).idToken;
+          let idToken = signInResult.data?.idToken || (signInResult as any).idToken;
+          if (!idToken && typeof GoogleSignin.getTokens === 'function') {
+            const tokens = await GoogleSignin.getTokens().catch(() => null);
+            idToken = tokens?.idToken || undefined;
+          }
           if (idToken) {
             const success = await signInWithGoogle(idToken);
             if (success) {
@@ -369,15 +382,11 @@ export default function LoginScreen() {
     }
 
     // 2. In Expo Go / Web Browser Auth fallback:
-    if (androidClientId || webClientId) {
+    if ((androidClientId || webClientId || iosClientId) && request) {
       try {
-        if (request) {
-          await promptAsync();
-        } else {
-          const res = await promptAsync();
-          if (res?.type === 'cancel' || res?.type === 'dismiss') {
-            setGoogleLoading(false);
-          }
+        const res = await promptAsync();
+        if (res?.type === 'cancel' || res?.type === 'dismiss') {
+          setGoogleLoading(false);
         }
         return;
       } catch (err: any) {

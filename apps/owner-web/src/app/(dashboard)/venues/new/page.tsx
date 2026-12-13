@@ -360,8 +360,8 @@ export default function NewTurfRegistrationPage() {
           toast.error(`Court #${idx + 1} requires a valid name.`);
           return false;
         }
-        if (!c.hourlyPriceRupees || c.hourlyPriceRupees < 100) {
-          toast.error(`Court "${c.name}" hourly rate must be at least ₹100.`);
+        if (!c.hourlyPriceRupees || c.hourlyPriceRupees < 1) {
+          toast.error(`Court "${c.name}" hourly rate must be at least ₹1.`);
           return false;
         }
       }
@@ -1024,8 +1024,8 @@ export default function NewTurfRegistrationPage() {
                       </span>
                       <Input
                         type="number"
-                        min={100}
-                        step={50}
+                        min={1}
+                        step={1}
                         value={court.hourlyPriceRupees}
                         onChange={e =>
                           handleUpdateCourt(idx, 'hourlyPriceRupees', parseInt(e.target.value) || 0)

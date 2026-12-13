@@ -93,4 +93,21 @@ describe('In-app Phone OTP Verification (No External Browser)', () => {
     expect(result).toBeNull();
     expect(verifyPhoneNumber).not.toHaveBeenCalled();
   });
+
+  it('throws the real error message when native bridge fails instead of falling back', async () => {
+    const nativeVerify = vi.fn().mockRejectedValue(new Error('Verification timed out (90s)'));
+    const verifyPhoneNumber = vi.fn().mockImplementation(async (_phone, verifier) => {
+      await verifier.verify();
+      return 'should-not-reach';
+    });
+
+    await expect(
+      tryVerifyPhoneInApp({
+        e164Phone: '+919876543210',
+        firebaseConfig: sampleConfig,
+        nativeRecaptcha: { verify: nativeVerify },
+        verifyPhoneNumber,
+      }),
+    ).rejects.toThrow('Verification timed out (90s)');
+  });
 });

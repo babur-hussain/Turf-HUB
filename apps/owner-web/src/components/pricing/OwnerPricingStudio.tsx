@@ -1167,7 +1167,7 @@ export function OwnerPricingStudio() {
               {rMode === 'FIXED_PAISE' ? (
                 <Input
                   type="number"
-                  min={100}
+                  min={1}
                   value={rRupees}
                   onChange={e => setRRupees(e.target.value)}
                   required
@@ -1431,7 +1431,7 @@ export function OwnerPricingStudio() {
               <label className="text-xs font-semibold block mb-1">Exact Slot Rate (₹) *</label>
               <Input
                 type="number"
-                min={100}
+                min={1}
                 value={ovRupees}
                 onChange={e => setOvRupees(e.target.value)}
                 required

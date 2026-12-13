@@ -1226,7 +1226,7 @@ export function SlotPricingGridEditor({
                 {batchAdjMode === 'FIXED_PAISE' ? (
                   <Input
                     type="number"
-                    min={100}
+                    min={1}
                     value={batchRupees}
                     onChange={e => setBatchRupees(e.target.value)}
                     className="h-9 mt-1 text-xs font-bold"

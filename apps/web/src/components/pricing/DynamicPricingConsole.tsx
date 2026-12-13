@@ -1312,6 +1312,7 @@ export function DynamicPricingConsole({ mode }: DynamicPricingConsoleProps) {
                   <Label className="text-xs">Min Slot Price (₹)</Label>
                   <Input
                     type="number"
+                    min={1}
                     value={Math.round(policyDraft.minSlotPricePaise / 100)}
                     onChange={e =>
                       setPolicyDraft(p =>

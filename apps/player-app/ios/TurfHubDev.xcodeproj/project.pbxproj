@@ -16,6 +16,8 @@
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
 		F11748502D0307B40044C1D9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F11748512D0307B40044C1D9 /* GoogleService-Info.plist */; };
+		A1B2C3D4E5F6010203040501 /* TurfHubRecaptcha.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6010203040503 /* TurfHubRecaptcha.swift */; };
+		A1B2C3D4E5F6010203040502 /* TurfHubRecaptchaBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6010203040504 /* TurfHubRecaptchaBridge.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +36,8 @@
 		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = TurfHubDev/SceneDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* TurfHubDev-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "TurfHubDev-Bridging-Header.h"; path = "TurfHubDev/TurfHubDev-Bridging-Header.h"; sourceTree = "<group>"; };
 		F11748512D0307B40044C1D9 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "TurfHubDev/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6010203040503 /* TurfHubRecaptcha.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TurfHubRecaptcha.swift; path = TurfHubDev/TurfHubRecaptcha.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6010203040504 /* TurfHubRecaptchaBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = TurfHubRecaptchaBridge.m; path = TurfHubDev/TurfHubRecaptchaBridge.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +57,8 @@
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
 				F11748432D0307B40044C1D9 /* SceneDelegate.swift */,
+				A1B2C3D4E5F6010203040503 /* TurfHubRecaptcha.swift */,
+				A1B2C3D4E5F6010203040504 /* TurfHubRecaptchaBridge.m */,
 				F11748442D0722820044C1D9 /* TurfHubDev-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
@@ -359,6 +365,8 @@
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
 				F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */,
 				28E1875097B685853D43BAED /* ExpoModulesProvider.swift in Sources */,
+				A1B2C3D4E5F6010203040501 /* TurfHubRecaptcha.swift in Sources */,
+				A1B2C3D4E5F6010203040502 /* TurfHubRecaptchaBridge.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

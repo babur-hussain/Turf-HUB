@@ -360,7 +360,7 @@ export function PricingRuleFormModal({
                   <IndianRupee className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
                   <Input
                     type="number"
-                    min={100}
+                    min={1}
                     step={1}
                     value={rupeesPrice}
                     onChange={e => setRupeesPrice(e.target.value)}
@@ -930,7 +930,7 @@ export function ManualSlotOverrideModal({
               {adjustmentMode === 'FIXED_PAISE' ? (
                 <Input
                   type="number"
-                  min={100}
+                  min={1}
                   value={rupeesPrice}
                   onChange={e => setRupeesPrice(e.target.value)}
                   required

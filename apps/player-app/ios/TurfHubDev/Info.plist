@@ -44,7 +44,7 @@
     <key>GIDClientID</key>
     <string>40851658661-vnsnq2mk38q1n8t1dd5l8rvgjegeb90k.apps.googleusercontent.com</string>
     <key>CFBundleVersion</key>
-    <string>6</string>
+    <string>7</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>LSApplicationQueriesSchemes</key>
@@ -77,6 +77,8 @@
     </dict>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Turf Host uses your location to discover sports turfs near you and automatically select your city.</string>
+    <key>NSMotionUsageDescription</key>
+    <string>Turf Host uses device motion data to support smooth interactive animations and motion-responsive visual effects while browsing venues.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

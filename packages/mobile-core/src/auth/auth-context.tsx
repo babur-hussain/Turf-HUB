@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { NativeModules } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { tokenStorage, StoredSession } from './auth-tokens';
@@ -65,78 +65,146 @@ export function AuthProvider({
   const [user, setUser] = useState<StoredSession | null>(null);
   const [activeTenantId, setActiveTenantIdState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const inFlightSessionRef = useRef<{ token: string; promise: Promise<boolean> } | null>(null);
+  const activeSessionUidRef = useRef<string | null>(null);
+
+  const mapFirebaseAuthError = (err: any, fallback: string): string => {
+    const code = String(err?.code || '');
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found'
+    ) {
+      return 'Invalid email or password. Please check your credentials and try again.';
+    }
+    if (code === 'auth/email-already-in-use') {
+      return 'An account with this email already exists. Please sign in instead.';
+    }
+    if (code === 'auth/weak-password') {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (code === 'auth/invalid-email') {
+      return 'Please enter a valid email address.';
+    }
+    if (code === 'auth/invalid-verification-code') {
+      return 'Invalid OTP code. Please check the 6-digit SMS code and retry.';
+    }
+    if (code === 'auth/code-expired' || code === 'auth/session-expired') {
+      return 'OTP session expired. Please request a new code.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts. Please wait a minute and try again.';
+    }
+    if (code === 'auth/captcha-check-failed') {
+      return 'Security verification failed. Please try sending the OTP again.';
+    }
+    if (code === 'auth/network-request-failed') {
+      return 'Network error while connecting to Firebase. Check your internet connection.';
+    }
+    return err?.message || fallback;
+  };
 
   // Common routine to exchange or initialize session with backend
   const establishSession = useCallback(
-    async (idToken: string, overrideEmail?: string, overrideName?: string): Promise<boolean> => {
-      try {
-        const cleanApiUrl = apiUrl.replace(/\/+$/, '');
-        let currentToken = idToken;
+    async (
+      idToken: string,
+      overrideEmail?: string,
+      overrideName?: string,
+      options?: { silent?: boolean },
+    ): Promise<boolean> => {
+      if (inFlightSessionRef.current && inFlightSessionRef.current.token === idToken) {
+        return inFlightSessionRef.current.promise;
+      }
 
-        let res = await fetch(`${cleanApiUrl}/auth/session`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${currentToken}`,
-          },
-        });
+      const task = (async (): Promise<boolean> => {
+        try {
+          const cleanApiUrl = apiUrl.replace(/\/+$/, '');
+          let currentToken = idToken;
 
-        // If backend says token expired, attempt one immediate forced refresh from Firebase
-        if (res.status === 401) {
-          try {
-            const a = getFirebaseAuth();
-            if (a?.currentUser) {
-              const freshToken = await a.currentUser.getIdToken(true);
-              if (freshToken && freshToken !== currentToken) {
-                currentToken = freshToken;
-                res = await fetch(`${cleanApiUrl}/auth/session`, {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${currentToken}`,
-                  },
-                });
+          let res = await fetch(`${cleanApiUrl}/auth/session`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${currentToken}`,
+            },
+          });
+
+          // If backend says token expired, attempt one immediate forced refresh from Firebase
+          if (res.status === 401) {
+            try {
+              const a = getFirebaseAuth();
+              if (a?.currentUser) {
+                const freshToken = await a.currentUser.getIdToken(true);
+                if (freshToken && freshToken !== currentToken) {
+                  currentToken = freshToken;
+                  res = await fetch(`${cleanApiUrl}/auth/session`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${currentToken}`,
+                    },
+                  });
+                }
               }
+            } catch (refreshErr) {
+              console.warn('Forced token refresh during establishSession failed:', refreshErr);
             }
-          } catch (refreshErr) {
-            console.warn('Forced token refresh during establishSession failed:', refreshErr);
+          }
+
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => null);
+            const serverMsg =
+              (typeof errBody?.message === 'string' && errBody.message) ||
+              `Server rejected authentication (${res.status}).`;
+            // Fail closed: never create a fake authenticated session if backend rejects/errors
+            await tokenStorage.clearAll();
+            setUser(null);
+            activeSessionUidRef.current = null;
+            if (!options?.silent) {
+              throw new Error(serverMsg);
+            }
+            return false;
+          }
+
+          const data = await res.json();
+          const sessionUser: StoredSession = {
+            uid: data.id || data.userId || data.firebaseUid,
+            phone: data.phone,
+            email: overrideEmail || data.email,
+            name:
+              overrideName ||
+              data.name ||
+              (getFirebaseAuth()?.currentUser?.displayName ?? 'Turf Host Player'),
+            role: (data.roles?.[0] as any) || 'PLAYER',
+            tenantId: data.memberships?.[0]?.tenantId,
+          };
+
+          await tokenStorage.setAccessToken(currentToken);
+          await tokenStorage.setSession(sessionUser);
+          if (sessionUser.tenantId) {
+            await tokenStorage.setActiveTenantId(sessionUser.tenantId);
+            setActiveTenantIdState(sessionUser.tenantId);
+          }
+
+          activeSessionUidRef.current = data.firebaseUid || sessionUser.uid;
+          setUser(sessionUser);
+          haptic.success();
+          return true;
+        } catch (err) {
+          console.error('Failed to establish session with backend:', err);
+          if (!options?.silent) {
+            throw err;
+          }
+          return false;
+        } finally {
+          if (inFlightSessionRef.current?.token === idToken) {
+            inFlightSessionRef.current = null;
           }
         }
+      })();
 
-        if (!res.ok) {
-          // Fail closed: never create a fake authenticated session if backend rejects/errors
-          await tokenStorage.clearAll();
-          setUser(null);
-          return false;
-        }
-
-        const data = await res.json();
-        const sessionUser: StoredSession = {
-          uid: data.id || data.userId || data.firebaseUid,
-          phone: data.phone,
-          email: overrideEmail || data.email,
-          name:
-            overrideName ||
-            data.name ||
-            (getFirebaseAuth()?.currentUser?.displayName ?? 'Turf Host Player'),
-          role: (data.roles?.[0] as any) || 'PLAYER',
-          tenantId: data.memberships?.[0]?.tenantId,
-        };
-
-        await tokenStorage.setAccessToken(currentToken);
-        await tokenStorage.setSession(sessionUser);
-        if (sessionUser.tenantId) {
-          await tokenStorage.setActiveTenantId(sessionUser.tenantId);
-          setActiveTenantIdState(sessionUser.tenantId);
-        }
-
-        setUser(sessionUser);
-        haptic.success();
-        return true;
-      } catch (err) {
-        console.error('Failed to establish session with backend:', err);
-        return false;
-      }
+      inFlightSessionRef.current = { token: idToken, promise: task };
+      return task;
     },
     [apiUrl],
   );
@@ -174,7 +242,7 @@ export function AuthProvider({
 
           if (tokenToUse) {
             // Proactively verify/sync user session with backend in background
-            establishSession(tokenToUse).catch(() => {});
+            establishSession(tokenToUse, undefined, undefined, { silent: true }).catch(() => {});
           }
         }
       } catch (err) {
@@ -194,8 +262,11 @@ export function AuthProvider({
         unsubscribe = onAuthStateChanged(a, async (fbUser: any) => {
           if (fbUser && isMounted) {
             try {
+              if (inFlightSessionRef.current || activeSessionUidRef.current === fbUser.uid) {
+                return;
+              }
               const idToken = await fbUser.getIdToken();
-              await establishSession(idToken);
+              await establishSession(idToken, undefined, undefined, { silent: true });
             } catch (err) {
               console.warn('Could not refresh Firebase ID token on auth change:', err);
             }
@@ -240,10 +311,7 @@ export function AuthProvider({
       const cleanApiUrl = apiUrl.replace(/\/+$/, '');
       const callbackUrl =
         options?.redirectUrl || phoneAuthRedirectUrl || 'turfhub-player://auth-callback';
-      const defaultVerifyUrl =
-        cleanApiUrl.includes('localhost') || cleanApiUrl.includes('127.0.0.1')
-          ? `${cleanApiUrl}/auth/phone-verify`
-          : 'https://turfhost.lfvs.in/phone-verify';
+      const defaultVerifyUrl = `${cleanApiUrl}/auth/phone-verify`;
       const verifyBase =
         phoneVerifyUrl || process.env.EXPO_PUBLIC_PHONE_VERIFY_URL || defaultVerifyUrl;
       const sep = verifyBase.includes('?') ? '&' : '?';
@@ -282,10 +350,10 @@ export function AuthProvider({
         const result = await signInWithCredential(a, credential);
         const idToken = await result.user.getIdToken();
         return await establishSession(idToken);
-      } catch (err) {
+      } catch (err: any) {
         console.error('confirmOtp error:', err);
         haptic.error();
-        throw err;
+        throw new Error(mapFirebaseAuthError(err, 'Verification failed. Please retry.'));
       }
     },
     [establishSession],
@@ -298,10 +366,11 @@ export function AuthProvider({
         const a = getFirebaseAuth();
         const cred = await signInWithEmailAndPassword(a, email.trim(), pass);
         const idToken = await cred.user.getIdToken();
-        return await establishSession(idToken);
+        return await establishSession(idToken, email.trim());
       } catch (err: any) {
         console.error('Firebase signInWithEmail error:', err);
-        throw new Error(err.message || 'Failed to sign in with email.');
+        haptic.error();
+        throw new Error(mapFirebaseAuthError(err, 'Failed to sign in with email.'));
       }
     },
     [establishSession],
@@ -317,10 +386,11 @@ export function AuthProvider({
           await updateProfile(cred.user, { displayName: name }).catch(() => {});
         }
         const idToken = await cred.user.getIdToken();
-        return await establishSession(idToken);
+        return await establishSession(idToken, email.trim(), name);
       } catch (err: any) {
         console.error('Firebase signUpWithEmail error:', err);
-        throw new Error(err.message || 'Failed to create account with email.');
+        haptic.error();
+        throw new Error(mapFirebaseAuthError(err, 'Failed to create account with email.'));
       }
     },
     [establishSession],
@@ -385,6 +455,7 @@ export function AuthProvider({
       }
     } finally {
       await tokenStorage.clearAll();
+      activeSessionUidRef.current = null;
       setUser(null);
       setActiveTenantIdState(null);
       haptic.selection();

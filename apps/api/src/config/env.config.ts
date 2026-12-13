@@ -117,7 +117,7 @@ export const envSchema = z.object({
   DEFAULT_BOOKING_CUTOFF_MINUTES: z.coerce.number().default(30),
   SLOT_HOLD_SECONDS: z.coerce.number().default(600),
   MAX_DATE_SEARCH_CANDIDATES: z.coerce.number().default(2000),
-  MIN_SLOT_PRICE_PAISE: z.coerce.number().default(10000), // 100 INR
+  MIN_SLOT_PRICE_PAISE: z.coerce.number().default(100), // 1 INR
   MAX_SLOT_PRICE_PAISE: z.coerce.number().default(5000000), // 50,000 INR
   THUMBNAIL_WIDTH_SM: z.coerce.number().default(400),
   THUMBNAIL_WIDTH_LG: z.coerce.number().default(1200),

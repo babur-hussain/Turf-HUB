@@ -20,6 +20,7 @@
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "ITSAppUsesNonExemptEncryption": false,
+        "NSMotionUsageDescription": "Turf Host uses device motion data to support smooth interactive animations and motion-responsive visual effects while browsing venues.",
         "CFBundleURLTypes": [
           {
             "CFBundleURLSchemes": [

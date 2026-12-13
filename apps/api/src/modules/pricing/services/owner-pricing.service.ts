@@ -47,7 +47,7 @@ export class OwnerPricingService {
     private readonly configService: ConfigService,
     @Optional() private readonly adminSettingsService?: AdminSettingsService,
   ) {
-    this.minPricePaise = Number(this.configService.get('MIN_SLOT_PRICE_PAISE')) || 10000;
+    this.minPricePaise = Number(this.configService.get('MIN_SLOT_PRICE_PAISE')) || 100;
     this.maxPricePaise = Number(this.configService.get('MAX_SLOT_PRICE_PAISE')) || 5000000;
   }
 
