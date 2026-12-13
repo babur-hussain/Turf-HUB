@@ -106,7 +106,10 @@ export function RazorpayCheckout({
         navigator.userAgent,
       );
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+    const appUrl =
+      (typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : process.env.NEXT_PUBLIC_APP_URL) || 'https://www.turfhost.tech';
 
     const options: RazorpayOptions = {
       key: razorpayKeyId,

@@ -24,6 +24,29 @@ import {
 
 export type CheckoutDismissOutcome = 'paused' | 'cancelled' | 'expired';
 
+/**
+ * Builds the hosted Razorpay checkout URL. In production, routes through the
+ * Razorpay-approved website domain (`https://www.turfhost.tech`) so Razorpay
+ * live keys never fail domain verification (`server.turfhub.lfvs.in` proxy).
+ */
+export function buildHostedCheckoutUrl(
+  bookingId: string,
+  redirectUrl: string,
+  checkoutToken?: string,
+): string {
+  const apiBase = (process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1').replace(
+    /\/+$/,
+    '',
+  );
+  const isLocalApi = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(apiBase);
+  const checkoutOrigin = (
+    process.env.EXPO_PUBLIC_CHECKOUT_WEB_ORIGIN ||
+    (isLocalApi ? apiBase.replace(/\/v\d+.*$/, '') : 'https://www.turfhost.tech')
+  ).replace(/\/+$/, '');
+  const tokenQuery = checkoutToken ? `&token=${encodeURIComponent(checkoutToken)}` : '';
+  return `${checkoutOrigin}/v1/bookings/${bookingId}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
+}
+
 export interface InAppRazorpayModalProps {
   visible: boolean;
   bookingId: string | null;

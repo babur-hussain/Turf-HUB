@@ -14,7 +14,10 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ExpoLinking from 'expo-linking';
-import { InAppRazorpayModal } from '../../components/bookings/InAppRazorpayModal';
+import {
+  InAppRazorpayModal,
+  buildHostedCheckoutUrl,
+} from '../../components/bookings/InAppRazorpayModal';
 import QRCode from 'react-native-qrcode-svg';
 import { Share } from 'react-native';
 
@@ -272,14 +275,8 @@ export default function BookingPassScreen() {
         return;
       }
 
-      const apiBase = (
-        process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1'
-      ).replace(/\/+$/, '');
       const redirectUrl = ExpoLinking.createURL(`bookings/${id}`);
-      const tokenQuery = statusRes.checkoutToken
-        ? `&token=${encodeURIComponent(statusRes.checkoutToken)}`
-        : '';
-      const checkoutUrl = `${apiBase}/bookings/${id}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
+      const checkoutUrl = buildHostedCheckoutUrl(id, redirectUrl, statusRes.checkoutToken);
 
       setInAppCheckoutUrl(checkoutUrl);
     } catch (err: any) {
@@ -699,97 +696,97 @@ export default function BookingPassScreen() {
           {/* QR Check-in Box */}
           {isPassAvailable ? (
             <View style={styles.qrContainer}>
-            <View
-              style={[
-                styles.qrPlaceholder,
-                { backgroundColor: colors.muted, borderColor: colors.border },
-              ]}
-            >
-              {booking.checkedInAt ? (
-                <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-                  <CheckCircle2 size={64} color="#166534" />
-                  <Text variant="bodyBold" style={{ marginTop: 8, color: '#166534' }}>
-                    Checked In Successfully
-                  </Text>
-                  <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
-                    {new Date(booking.checkedInAt).toLocaleTimeString('en-IN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </Text>
-                </View>
-              ) : (
-                <>
-                  {/* Real Scannable SVG QR Code with centered branding */}
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    onPress={() => {
-                      haptic.selection();
-                      setQrModalVisible(true);
-                    }}
-                    style={styles.qrBoxTouchable}
-                  >
-                    <View style={styles.qrWhiteCanvas}>
-                      <QRCode
-                        value={qrValue}
-                        size={isTablet ? 196 : 156}
-                        color="#000000"
-                        backgroundColor="#FFFFFF"
-                        logo={APP_ICON}
-                        logoSize={isTablet ? 40 : 32}
-                        logoBackgroundColor="#FFFFFF"
-                        logoBorderRadius={8}
-                        quietZone={8}
-                        ecl="M"
-                      />
-                    </View>
-                    <View style={styles.tapToEnlargeRow}>
-                      <Maximize2 size={12} color={colors.mutedForeground} />
-                      <Text
-                        variant="caption"
-                        color={colors.mutedForeground}
-                        style={styles.tapToEnlargeText}
-                      >
-                        Tap to enlarge QR
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Booking Code with Quick Copy */}
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={handleCopyCode}
-                    style={[
-                      styles.codeBadgeRow,
-                      {
-                        backgroundColor: `${colors.primary}18`,
-                        borderColor: `${colors.primary}44`,
-                      },
-                    ]}
-                  >
-                    <Text variant="caption" style={styles.qrHint} color={colors.primary}>
-                      #{booking.bookingCode}
+              <View
+                style={[
+                  styles.qrPlaceholder,
+                  { backgroundColor: colors.muted, borderColor: colors.border },
+                ]}
+              >
+                {booking.checkedInAt ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                    <CheckCircle2 size={64} color="#166534" />
+                    <Text variant="bodyBold" style={{ marginTop: 8, color: '#166534' }}>
+                      Checked In Successfully
                     </Text>
-                    {copiedCode ? (
-                      <Check size={14} color={colors.primary} style={{ marginLeft: 6 }} />
-                    ) : (
-                      <Copy size={13} color={colors.primary} style={{ marginLeft: 6 }} />
-                    )}
-                  </TouchableOpacity>
+                    <Text variant="caption" color={colors.mutedForeground} style={{ marginTop: 4 }}>
+                      {new Date(booking.checkedInAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    {/* Real Scannable SVG QR Code with centered branding */}
+                    <TouchableOpacity
+                      activeOpacity={0.88}
+                      onPress={() => {
+                        haptic.selection();
+                        setQrModalVisible(true);
+                      }}
+                      style={styles.qrBoxTouchable}
+                    >
+                      <View style={styles.qrWhiteCanvas}>
+                        <QRCode
+                          value={qrValue}
+                          size={isTablet ? 196 : 156}
+                          color="#000000"
+                          backgroundColor="#FFFFFF"
+                          logo={APP_ICON}
+                          logoSize={isTablet ? 40 : 32}
+                          logoBackgroundColor="#FFFFFF"
+                          logoBorderRadius={8}
+                          quietZone={8}
+                          ecl="M"
+                        />
+                      </View>
+                      <View style={styles.tapToEnlargeRow}>
+                        <Maximize2 size={12} color={colors.mutedForeground} />
+                        <Text
+                          variant="caption"
+                          color={colors.mutedForeground}
+                          style={styles.tapToEnlargeText}
+                        >
+                          Tap to enlarge QR
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
 
-                  <Text
-                    variant="caption"
-                    color={colors.mutedForeground}
-                    style={{ fontSize: 11, marginTop: 4, textAlign: 'center' }}
-                  >
-                    {copiedCode
-                      ? '✓ Code copied to clipboard!'
-                      : `Show this QR or code #${booking.bookingCode} upon arrival`}
-                  </Text>
-                </>
-              )}
+                    {/* Booking Code with Quick Copy */}
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={handleCopyCode}
+                      style={[
+                        styles.codeBadgeRow,
+                        {
+                          backgroundColor: `${colors.primary}18`,
+                          borderColor: `${colors.primary}44`,
+                        },
+                      ]}
+                    >
+                      <Text variant="caption" style={styles.qrHint} color={colors.primary}>
+                        #{booking.bookingCode}
+                      </Text>
+                      {copiedCode ? (
+                        <Check size={14} color={colors.primary} style={{ marginLeft: 6 }} />
+                      ) : (
+                        <Copy size={13} color={colors.primary} style={{ marginLeft: 6 }} />
+                      )}
+                    </TouchableOpacity>
+
+                    <Text
+                      variant="caption"
+                      color={colors.mutedForeground}
+                      style={{ fontSize: 11, marginTop: 4, textAlign: 'center' }}
+                    >
+                      {copiedCode
+                        ? '✓ Code copied to clipboard!'
+                        : `Show this QR or code #${booking.bookingCode} upon arrival`}
+                    </Text>
+                  </>
+                )}
+              </View>
             </View>
-          </View>
           ) : (
             <View
               style={[

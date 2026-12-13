@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import {
   InAppRazorpayModal,
+  buildHostedCheckoutUrl,
   type CheckoutDismissOutcome,
 } from '../../components/bookings/InAppRazorpayModal';
 import {
@@ -256,12 +257,6 @@ export default function BookingCheckoutScreen() {
     `mob_bk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
   );
 
-  const apiBase = useMemo(
-    () =>
-      (process.env.EXPO_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1').replace(/\/+$/, ''),
-    [],
-  );
-
   const navigateToConfirmedBooking = useCallback(
     (bookingId: string) => {
       setInAppCheckout(null);
@@ -297,15 +292,11 @@ export default function BookingCheckoutScreen() {
     return () => sub.remove();
   }, [navigateToConfirmedBooking]);
 
-  const launchHostedCheckout = useCallback(
-    async (bookingId: string, checkoutToken?: string) => {
-      const redirectUrl = Linking.createURL(`bookings/${bookingId}`);
-      const tokenQuery = checkoutToken ? `&token=${encodeURIComponent(checkoutToken)}` : '';
-      const checkoutUrl = `${apiBase}/bookings/${bookingId}/checkout-page?redirectUrl=${encodeURIComponent(redirectUrl)}${tokenQuery}`;
-      setInAppCheckout({ bookingId, checkoutUrl, checkoutToken });
-    },
-    [apiBase],
-  );
+  const launchHostedCheckout = useCallback(async (bookingId: string, checkoutToken?: string) => {
+    const redirectUrl = Linking.createURL(`bookings/${bookingId}`);
+    const checkoutUrl = buildHostedCheckoutUrl(bookingId, redirectUrl, checkoutToken);
+    setInAppCheckout({ bookingId, checkoutUrl, checkoutToken });
+  }, []);
 
   const handleInAppCheckoutDismiss = useCallback(
     async (outcome: CheckoutDismissOutcome) => {
@@ -1644,8 +1635,8 @@ export default function BookingCheckoutScreen() {
                 color={colors.mutedForeground}
                 style={{ marginLeft: 6, flex: 1 }}
               >
-                Refund eligibility depends on the venue&apos;s cancellation cutoff window. Check your
-                Booking Pass for exact refund details.
+                Refund eligibility depends on the venue&apos;s cancellation cutoff window. Check
+                your Booking Pass for exact refund details.
               </Text>
             </View>
           </Card>
