@@ -427,7 +427,7 @@ export default function BookingCaseFilePage() {
                   ) : (
                     <tr>
                       <td colSpan={4} className="py-4 text-center text-muted-foreground text-xs">
-                        Ledger balanced for captured volume ({booking.totalPaise / 100} INR)
+                        Ledger balanced for captured volume (<MoneyText amountPaise={booking.totalPaise} size="sm" />)
                       </td>
                     </tr>
                   )}
@@ -474,7 +474,9 @@ export default function BookingCaseFilePage() {
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>Order: {p.gatewayOrderId}</span>
                       <span>Method: {p.method}</span>
-                      <span>Gateway Fee: ₹{((p.feePaise || 0) / 100).toFixed(2)}</span>
+                      <span>
+                        Gateway Fee: <MoneyText amountPaise={p.feePaise || 0} size="sm" variant="muted" />
+                      </span>
                     </div>
                   </div>
                 ))

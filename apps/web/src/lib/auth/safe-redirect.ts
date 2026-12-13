@@ -39,8 +39,8 @@ export function getSafeRedirectUrl(
 
   try {
     // Verify by parsing relative to a dummy origin
-    const parsed = new URL(trimmed, 'https://turfhost.lfvs.in');
-    if (parsed.origin !== 'https://turfhost.lfvs.in') {
+    const parsed = new URL(trimmed, 'https://www.turfhost.tech');
+    if (parsed.origin !== 'https://www.turfhost.tech') {
       return fallback;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

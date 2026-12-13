@@ -18,6 +18,18 @@ export class PlayerBookingResponseDto {
   @ApiProperty({ example: 'Turf Kings Arena' })
   venueName!: string;
 
+  @ApiPropertyOptional({ example: 'turf-kings-arena-indiranagar' })
+  venueSlug?: string;
+
+  @ApiPropertyOptional({ example: 'Indiranagar, Bengaluru' })
+  locality?: string;
+
+  @ApiPropertyOptional({ example: 'rzp_live_1234567890' })
+  razorpayKeyId?: string;
+
+  @ApiPropertyOptional({ description: 'Signed HMAC checkout session token for pending bookings' })
+  checkoutToken?: string;
+
   @ApiProperty({ example: '60d0fe4f5311236168a109cc' })
   groundId!: string;
 

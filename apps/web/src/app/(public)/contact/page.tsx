@@ -69,7 +69,7 @@ export default function ContactPage() {
           </p>
           <div className="pt-2">
             <a
-              href="mailto:partners@turfhub.in"
+              href="mailto:partnerships@turfhub.in"
               className="inline-flex items-center justify-center w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 transition-colors"
             >
               Email partnerships@turfhub.in

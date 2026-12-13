@@ -126,7 +126,10 @@ export default function AdminNotificationsPage() {
     enabled: activeTab === 'whatsapp-templates',
   });
 
-  const venuesList: AdminVenueWhatsAppConfig[] = venuesWaData || [];
+  const venuesList: AdminVenueWhatsAppConfig[] = React.useMemo(
+    () => venuesWaData || [],
+    [venuesWaData],
+  );
   const [selectedVenueId, setSelectedVenueId] = useState('');
   const selectedVenue = venuesList.find(v => v.id === selectedVenueId) || venuesList[0];
 

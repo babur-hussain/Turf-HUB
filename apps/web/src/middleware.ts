@@ -10,8 +10,10 @@ export function middleware(request: NextRequest) {
     const hostHeader = rawHost.split(':')[0]?.trim();
     const expectedHost = adminHost.split(':')[0]?.trim();
 
-    // Allow localhost/127.0.0.1 in non-production, but block unauthorized domains
-    const isLocalhost = hostHeader === 'localhost' || hostHeader === '127.0.0.1';
+    // Allow localhost/127.0.0.1 only in non-production environments
+    const isLocalhost =
+      process.env.NODE_ENV !== 'production' &&
+      (hostHeader === 'localhost' || hostHeader === '127.0.0.1');
     if (hostHeader && expectedHost && hostHeader !== expectedHost && !isLocalhost) {
       return new NextResponse('Not Found', { status: 404 });
     }
@@ -20,7 +22,7 @@ export function middleware(request: NextRequest) {
   // Generate a random cryptographically secure nonce for CSP
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in';
   const apiOrigin = apiUrl.replace(/\/v\d+.*$/, '');
   const isDev = process.env.NODE_ENV !== 'production';
 
@@ -68,24 +70,16 @@ export function middleware(request: NextRequest) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  if (!isDev) {
+    response.headers.set(
+      'Strict-Transport-Security',
+      'max-age=63072000; includeSubDomains; preload',
+    );
+  }
 
   return response;
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

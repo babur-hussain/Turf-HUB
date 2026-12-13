@@ -66,7 +66,8 @@ export function getBrowserApiClient(): ApiClient {
           // Refresh failed, user must re-authenticate
           await auth.signOut();
           if (typeof window !== 'undefined') {
-            window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+            const currentPath = `${window.location.pathname}${window.location.search}`;
+            window.location.href = `/login?next=${encodeURIComponent(currentPath)}`;
           }
         }
       }

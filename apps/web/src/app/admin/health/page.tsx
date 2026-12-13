@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   HeartPulse,
   Database,
@@ -12,25 +13,64 @@ import { Button } from '@/components/ui/Button';
 import { getBrowserApiClient } from '@/lib/api/browser';
 import { toast } from 'sonner';
 
+interface DeepHealthReport {
+  status?: 'ok' | 'error';
+  uptimeSeconds?: number;
+  processType?: string;
+  services?: {
+    mongodb?: { status?: 'up' | 'down'; latencyMs?: number; message?: string };
+    redis?: { status?: 'up' | 'down'; latencyMs?: number; message?: string };
+  };
+  circuits?: {
+    razorpay?: string;
+    whatsapp?: string;
+    ses?: string;
+  };
+  migrations?: {
+    appliedCount?: number;
+    pendingCount?: number;
+    lastApplied?: string;
+  };
+}
+
 export default function AdminHealthMonitorPage() {
+  const client = getBrowserApiClient();
   const [isPinging, setIsPinging] = useState(false);
   const [latencyText, setLatencyText] = useState<string | null>(null);
+
+  const { data: deepHealth, refetch } = useQuery<DeepHealthReport | null>({
+    queryKey: ['admin-health-deep'],
+    queryFn: async () => {
+      try {
+        return await client.admin.getHealth();
+      } catch {
+        return null;
+      }
+    },
+    refetchInterval: 30000,
+    staleTime: 10000,
+  });
 
   const handleHealthCheck = async () => {
     setIsPinging(true);
     const start = performance.now();
     try {
-      const client = getBrowserApiClient();
-      const res = await client.get('/health');
+      const res = await client.admin.getHealth();
       const latency = Math.round(performance.now() - start);
       setLatencyText(`${latency}ms`);
-      toast.success(`Infrastructure live ping succeeded in ${latency}ms. Status: ${JSON.stringify((res as { status?: string })?.status || 'ok')}`);
+      await refetch();
+      toast.success(
+        `Deep health ping succeeded in ${latency}ms. Status: ${(res as DeepHealthReport)?.status || 'ok'}`,
+      );
     } catch (err: unknown) {
       toast.error(`Health check failed: ${(err as Error)?.message || 'Server unreachable'}`);
     } finally {
       setIsPinging(false);
     }
   };
+
+  const mongoUp = deepHealth?.services?.mongodb?.status === 'up';
+  const redisUp = deepHealth?.services?.redis?.status === 'up';
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -58,26 +98,36 @@ export default function AdminHealthMonitorPage() {
         <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-border/60 pb-3">
             <div className="flex items-center gap-2.5">
-              <Database className="w-5 h-5 text-emerald-600" />
+              <Database className={`w-5 h-5 ${mongoUp ? 'text-emerald-600' : 'text-amber-500'}`} />
               <div>
                 <h3 className="font-bold text-sm text-foreground">MongoDB Replica Set</h3>
-                <span className="text-[11px] text-muted-foreground font-mono">3 Nodes (1 Primary, 2 Secondaries)</span>
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  Process: {deepHealth?.processType || 'api'}
+                </span>
               </div>
             </div>
-            <span className="text-emerald-600 font-bold text-xs flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse" />
-              Primary Healthy
+            <span className={`${mongoUp ? 'text-emerald-600' : 'text-amber-500'} font-bold text-xs flex items-center gap-1.5`}>
+              <span className={`w-2 h-2 rounded-full ${mongoUp ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'} inline-block`} />
+              {deepHealth ? (mongoUp ? 'Primary Healthy' : 'Degraded') : 'Checking...'}
             </span>
           </div>
 
           <div className="space-y-2 text-xs font-mono">
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-              <span className="text-muted-foreground">Replication Lag</span>
-              <span className="font-bold text-foreground">0 ms</span>
+              <span className="text-muted-foreground">Ping Latency</span>
+              <span className="font-bold text-foreground">
+                {deepHealth?.services?.mongodb?.latencyMs !== undefined
+                  ? `${deepHealth.services.mongodb.latencyMs} ms`
+                  : '—'}
+              </span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-              <span className="text-muted-foreground">Transactions (withTransaction)</span>
-              <span className="font-bold text-emerald-600">Active (Multi-Doc ACID)</span>
+              <span className="text-muted-foreground">Migrations Applied</span>
+              <span className="font-bold text-emerald-600">
+                {deepHealth?.migrations
+                  ? `${deepHealth.migrations.appliedCount ?? 0} applied (${deepHealth.migrations.pendingCount ?? 0} pending)`
+                  : '—'}
+              </span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
               <span className="text-muted-foreground">Tenant-Scoped Queries</span>
@@ -90,30 +140,42 @@ export default function AdminHealthMonitorPage() {
         <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-border/60 pb-3">
             <div className="flex items-center gap-2.5">
-              <Server className="w-5 h-5 text-emerald-600" />
+              <Server className={`w-5 h-5 ${redisUp ? 'text-emerald-600' : 'text-amber-500'}`} />
               <div>
-                <h3 className="font-bold text-sm text-foreground">Redis BullMQ Workers</h3>
-                <span className="text-[11px] text-muted-foreground font-mono">Queue Worker Concurrency: 10</span>
+                <h3 className="font-bold text-sm text-foreground">Redis & Circuits</h3>
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  Uptime: {deepHealth?.uptimeSeconds ? `${Math.floor(deepHealth.uptimeSeconds / 60)}m` : '—'}
+                </span>
               </div>
             </div>
-            <span className="text-emerald-600 font-bold text-xs flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse" />
-              Operational
+            <span className={`${redisUp ? 'text-emerald-600' : 'text-amber-500'} font-bold text-xs flex items-center gap-1.5`}>
+              <span className={`w-2 h-2 rounded-full ${redisUp ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'} inline-block`} />
+              {deepHealth ? (redisUp ? 'Operational' : 'Degraded') : 'Checking...'}
             </span>
           </div>
 
           <div className="space-y-2 text-xs font-mono">
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-              <span className="text-muted-foreground">Hold Expiration Queue</span>
-              <span className="font-bold text-foreground">0 pending (Active)</span>
+              <span className="text-muted-foreground">Redis Ping Latency</span>
+              <span className="font-bold text-foreground">
+                {deepHealth?.services?.redis?.latencyMs !== undefined
+                  ? `${deepHealth.services.redis.latencyMs} ms`
+                  : '—'}
+              </span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-              <span className="text-muted-foreground">Notification Dispatch Queue</span>
-              <span className="font-bold text-foreground">0 pending (Active)</span>
+              <span className="text-muted-foreground">Razorpay / WhatsApp / SES Circuits</span>
+              <span className="font-bold text-foreground">
+                {deepHealth?.circuits
+                  ? `${deepHealth.circuits.razorpay} / ${deepHealth.circuits.whatsapp} / ${deepHealth.circuits.ses}`
+                  : '—'}
+              </span>
             </div>
             <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-              <span className="text-muted-foreground">Daily 04:00 AM Recon Job</span>
-              <span className="font-bold text-emerald-600">Scheduled (Cron active)</span>
+              <span className="text-muted-foreground">Overall Probe Status</span>
+              <span className="font-bold text-emerald-600 uppercase">
+                {deepHealth?.status || 'pending'}
+              </span>
             </div>
           </div>
         </div>

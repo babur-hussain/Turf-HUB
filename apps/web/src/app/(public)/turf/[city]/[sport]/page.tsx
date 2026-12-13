@@ -9,16 +9,34 @@ import { JsonLd } from '@/components/common/JsonLd';
 
 export const revalidate = 300; // 5 min ISR
 
+const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
+
 const CITY_NAME_MAP: Record<string, string> = {
   bangalore: 'Bangalore',
   mumbai: 'Mumbai',
   delhi: 'Delhi NCR',
+  'delhi-ncr': 'Delhi NCR',
   hyderabad: 'Hyderabad',
   chennai: 'Chennai',
   pune: 'Pune',
   kolkata: 'Kolkata',
   ahmedabad: 'Ahmedabad',
 };
+
+function resolveCityName(rawSlug: string): string | null {
+  const decoded = decodeURIComponent(rawSlug).trim().toLowerCase();
+  if (!decoded || decoded.length > 60 || !/^[a-z0-9\s-]+$/i.test(decoded)) {
+    return null;
+  }
+  const normalizedKey = decoded.replace(/\s+/g, '-');
+  if (CITY_NAME_MAP[normalizedKey]) return CITY_NAME_MAP[normalizedKey];
+  if (CITY_NAME_MAP[decoded]) return CITY_NAME_MAP[decoded];
+  return decoded
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
 
 const SPORT_SLUG_MAP: Record<string, { id: string; label: string }> = {
   cricket: { id: 'CRICKET', label: 'Cricket' },
@@ -43,7 +61,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city, sport } = await params;
-  const cityName = CITY_NAME_MAP[city.toLowerCase()];
+  const cityName = resolveCityName(city);
   const sportMeta = SPORT_SLUG_MAP[sport.toLowerCase()];
   if (!cityName || !sportMeta) return { title: 'Turfs | Turf Host' };
 
@@ -68,7 +86,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `Best ${sportMeta.label} Turfs in ${cityName} - Real-time Slots | Turf Host`,
     description: `Book top-rated ${sportMeta.label} turfs in ${cityName}. Instant slot confirmation, verified surfaces, floodlights, and zero hidden fees.`,
     alternates: {
-      canonical: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
+      canonical: `${SITE_URL}/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
     },
     robots: {
       index: isIndexable,
@@ -79,7 +97,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CitySportTurfPage({ params }: Props) {
   const { city, sport } = await params;
-  const cityName = CITY_NAME_MAP[city.toLowerCase()];
+  const cityName = resolveCityName(city);
   const sportMeta = SPORT_SLUG_MAP[sport.toLowerCase()];
   if (!cityName || !sportMeta) notFound();
 
@@ -105,7 +123,7 @@ export default async function CitySportTurfPage({ params }: Props) {
       '@type': 'ListItem',
       position: index + 1,
       name: v.name as string,
-      url: `https://turfhost.lfvs.in/venues/${v.slug as string}`,
+      url: `${SITE_URL}/venues/${v.slug as string}`,
     })),
   };
 
@@ -113,18 +131,18 @@ export default async function CitySportTurfPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhost.lfvs.in' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
       {
         '@type': 'ListItem',
         position: 2,
         name: `Turf in ${cityName}`,
-        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
+        item: `${SITE_URL}/turf/${city.toLowerCase()}`,
       },
       {
         '@type': 'ListItem',
         position: 3,
         name: sportMeta.label,
-        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
+        item: `${SITE_URL}/turf/${city.toLowerCase()}/${sport.toLowerCase()}`,
       },
     ],
   };

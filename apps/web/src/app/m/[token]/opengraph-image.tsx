@@ -38,7 +38,9 @@ async function loadDevanagariFont(): Promise<ArrayBuffer | undefined> {
 async function fetchPublicMatchForOg(token: string): Promise<OgMatchPayload | null> {
   try {
     const base =
-      process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';
+      process.env.INTERNAL_API_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      'https://server.turfhub.lfvs.in/v1';
     const clean = base.replace(/\/+$/, '');
     const url = `${clean.endsWith('/v1') ? clean : `${clean}/v1`}/matches/${encodeURIComponent(token)}`;
     const res = await fetch(url, {

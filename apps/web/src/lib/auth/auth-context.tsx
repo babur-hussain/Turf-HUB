@@ -136,7 +136,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               phone?: string;
             };
             if (Array.isArray(session.roles) && session.roles.length > 0) {
-              roles = Array.from(new Set([...roles, ...session.roles]));
+              // Trust authoritative backend session roles so revoked claims never persist
+              roles = Array.from(new Set(session.roles));
             }
             if (
               !tenantId &&

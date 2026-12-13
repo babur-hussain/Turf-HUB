@@ -38,6 +38,7 @@ export class ApiClient {
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     body?: any,
     options: RequestOptions = {},
+    _hasRetried401 = false,
   ): Promise<T> {
     const rawPath = path.startsWith('/') ? path : `/${path}`;
     const base = this.config.baseUrl.replace(/\/+$/, '');
@@ -142,8 +143,14 @@ export class ApiClient {
       const details = errorBody?.details;
 
       if (response.status === 401) {
-        if (this.config.onUnauthorized) {
+        if (!_hasRetried401 && !options.skipAuth && this.config.onUnauthorized) {
           await this.config.onUnauthorized();
+          if (this.config.getToken) {
+            const refreshedToken = await this.config.getToken();
+            if (refreshedToken) {
+              return this.request<T>(path, method, body, options, true);
+            }
+          }
         }
         throw new AuthError(message, code, requestId);
       }

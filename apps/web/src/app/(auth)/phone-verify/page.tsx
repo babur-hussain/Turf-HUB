@@ -134,6 +134,7 @@ function PhoneVerifyInner() {
         if (postToNative({ type: 'recaptcha_token', token })) {
           return;
         }
+        throw new Error('In-app verification bridge unavailable.');
       }
 
       const provider = new PhoneAuthProvider(auth);

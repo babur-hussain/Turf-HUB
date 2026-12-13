@@ -31,22 +31,12 @@ interface VenueItem {
 
 export default function OwnerVenuesPage() {
   const client = getBrowserApiClient();
-  const { currentTenantId, setCurrentTenantId } = useAuth();
+  const { currentTenantId } = useAuth();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
     'ALL' | 'LIVE' | 'PENDING_REVIEW' | 'DRAFT' | 'PAUSED'
   >('ALL');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-
-  // Auto-set dev active tenant if not yet set in session
-  React.useEffect(() => {
-    if (typeof window !== 'undefined' && !sessionStorage.getItem('turfhub_active_tenant')) {
-      // Default to Central MP Sports Infra LLP
-      const defaultTenantId = '6b0346225ff3426f0756a843';
-      sessionStorage.setItem('turfhub_active_tenant', defaultTenantId);
-      setCurrentTenantId(defaultTenantId);
-    }
-  }, [setCurrentTenantId]);
 
   // Fetch real tenant venues
   const {

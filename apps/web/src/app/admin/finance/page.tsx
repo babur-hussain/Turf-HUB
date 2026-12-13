@@ -113,10 +113,33 @@ interface TenantFinanceItem {
   };
 
   const handleExportCsv = () => {
-    toast.success('Generating platform financial settlement CSV export...');
-    setTimeout(() => {
-      toast.info('Download complete: turfhub-financial-settlement-export.csv');
-    }, 1200);
+    const csvEscape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows: string[] = [
+      ['Section', 'Metric / Tenant', 'Value / Status', 'Extra'].map(csvEscape).join(','),
+      ['Summary', 'Gross Volume (INR)', ((summary.totalGrossVolumePaise || 0) / 100).toFixed(2), `${summary.capturedPaymentsCount} captured`].map(csvEscape).join(','),
+      ['Summary', 'Platform Fee Gross (INR)', ((summary.totalPlatformFeeGrossPaise || 0) / 100).toFixed(2), '2.5%'].map(csvEscape).join(','),
+      ['Summary', 'Platform Fee GST (INR)', ((summary.totalPlatformFeeGstPaise || 0) / 100).toFixed(2), '18% GST'].map(csvEscape).join(','),
+      ['Summary', 'Net Platform Revenue (INR)', ((summary.totalNetPlatformRevenuePaise || 0) / 100).toFixed(2), ''].map(csvEscape).join(','),
+      ['Summary', 'Transfers Settled (INR)', ((summary.totalTransfersSettledPaise || 0) / 100).toFixed(2), `${summary.processedTransfersCount} settled`].map(csvEscape).join(','),
+      ['Summary', 'Transfers On Hold (INR)', ((summary.totalTransfersOnHoldPaise || 0) / 100).toFixed(2), 'Escrow'].map(csvEscape).join(','),
+      ['Summary', 'Total Refunds (INR)', ((summary.totalRefundsPaise || 0) / 100).toFixed(2), `${summary.processedRefundsCount} processed`].map(csvEscape).join(','),
+      ...tenantsList.map(t =>
+        ['Tenant', t.businessName, t.status, `${((t.commissionBps || 250) / 100).toFixed(2)}% | ${t.city || ''}`]
+          .map(csvEscape)
+          .join(','),
+      ),
+    ];
+
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `turfhub-financial-settlement-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Financial settlement CSV exported.');
   };
 
   if (isSummaryLoading) {
@@ -215,7 +238,7 @@ interface TenantFinanceItem {
             <MoneyText amountPaise={summary.totalPlatformFeeGrossPaise} />
           </span>
           <span className="text-[10px] text-muted-foreground font-mono block">
-            GST Component: ₹{((summary.totalPlatformFeeGstPaise || 0) / 100).toFixed(2)}
+            GST Component: <MoneyText amountPaise={summary.totalPlatformFeeGstPaise || 0} size="sm" variant="muted" />
           </span>
         </div>
 

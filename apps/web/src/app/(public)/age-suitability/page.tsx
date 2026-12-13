@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description:
     'Age suitability rating (4+), content safety disclosures, minor player protections, and parental guidance for the Turf Host app.',
   alternates: {
-    canonical: 'https://turfhost.lfvs.in/age-suitability',
+    canonical: `${process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech'}/age-suitability`,
   },
   robots: {
     index: true,

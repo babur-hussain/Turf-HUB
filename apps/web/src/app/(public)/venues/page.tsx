@@ -52,16 +52,30 @@ function VenuesContent() {
   const initialCity = searchParams.get('city') || 'All Cities';
   const initialSport = searchParams.get('sport') || '';
   const initialQuery = searchParams.get('q') || '';
+  const initialDate = searchParams.get('date') || '';
+  const initialTimeWindow = searchParams.get('timeWindow') || '';
   const initialNear = searchParams.get('near') === '1';
+  const initialSortParam = searchParams.get('sort');
+  const resolvedInitialSort =
+    initialSortParam === 'price_asc' ||
+    initialSortParam === 'price_desc' ||
+    initialSortParam === 'distance' ||
+    initialSortParam === 'rating'
+      ? initialSortParam
+      : initialNear
+        ? 'distance'
+        : 'rating';
 
   const [city, setCity] = useState(initialCity);
   const [sport, setSport] = useState(initialSport);
+  const [dateFilter, setDateFilter] = useState(initialDate);
+  const [timeWindowFilter, setTimeWindowFilter] = useState(initialTimeWindow);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [maxPrice, setMaxPrice] = useState<number>(5000);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<'rating' | 'price_asc' | 'price_desc' | 'distance'>(
-    initialNear ? 'distance' : 'rating',
+    resolvedInitialSort,
   );
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -140,6 +154,8 @@ function VenuesContent() {
   const handleResetFilters = () => {
     setCity('All Cities');
     setSport('');
+    setDateFilter('');
+    setTimeWindowFilter('');
     setSearchQuery('');
     setDebouncedQuery('');
     setMaxPrice(5000);
@@ -159,12 +175,16 @@ function VenuesContent() {
       city: city !== 'All Cities' ? city : undefined,
       sport: sport || undefined,
       q: debouncedQuery || undefined,
+      date: dateFilter || undefined,
+      timeWindow: timeWindowFilter || undefined,
     }),
     queryFn: async () => {
       const params: Record<string, string | number> = { status: 'LIVE', limit: 50 };
       if (city !== 'All Cities') params.city = city;
       if (sport) params.sport = sport;
       if (debouncedQuery) params.q = debouncedQuery;
+      if (dateFilter) params.date = dateFilter;
+      if (timeWindowFilter && timeWindowFilter !== 'ALL') params.timeWindow = timeWindowFilter;
       const res = await client.venues.search(params);
       return Array.isArray(res) ? res : res?.items || res?.data || [];
     },

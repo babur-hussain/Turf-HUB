@@ -86,7 +86,11 @@ export default function AdminTransfersPage() {
   const handleRelease = async () => {
     if (!selectedTransfer) return;
     try {
-      await client.admin.releaseTransfer(selectedTransfer.transferId);
+      const mongoId =
+        selectedTransfer.id ||
+        (selectedTransfer as { _id?: string })._id ||
+        selectedTransfer.transferId;
+      await client.admin.releaseTransfer(mongoId);
       toast.success(`Transfer ${selectedTransfer.transferId} released early.`);
       refetch();
     } catch (err: unknown) {

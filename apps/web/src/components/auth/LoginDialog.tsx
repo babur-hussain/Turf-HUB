@@ -17,6 +17,7 @@ export interface LoginDialogProps {
   description?: string;
   onSuccess?: () => void;
   redirectTo?: string;
+  skipRedirect?: boolean;
 }
 
 export function LoginDialog({
@@ -26,7 +27,9 @@ export function LoginDialog({
   description = 'Sign in with your mobile number to complete your booking.',
   onSuccess,
   redirectTo,
+  skipRedirect,
 }: LoginDialogProps) {
+  const shouldSkipRedirect = skipRedirect ?? Boolean(onSuccess && !redirectTo);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -36,6 +39,7 @@ export function LoginDialog({
         </DialogHeader>
         <LoginForm
           redirectTo={redirectTo}
+          skipRedirect={shouldSkipRedirect}
           onSuccess={() => {
             onSuccess?.();
             onOpenChange(false);

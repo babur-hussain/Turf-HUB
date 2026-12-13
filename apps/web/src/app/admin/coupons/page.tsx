@@ -57,17 +57,23 @@ export default function AdminCouponsManagementPage() {
           </p>
         </div>
 
-        <Button size="sm" className="h-8 text-xs font-bold" onClick={() => toast.info('Coupon creation modal')}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 text-xs font-bold"
+          disabled
+          title="Platform-level coupons require owner-level setup until platform promotion APIs are enabled"
+        >
           <Plus className="w-3.5 h-3.5 mr-1.5" />
-          Create Platform Coupon
+          Manage via Partner Coupons
         </Button>
       </div>
 
       {/* Coupons Table or Empty State */}
       {coupons.length === 0 ? (
         <AdminEmptyState
-          title="No platform coupons created"
-          description="There are currently no active promotional coupons configured for this platform. Click 'Create Platform Coupon' above to issue one."
+          title="No platform-wide coupons active"
+          description="Promotional discount codes are currently managed per turf partner via the Owner Portal's Coupons section."
         />
       ) : (
         <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">

@@ -3,7 +3,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { RequireAuth } from '@/lib/auth/guards';
+import { RequireAuth, RequireRole } from '@/lib/auth/guards';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-context';
 import {
   LayoutDashboard,
@@ -82,9 +84,10 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
     </div>
   );
 
-  return (
-    <RequireAuth>
-      <div className="flex min-h-screen bg-muted/20">
+  const isOnboardingRoute = pathname === '/owner/onboarding';
+
+  const ownerContent = (
+    <div className="flex min-h-screen bg-muted/20">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex w-64 flex-col border-r border-border bg-card">
           <div className="flex h-16 items-center px-6 border-b border-border">
@@ -163,6 +166,30 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
           </main>
         </div>
       </div>
+  );
+
+  return (
+    <RequireAuth>
+      {isOnboardingRoute ? (
+        ownerContent
+      ) : (
+        <RequireRole
+          roles={['OWNER', 'MANAGER', 'STAFF', 'ADMIN', 'SUPER_ADMIN']}
+          fallback={
+            <div className="container mx-auto p-12 max-w-2xl">
+              <EmptyState
+                icon={ShieldAlert}
+                title="Partner Account Required"
+                description="This owner console is for registered venue partners and staff. Register your sports venue to unlock the dashboard."
+                actionLabel="Register Your Turf"
+                actionHref="/owner/onboarding"
+              />
+            </div>
+          }
+        >
+          {ownerContent}
+        </RequireRole>
+      )}
     </RequireAuth>
   );
 }

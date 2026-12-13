@@ -7,8 +7,8 @@ import type { PublicLiveSummaryDto } from '@/components/live/live-match-adapter'
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Live Matches | TurfHub',
-  description: 'Watch live local cricket, football, badminton, and kabaddi matches on TurfHub.',
+  title: 'Live Matches | Turf Host',
+  description: 'Watch live local cricket, football, badminton, and kabaddi matches on Turf Host.',
 };
 
 export default async function LiveMatchesPage() {

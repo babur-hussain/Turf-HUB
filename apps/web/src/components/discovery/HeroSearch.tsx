@@ -29,20 +29,30 @@ export function HeroSearch() {
   const [timeWindow, setTimeWindow] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const formatIstDate = (d: Date) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+
   const getDateValue = () => {
     const today = new Date();
     if (dateOption === 'today') {
-      return today.toISOString().split('T')[0];
+      return formatIstDate(today);
     } else if (dateOption === 'tomorrow') {
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      return tomorrow.toISOString().split('T')[0];
+      const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+      return formatIstDate(tomorrow);
     } else if (dateOption === 'weekend') {
-      const weekend = new Date(today);
-      const day = weekend.getDay();
-      const diff = day === 0 ? 0 : 6 - day;
-      weekend.setDate(weekend.getDate() + diff);
-      return weekend.toISOString().split('T')[0];
+      const istParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        weekday: 'short',
+      }).format(today);
+      const dayIdx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(istParts);
+      const diff = dayIdx <= 0 ? 0 : 6 - dayIdx;
+      const weekend = new Date(today.getTime() + diff * 24 * 60 * 60 * 1000);
+      return formatIstDate(weekend);
     }
     return '';
   };

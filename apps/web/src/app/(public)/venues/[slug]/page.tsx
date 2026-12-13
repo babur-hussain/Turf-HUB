@@ -43,16 +43,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       (venue.photos as string[])?.[0] ||
       'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1200&auto=format&fit=crop&q=80';
 
+    const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
     return {
       title,
       description,
       alternates: {
-        canonical: `https://turfhost.lfvs.in/venues/${slug}`,
+        canonical: `${siteUrl}/venues/${slug}`,
       },
       openGraph: {
         title,
         description,
-        url: `https://turfhost.lfvs.in/venues/${slug}`,
+        url: `${siteUrl}/venues/${slug}`,
         siteName: 'Turf Host',
         images: [{ url: image, width: 1200, height: 630, alt: (venue.name as string) || 'Venue' }],
       },
@@ -110,13 +111,16 @@ export default async function VenueDetailsPage({ params }: Props) {
   const averageRating = (venue.averageRating as number) || ratingObj?.avg || 4.8;
   const reviewCount = (venue.reviewCount as number) || ratingObj?.count || 0;
 
+  const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
+  const citySlug = encodeURIComponent(city.trim().toLowerCase().replace(/\s+/g, '-'));
+
   // Schema.org SportsActivityLocation structured data
   const jsonLdData = {
     '@context': 'https://schema.org',
     '@type': 'SportsActivityLocation',
     name: venue.name as string,
     description: (venue.description as string) || `Sports turf arena located in ${city}.`,
-    url: `https://turfhost.lfvs.in/venues/${slug}`,
+    url: `${siteUrl}/venues/${slug}`,
     image: venueImages,
     telephone: '+91-80-45678900',
     priceRange: '₹₹',
@@ -158,7 +162,7 @@ export default async function VenueDetailsPage({ params }: Props) {
           Venues
         </Link>
         <span>/</span>
-        <Link href={`/turf/${city.toLowerCase()}`} className="hover:text-foreground">
+        <Link href={`/turf/${citySlug}`} className="hover:text-foreground">
           {city}
         </Link>
         <span>/</span>

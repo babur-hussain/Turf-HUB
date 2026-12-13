@@ -54,6 +54,18 @@ export default function AdminOverviewDashboard() {
     staleTime: 60000,
   });
 
+  const { data: healthStatus } = useQuery({
+    queryKey: ['admin-overview-health'],
+    queryFn: async () => {
+      try {
+        return await client.admin.getHealth();
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 30000,
+  });
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -82,22 +94,40 @@ export default function AdminOverviewDashboard() {
     capturedPaymentsCount: summary?.capturedPaymentsCount ?? 0,
   };
 
-  // Build daily GMV chart dynamically from recent recon runs or default zero-baseline
-  const chartData = (reconRuns && reconRuns.length > 0)
-    ? reconRuns.slice(0, 7).reverse().map((run: { startedAt?: string; createdAt?: string; gatewayPaymentsCount?: number }) => ({
-        day: new Date(run.startedAt || run.createdAt || '').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-        gmv: Math.round((run.gatewayPaymentsCount || 0) * 1500),
-        fee: Math.round((run.gatewayPaymentsCount || 0) * 1500 * 0.025),
-      }))
-    : [
-        { day: 'Day -6', gmv: 0, fee: 0 },
-        { day: 'Day -5', gmv: 0, fee: 0 },
-        { day: 'Day -4', gmv: 0, fee: 0 },
-        { day: 'Day -3', gmv: 0, fee: 0 },
-        { day: 'Day -2', gmv: 0, fee: 0 },
-        { day: 'Yesterday', gmv: 0, fee: 0 },
-        { day: 'Today', gmv: Math.round((liveSummary.totalGrossVolumePaise || 0) / 100), fee: Math.round((liveSummary.totalPlatformFeeGrossPaise || 0) / 100) },
-      ];
+  // Build daily captured transactions trend from real recon runs or live today total (zero fabricated multipliers)
+  const chartData =
+    reconRuns && reconRuns.length > 0
+      ? reconRuns
+          .slice(0, 7)
+          .reverse()
+          .map(
+            (run: {
+              startedAt?: string;
+              createdAt?: string;
+              totalCapturedPaise?: number;
+              gatewayPaymentsCount?: number;
+            }) => ({
+              day: new Date(run.startedAt || run.createdAt || '').toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+              }),
+              gmv: Math.round((run.totalCapturedPaise || 0) / 100),
+              fee: Math.round(((run.totalCapturedPaise || 0) * 0.025) / 100),
+            }),
+          )
+      : [
+          { day: 'Day -6', gmv: 0, fee: 0 },
+          { day: 'Day -5', gmv: 0, fee: 0 },
+          { day: 'Day -4', gmv: 0, fee: 0 },
+          { day: 'Day -3', gmv: 0, fee: 0 },
+          { day: 'Day -2', gmv: 0, fee: 0 },
+          { day: 'Yesterday', gmv: 0, fee: 0 },
+          {
+            day: 'Today',
+            gmv: Math.round((liveSummary.totalGrossVolumePaise || 0) / 100),
+            fee: Math.round((liveSummary.totalPlatformFeeGrossPaise || 0) / 100),
+          },
+        ];
 
   const pendingApprovalsCount = navCounts?.pendingApprovals || 0;
   const pendingTenantsCount = navCounts?.pendingTenants || 0;
@@ -151,8 +181,8 @@ export default function AdminOverviewDashboard() {
           <div className="text-2xl font-mono font-black text-foreground mt-1 tracking-tight">
             <MoneyText amountPaise={liveSummary.totalPlatformFeeGrossPaise} />
           </div>
-          <span className="text-[11px] text-emerald-600 font-bold font-mono">
-            +₹{((liveSummary.totalNetPlatformRevenuePaise || 0) / 100).toLocaleString('en-IN')} net margin
+          <span className="text-[11px] text-emerald-600 font-bold font-mono flex items-center gap-1">
+            +<MoneyText amountPaise={liveSummary.totalNetPlatformRevenuePaise || 0} size="sm" variant="success" /> net margin
           </span>
         </div>
 
@@ -302,25 +332,57 @@ export default function AdminOverviewDashboard() {
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
                 <span className="text-muted-foreground">MongoDB Replica Set</span>
-                <span className="text-emerald-600 font-bold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-                  Primary Healthy
+                <span
+                  className={`${
+                    healthStatus?.services?.mongodb?.status === 'up'
+                      ? 'text-emerald-600'
+                      : 'text-amber-500'
+                  } font-bold flex items-center gap-1.5`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      healthStatus?.services?.mongodb?.status === 'up'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : 'bg-amber-500'
+                    } inline-block`}
+                  />
+                  {healthStatus
+                    ? healthStatus.services?.mongodb?.status === 'up'
+                      ? `Up (${healthStatus.services.mongodb.latencyMs ?? 0}ms)`
+                      : 'Degraded'
+                    : 'Checking...'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-                <span className="text-muted-foreground">Redis BullMQ Workers</span>
-                <span className="text-emerald-600 font-bold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-                  4 Queues Active
+                <span className="text-muted-foreground">Redis Cache & Queues</span>
+                <span
+                  className={`${
+                    healthStatus?.services?.redis?.status === 'up'
+                      ? 'text-emerald-600'
+                      : 'text-amber-500'
+                  } font-bold flex items-center gap-1.5`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      healthStatus?.services?.redis?.status === 'up'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : 'bg-amber-500'
+                    } inline-block`}
+                  />
+                  {healthStatus
+                    ? healthStatus.services?.redis?.status === 'up'
+                      ? `Up (${healthStatus.services.redis.latencyMs ?? 0}ms)`
+                      : 'Degraded'
+                    : 'Checking...'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between p-2 rounded-xl bg-muted/20">
-                <span className="text-muted-foreground">Razorpay Webhooks</span>
-                <span className="text-emerald-600 font-bold flex items-center gap-1.5">
+                <span className="text-muted-foreground">Razorpay Circuit</span>
+                <span className="text-emerald-600 font-bold flex items-center gap-1.5 uppercase">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-                  HMAC Verified
+                  {healthStatus?.circuits?.razorpay || 'Checking...'}
                 </span>
               </div>
             </div>

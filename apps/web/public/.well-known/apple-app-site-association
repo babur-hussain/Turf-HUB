@@ -3,11 +3,11 @@
     "apps": [],
     "details": [
       {
-        "appID": "TEAMID1234.com.turfhub.player",
-        "paths": ["/venues/*", "/bookings/*", "/notifications", "/review/*"]
+        "appID": "BPGFX54J8U.com.turfhost.app",
+        "paths": ["/venues/*", "/bookings/*", "/notifications", "/review/*", "/m/*"]
       },
       {
-        "appID": "TEAMID1234.com.turfhub.owner",
+        "appID": "BPGFX54J8U.com.turfhub.owner",
         "paths": ["/owner/bookings/*", "/staff/join"]
       }
     ]

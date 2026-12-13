@@ -33,23 +33,23 @@ export default function OwnerOnboardingPage() {
   const [businessType, setBusinessType] = useState<
     'PROPRIETORSHIP' | 'LLP' | 'PRIVATE_LIMITED' | 'INDIVIDUAL'
   >('PROPRIETORSHIP');
-  const [contactPhone, setContactPhone] = useState('+919876543210');
-  const [contactEmail, setContactEmail] = useState('contact@turfbusiness.in');
-  const [city, setCity] = useState('Bhopal');
-  const [state, setState] = useState('Madhya Pradesh');
-  const [line1, setLine1] = useState('14 Arera Colony, E-Sector');
-  const [pincode, setPincode] = useState('462016');
-  const [acceptTerms, setAcceptTerms] = useState(true);
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [line1, setLine1] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   // Step 2: Bank Account & KYC
-  const [pan, setPan] = useState('ABCDE1234F');
+  const [pan, setPan] = useState('');
   const [gstin, setGstin] = useState('');
-  const [accountNumber, setAccountNumber] = useState('919876543210');
-  const [ifsc, setIfsc] = useState('HDFC0000317');
-  const [beneficiaryName, setBeneficiaryName] = useState('Turf Sports Arena');
-  const [stakeholderName, setStakeholderName] = useState('Rahul Verma');
-  const [stakeholderEmail, setStakeholderEmail] = useState('rahul@turfbusiness.in');
-  const [stakeholderPhone, setStakeholderPhone] = useState('+919876543210');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifsc, setIfsc] = useState('');
+  const [beneficiaryName, setBeneficiaryName] = useState('');
+  const [stakeholderName, setStakeholderName] = useState('');
+  const [stakeholderEmail, setStakeholderEmail] = useState('');
+  const [stakeholderPhone, setStakeholderPhone] = useState('');
 
   // Query tenant status if tenantId exists
   const { data: tenantProfile, refetch: refetchTenant } = useQuery({

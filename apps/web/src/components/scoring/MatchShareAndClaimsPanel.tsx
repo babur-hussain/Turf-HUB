@@ -47,7 +47,7 @@ export function buildZeroPiiShareUrl(shareTokenOrId: string): string {
   const base =
     typeof window !== 'undefined'
       ? window.location.origin
-      : process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
+      : process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
   return `${base}/matches/${encodeURIComponent(shareTokenOrId)}`;
 }
 

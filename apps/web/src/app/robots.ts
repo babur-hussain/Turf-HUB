@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -8,7 +8,19 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/me/', '/owner/', '/admin/', '/dev/', '/api/', '/login', '/maintenance'],
+        disallow: [
+          '/me/',
+          '/owner/',
+          '/admin/',
+          '/dev/',
+          '/api/',
+          '/checkout/',
+          '/m/',
+          '/overlay/',
+          '/tv',
+          '/login',
+          '/maintenance',
+        ],
       },
     ],
     sitemap: `${APP_URL}/sitemap.xml`,

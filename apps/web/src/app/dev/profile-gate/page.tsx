@@ -1,4 +1,5 @@
 import React from 'react';
+import { notFound } from 'next/navigation';
 import {
   ShareCardRenderer,
   type ShareCardFormat,
@@ -17,6 +18,9 @@ interface PageProps {
 }
 
 export default function ProfileShareCardGatePage({ searchParams }: PageProps) {
+  if (process.env.NODE_ENV === 'production') {
+    notFound();
+  }
   const kind: ShareCardKind = searchParams.kind === 'result' ? 'result' : 'performance';
   const format: ShareCardFormat = searchParams.format === 'story' ? 'story' : 'square';
   const theme: ShareCardTheme = searchParams.theme === 'dark' ? 'dark' : 'light';

@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import React from 'react';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
 
 export interface JsonLdProps {
   data?: Record<string, unknown>;
@@ -23,7 +23,7 @@ export function JsonLd({ data }: JsonLdProps = {}) {
     '@type': 'Organization',
     name: 'Turf Host',
     url: APP_URL,
-    logo: `${APP_URL}/logo.png`,
+    logo: `${APP_URL}/brand/icon.svg`,
     description:
       'India premier multi-tenant platform for sports ground discovery and slot booking.',
     sameAs: [

@@ -39,10 +39,14 @@ export function TvDisplayDesignView({
   const fb = DESIGN_GATE_FOOTBALL;
 
   useEffect(() => {
+    const base =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
     const targetUrl =
       mode === 'idle'
-        ? 'https://turfhost.lfvs.in/venues'
-        : `https://turfhost.lfvs.in/m/demo-${mode}`;
+        ? `${base}/venues`
+        : `${base}/m/demo-${mode}`;
     QRCode.toDataURL(targetUrl, { width: 240, margin: 1 })
       .then(url => setQrUrl(url))
       .catch(() => setQrUrl(''));

@@ -11,16 +11,34 @@ import { JsonLd } from '@/components/common/JsonLd';
 
 export const revalidate = 300; // 5 min ISR
 
+const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
+
 const CITY_NAME_MAP: Record<string, string> = {
   bangalore: 'Bangalore',
   mumbai: 'Mumbai',
   delhi: 'Delhi NCR',
+  'delhi-ncr': 'Delhi NCR',
   hyderabad: 'Hyderabad',
   chennai: 'Chennai',
   pune: 'Pune',
   kolkata: 'Kolkata',
   ahmedabad: 'Ahmedabad',
 };
+
+function resolveCityName(rawSlug: string): string | null {
+  const decoded = decodeURIComponent(rawSlug).trim().toLowerCase();
+  if (!decoded || decoded.length > 60 || !/^[a-z0-9\s-]+$/i.test(decoded)) {
+    return null;
+  }
+  const normalizedKey = decoded.replace(/\s+/g, '-');
+  if (CITY_NAME_MAP[normalizedKey]) return CITY_NAME_MAP[normalizedKey];
+  if (CITY_NAME_MAP[decoded]) return CITY_NAME_MAP[decoded];
+  return decoded
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
 
 import { ALL_SPORTS_META } from '@turfhub/shared';
 
@@ -34,7 +52,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { city } = await params;
-  const cityName = CITY_NAME_MAP[city.toLowerCase()];
+  const cityName = resolveCityName(city);
   if (!cityName) return { title: 'Turfs in India | Turf Host' };
 
   const client = getServerApiClient();
@@ -53,7 +71,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `Best Turfs in ${cityName} - Book Box Cricket, Football & Courts | Turf Host`,
     description: `Discover and instantly book verified sports turfs in ${cityName}. 10-minute slot locks, floodlit grounds, and zero hidden fees.`,
     alternates: {
-      canonical: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
+      canonical: `${SITE_URL}/turf/${city.toLowerCase()}`,
     },
     robots: {
       index: isIndexable,
@@ -64,7 +82,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CityTurfPage({ params }: Props) {
   const { city } = await params;
-  const cityName = CITY_NAME_MAP[city.toLowerCase()];
+  const cityName = resolveCityName(city);
   if (!cityName) notFound();
 
   const client = getServerApiClient();
@@ -84,7 +102,7 @@ export default async function CityTurfPage({ params }: Props) {
       '@type': 'ListItem',
       position: index + 1,
       name: v.name as string,
-      url: `https://turfhost.lfvs.in/venues/${v.slug as string}`,
+      url: `${SITE_URL}/venues/${v.slug as string}`,
     })),
   };
 
@@ -92,12 +110,12 @@ export default async function CityTurfPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://turfhost.lfvs.in' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
       {
         '@type': 'ListItem',
         position: 2,
         name: `Turf in ${cityName}`,
-        item: `https://turfhost.lfvs.in/turf/${city.toLowerCase()}`,
+        item: `${SITE_URL}/turf/${city.toLowerCase()}`,
       },
     ],
   };

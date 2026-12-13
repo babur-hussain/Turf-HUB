@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description:
     'Official Privacy Policy for Turf Host web and mobile applications (com.turfhost.app). Learn how we handle your personal data, ensure privacy, and comply with the DPDP Act 2023.',
   alternates: {
-    canonical: 'https://turfhost.lfvs.in/privacy',
+    canonical: `${process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech'}/privacy`,
   },
   robots: {
     index: true,

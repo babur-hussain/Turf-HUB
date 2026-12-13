@@ -41,8 +41,8 @@ interface TvBootstrapPayload {
 const STORAGE_TOKEN_KEY = 'turfhub_tv_device_token';
 
 function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';
-  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'http://localhost:4000';
+  const raw = process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'https://server.turfhub.lfvs.in';
 }
 
 export function TvPairedRuntime() {
@@ -302,7 +302,7 @@ export function TvPairedRuntime() {
   // Update QR codes when activeMatch or venue changes
   useEffect(() => {
     const base =
-      typeof window !== 'undefined' ? window.location.origin : 'https://turfhost.lfvs.in';
+      typeof window !== 'undefined' ? window.location.origin : 'https://www.turfhost.tech';
     if (bootstrap?.activeMatch?.id) {
       QRCode.toDataURL(`${base}/m/${bootstrap.activeMatch.id}`, { width: 220, margin: 1 })
         .then(setMatchQr)

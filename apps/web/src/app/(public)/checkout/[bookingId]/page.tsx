@@ -44,6 +44,7 @@ export default function CheckoutPage() {
   const [pollInterval, setPollInterval] = useState<number | false>(false);
   const [pollCount, setPollCount] = useState(0);
   const [isCancellingPending, setIsCancellingPending] = useState(false);
+  const [isLatePaymentCancelled, setIsLatePaymentCancelled] = useState(false);
 
   // Read checkout session cache if available
   const [cachedCheckout, setCachedCheckout] = useState<CachedCheckoutData | null>(null);
@@ -76,6 +77,8 @@ export default function CheckoutPage() {
   const {
     data: booking,
     isLoading: isLoadingBooking,
+    isError: isBookingError,
+    error: bookingError,
     refetch: refetchBooking,
   } = useQuery({
     queryKey: queryKeys.bookings.detail(bookingId),
@@ -85,7 +88,19 @@ export default function CheckoutPage() {
     },
     enabled: Boolean(bookingId),
     refetchInterval: pollInterval,
+    retry: (failureCount, err) => {
+      const statusCode = (err as { status?: number })?.status;
+      if (statusCode === 401 || statusCode === 403 || statusCode === 404) return false;
+      return failureCount < 2;
+    },
   });
+
+  useEffect(() => {
+    const statusCode = (bookingError as { status?: number })?.status;
+    if (isBookingError && statusCode === 401 && bookingId) {
+      router.replace(`/login?next=${encodeURIComponent(`/checkout/${bookingId}`)}`);
+    }
+  }, [isBookingError, bookingError, bookingId, router]);
 
   // Fetch QR check-in token once confirmed
   const { data: qrData } = useQuery({
@@ -116,6 +131,7 @@ export default function CheckoutPage() {
         // ignore
       }
       if (booking.cancellation?.reason?.includes('LATE_PAYMENT')) {
+        setIsLatePaymentCancelled(true);
         setErrorMessage(
           'Your hold expired and the slot was taken. A full refund has been issued to your original payment method.',
         );
@@ -179,14 +195,15 @@ export default function CheckoutPage() {
       } catch {
         // ignore
       }
+      const venuePath = booking?.venueSlug ? `/venues/${booking.venueSlug}` : '/venues';
       toast.info('Checkout cancelled and slot hold released.');
-      router.push(booking?.venueId ? `/venues/${booking.venueId}` : '/venues');
+      router.push(venuePath);
     } catch (err: unknown) {
       toast.error((err as Error)?.message || 'Unable to cancel checkout right now.');
     } finally {
       setIsCancellingPending(false);
     }
-  }, [bookingId, isCancellingPending, client, refetchBooking, router, booking?.venueId]);
+  }, [bookingId, isCancellingPending, client, refetchBooking, router, booking?.venueSlug]);
 
   // Exponential polling backoff during VERIFYING state
   useEffect(() => {
@@ -255,18 +272,19 @@ export default function CheckoutPage() {
     toast.error('Hold expired: Your slot reservation has ended.');
   }, []);
 
-  // Calculate target hold expiry factoring server clock skew
+  // CountdownTimer already applies serverClockSkewMs against Date.now(), so pass raw expiry timestamp directly
   const holdExpiryDate = useMemo(() => {
     const rawExpiry = booking?.holdExpiresAt || cachedCheckout?.holdExpiresAt;
     if (!rawExpiry) return null;
-    const expiryMs = new Date(rawExpiry).getTime();
-    const skewMs = getServerClockSkewMs();
-    return new Date(expiryMs - skewMs);
+    return new Date(rawExpiry);
   }, [booking?.holdExpiresAt, cachedCheckout?.holdExpiresAt]);
 
   const totalPaise = booking?.totalPaise || cachedCheckout?.totalPaise || 0;
   const bookingCode = booking?.bookingCode || cachedCheckout?.bookingCode || 'TH-PENDING';
   const gatewayOrderId = booking?.gatewayOrderId || cachedCheckout?.gatewayOrderId || '';
+  const checkoutToken =
+    booking?.checkoutToken || (cachedCheckout as { checkoutToken?: string } | null)?.checkoutToken;
+  const venueBackHref = booking?.venueSlug ? `/venues/${booking.venueSlug}` : '/venues';
   const razorpayKeyId =
     booking?.razorpayKeyId ||
     cachedCheckout?.razorpayKeyId ||
@@ -278,6 +296,30 @@ export default function CheckoutPage() {
       <div className="container mx-auto px-4 py-24 text-center space-y-4 max-w-md">
         <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
         <h2 className="text-base font-bold text-foreground">Loading checkout...</h2>
+      </div>
+    );
+  }
+
+  if (isBookingError && !booking && !cachedCheckout) {
+    return (
+      <div className="container mx-auto px-4 py-20 max-w-md text-center space-y-4">
+        <div className="w-14 h-14 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
+          <XCircle className="w-7 h-7" />
+        </div>
+        <h2 className="text-lg font-bold text-foreground">Unable to Load Checkout</h2>
+        <p className="text-xs text-muted-foreground">
+          {(bookingError as Error)?.message ||
+            'This booking could not be loaded or belongs to another account.'}
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Button variant="outline" size="sm" onClick={() => refetchBooking()}>
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+            Retry
+          </Button>
+          <Button size="sm" onClick={() => router.push('/venues')}>
+            Browse Venues
+          </Button>
+        </div>
       </div>
     );
   }
@@ -337,7 +379,7 @@ export default function CheckoutPage() {
           </div>
 
           {/* Hold Countdown Badge */}
-          {checkoutState === 'READY' && holdExpiryDate && (
+          {(checkoutState === 'READY' || checkoutState === 'PAYING') && holdExpiryDate && (
             <div
               aria-live="polite"
               className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono font-bold text-xs shrink-0 self-start sm:self-auto"
@@ -352,6 +394,36 @@ export default function CheckoutPage() {
             </div>
           )}
         </div>
+
+        {/* State: PAYING */}
+        {checkoutState === 'PAYING' && (
+          <div className="py-12 text-center space-y-4">
+            <div className="w-10 h-10 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <h3 className="text-lg font-bold text-foreground">Complete Payment in Razorpay</h3>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+              Razorpay secure checkout is open. Finish authorizing your payment, or return below if
+              the window was closed or blocked.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCheckoutState('READY')}
+                className="text-xs"
+              >
+                Reopen Payment Options
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={verifyPaymentWithGateway}
+                className="text-xs text-primary"
+              >
+                Already Paid? Check Status
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* State: VERIFYING */}
         {checkoutState === 'VERIFYING' && (
@@ -376,12 +448,7 @@ export default function CheckoutPage() {
               Your reservation window has ended and the slots have been released back to other
               players.
             </p>
-            <Button
-              onClick={() =>
-                router.push(booking?.venueId ? `/venues/${booking.venueId}` : '/venues')
-              }
-              className="text-xs font-semibold"
-            >
+            <Button onClick={() => router.push(venueBackHref)} className="text-xs font-semibold">
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
               Select Slots Again
             </Button>
@@ -394,15 +461,35 @@ export default function CheckoutPage() {
             <div className="w-14 h-14 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
               <XCircle className="w-7 h-7" />
             </div>
-            <h3 className="text-lg font-bold text-foreground">Payment Failed</h3>
+            <h3 className="text-lg font-bold text-foreground">
+              {isLatePaymentCancelled ? 'Booking Cancelled & Refunded' : 'Payment Failed'}
+            </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               {errorMessage ||
                 'Your transaction was not completed. Your slots remain held while time permits.'}
             </p>
-            <Button onClick={() => setCheckoutState('READY')} className="text-xs font-semibold">
-              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-              Retry Payment
-            </Button>
+            {isLatePaymentCancelled ? (
+              <div className="flex items-center justify-center gap-3">
+                <Button
+                  onClick={() => router.push(venueBackHref)}
+                  className="text-xs font-semibold"
+                >
+                  Find Another Slot
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => router.push('/me/bookings')}
+                  className="text-xs font-semibold"
+                >
+                  View My Bookings
+                </Button>
+              </div>
+            ) : (
+              <Button onClick={() => setCheckoutState('READY')} className="text-xs font-semibold">
+                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                Retry Payment
+              </Button>
+            )}
           </div>
         )}
 
@@ -483,6 +570,7 @@ export default function CheckoutPage() {
                   totalPaise={totalPaise}
                   gatewayOrderId={gatewayOrderId}
                   razorpayKeyId={razorpayKeyId}
+                  checkoutToken={checkoutToken}
                   customer={booking?.customer}
                   onPaymentInitiated={() => setCheckoutState('PAYING')}
                   onPaymentSuccess={handlePaymentSuccess}

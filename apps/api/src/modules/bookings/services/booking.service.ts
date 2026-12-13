@@ -1717,7 +1717,13 @@ export class BookingService {
     bookingObj.payment = paymentDetails;
     bookingObj.paymentMethod = paymentDetails?.method || 'Razorpay UPI / Online';
     bookingObj.venueName = venue?.name || bookingObj.venueName || 'Turf Venue';
+    bookingObj.venueSlug = venue?.slug || bookingObj.venueSlug;
+    bookingObj.locality = venue?.address?.line1 || venue?.address?.city || bookingObj.locality;
     bookingObj.groundName = ground?.name || bookingObj.groundName || 'Pitch 1';
+    bookingObj.razorpayKeyId = this.paymentGateway?.getKeyId?.() || undefined;
+    if (booking.status === BookingStatus.PENDING_PAYMENT && gatewayOrderId) {
+      bookingObj.checkoutToken = this.issueCheckoutToken(bookingId, userId, gatewayOrderId);
+    }
 
     if (this.matchRepo && booking.tenantId) {
       try {

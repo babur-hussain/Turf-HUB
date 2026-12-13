@@ -673,14 +673,14 @@ export function ManualSlotOverrideModal({
   const [reason, setReason] = useState('');
   const [targetGroundIds, setTargetGroundIds] = useState<string[]>([selectedGroundId]);
 
+  const firstSlotWindow = slotOptions[0]
+    ? { startTime: slotOptions[0].startTime, endTime: slotOptions[0].endTime }
+    : null;
+
   useEffect(() => {
     if (!open) return;
     setName('');
-    setSelectedWindows(
-      slotOptions[0]
-        ? [{ startTime: slotOptions[0].startTime, endTime: slotOptions[0].endTime }]
-        : [],
-    );
+    setSelectedWindows(firstSlotWindow ? [firstSlotWindow] : []);
     setOverrideMode('TEMPORARY');
     setStartDate(todayStr);
     setDurationDays('1');
@@ -690,6 +690,8 @@ export function ManualSlotOverrideModal({
     setLockPrice(true);
     setReason('');
     setTargetGroundIds([selectedGroundId]);
+    // Reset only when modal opens or active ground changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, selectedGroundId]);
 
   const toggleSlotWindow = (w: { startTime: string; endTime: string }) => {

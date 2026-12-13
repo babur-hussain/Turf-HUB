@@ -107,13 +107,8 @@ export default function ApprovalsQueuePage() {
   } = useQuery({
     queryKey: ['admin-approvals-list'],
     queryFn: async () => {
-      try {
-        const res = await client.admin.getApprovals();
-        return Array.isArray(res) ? res : res?.data || res?.items || [];
-      } catch (err) {
-        console.warn('Approvals fetch error:', err);
-        return [];
-      }
+      const res = await client.admin.getApprovals();
+      return Array.isArray(res) ? res : res?.data || res?.items || [];
     },
     staleTime: 10000,
     retry: 1,
@@ -271,10 +266,10 @@ export default function ApprovalsQueuePage() {
         <div className="space-y-1">
           <span className="font-bold">Dual-Custody Governance Invariant:</span>
           <p className="leading-relaxed">
-            Per OWASP & RBI payment governance standards, any high-value money refund ($&gt;
-            ₹1,000$), early transfer release, or tenant suspension requires two independent
-            administrators: one Maker who submits the case with justification, and one Checker who
-            verifies and authorizes execution.
+            Per OWASP & RBI payment governance standards, any high-value money refund (&gt; ₹1,000),
+            early transfer release, or tenant suspension requires two independent administrators: one
+            Maker who submits the case with justification, and one Checker who verifies and
+            authorizes execution.
           </p>
         </div>
       </div>

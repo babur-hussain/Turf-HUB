@@ -16,9 +16,10 @@ import { toast } from 'sonner';
 export interface LoginFormProps {
   onSuccess?: () => void;
   redirectTo?: string;
+  skipRedirect?: boolean;
 }
 
-export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
+export function LoginForm({ onSuccess, redirectTo, skipRedirect = false }: LoginFormProps) {
   const { sendPhoneOtp, verifyPhoneOtp, signInWithGoogle } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -29,7 +30,9 @@ export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [resendSeconds, setResendSeconds] = React.useState(0);
-  const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(null);
+  const [confirmationResult, setConfirmationResult] = React.useState<ConfirmationResult | null>(
+    null,
+  );
 
   const recaptchaVerifierRef = React.useRef<RecaptchaVerifier | null>(null);
 
@@ -37,7 +40,7 @@ export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
   React.useEffect(() => {
     if (resendSeconds <= 0) return;
     const timer = setInterval(() => {
-      setResendSeconds((prev) => prev - 1);
+      setResendSeconds(prev => prev - 1);
     }, 1000);
     return () => clearInterval(timer);
   }, [resendSeconds]);
@@ -53,7 +56,8 @@ export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
 
   const handleCompleteRedirect = () => {
     onSuccess?.();
-    const next = redirectTo || searchParams.get('next');
+    if (skipRedirect) return;
+    const next = redirectTo || searchParams.get('next') || searchParams.get('redirect');
     const safeUrl = getSafeRedirectUrl(next, '/me');
     router.push(safeUrl);
   };
@@ -217,12 +221,7 @@ export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
           </Button>
 
           {process.env.NEXT_PUBLIC_ENABLE_APPLE_SIGNIN === 'true' && (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full min-h-[44px] gap-2"
-              disabled
-            >
+            <Button type="button" variant="outline" className="w-full min-h-[44px] gap-2" disabled>
               <span>Apple (Coming Soon)</span>
             </Button>
           )}
@@ -249,7 +248,7 @@ export function LoginForm({ onSuccess, redirectTo }: LoginFormProps) {
             <OtpInput
               value={otpValue}
               onChange={setOtpValue}
-              onComplete={(code) => handleVerifyOtp(code)}
+              onComplete={code => handleVerifyOtp(code)}
               disabled={isLoading}
             />
           </div>

@@ -43,6 +43,7 @@ export interface RazorpayCheckoutProps {
   totalPaise: number;
   gatewayOrderId: string;
   razorpayKeyId: string;
+  checkoutToken?: string;
   customer?: { name: string; phone: string };
   userEmail?: string;
   onPaymentInitiated?: () => void;
@@ -61,6 +62,7 @@ export function RazorpayCheckout({
   totalPaise,
   gatewayOrderId,
   razorpayKeyId,
+  checkoutToken,
   customer,
   userEmail,
   onPaymentInitiated,
@@ -135,12 +137,14 @@ export function RazorpayCheckout({
 
     if (isInAppBrowser) {
       // In-app browsers require redirect mode to survive OS app-switching to UPI apps
-      let storedToken = '';
-      try {
-        const cached = sessionStorage.getItem(`checkout_${bookingId}`);
-        if (cached) storedToken = JSON.parse(cached)?.checkoutToken || '';
-      } catch {
-        // ignore storage access issues
+      let storedToken = checkoutToken || '';
+      if (!storedToken) {
+        try {
+          const cached = sessionStorage.getItem(`checkout_${bookingId}`);
+          if (cached) storedToken = JSON.parse(cached)?.checkoutToken || '';
+        } catch {
+          // ignore storage access issues
+        }
       }
       const tokenParam = storedToken ? `&token=${encodeURIComponent(storedToken)}` : '';
       options.redirect = true;

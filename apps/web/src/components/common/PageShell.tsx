@@ -20,7 +20,7 @@ export function PageShell({
   title,
   description,
   breadcrumbs,
-  promptTarget,
+  promptTarget: _promptTarget,
   actions,
   backHref,
   className,
@@ -40,8 +40,13 @@ export function PageShell({
       ) : (
         <EmptyState
           icon={Construction}
-          title={`${title} Shell`}
-          description={`This screen foundation is ready. Feature UI and real-time backend integrations will be implemented in ${promptTarget}.`}
+          title={title}
+          description={
+            description ||
+            'Use the TurfHost Owner Portal workspace or sidebar sections for full real-time management.'
+          }
+          actionLabel="Open Venues & Turfs"
+          actionHref="/owner/venues"
           className="my-8"
         />
       )}

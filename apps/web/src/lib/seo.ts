@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://turfhost.lfvs.in';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.turfhost.tech';
 
 export interface SeoMetadataOptions {
   title: string;
@@ -18,7 +18,7 @@ export function generateSeoMetadata({
   title,
   description,
   path,
-  image = '/og-image.png',
+  image = '/api/og',
   noIndex = false,
 }: SeoMetadataOptions): Metadata {
   const canonicalUrl = `${APP_URL}${path}`;

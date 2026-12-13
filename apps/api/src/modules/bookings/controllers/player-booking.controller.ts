@@ -189,10 +189,7 @@ export class PlayerBookingController {
   @ApiOperation({
     summary: 'Public cancel-pending endpoint called by hosted checkout page with signed token',
   })
-  async cancelPublicPending(
-    @Param('id') id: string,
-    @Body() body: CancelPendingBookingDto,
-  ) {
+  async cancelPublicPending(@Param('id') id: string, @Body() body: CancelPendingBookingDto) {
     return this.bookingService.cancelPublicPendingBooking(id, body?.checkoutToken, body?.reason);
   }
 
@@ -223,6 +220,10 @@ export class PlayerBookingController {
       status: booking.status,
       venueId: booking.venueId?.toString(),
       venueName: booking.venueName || 'Turf Venue',
+      venueSlug: booking.venueSlug,
+      locality: booking.locality,
+      razorpayKeyId: booking.razorpayKeyId,
+      checkoutToken: booking.checkoutToken,
       groundId: booking.groundId?.toString(),
       groundName: booking.groundName || 'Sports Ground',
       sport: booking.sport || 'CRICKET',

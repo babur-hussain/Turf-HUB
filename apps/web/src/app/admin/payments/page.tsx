@@ -233,7 +233,7 @@ export default function AdminPaymentsPage() {
 
                     {/* Fee */}
                     <td className="py-3 px-4 text-right font-mono text-[11px] text-muted-foreground">
-                      ₹{(((p.feePaise || 0) + (p.taxPaise || 0)) / 100).toFixed(2)}
+                      <MoneyText amountPaise={(p.feePaise || 0) + (p.taxPaise || 0)} size="sm" variant="muted" />
                     </td>
 
                     {/* Method */}
@@ -254,7 +254,7 @@ export default function AdminPaymentsPage() {
                         variant="ghost"
                         size="sm"
                         className="h-7 text-xs"
-                        onClick={() => handleResync(p.gatewayPaymentId)}
+                        onClick={() => handleResync(p.id || (p as { _id?: string })._id || p.gatewayPaymentId)}
                       >
                         <RotateCcw className="w-3.5 h-3.5 mr-1 text-primary" />
                         Re-sync

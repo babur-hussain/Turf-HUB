@@ -26,8 +26,8 @@ interface OverlayClientProps {
 }
 
 function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';
-  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'http://localhost:4000';
+  const raw = process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'https://server.turfhub.lfvs.in';
 }
 
 export function OverlayClient({

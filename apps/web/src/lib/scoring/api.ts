@@ -41,14 +41,11 @@ export interface ScoringPermissionState {
  * Resolves UI permission flags from the shared RBAC matrix (the backend always remains authoritative).
  */
 export function useScoringPermissions(): ScoringPermissionState {
-  const { profile, user } = useAuth();
+  const { profile } = useAuth();
 
   return useMemo(() => {
     const roles = (profile?.roles || []).map(r => r.toUpperCase());
-    const isAdmin =
-      roles.includes('ADMIN') ||
-      roles.includes('SUPER_ADMIN') ||
-      Boolean(user && user.email === 'admin.ops@turfhub.in');
+    const isAdmin = roles.includes('ADMIN') || roles.includes('SUPER_ADMIN');
 
     let tenantRole: TenantRole | null = null;
     if (isAdmin || roles.includes('OWNER')) {
@@ -82,5 +79,5 @@ export function useScoringPermissions(): ScoringPermissionState {
       canCancel: hasPermission(tenantRole, TenantPermission.MATCH_DELETE),
       canManageDisplays: hasPermission(tenantRole, TenantPermission.DISPLAY_MANAGE),
     };
-  }, [profile?.roles, user]);
+  }, [profile?.roles]);
 }

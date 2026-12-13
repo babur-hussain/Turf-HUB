@@ -42,8 +42,8 @@ interface LivePublicMatchClientProps {
 type ActiveTab = 'live' | 'scorecard' | 'timeline' | 'teams';
 
 function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1';
-  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'http://localhost:4000';
+  const raw = process.env.NEXT_PUBLIC_API_URL || 'https://server.turfhub.lfvs.in/v1';
+  return raw.split('/v1')[0]?.replace(/\/+$/, '') || 'https://server.turfhub.lfvs.in';
 }
 
 export function LivePublicMatchClient({
@@ -727,7 +727,7 @@ export function LivePublicMatchClient({
           <div className="flex flex-wrap gap-2">
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
-                `${shareText} — https://turfhost.lfvs.in/m/${token}`,
+                `${shareText} — ${typeof window !== 'undefined' ? window.location.origin : 'https://www.turfhost.tech'}/m/${token}`,
               )}`}
               target="_blank"
               rel="noopener noreferrer"

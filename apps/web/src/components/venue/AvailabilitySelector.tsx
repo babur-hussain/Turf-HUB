@@ -320,6 +320,8 @@ export function AvailabilitySelector({
 
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false);
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
+  const [pendingAuthCheckout, setPendingAuthCheckout] = useState(false);
+  const proceedToCheckoutRef = React.useRef<() => Promise<void>>(async () => {});
 
   // Restore saved intent from sessionStorage if returning after login
   useEffect(() => {
@@ -756,6 +758,7 @@ export function AvailabilitySelector({
           matchNotes,
         }),
       );
+      setPendingAuthCheckout(true);
       setIsLoginDialogOpen(true);
       return;
     }
@@ -846,6 +849,16 @@ export function AvailabilitySelector({
       setIsCreatingBooking(false);
     }
   };
+
+  proceedToCheckoutRef.current = handleProceedToCheckout;
+
+  useEffect(() => {
+    if (pendingAuthCheckout && user) {
+      setPendingAuthCheckout(false);
+      setIsLoginDialogOpen(false);
+      void proceedToCheckoutRef.current();
+    }
+  }, [pendingAuthCheckout, user]);
 
   return (
     <div
@@ -1460,14 +1473,17 @@ export function AvailabilitySelector({
           <Button
             onClick={handleProceedToCheckout}
             size="lg"
+            disabled={isLoadingQuote || isCreatingBooking}
             isLoading={isCreatingBooking}
             className="w-full font-bold text-sm shadow-md rounded-xl py-6 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 mr-2" />
-            <span>Proceed to Pay • </span>
-            <span className="ml-1">
-              <MoneyText amountPaise={quoteTotalPaise} />
-            </span>
+            <span>{isLoadingQuote ? 'Calculating Price...' : 'Proceed to Pay • '}</span>
+            {!isLoadingQuote && (
+              <span className="ml-1">
+                <MoneyText amountPaise={quoteTotalPaise} />
+              </span>
+            )}
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </div>
@@ -1476,10 +1492,15 @@ export function AvailabilitySelector({
       {/* Login Dialog Pop-up for unauthenticated users */}
       <LoginDialog
         open={isLoginDialogOpen}
-        onOpenChange={setIsLoginDialogOpen}
+        onOpenChange={nextOpen => {
+          setIsLoginDialogOpen(nextOpen);
+          if (!nextOpen) {
+            setPendingAuthCheckout(false);
+          }
+        }}
+        skipRedirect
         onSuccess={() => {
           setIsLoginDialogOpen(false);
-          handleProceedToCheckout();
         }}
       />
     </div>
