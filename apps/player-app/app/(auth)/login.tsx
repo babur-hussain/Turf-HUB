@@ -19,6 +19,7 @@ import {
   InAppRecaptchaVerifierHandle,
   hasNativeInAppRecaptcha,
 } from '../../components/InAppRecaptchaModal';
+import { OtpDeckVerification, OtpDeckStatus } from '../../components/OtpDeckVerification';
 import {
   Screen,
   Header,
@@ -26,7 +27,6 @@ import {
   Button,
   Input,
   PhoneInput,
-  OtpInput,
   useTheme,
   useTranslation,
   useAuth,
@@ -60,6 +60,7 @@ export default function LoginScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [verificationId, setVerificationId] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpDeckStatus, setOtpDeckStatus] = useState<OtpDeckStatus>('idle');
   const [countdown, setCountdown] = useState(30);
 
   // Email Auth State
@@ -187,6 +188,7 @@ export default function LoginScreen() {
       const result = await signInWithPhone(cleanNumber, appVerifier ? { appVerifier } : undefined);
       setVerificationId(result.verificationId);
       setOtp('');
+      setOtpDeckStatus('idle');
       setStep('otp');
       setCountdown(30);
       haptic.success();
@@ -204,6 +206,7 @@ export default function LoginScreen() {
   const handleVerifyOtp = async (codeToVerify?: string) => {
     const finalCode = (codeToVerify || otp).trim();
     if (finalCode.length !== 6) {
+      setOtpDeckStatus('error');
       setError(
         locale === 'hi' ? 'कृपया 6-अंकीय कोड दर्ज करें' : 'Please enter the complete 6-digit code',
       );
@@ -212,8 +215,11 @@ export default function LoginScreen() {
     }
     setError('');
     setLoading(true);
+    setOtpDeckStatus('checking');
+    const startedAt = Date.now();
     try {
       if (!verificationId) {
+        setOtpDeckStatus('error');
         setError(
           locale === 'hi'
             ? 'सत्यापन सत्र समाप्त हो गया है। कृपया नया OTP मंगाएं।'
@@ -225,13 +231,22 @@ export default function LoginScreen() {
       }
       const success = await confirmOtp(verificationId, finalCode);
       if (success) {
+        // Ensure stacked deck + edge-spark animation is visible before transitioning to success verdict
+        const remainingCheckMs = Math.max(0, 580 - (Date.now() - startedAt));
+        if (remainingCheckMs > 0) {
+          await new Promise(resolve => setTimeout(resolve, remainingCheckMs));
+        }
+        setOtpDeckStatus('success');
         haptic.success();
+        await new Promise(resolve => setTimeout(resolve, 360));
         router.back();
       } else {
+        setOtpDeckStatus('error');
         setError(locale === 'hi' ? 'अमान्य OTP कोड' : 'Invalid OTP code. Please check and retry.');
         haptic.error();
       }
     } catch (err: any) {
+      setOtpDeckStatus('error');
       setError(
         err?.message || (locale === 'hi' ? 'सत्यापन विफल हुआ' : 'Verification failed. Please retry.'),
       );
@@ -532,27 +547,25 @@ export default function LoginScreen() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Hero Section */}
-          <View style={styles.heroSection}>
-            <Text variant="title1" style={styles.title}>
-              {authMode === 'phone'
-                ? step === 'phone'
+          {/* Hero Section (hidden during OTP deck stage so the card owns the focal composition) */}
+          {!(authMode === 'phone' && step === 'otp') && (
+            <View style={styles.heroSection}>
+              <Text variant="title1" style={styles.title}>
+                {authMode === 'phone'
                   ? t('auth.loginTitle')
-                  : t('auth.otpTitle')
-                : isEmailSignUp
-                  ? 'Create Player Account'
-                  : 'Sign In to Turf Host'}
-            </Text>
-            <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
-              {authMode === 'phone'
-                ? step === 'phone'
+                  : isEmailSignUp
+                    ? 'Create Player Account'
+                    : 'Sign In to Turf Host'}
+              </Text>
+              <Text variant="body" color={colors.mutedForeground} style={styles.subtitle}>
+                {authMode === 'phone'
                   ? t('auth.loginSubtitle')
-                  : t('auth.otpSubtitle', { phone: `+91 ${phoneNumber}` })
-                : isEmailSignUp
-                  ? 'Register with your email to book sports turfs and track games'
-                  : 'Sign in to access your bookings and court reservations'}
-            </Text>
-          </View>
+                  : isEmailSignUp
+                    ? 'Register with your email to book sports turfs and track games'
+                    : 'Sign in to access your bookings and court reservations'}
+              </Text>
+            </View>
+          )}
 
           {/* Auth Mode Tabs (Phone vs Email) */}
           {step === 'phone' && (
@@ -617,8 +630,8 @@ export default function LoginScreen() {
             </View>
           )}
 
-          {/* Error message banner */}
-          {error ? (
+          {/* Error message banner (OTP deck surfaces errors inline inside the deck card) */}
+          {error && !(authMode === 'phone' && step === 'otp') ? (
             <View
               style={[styles.errorBanner, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}
             >
@@ -674,53 +687,31 @@ export default function LoginScreen() {
                 )}
               </View>
             ) : (
-              <View style={styles.formSection}>
-                <OtpInput
-                  value={otp}
+              <View style={[styles.formSection, { justifyContent: 'center', paddingVertical: 12 }]}>
+                <OtpDeckVerification
+                  phoneDisplay={phoneNumber}
+                  otp={otp}
                   onChangeOtp={val => {
                     setOtp(val);
                     if (error) setError('');
+                    if (otpDeckStatus === 'error') setOtpDeckStatus('idle');
                   }}
                   onComplete={code => handleVerifyOtp(code)}
-                />
-
-                <Button
-                  title={loading ? t('auth.verifying') : t('auth.verifyOtp')}
-                  onPress={() => handleVerifyOtp()}
-                  loading={loading}
-                  style={styles.actionButton}
-                />
-
-                <View style={styles.resendRow}>
-                  {countdown > 0 ? (
-                    <Text variant="caption" color={colors.mutedForeground}>
-                      {t('auth.resendIn', { seconds: countdown })}
-                    </Text>
-                  ) : (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setCountdown(30);
-                        handleSendOtp();
-                      }}
-                    >
-                      <Text variant="bodyBold" color={colors.primary}>
-                        {t('auth.resendOtp')}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    haptic.light();
+                  onResend={() => {
+                    setCountdown(30);
+                    setOtpDeckStatus('idle');
+                    handleSendOtp();
+                  }}
+                  onChangePhone={() => {
+                    setOtpDeckStatus('idle');
+                    setError('');
                     setStep('phone');
                   }}
-                  style={styles.changePhoneButton}
-                >
-                  <Text variant="subheadline" color={colors.mutedForeground}>
-                    {t('auth.changePhone')}
-                  </Text>
-                </TouchableOpacity>
+                  status={otpDeckStatus}
+                  errorMessage={error}
+                  countdown={countdown}
+                  locale={locale}
+                />
               </View>
             )
           ) : (
@@ -932,14 +923,6 @@ const styles = StyleSheet.create({
   },
   socialButton: {
     marginBottom: 12,
-  },
-  resendRow: {
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  changePhoneButton: {
-    alignItems: 'center',
-    paddingVertical: 10,
   },
   footerSection: {
     marginTop: 24,
